@@ -485,6 +485,8 @@
         },
         "date": "Toegevoegd",
         "size": "Grootte",
+        "downloads_one": "{{formatted}} download",
+        "downloads_other": "{{formatted}} downloads",
         "votes": "Stemmen",
         "aside": {
             "show": "Zijpaneel tonen",

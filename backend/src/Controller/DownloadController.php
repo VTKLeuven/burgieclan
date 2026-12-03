@@ -75,6 +75,7 @@ final class DownloadController extends AbstractController
                 return new Response('File not found', Response::HTTP_NOT_FOUND);
             }
 
+            $this->countDownload($document, $isInline);
             $presignedUrl = $this->presignedUrlGenerator->generateUrl($document, $isInline);
             $response = new RedirectResponse($presignedUrl, Response::HTTP_FOUND);
             $response->headers->set('Cache-Control', 'private, no-cache');
@@ -82,7 +83,23 @@ final class DownloadController extends AbstractController
             return $response;
         }
 
-        return $this->serve($document, $isInline);
+        $response = $this->serve($document, $isInline);
+        if ($response->isSuccessful()) {
+            $this->countDownload($document, $isInline);
+        }
+
+        return $response;
+    }
+
+    /**
+     * Previews in the browser do not count. /files/signed/... never counts: its link was
+     * counted when DocumentFileUrlController handed it out.
+     */
+    private function countDownload(Document $document, bool $isInline): void
+    {
+        if (!$isInline) {
+            $this->documentRepository->incrementDownloadCount([(int) $document->getId()]);
+        }
     }
 
     #[Route('/files/signed/{filename}', name: 'document_signed_download', methods: ['GET'])]

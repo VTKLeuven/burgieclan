@@ -44,6 +44,15 @@ class Document extends Node implements VotableInterface
     #[ORM\Column(nullable: true)]
     private ?int $file_size = null;
 
+    /**
+     * How many times the file was downloaded: a download link handed out, or the document
+     * included in a zip. Previews in the browser do not count. Only ever raised through
+     * DocumentRepository::incrementDownloadCount(), a single UPDATE, so concurrent downloads
+     * cannot overwrite each other.
+     */
+    #[ORM\Column(options: ['default' => 0])]
+    private int $download_count = 0;
+
     #[ORM\Column(length: 11, nullable: true)]
     private ?string $year = null; // Ex. 2024 - 2025
 
@@ -173,6 +182,11 @@ class Document extends Node implements VotableInterface
     {
         $this->file_size = $file_size;
         return $this;
+    }
+
+    public function getDownloadCount(): int
+    {
+        return $this->download_count;
     }
 
     public function getFile(): ?File

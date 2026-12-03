@@ -63,6 +63,7 @@ class DocumentEntityToApiMapper extends BaseEntityToApiMapper
         $to->anonymous = $from->isAnonymous();
         $to->seafileFileId = $from->getSeafileFileId();
         $to->parts = $from->getParts();
+        $to->downloadCount = $from->getDownloadCount();
         $currentUser = $this->security->getUser();
         if (
             !$from->isAnonymous() ||

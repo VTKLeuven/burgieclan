@@ -155,6 +155,61 @@ class DownloadZipResourceTest extends ApiTestCase
         $this->assertContains('burgieclan-documents-index.html', $this->entryNames($zip));
     }
 
+    public function testEveryDocumentInAZipCountsAsADownload()
+    {
+        $course = CourseFactory::createOne();
+        $notes = DocumentFactory::createOne(
+            [
+            'course' => $course,
+            'file_name' => $this->storeFile('zip-count-notes.pdf', "%PDF-1.7\nnotes"),
+            'under_review' => false,
+            ]
+        );
+        $exam = DocumentFactory::createOne(
+            [
+            'course' => $course,
+            'file_name' => $this->storeFile('zip-count-exam.pdf', "%PDF-1.7\nexam"),
+            'under_review' => false,
+            ]
+        );
+        $pending = DocumentFactory::createOne(
+            [
+            'course' => $course,
+            'file_name' => $this->storeFile('zip-count-pending.pdf', "%PDF-1.7\npending"),
+            'under_review' => true,
+            ]
+        );
+
+        // Selected on its own as well as through its course: still one download per zip.
+        $payload = [
+            'courses' => ['/api/courses/' . $course->getId()],
+            'documents' => ['/api/documents/' . $notes->getId()],
+        ];
+        $this->requestExport($payload);
+        // The second request is served from the cached zip and counts all the same.
+        $this->requestExport($payload);
+
+        $this->assertSame(2, $this->downloadCountOf($notes->getId()));
+        $this->assertSame(2, $this->downloadCountOf($exam->getId()));
+        // Not in the zip: documents under review stay out of course zips.
+        $this->assertSame(0, $this->downloadCountOf($pending->getId()));
+    }
+
+    private function downloadCountOf(int $documentId): int
+    {
+        // Admin, so the pending document is visible too.
+        $admin = UserFactory::createOne(['plainPassword' => 'password', 'roles' => ['ROLE_ADMIN']]);
+
+        return $this->browser()
+            ->get(
+                '/api/documents/' . $documentId,
+                ['headers' => ['Authorization' => 'Bearer ' . $this->getToken($admin->getUsername(), 'password')]]
+            )
+            ->assertStatus(200)
+            ->json()
+            ->decoded()['downloadCount'];
+    }
+
     public function testZipOnlyContainsDocumentsTheUserMayOpen()
     {
         $course = CourseFactory::createOne();

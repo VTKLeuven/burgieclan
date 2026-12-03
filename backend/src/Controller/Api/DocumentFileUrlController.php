@@ -59,7 +59,16 @@ final class DocumentFileUrlController extends AbstractController
             return $this->notFound();
         }
 
-        $url = $this->fileUrlGenerator->generate($document, (bool) $request->query->get('inline'));
+        $inline = (bool) $request->query->get('inline');
+        $url = $this->fileUrlGenerator->generate($document, $inline);
+
+        // Counted when the link is handed out: on S3 the file then goes straight from the
+        // bucket, so this is the last moment the backend sees the download. The signed link
+        // itself (/files/signed/...) does not count again. Previews do not count at all.
+        if (!$inline) {
+            $this->documentRepository->incrementDownloadCount([$id]);
+        }
+
         $response = new JsonResponse(['url' => $url]);
         // Every response is a fresh credential; nothing may keep or share it.
         $response->headers->set('Cache-Control', 'no-store, private');

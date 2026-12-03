@@ -256,6 +256,13 @@ class DocumentApi extends NodeApi
     #[Groups([SerializationGroups::DOCUMENT_GET])]
     public ?int $fileSize = null;
 
+    /**
+     * How many times the file was downloaded (previews in the browser excluded).
+     */
+    #[ApiProperty(writable: false)]
+    #[Groups([SerializationGroups::DOCUMENT_GET])]
+    public int $downloadCount = 0;
+
     #[Assert\NotNull(groups: [SerializationGroups::DOCUMENT_CREATE])]
     #[ApiProperty(readable: false)]
     public ?File $file = null;

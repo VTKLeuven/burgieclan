@@ -221,4 +221,36 @@ class DocumentFileUrlControllerTest extends ApiTestCase
         $this->assertStringStartsWith('https://s3.example.test/burgieclan-bucket/documents/' . $storedName . '?', $url);
         $this->assertStringContainsString('X-Amz-Signature=', $url);
     }
+
+    public function testDownloadsAreCountedButPreviewsAreNot(): void
+    {
+        $storedName = $this->storeFile('file-url-test-count.pdf');
+        $document = DocumentFactory::createOne(['file_name' => $storedName, 'under_review' => false]);
+        $auth = ['headers' => ['Authorization' => 'Bearer ' . $this->token]];
+
+        // A download link counts once; following it does not count again.
+        $url = $this->fileUrl($document->getId(), $this->token)->json()->decoded()['url'];
+        $this->browser()->get($url)->assertStatus(200);
+
+        // Previews never count, through either entry point.
+        $inlineUrl = $this->fileUrl($document->getId(), $this->token, '?inline=1')->json()->decoded()['url'];
+        $this->browser()->get($inlineUrl)->assertStatus(200);
+        $this->browser()->get('/files/download/' . $storedName . '?inline=1', $auth)->assertStatus(200);
+
+        // The cookie/bearer route counts a real download.
+        $this->browser()->get('/files/download/' . $storedName, $auth)->assertStatus(200);
+
+        // A file that is gone counts nothing: the user got an error, not a file.
+        $missing = DocumentFactory::createOne(['file_name' => 'file-url-test-missing.pdf', 'under_review' => false]);
+        $this->fileUrl($missing->getId(), $this->token)->assertStatus(404);
+
+        $this->browser()
+            ->get('/api/documents/' . $document->getId(), $auth)
+            ->assertStatus(200)
+            ->assertJsonMatches('downloadCount', 2);
+        $this->browser()
+            ->get('/api/documents/' . $missing->getId(), $auth)
+            ->assertStatus(200)
+            ->assertJsonMatches('downloadCount', 0);
+    }
 }
