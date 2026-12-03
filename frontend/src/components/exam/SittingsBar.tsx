@@ -2,24 +2,35 @@
 
 import { MAX_SITTING_LABEL } from '@/components/exam/useSittings';
 import type { ExamSitting } from '@/types/entities';
-import { CalendarDays, Plus, X } from 'lucide-react';
+import clsx from 'clsx';
+import { CalendarDays, Pencil, Plus, X } from 'lucide-react';
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface SittingsBarProps {
     sittings: ExamSitting[];
     editable: boolean;
+    activeSittingId?: string | null;
+    onSelect?: (id: string | null) => void;
     onAdd?: (label: string) => void;
     onRename?: (id: string, label: string) => void;
     onRemove?: (id: string) => void;
 }
 
 /**
- * The days an exam was given on ("ma 20 jan", "mondeling dag 2"). Students add them here and
- * then mark on each question which days it came up, which covers oral exams that draw from one
- * pool over several days as well as two-day written exams.
+ * The days an exam was given on ("ma 20 jan", "mondeling dag 2"). Students add them here, mark on
+ * each question which days it came up, and can select a day to view only that sitting's questions
+ * numbered from 1.
  */
-export default function SittingsBar({ sittings, editable, onAdd, onRename, onRemove }: SittingsBarProps) {
+export default function SittingsBar({
+    sittings,
+    editable,
+    activeSittingId = null,
+    onSelect,
+    onAdd,
+    onRename,
+    onRemove,
+}: SittingsBarProps) {
     const { t } = useTranslation();
     const [adding, setAdding] = useState(false);
     const [draft, setDraft] = useState('');
@@ -62,8 +73,20 @@ export default function SittingsBar({ sittings, editable, onAdd, onRename, onRem
                 {t('exam.sittings.title')}
             </span>
 
-            {sittings.map((sitting) => (
-                editing === sitting.id ? (
+            {sittings.length > 0 && (
+                <button
+                    type="button"
+                    aria-pressed={activeSittingId === null}
+                    onClick={() => onSelect?.(null)}
+                    className={clsx('exam-chip', activeSittingId === null ? 'exam-chip--active' : 'exam-chip--day')}
+                >
+                    {t('exam.sittings.all')}
+                </button>
+            )}
+
+            {sittings.map((sitting) => {
+                const active = activeSittingId === sitting.id;
+                return editing === sitting.id ? (
                     <form key={sitting.id} onSubmit={submitRename} className="inline-flex">
                         <input
                             autoFocus
@@ -81,33 +104,49 @@ export default function SittingsBar({ sittings, editable, onAdd, onRename, onRem
                         />
                     </form>
                 ) : (
-                    <span key={sitting.id} className="exam-chip exam-chip--day">
-                        {editable ? (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setEditing(sitting.id);
-                                    setEditDraft(sitting.label);
-                                }}
-                                title={t('exam.sittings.rename', { label: sitting.label })}
-                            >
-                                {sitting.label}
-                            </button>
-                        ) : sitting.label}
+                    <span
+                        key={sitting.id}
+                        className={clsx('exam-chip', active ? 'exam-chip--active' : 'exam-chip--day')}
+                    >
+                        <button
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => onSelect?.(active ? null : sitting.id)}
+                            onDoubleClick={editable ? () => {
+                                setEditing(sitting.id);
+                                setEditDraft(sitting.label);
+                            } : undefined}
+                        >
+                            {sitting.label}
+                        </button>
                         {editable && (
-                            <button
-                                type="button"
-                                onClick={() => onRemove?.(sitting.id)}
-                                aria-label={t('exam.sittings.remove', { label: sitting.label })}
-                                title={t('exam.sittings.remove', { label: sitting.label })}
-                                className="-mr-1 opacity-60 hover:opacity-100"
-                            >
-                                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setEditing(sitting.id);
+                                        setEditDraft(sitting.label);
+                                    }}
+                                    aria-label={t('exam.sittings.rename', { label: sitting.label })}
+                                    title={t('exam.sittings.rename', { label: sitting.label })}
+                                    className="opacity-60 hover:opacity-100"
+                                >
+                                    <Pencil className="h-3 w-3" aria-hidden="true" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onRemove?.(sitting.id)}
+                                    aria-label={t('exam.sittings.remove', { label: sitting.label })}
+                                    title={t('exam.sittings.remove', { label: sitting.label })}
+                                    className="-mr-1 opacity-60 hover:opacity-100"
+                                >
+                                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                            </>
                         )}
                     </span>
-                )
-            ))}
+                );
+            })}
 
             {editable && (adding ? (
                 <form onSubmit={submitNew} className="inline-flex items-center gap-1.5">

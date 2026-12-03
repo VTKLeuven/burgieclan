@@ -1,16 +1,21 @@
 'use client'
 
 import { useExamEditor } from '@/components/exam/ExamContext';
+import { findNeighborInSitting, MAX_QUESTION_TITLE } from '@/components/exam/ExamQuestion';
 import ExamQuestionThread from '@/components/exam/ExamQuestionThread';
 import { NodeViewContent, NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tiptap/react';
 import clsx from 'clsx';
-import { ArrowDown, ArrowUp, Check, GripVertical, MessageSquare, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowDown, ArrowUp, CalendarMinus, Check, GripVertical, MessageSquare, Trash2 } from 'lucide-react';
+import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
  * How a question looks in the editor: a header with its number, the days it came up on and,
  * while editing, handles to move or delete it; below it the question itself.
+ *
+ * Filtered to one day, the header leaves that day out (every question shown has it) and lists
+ * only the other days. There the bin only takes the question off that day; deleting it from the
+ * whole exam is done in the view of all questions.
  *
  * The number is not stored anywhere: a CSS counter over the questions draws it (the label comes
  * from data-label), so it follows every reorder.
@@ -23,27 +28,50 @@ import { useTranslation } from 'react-i18next';
  */
 export default function ExamQuestionView({ node, editor, getPos, deleteNode }: ReactNodeViewProps) {
     const { t } = useTranslation();
-    const { sittings, editable, discussion } = useExamEditor();
+    const { sittings, activeSittingId, editable, discussion } = useExamEditor();
     const [threadOpen, setThreadOpen] = useState(false);
+    const [editingTitle, setEditingTitle] = useState(false);
+    const [titleDraft, setTitleDraft] = useState('');
 
+    const title = typeof node.attrs.title === 'string' ? node.attrs.title.trim() : '';
     const marked: string[] = Array.isArray(node.attrs.sittings) ? node.attrs.sittings : [];
-    // Days that were removed since stay in the attribute until someone edits it; skip them.
-    const shownSittings = editable ? sittings : sittings.filter((sitting) => marked.includes(sitting.id));
+    // In the order of the days bar. Days removed since stay in the attribute until someone edits
+    // it, and the day filtered to goes without saying; both are left out.
+    const shownDays = sittings.filter((sitting) => marked.includes(sitting.id) && sitting.id !== activeSittingId);
+    const activeSitting = sittings.find((sitting) => sitting.id === activeSittingId) ?? null;
+    const hiddenByFilter = activeSittingId !== null && !marked.includes(activeSittingId);
 
     const position = () => {
         const pos = getPos();
         return typeof pos === 'number' ? pos : null;
     };
 
-    const toggle = (sittingId: string) => {
+    const submitTitle = (event?: FormEvent) => {
+        event?.preventDefault();
         const pos = position();
         if (pos !== null) {
-            editor.commands.toggleExamQuestionSitting(pos, sittingId);
+            editor.commands.setExamQuestionTitle(pos, titleDraft);
+        }
+        setEditingTitle(false);
+    };
+
+    const handleTitleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.currentTarget.dataset.cancelled = 'true';
+            setEditingTitle(false);
         }
     };
 
-    // Moving swaps with the block before or after, question or not, so only the document's own
-    // first and last block cannot move further. Read on every change: a question becomes the
+    const removeFromDay = () => {
+        const pos = position();
+        if (activeSitting !== null && pos !== null) {
+            editor.commands.toggleExamQuestionSitting(pos, activeSitting.id);
+        }
+    };
+
+    // Moving swaps with the visible block before or after, question or not, so only the first
+    // and last visible block cannot move further. Read on every change: a question becomes the
     // last one when the one below it is deleted, without itself changing.
     const edges = useEditorState({
         editor,
@@ -53,15 +81,21 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                 return { first: true, last: true };
             }
             const { doc } = current.state;
+            if (pos < 0 || pos >= doc.content.size) {
+                return { first: true, last: true };
+            }
             const index = doc.resolve(pos).index(0);
-            return { first: index === 0, last: index === doc.childCount - 1 };
+            return {
+                first: findNeighborInSitting(doc, index, -1, activeSittingId) === null,
+                last: findNeighborInSitting(doc, index, 1, activeSittingId) === null,
+            };
         },
     });
 
     const move = (direction: -1 | 1) => {
         const pos = position();
         if (pos !== null) {
-            editor.commands.moveExamQuestion(pos, direction);
+            editor.commands.moveExamQuestion(pos, direction, activeSittingId);
         }
     };
 
@@ -73,7 +107,10 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
     const confirmed = stats?.confirmed ?? false;
 
     return (
-        <NodeViewWrapper className="exam-question__inner" id={questionUid !== null ? `q-${questionUid}` : undefined}>
+        <NodeViewWrapper
+            className={clsx('exam-question__inner', hiddenByFilter && 'exam-question__inner--hidden')}
+            id={questionUid !== null ? `q-${questionUid}` : undefined}
+        >
             <div className="exam-question__head" contentEditable={false}>
                 {editable && (
                     <button
@@ -88,28 +125,67 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                     </button>
                 )}
 
-                <span className="exam-question__number" data-label={t('exam.question.label')} />
-
-                {shownSittings.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('exam.question.sittings')}>
-                        {shownSittings.map((sitting) => {
-                            const active = marked.includes(sitting.id);
-                            return editable ? (
-                                <button
-                                    key={sitting.id}
-                                    type="button"
-                                    aria-pressed={active}
-                                    onClick={() => toggle(sitting.id)}
-                                    className={clsx('exam-chip', active && 'exam-chip--active')}
-                                >
-                                    {sitting.label}
-                                </button>
-                            ) : (
-                                <span key={sitting.id} className="exam-chip exam-chip--active">{sitting.label}</span>
-                            );
-                        })}
-                    </div>
-                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="exam-question__number" data-label={t('exam.question.label')} />
+                    {editable ? (
+                        editingTitle ? (
+                            <form onSubmit={submitTitle} className="inline-flex items-center gap-1.5">
+                                <span className="text-sm font-semibold text-vtk-muted" aria-hidden="true">·</span>
+                                <input
+                                    autoFocus
+                                    value={titleDraft}
+                                    maxLength={MAX_QUESTION_TITLE}
+                                    placeholder={t('exam.question.title-placeholder')}
+                                    onChange={(event) => setTitleDraft(event.target.value)}
+                                    onBlur={(event) => {
+                                        if (!event.currentTarget.dataset.cancelled) {
+                                            submitTitle();
+                                        }
+                                    }}
+                                    onKeyDown={handleTitleKeyDown}
+                                    aria-label={t('exam.question.title-label')}
+                                    className="vtk-input min-h-7! w-48 rounded-md! px-2! py-0.5! text-sm font-medium"
+                                />
+                            </form>
+                        ) : title !== '' ? (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setTitleDraft(title);
+                                    setEditingTitle(true);
+                                }}
+                                title={t('exam.question.edit-title')}
+                                className="m-0! inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm font-semibold text-vtk-ink hover:bg-vtk-paper-2"
+                            >
+                                <span className="text-vtk-muted" aria-hidden="true">·</span>
+                                <span>{title}</span>
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setTitleDraft('');
+                                    setEditingTitle(true);
+                                }}
+                                className="m-0! rounded-md px-1.5 py-0.5 text-xs font-medium text-vtk-muted hover:bg-vtk-paper-2 hover:text-vtk-ink"
+                            >
+                                + {t('exam.question.add-title')}
+                            </button>
+                        )
+                    ) : title !== '' && (
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-vtk-ink">
+                            <span className="text-vtk-muted" aria-hidden="true">·</span>
+                            <span>{title}</span>
+                        </span>
+                    )}
+                    {shownDays.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('exam.question.sittings')}>
+                            {shownDays.map((sitting) => (
+                                <span key={sitting.id} className="exam-chip exam-chip--day">{sitting.label}</span>
+                            ))}
+                        </div>
+                    )}
+                </div>
 
                 <div className="exam-question__tools">
                     {discussion && questionUid !== null && (
@@ -148,9 +224,20 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                             <button type="button" onClick={() => move(1)} disabled={edges.last} aria-label={t('exam.question.down')} title={t('exam.question.down')}>
                                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={() => deleteNode()} aria-label={t('exam.question.delete')} title={t('exam.question.delete')}>
-                                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            </button>
+                            {activeSitting !== null ? (
+                                <button
+                                    type="button"
+                                    onClick={removeFromDay}
+                                    aria-label={t('exam.question.remove-from-day', { label: activeSitting.label })}
+                                    title={t('exam.question.remove-from-day', { label: activeSitting.label })}
+                                >
+                                    <CalendarMinus className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                            ) : (
+                                <button type="button" onClick={() => deleteNode()} aria-label={t('exam.question.delete')} title={t('exam.question.delete')}>
+                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                            )}
                         </div>
                     )}
                 </div>

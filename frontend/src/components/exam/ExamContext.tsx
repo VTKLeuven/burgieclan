@@ -9,6 +9,8 @@ export interface ExamEditorContextValue {
     examId: number | null;
     /** The days the exam was given on; each question marks which of them it came up on. */
     sittings: ExamSitting[];
+    /** The day currently filtered to, or null when viewing all questions. */
+    activeSittingId: string | null;
     /** False for a locked exam, a read-only connection, or the static copy shown while loading. */
     editable: boolean;
     /**
@@ -22,6 +24,12 @@ export interface ExamEditorContextValue {
  * What the question node views need beyond their own node. They render inside EditorContent,
  * so a context above it reaches them.
  */
-export const ExamEditorContext = createContext<ExamEditorContextValue>({ examId: null, sittings: [], editable: false, discussion: null });
+export const ExamEditorContext = createContext<ExamEditorContextValue>({
+    examId: null,
+    sittings: [],
+    activeSittingId: null,
+    editable: false,
+    discussion: null,
+});
 
 export const useExamEditor = () => useContext(ExamEditorContext);

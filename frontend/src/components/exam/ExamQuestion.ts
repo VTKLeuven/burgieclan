@@ -2,9 +2,10 @@ import ExamQuestionView from '@/components/exam/ExamQuestionView';
 import { isChangeOrigin } from '@tiptap/extension-collaboration';
 import { NodeRange, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
-import { mergeAttributes, Node, ReactNodeViewRenderer, type JSONContent } from '@tiptap/react';
+import { mergeAttributes, Node, ReactNodeViewRenderer, type Editor, type JSONContent } from '@tiptap/react';
 
 export const EXAM_QUESTION = 'examQuestion';
+export const MAX_QUESTION_TITLE = 80;
 
 declare module '@tiptap/react' {
     interface Commands<ReturnType> {
@@ -14,9 +15,11 @@ declare module '@tiptap/react' {
              * `atEnd` is set, and puts the cursor in it. An empty paragraph there is replaced
              * rather than left behind.
              */
-            insertExamQuestion: (options?: { atEnd?: boolean }) => ReturnType;
-            /** Swaps the question at `pos` with the block before (-1) or after (1) it. */
-            moveExamQuestion: (pos: number, direction: -1 | 1) => ReturnType;
+            insertExamQuestion: (options?: { atEnd?: boolean; sittingId?: string | null }) => ReturnType;
+            /** Swaps the question at `pos` with the visible block before (-1) or after (1) it. */
+            moveExamQuestion: (pos: number, direction: -1 | 1, sittingId?: string | null) => ReturnType;
+            /** Sets or clears the optional title shown next to "Vraag N". */
+            setExamQuestionTitle: (pos: number, title: string) => ReturnType;
             /** Marks or unmarks that the question at `pos` came up on this day. */
             toggleExamQuestionSitting: (pos: number, sittingId: string) => ReturnType;
             /** Forgets a day on every question, after the day itself was removed. */
@@ -25,9 +28,76 @@ declare module '@tiptap/react' {
     }
 }
 
+type ExamQuestionStorage = { activeSittingId: string | null };
+
+declare module '@tiptap/core' {
+    interface Storage {
+        examQuestion: ExamQuestionStorage;
+    }
+}
+
 function sittingsOf(node: ProseMirrorNode): string[] {
     const value: unknown = node.attrs.sittings;
     return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+}
+
+/** Whether a top-level block is shown when filtering by `sittingId` (null = all shown). */
+export function isNodeVisibleInSitting(node: ProseMirrorNode, sittingId: string | null): boolean {
+    if (sittingId === null) {
+        return true;
+    }
+    return node.type.name === EXAM_QUESTION && sittingsOf(node).includes(sittingId);
+}
+
+/**
+ * The top-level child index of the previous (-1) or next (1) block visible in `sittingId`, or
+ * null when `index` is already at that edge.
+ */
+export function findNeighborInSitting(
+    doc: ProseMirrorNode,
+    index: number,
+    direction: -1 | 1,
+    sittingId: string | null,
+): number | null {
+    for (let i = index + direction; i >= 0 && i < doc.childCount; i += direction) {
+        if (isNodeVisibleInSitting(doc.child(i), sittingId)) {
+            return i;
+        }
+    }
+    return null;
+}
+
+export interface ReusableExamQuestion {
+    pos: number;
+    uid: string | null;
+    number: number;
+    title: string;
+    text: string;
+    sittings: string[];
+}
+
+/**
+ * Questions in `doc` that are not yet marked with `sittingId`, in document order, so a student
+ * filling in another sitting can link an existing question into it instead of retyping it.
+ */
+export function reusableQuestionsForSitting(doc: ProseMirrorNode, sittingId: string): ReusableExamQuestion[] {
+    const list: ReusableExamQuestion[] = [];
+    let number = 0;
+    doc.forEach((node, offset) => {
+        if (node.type.name !== EXAM_QUESTION) {
+            return;
+        }
+        number++;
+        const sittings = sittingsOf(node);
+        if (sittings.includes(sittingId)) {
+            return;
+        }
+        const uid = typeof node.attrs.id === 'string' ? node.attrs.id : null;
+        const title = typeof node.attrs.title === 'string' ? node.attrs.title.trim() : '';
+        const text = node.textContent.replace(/\s+/g, ' ').trim();
+        list.push({ pos: offset, uid, number, title, text, sittings });
+    });
+    return list;
 }
 
 /** How many questions are marked as having come up on this day. */
@@ -41,7 +111,19 @@ export function countQuestionsWithSitting(doc: ProseMirrorNode, sittingId: strin
     return count;
 }
 
-const EMPTY_QUESTION: JSONContent = { type: EXAM_QUESTION, content: [{ type: 'paragraph' }] };
+function emptyQuestion(sittingId: string | null): JSONContent {
+    return {
+        type: EXAM_QUESTION,
+        attrs: { sittings: sittingId ? [sittingId] : [] },
+        content: [{ type: 'paragraph' }],
+    };
+}
+
+export function setExamQuestionSittingFilter(editor: Editor, sittingId: string | null) {
+    if (editor.storage.examQuestion) {
+        editor.storage.examQuestion.activeSittingId = sittingId;
+    }
+}
 
 /** A document nobody wrote in yet: the editor shows it as one empty paragraph. */
 function isEmptyDocument(doc: ProseMirrorNode): boolean {
@@ -67,15 +149,27 @@ function hasQuestion(doc: ProseMirrorNode): boolean {
  * reordering without anyone renumbering. The collab server has no copy of this schema: it keeps
  * questions as plain Yjs XML (see collab/README.md).
  */
-export const ExamQuestion = Node.create({
+export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
     name: EXAM_QUESTION,
     content: 'block+',
     defining: true,
     isolating: true,
     draggable: true,
 
+    addStorage() {
+        return { activeSittingId: null };
+    },
+
     addAttributes() {
         return {
+            title: {
+                default: '',
+                parseHTML: (element) => (element.getAttribute('data-title') ?? '').trim().slice(0, MAX_QUESTION_TITLE),
+                renderHTML: (attributes) => {
+                    const title = typeof attributes.title === 'string' ? attributes.title.trim() : '';
+                    return title !== '' ? { 'data-title': title } : {};
+                },
+            },
             sittings: {
                 default: [],
                 parseHTML: (element) => {
@@ -112,6 +206,7 @@ export const ExamQuestion = Node.create({
 
     addProseMirrorPlugins() {
         const type = this.type;
+        const storage = this.storage;
         return [
             new Plugin({
                 key: new PluginKey('examFirstQuestion'),
@@ -129,7 +224,11 @@ export const ExamQuestion = Node.create({
                         return null;
                     }
 
-                    return newState.tr.wrap(new NodeRange(doc.resolve(0), doc.resolve(doc.content.size), 0), [{ type }]);
+                    const sittings = storage.activeSittingId ? [storage.activeSittingId] : [];
+                    return newState.tr.wrap(
+                        new NodeRange(doc.resolve(0), doc.resolve(doc.content.size), 0),
+                        [{ type, attrs: { sittings } }],
+                    );
                 },
             }),
         ];
@@ -159,37 +258,61 @@ export const ExamQuestion = Node.create({
                     to = blockStart + block.nodeSize;
                 }
 
+                const sittingId = options?.sittingId !== undefined ? options.sittingId : this.storage.activeSittingId;
                 return chain()
-                    .insertContentAt({ from, to }, EMPTY_QUESTION)
+                    .insertContentAt({ from, to }, emptyQuestion(sittingId))
                     // Inside the new question's paragraph: question start + 1, paragraph + 1.
                     .setTextSelection(from + 2)
                     .scrollIntoView()
                     .run();
             },
 
-            moveExamQuestion: (pos, direction) => ({ state, tr, dispatch }) => {
+            moveExamQuestion: (pos, direction, sittingId) => ({ state, tr, dispatch }) => {
                 const node = state.doc.nodeAt(pos);
                 const $pos = state.doc.resolve(pos);
                 if (!node || node.type.name !== EXAM_QUESTION || $pos.depth !== 0) {
                     return false;
                 }
 
-                const targetIndex = $pos.index(0) + direction;
-                if (targetIndex < 0 || targetIndex >= state.doc.childCount) {
+                const filterSitting = sittingId !== undefined ? sittingId : this.storage.activeSittingId;
+                const targetIndex = findNeighborInSitting(state.doc, $pos.index(0), direction, filterSitting);
+                if (targetIndex === null) {
                     return false;
                 }
 
                 if (dispatch) {
+                    let targetPos = 0;
+                    for (let i = 0; i < targetIndex; i++) {
+                        targetPos += state.doc.child(i).nodeSize;
+                    }
                     const sibling = state.doc.child(targetIndex);
                     if (direction === -1) {
-                        tr.delete(pos, pos + node.nodeSize).insert(pos - sibling.nodeSize, node);
+                        tr.delete(pos, pos + node.nodeSize).insert(targetPos, node);
                     } else {
                         // Insert first: the positions before the question do not move.
-                        tr.insert(pos + node.nodeSize + sibling.nodeSize, node).delete(pos, pos + node.nodeSize);
+                        tr.insert(targetPos + sibling.nodeSize, node).delete(pos, pos + node.nodeSize);
                     }
                     dispatch(tr.scrollIntoView());
                 }
 
+                return true;
+            },
+
+            setExamQuestionTitle: (pos, title) => ({ state, tr, dispatch }) => {
+                const node = state.doc.nodeAt(pos);
+                if (!node || node.type.name !== EXAM_QUESTION) {
+                    return false;
+                }
+
+                const trimmed = title.trim().slice(0, MAX_QUESTION_TITLE);
+                const current = typeof node.attrs.title === 'string' ? node.attrs.title.trim() : '';
+                if (current === trimmed) {
+                    return false;
+                }
+
+                if (dispatch) {
+                    dispatch(tr.setNodeAttribute(pos, 'title', trimmed));
+                }
                 return true;
             },
 

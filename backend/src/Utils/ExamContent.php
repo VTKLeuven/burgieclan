@@ -112,7 +112,10 @@ final class ExamContent
      */
     private static function plainText(array $node): string
     {
-        return trim((string) preg_replace('/\s+/u', ' ', self::text($node)));
+        $title = $node['attrs']['title'] ?? null;
+        $prefix = is_string($title) && '' !== trim($title) ? trim($title) . ' ' : '';
+
+        return trim((string) preg_replace('/\s+/u', ' ', $prefix . self::text($node)));
     }
 
     /**

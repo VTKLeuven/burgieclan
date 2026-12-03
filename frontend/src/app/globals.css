@@ -1473,12 +1473,23 @@
   /* Exam reconstructions (components/exam). Questions are numbered by a CSS counter, so the
      numbers follow every reorder without being stored anywhere. Nested under .exam-editor so
      these beat the generic `.tiptap button` rule above. */
+  .exam-editor--filtered .exam-editor > :not(.exam-question) {
+    display: none;
+  }
+
   .exam-editor {
     counter-reset: exam-question;
 
     .exam-question {
-      counter-increment: exam-question;
       @apply my-3 rounded-card border border-border bg-surface;
+    }
+
+    .exam-question:not(:has(> .exam-question__inner--hidden)) {
+      counter-increment: exam-question;
+    }
+
+    .exam-question:has(> .exam-question__inner--hidden) {
+      display: none;
     }
 
     .exam-question.ProseMirror-selectednode {
@@ -1540,7 +1551,19 @@
     }
 
     .exam-image img {
-      @apply block h-auto max-w-full rounded-lg border border-vtk-line;
+      @apply block h-auto max-h-96 w-auto max-w-full rounded-lg border border-vtk-line;
+    }
+
+    .exam-image__actions {
+      @apply absolute top-2 right-2 flex items-center gap-1 rounded-md border border-vtk-line bg-vtk-surface/90 p-1 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100;
+    }
+
+    .exam-image.is-selected .exam-image__actions {
+      @apply opacity-100;
+    }
+
+    .exam-image__actions button {
+      @apply m-0 rounded-sm p-1 text-vtk-muted hover:bg-vtk-paper-2 hover:text-vtk-ink;
     }
 
     .exam-image.is-selected img,

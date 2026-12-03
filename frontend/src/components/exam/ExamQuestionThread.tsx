@@ -1,11 +1,13 @@
 'use client'
 
 import { ApiClient } from '@/actions/api';
+import { findPastedMath } from '@/components/editor/math/latexMath';
 import { useUser } from '@/components/UserContext';
 import { isErrorResponse, useApi } from '@/hooks/useApi';
 import type { ExamQuestionComment } from '@/types/entities';
 import { convertToExamQuestionComment } from '@/utils/convertToEntity';
-import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import katex from 'katex';
+import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** ExamQuestionComment::MAX_LENGTH in the backend. */
@@ -194,7 +196,7 @@ function ThreadComment({ comment, date, onSave, onDelete }: {
                     </div>
                 </form>
             ) : (
-                <p className="m-0 whitespace-pre-wrap break-words text-sm text-vtk-body">{comment.content}</p>
+                <p className="m-0 whitespace-pre-wrap break-words text-sm text-vtk-body">{renderCommentMath(comment.content)}</p>
             )}
 
             {comment.mine && !editing && (
@@ -227,4 +229,41 @@ function ThreadComment({ comment, date, onSave, onDelete }: {
             )}
         </li>
     );
+}
+
+/**
+ * Renders `$…$` and `$$…$$` formulas in a plain-text comment with KaTeX, while leaving the
+ * surrounding text as plain React strings so arbitrary HTML is never interpreted.
+ */
+function renderCommentMath(text: string): ReactNode {
+    if (!text.includes('$')) {
+        return text;
+    }
+    const matches = findPastedMath(text);
+    if (matches.length === 0) {
+        return text;
+    }
+    const parts: ReactNode[] = [];
+    let last = 0;
+    matches.forEach((match, index) => {
+        if (match.index > last) {
+            parts.push(text.slice(last, match.index));
+        }
+        const html = katex.renderToString(match.data.latex, {
+            throwOnError: false,
+            displayMode: match.data.display,
+        });
+        parts.push(
+            <span
+                key={index}
+                className={match.data.display ? 'my-1 block overflow-x-auto' : undefined}
+                dangerouslySetInnerHTML={{ __html: html }}
+            />,
+        );
+        last = match.index + match.text.length;
+    });
+    if (last < text.length) {
+        parts.push(text.slice(last));
+    }
+    return parts;
 }
