@@ -72,3 +72,11 @@ when@dev:
     nelmio_security:
         forced_ssl:
             enabled: false
+
+# Test requests go to http://localhost. With forced_ssl each one would be redirected to https, and
+# since Symfony 8.2 the test browser drops the Authorization and Cookie headers on a redirect that
+# changes scheme, so every authenticated test would get "JWT not found".
+when@test:
+    nelmio_security:
+        forced_ssl:
+            enabled: false
