@@ -41,7 +41,7 @@
     "token_expired": "Your session has expired. Please log in again to continue.",
     "unexpected": "An unexpected error occurred. Please try again.",
     "dialog": {
-        "close": "Close menu"
+        "close": "Close"
     },
     "upload": {
         "drag_drop_title": "Drag & drop your files here",

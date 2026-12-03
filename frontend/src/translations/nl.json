@@ -41,7 +41,7 @@
     "token_expired": "Je sessie is verlopen. Log opnieuw in om door te gaan.",
     "unexpected": "Er is een onverwachte fout opgetreden. Probeer het opnieuw.",
     "dialog": {
-        "close": "Menu sluiten"
+        "close": "Sluiten"
     },
     "upload": {
         "drag_drop_title": "Sleep & zet je bestanden hier neer",

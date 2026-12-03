@@ -234,7 +234,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                         <DialogTitle>{t('exam.sittings.reuse.title', { label: activeSitting.label })}</DialogTitle>
                         <DialogBody>
                             <p className="m-0 text-sm text-vtk-muted">
-                                {t('exam.sittings.reuse.description')}
+                                {t('exam.sittings.reuse.description', { label: activeSitting.label })}
                             </p>
                             <ul className="m-0 mt-4 flex max-h-96 list-none flex-col gap-2 overflow-y-auto p-0">
                                 {(sittingState?.reusable ?? []).map((question) => {
@@ -391,7 +391,13 @@ function useScrollToLinkedQuestion(ready: boolean, documentName: string) {
                     return;
                 }
                 if (question.classList.contains('exam-question__inner--hidden')) {
+                    // Filtered to another day. A hidden question cannot be scrolled to, so show
+                    // every question first and look again once it is back on the page.
                     window.dispatchEvent(new Event(SHOW_ALL_SITTINGS_EVENT));
+                    if (++tries < 20) {
+                        retry = window.setTimeout(find, 100);
+                    }
+                    return;
                 }
                 question.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 question.classList.add('exam-question__inner--linked');
