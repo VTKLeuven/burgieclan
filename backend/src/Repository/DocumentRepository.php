@@ -62,6 +62,29 @@ class DocumentRepository extends ServiceEntityRepository
     }
 
     /**
+     * Adds one download to each of the given documents, in a single UPDATE so that concurrent
+     * downloads add up instead of overwriting each other. A DQL update skips the entity's
+     * lifecycle callbacks, so a download does not touch updateDate.
+     *
+     * @param int[] $documentIds
+     */
+    public function incrementDownloadCount(array $documentIds): void
+    {
+        $documentIds = array_values(array_unique($documentIds));
+        if ([] === $documentIds) {
+            return;
+        }
+
+        $this->getEntityManager()->createQueryBuilder()
+            ->update(Document::class, 'd')
+            ->set('d.download_count', 'd.download_count + 1')
+            ->where('d.id IN (:ids)')
+            ->setParameter('ids', $documentIds)
+            ->getQuery()
+            ->execute();
+    }
+
+    /**
      * @param Course $course
      * @return Document[]
      */

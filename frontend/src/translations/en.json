@@ -485,6 +485,8 @@
         },
         "date": "Added",
         "size": "Size",
+        "downloads_one": "Downloaded {{formatted}} time",
+        "downloads_other": "Downloaded {{formatted}} times",
         "votes": "Votes",
         "aside": {
             "show": "Show side panel",
