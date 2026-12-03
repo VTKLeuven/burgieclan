@@ -9,6 +9,7 @@ import PageHead from '@/components/ui/PageHead';
 import { useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Course, Exam } from '@/types/entities';
+import { apiEndpoints } from '@/utils/apiEndpoints';
 import { convertToCourse, convertToExam } from '@/utils/convertToEntity';
 import { courseTitle } from '@/utils/courseName';
 import { examCalendarYear } from '@/utils/examPeriods';
@@ -26,10 +27,14 @@ export default function ExamPage() {
     const params = useParams<{ id: string; examId: string }>();
     const courseId = Number(params.id);
     const examId = Number(params.examId);
-    const courseEndpoint = `/api/courses/${courseId}`;
+    const courseEndpoint = apiEndpoints.course(courseId);
+    const examEndpoint = apiEndpoints.exam(examId);
     const { t, i18n } = useTranslation();
 
-    const [exam, setExam] = useState<Exam | null>(null);
+    const [exam, setExam] = useState<Exam | null>(() => {
+        const preloaded = readPreloadedApi(examEndpoint);
+        return preloaded ? convertToExam(preloaded) : null;
+    });
     const [course, setCourse] = useState<Course | null>(() => {
         const preloaded = readPreloadedApi(courseEndpoint);
         return preloaded ? convertToCourse(preloaded) : null;
@@ -47,14 +52,15 @@ export default function ExamPage() {
     }, [examId]);
 
     useEffect(() => {
+        if (examVersion === 0 && exam?.id === examId) return;
         let cancelled = false;
-        requestExam('GET', `/api/exams/${examId}`).then((data) => {
+        requestExam('GET', examEndpoint).then((data) => {
             if (!cancelled && data) {
                 setExam(convertToExam(data));
             }
         });
         return () => { cancelled = true; };
-    }, [examId, examVersion, requestExam]);
+    }, [exam?.id, examEndpoint, examId, examVersion, requestExam]);
 
     // The live connection learns about a lock or reopen first (the server reconnects everyone);
     // reload the exam then, so the lock line in the header follows.
@@ -76,10 +82,13 @@ export default function ExamPage() {
         return () => { cancelled = true; };
     }, [course?.id, courseEndpoint, courseId, requestCourse]);
 
-    usePublishCurriculumLocation({ course: course ?? undefined });
+    const activeExam = exam?.id === examId ? exam : null;
+    const activeCourse = course?.id === courseId ? course : null;
 
-    const courseName = courseTitle(course);
-    const title = exam ? t(`exam.name.${exam.period}`, { year: examCalendarYear(exam.academicYear) }) : '';
+    usePublishCurriculumLocation({ course: activeCourse ?? undefined });
+
+    const courseName = courseTitle(activeCourse);
+    const title = activeExam ? t(`exam.name.${activeExam.period}`, { year: examCalendarYear(activeExam.academicYear) }) : '';
 
     useEffect(() => {
         if (title && courseName) {
@@ -92,19 +101,19 @@ export default function ExamPage() {
         return <ErrorPage status={error.status} detail={error.message} />;
     }
     // A reconstruction opened under another course's URL.
-    if (exam && exam.courseId !== undefined && exam.courseId !== courseId) {
+    if (activeExam && activeExam.courseId !== undefined && activeExam.courseId !== courseId) {
         return <ErrorPage status={404} />;
     }
-    if (!exam || !course) {
+    if (!activeExam || !activeCourse) {
         return (
             <>
                 <CurriculumPageHeader />
-                <Loading />
+                <Loading variant="exam" />
             </>
         );
     }
 
-    const editableUntil = exam.editableUntil?.toLocaleDateString(i18n.language, { day: 'numeric', month: 'long', year: 'numeric' });
+    const editableUntil = activeExam.editableUntil?.toLocaleDateString(i18n.language, { day: 'numeric', month: 'long', year: 'numeric' });
 
     return (
         <>
@@ -114,12 +123,12 @@ export default function ExamPage() {
                 icon={NotebookPen}
                 title={title}
                 subtitle={
-                    <Link href={`/course/${course.id}`} className="hover:text-fg hover:underline">{courseName}</Link>
+                    <Link href={`/course/${activeCourse.id}`} className="hover:text-fg hover:underline">{courseName}</Link>
                 }
             >
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-fg-secondary">
-                    <span className="vtk-badge vtk-badge-muted tabular">{exam.academicYear}</span>
-                    {exam.editable ? (
+                    <span className="vtk-badge vtk-badge-muted tabular">{activeExam.academicYear}</span>
+                    {activeExam.editable ? (
                         <span className="inline-flex items-center gap-2">
                             <PencilLine size={15} className="text-icon" aria-hidden="true" />
                             {t('exam.page.editable-until', { date: editableUntil })}
@@ -130,10 +139,10 @@ export default function ExamPage() {
                             {t('exam.page.locked')}
                         </span>
                     )}
-                    {exam.copiedFromId !== undefined && (
+                    {activeExam.copiedFromId !== undefined && (
                         <span className="inline-flex items-center gap-2">
                             <Copy size={15} className="text-icon" aria-hidden="true" />
-                            <Link href={`/course/${course.id}/exams/${exam.copiedFromId}`} className="vtk-link">
+                            <Link href={`/course/${activeCourse.id}/exams/${activeExam.copiedFromId}`} className="vtk-link">
                                 {t('exam.page.copied-from')}
                             </Link>
                         </span>
@@ -146,7 +155,7 @@ export default function ExamPage() {
             </p>
 
             <div className="mt-5">
-                <ExamEditor exam={exam} onAccessChange={handleAccessChange} />
+                <ExamEditor exam={activeExam} onAccessChange={handleAccessChange} />
             </div>
 
             <p className="vtk-help mt-6 max-w-[70ch]">{t('exam.page.privacy')}</p>

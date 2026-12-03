@@ -110,7 +110,7 @@ function TitleSkeleton({ withIcon = false, actions = false }: { withIcon?: boole
     );
 }
 
-export type SkeletonVariant = 'page' | 'course' | 'document' | 'list' | 'planner';
+export type SkeletonVariant = 'page' | 'course' | 'document' | 'exam' | 'list' | 'planner';
 
 /**
  * What a page shows while its data loads: grey shapes laid out like the page that is coming, so
@@ -149,6 +149,47 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
                     <div className="mt-10 grid gap-10">
                         <SectionSkeleton rows={4} />
                         <SectionSkeleton rows={3} />
+                    </div>
+                </div>
+            </SkeletonFrame>
+        );
+    }
+
+    if (variant === 'exam') {
+        return (
+            <SkeletonFrame className="vtk-shell vtk-shell-narrow">
+                <TitleSkeleton withIcon />
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <Bone className="h-6 w-20 rounded-[7px]" />
+                    <Bone className="h-4 w-44" />
+                </div>
+                <Bone className="mt-6 h-4 w-[min(36rem,90%)]" />
+                <div className="mt-5 grid gap-4">
+                    <div className="flex items-center gap-3">
+                        <Bone className="h-3.5 w-24" />
+                        <Bone className="h-3.5 w-20" />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Bone className="h-6 w-16 rounded-[7px]" />
+                        <Bone className="h-6 w-20 rounded-[7px]" />
+                        <Bone className="h-6 w-24 rounded-[7px]" />
+                    </div>
+                    <div className="divide-y divide-border rounded-card border border-border-raised bg-surface-raised">
+                        {Array.from({ length: 3 }, (_, index) => (
+                            <div key={index} className="px-4 py-3.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <Bone className="h-4 w-28" />
+                                    <div className="flex items-center gap-1.5">
+                                        <Bone className="h-6 w-12 rounded-[7px]" />
+                                        <Bone className="h-6 w-24 rounded-[7px]" />
+                                    </div>
+                                </div>
+                                <div className="mt-3 grid gap-2">
+                                    <Bone className="h-3.5 w-11/12" />
+                                    <Bone className="h-3.5 w-3/4" />
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 </div>
             </SkeletonFrame>

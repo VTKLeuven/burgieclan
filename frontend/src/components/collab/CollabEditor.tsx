@@ -53,7 +53,7 @@ function LiveEditor({ session, readOnly }: { session: CollabSession; readOnly: b
     }, [editor, readOnly]);
 
     return (
-        <div className="editor-container border border-vtk-ink/10 rounded-md h-fit bg-vtk-surface">
+        <div className="editor-container rounded-card border border-border bg-surface h-fit">
             {!readOnly && <Toolbar editor={editor} />}
             <EditorContent editor={editor} />
         </div>

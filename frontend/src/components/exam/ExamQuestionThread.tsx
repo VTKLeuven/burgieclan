@@ -167,8 +167,8 @@ function ThreadComment({ comment, date, onSave, onDelete }: {
 
     return (
         <li className="grid gap-1">
-            <p className="m-0 text-xs text-vtk-muted">
-                <span className="font-semibold text-vtk-ink">{comment.authorName}</span>
+            <p className="m-0 text-caption text-fg-muted">
+                <span className="font-semibold text-fg">{comment.authorName}</span>
                 {comment.mine && ` (${t('exam.you')})`}
                 {date && ` · ${date}`}
             </p>
@@ -196,15 +196,15 @@ function ThreadComment({ comment, date, onSave, onDelete }: {
                     </div>
                 </form>
             ) : (
-                <p className="m-0 whitespace-pre-wrap break-words text-sm text-vtk-body">{renderCommentMath(comment.content)}</p>
+                <p className="m-0 whitespace-pre-wrap break-words text-body text-fg-secondary">{renderCommentMath(comment.content)}</p>
             )}
 
             {comment.mine && !editing && (
-                <div className="flex flex-wrap items-center gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-3 text-caption">
                     {confirmingDelete ? (
                         <>
-                            <span className="text-vtk-muted">{t('exam.discussion.delete-confirm')}</span>
-                            <button type="button" className="exam-thread__link text-red-700" disabled={busy} onClick={async () => {
+                            <span className="text-fg-muted">{t('exam.discussion.delete-confirm')}</span>
+                            <button type="button" className="exam-thread__link text-danger-text" disabled={busy} onClick={async () => {
                                 setBusy(true);
                                 await onDelete();
                                 setBusy(false);

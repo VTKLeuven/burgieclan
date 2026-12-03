@@ -81,7 +81,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
         immediatelyRender: false, // Prevents hydration errors in Next.js
         editorProps: {
             attributes: {
-                class: 'tiptap exam-editor mx-auto min-h-48 p-3 focus:outline-hidden',
+                class: 'tiptap exam-editor mx-auto min-h-48 focus:outline-hidden',
                 'aria-label': t('exam.editor.label'),
             },
         },
@@ -233,7 +233,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                     >
                         <DialogTitle>{t('exam.sittings.reuse.title', { label: activeSitting.label })}</DialogTitle>
                         <DialogBody>
-                            <p className="m-0 text-sm text-vtk-muted">
+                            <p className="m-0 text-body text-fg-muted">
                                 {t('exam.sittings.reuse.description', { label: activeSitting.label })}
                             </p>
                             <ul className="m-0 mt-4 flex max-h-96 list-none flex-col gap-2 overflow-y-auto p-0">
@@ -244,11 +244,11 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                                     return (
                                         <li
                                             key={question.uid ?? question.pos}
-                                            className="flex items-start justify-between gap-3 rounded-xl border border-vtk-line bg-vtk-paper p-3"
+                                            className="flex items-start justify-between gap-3 rounded-card border border-border-raised bg-surface-raised p-3"
                                         >
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex flex-wrap items-center gap-1.5">
-                                                    <span className="text-xs font-semibold text-vtk-ink">
+                                                    <span className="text-caption font-semibold text-fg">
                                                         {t('exam.question.label')} {question.number}
                                                         {question.title && ` · ${question.title}`}
                                                     </span>
@@ -258,7 +258,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                                                         </span>
                                                     ))}
                                                 </div>
-                                                <p className="m-0 mt-1 line-clamp-2 text-sm text-vtk-body">
+                                                <p className="m-0 mt-1 line-clamp-2 text-body text-fg-secondary">
                                                     {question.text || t('exam.sittings.reuse.empty-question')}
                                                 </p>
                                             </div>
@@ -288,7 +288,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
 
                 <div
                     className={clsx(
-                        'editor-container rounded-md border border-vtk-ink/10 bg-vtk-surface',
+                        'editor-container rounded-card border border-border-raised bg-surface-raised',
                         activeSitting && 'exam-editor--filtered',
                     )}
                 >
@@ -316,7 +316,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                         <p className="vtk-empty">{t('exam.sittings.empty', { label: activeSitting.label })}</p>
                     )}
                     {editable && (
-                        <div className="flex flex-wrap items-center gap-3 border-t border-vtk-line p-3">
+                        <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3">
                             <button type="button" className="vtk-button vtk-button-sm" onClick={addQuestion}>
                                 <Plus className="h-4 w-4" aria-hidden="true" />
                                 {t('exam.editor.add-question')}

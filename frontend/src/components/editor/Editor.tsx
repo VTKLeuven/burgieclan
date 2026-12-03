@@ -103,7 +103,8 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
     }
 
     return (
-        <div className="tiptap sticky top-[var(--header-height)] z-[5] flex flex-wrap items-center justify-between gap-2 rounded-t-md border-b border-vtk-ink/10 bg-vtk-surface p-2">
+        <>
+        <div className="tiptap sticky top-[var(--header-height)] z-[5] flex flex-wrap items-center justify-between gap-2 rounded-t-card border-b border-border bg-surface-muted p-2">
             <div className="flex flex-wrap items-center">
                 <button
                     type="button"
@@ -117,7 +118,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     }
                     title={t('editor.toolbar.bold')}
                     aria-label={t('editor.toolbar.bold')}
-                    className={`${editor.isActive('bold') ? 'isActive' : 'hover:bg-vtk-paper-2'}`}
+                    className={`${editor.isActive('bold') ? 'isActive' : 'hover:bg-neutral-150'}`}
                 >
                     <Bold className="icon" aria-hidden="true" />
                 </button>
@@ -133,7 +134,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     }
                     title={t('editor.toolbar.italic')}
                     aria-label={t('editor.toolbar.italic')}
-                    className={`${editor.isActive('italic') ? 'isActive' : 'hover:bg-vtk-paper-2'}`}
+                    className={`${editor.isActive('italic') ? 'isActive' : 'hover:bg-neutral-150'}`}
                 >
                     <Italic className="icon" aria-hidden="true" />
                 </button>
@@ -149,7 +150,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     }
                     title={t('editor.toolbar.strike')}
                     aria-label={t('editor.toolbar.strike')}
-                    className={`${editor.isActive('strike') ? 'isActive' : 'hover:bg-vtk-paper-2'}`}
+                    className={`${editor.isActive('strike') ? 'isActive' : 'hover:bg-neutral-150'}`}
                 >
                     <Strikethrough className="icon" aria-hidden="true" />
                 </button>
@@ -165,7 +166,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     }
                     title={t('editor.toolbar.code')}
                     aria-label={t('editor.toolbar.code')}
-                    className={`${editor.isActive('code') ? 'isActive' : 'hover:bg-vtk-paper-2'}`}
+                    className={`${editor.isActive('code') ? 'isActive' : 'hover:bg-neutral-150'}`}
                 >
                     <CodeIcon className="icon" aria-hidden="true" />
                 </button>
@@ -174,7 +175,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
                     title={t('editor.toolbar.heading1')}
                     aria-label={t('editor.toolbar.heading1')}
-                    className={`${editor.isActive('heading', { level: 1 }) ? 'isActive' : 'hover:bg-vtk-paper-2'}`}
+                    className={`${editor.isActive('heading', { level: 1 }) ? 'isActive' : 'hover:bg-neutral-150'}`}
                 >
                     <Heading1 className="icon" aria-hidden="true" />
                 </button>
@@ -183,7 +184,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
                     title={t('editor.toolbar.heading2')}
                     aria-label={t('editor.toolbar.heading2')}
-                    className={`${editor.isActive('heading', { level: 2 }) ? 'isActive' : 'hover:bg-vtk-paper-2'}`}
+                    className={`${editor.isActive('heading', { level: 2 }) ? 'isActive' : 'hover:bg-neutral-150'}`}
                 >
                     <Heading2 className="icon" aria-hidden="true" />
                 </button>
@@ -192,7 +193,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     onClick={() => editor?.chain().focus().toggleBulletList().run()}
                     title={t('editor.toolbar.bullet_list')}
                     aria-label={t('editor.toolbar.bullet_list')}
-                    className={`${editor.isActive('bulletList') ? 'isActive' : 'hover:bg-vtk-paper-2'}`}
+                    className={`${editor.isActive('bulletList') ? 'isActive' : 'hover:bg-neutral-150'}`}
                 >
                     <List className="icon" aria-hidden="true" />
                 </button>
@@ -201,7 +202,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     onClick={() => editor?.chain().focus().toggleOrderedList().run()}
                     title={t('editor.toolbar.ordered_list')}
                     aria-label={t('editor.toolbar.ordered_list')}
-                    className={`${editor.isActive('orderedList') ? 'isActive' : 'hover:bg-vtk-paper-2'}`}
+                    className={`${editor.isActive('orderedList') ? 'isActive' : 'hover:bg-neutral-150'}`}
                 >
                     <ListOrdered className="icon" aria-hidden="true" />
                 </button>
@@ -258,7 +259,6 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                         <ImagePlus className="icon" aria-hidden="true" />
                     </button>
                 )}
-                <MathEditPopover editor={editor} />
             </div>
             <div>
                 <button
@@ -273,6 +273,8 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                 <InfoDialog isOpen={isInfoOpen} setIsOpen={setIsInfoOpen} showImageHint={Boolean(onAddImage)} />
             </div>
         </div>
+        <MathEditPopover editor={editor} />
+        </>
     )
 }
 
@@ -323,7 +325,7 @@ const Editor = ({ className = '', onEditorReady }: EditorProps) => {    // Creat
     }, [editor, onEditorReady]);
 
     return (
-        <div className={`editor-container border border-vtk-ink/10 rounded-md h-fit ${className}`}>
+        <div className={`editor-container rounded-card border border-border bg-surface h-fit ${className}`}>
             <Toolbar editor={editor} />
             <EditorContent editor={editor} />
         </div>

@@ -33,7 +33,7 @@ export default function ExamReadOnly({ exam, discussion = null }: { exam: Exam; 
         editable: false,
         immediatelyRender: false,
         editorProps: {
-            attributes: { class: 'tiptap exam-editor mx-auto min-h-32 p-3 focus:outline-hidden' },
+            attributes: { class: 'tiptap exam-editor mx-auto min-h-32 focus:outline-hidden' },
         },
     }, [exam.content]);
 
@@ -57,7 +57,7 @@ export default function ExamReadOnly({ exam, discussion = null }: { exam: Exam; 
                 />
                 <div
                     className={clsx(
-                        'editor-container rounded-md border border-vtk-ink/10 bg-vtk-surface',
+                        'editor-container rounded-card border border-border-raised bg-surface-raised',
                         activeSitting && 'exam-editor--filtered',
                     )}
                 >

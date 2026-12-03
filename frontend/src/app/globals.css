@@ -1401,31 +1401,31 @@
     }
 
     code {
-      @apply bg-vtk-blue-soft rounded-sm text-sm px-1 py-0.5;
+      @apply bg-neutral-150 text-fg rounded-sm text-sm px-1 py-0.5;
     }
 
     pre {
-      @apply bg-vtk-ink text-vtk-paper font-mono rounded-xl my-6 p-4;
+      @apply bg-surface-muted border border-border text-fg font-mono rounded-card my-6 p-4;
     }
 
     pre code {
-      @apply bg-none text-inherit text-xs p-0;
+      @apply bg-transparent text-inherit text-xs p-0;
     }
 
     blockquote {
-      @apply border-l-4 border-vtk-yellow my-6 pl-4;
+      @apply border-l-4 border-border-strong text-fg-secondary my-6 pl-4;
     }
 
     hr {
-      @apply border-none border-t my-8;
+      @apply border-none border-t border-border my-8;
     }
 
     .isActive {
-      @apply bg-vtk-paper-2;
+      @apply bg-surface-selected text-link;
     }
 
     .clickable {
-      @apply hover:bg-vtk-paper active:bg-vtk-paper-2;
+      @apply hover:bg-neutral-150 active:bg-neutral-200;
     }
 
     .clickable:active {
@@ -1433,12 +1433,16 @@
     }
 
     .icon {
-      @apply w-5 h-5 text-vtk-ink;
+      @apply w-5 h-5 text-icon-strong;
+    }
+
+    .isActive .icon {
+      @apply text-link;
     }
 
     /* Mathematics extension */
     .Tiptap-mathematics-editor {
-      @apply bg-vtk-ink text-vtk-paper font-mono px-2 py-1 rounded-md inline-block;
+      @apply bg-surface-muted border border-border text-fg font-mono px-2 py-1 rounded-md inline-block;
     }
 
     .Tiptap-mathematics-render {
@@ -1449,7 +1453,7 @@
       @apply cursor-pointer transition-colors duration-200;
 
       &:hover {
-        @apply bg-vtk-paper-2;
+        @apply bg-surface-hover;
       }
     }
 
@@ -1466,7 +1470,7 @@
     }
 
     .collaboration-carets__label {
-      @apply absolute -left-px -top-[1.4em] rounded-sm rounded-bl-none px-1 py-px text-xs font-semibold leading-normal text-white whitespace-nowrap select-none;
+      @apply absolute -left-px -top-[1.2em] rounded-xs rounded-bl-none px-1 py-0 text-[10px] font-medium leading-[1.3] text-white whitespace-nowrap select-none;
     }
   }
 
@@ -1477,11 +1481,43 @@
     display: none;
   }
 
+  :where(.exam-editor .exam-thread__link) {
+    @apply text-fg-muted hover:text-fg;
+  }
+
   .exam-editor {
     counter-reset: exam-question;
 
+    /* Free blocks (headings, general notes, or the initial empty paragraph) sit directly inside
+       the outer sheet with matching horizontal padding and hairline dividers between sections. */
+    > :not(.exam-question) {
+      @apply px-4 py-3;
+    }
+
+    > :not(.exam-question) + :not(.exam-question) {
+      @apply pt-0;
+    }
+
+    > :not(.exam-question) + .exam-question,
+    > .exam-question + :not(.exam-question) {
+      @apply border-t border-border;
+    }
+
     .exam-question {
-      @apply my-3 rounded-card border border-border bg-surface;
+      @apply m-0;
+    }
+
+    .exam-question + .exam-question {
+      @apply border-t border-border;
+    }
+
+    /* When filtered to one day, skip hidden questions when deciding whether to draw a top divider. */
+    .exam-question:has(> .exam-question__inner--hidden) + .exam-question {
+      border-top-width: 0;
+    }
+
+    .exam-question:not(:has(> .exam-question__inner--hidden)) ~ .exam-question:not(:has(> .exam-question__inner--hidden)) {
+      @apply border-t border-border;
     }
 
     .exam-question:not(:has(> .exam-question__inner--hidden)) {
@@ -1493,20 +1529,20 @@
     }
 
     .exam-question.ProseMirror-selectednode {
-      @apply outline-2 outline-vtk-navy;
+      @apply outline-2 -outline-offset-2 outline-focus;
     }
 
     .exam-question__head {
-      @apply flex flex-wrap items-center gap-2 border-b border-vtk-line px-3 py-2 select-none;
+      @apply flex flex-wrap items-center gap-2 px-4 pt-3 pb-1.5 select-none;
     }
 
     .exam-question__number::before {
       content: attr(data-label) " " counter(exam-question);
-      @apply text-sm font-semibold text-vtk-ink;
+      @apply text-body font-semibold text-fg;
     }
 
     .exam-question__handle {
-      @apply m-0 cursor-grab rounded-md p-1 text-vtk-muted hover:bg-vtk-paper-2 active:cursor-grabbing;
+      @apply -ml-1 m-0 cursor-grab rounded-md p-1 text-fg-muted hover:bg-surface-hover hover:text-fg active:cursor-grabbing;
     }
 
     /* Comments, "Ik had deze ook" and, while editing, the move and delete buttons. */
@@ -1519,30 +1555,29 @@
     }
 
     .exam-question__actions button {
-      @apply m-0 rounded-md p-1 text-vtk-muted hover:bg-vtk-paper-2 hover:text-vtk-ink disabled:pointer-events-none disabled:opacity-40;
+      @apply m-0 rounded-md p-1 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:pointer-events-none disabled:opacity-40;
     }
 
     .exam-question__body {
-      @apply px-4 py-3;
+      @apply px-4 pt-1 pb-4;
     }
 
     /* A question opened from a link (#q-{uid}, e.g. a search result) lights up for a moment. */
     .exam-question__inner--linked {
-      @apply rounded-xl;
       animation: exam-question-linked 2.5s ease-out;
     }
 
     /* The comments below a question: outside the document, so not editable text. */
     .exam-question__thread {
-      @apply grid gap-3 rounded-b-card border-t border-vtk-line bg-vtk-paper-2 px-4 py-3 select-text;
+      @apply grid gap-3 border-t border-border bg-surface-muted px-4 py-3 select-text;
     }
 
     .exam-thread__link {
-      @apply m-0 cursor-pointer p-0 text-vtk-muted underline-offset-2 hover:text-vtk-ink hover:underline;
+      @apply m-0 cursor-pointer p-0 underline-offset-2 hover:underline;
     }
 
     .exam-chip {
-      @apply m-0;
+      @apply m-0 rounded-[7px] px-2 py-0;
     }
 
     /* Uploaded images (ExamImageView): never wider than the question they sit in. */
@@ -1551,11 +1586,11 @@
     }
 
     .exam-image img {
-      @apply block h-auto max-h-96 w-auto max-w-full rounded-lg border border-vtk-line;
+      @apply block h-auto max-h-96 w-auto max-w-full rounded-lg border border-border;
     }
 
     .exam-image__actions {
-      @apply absolute top-2 right-2 flex items-center gap-1 rounded-md border border-vtk-line bg-vtk-surface/90 p-1 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100;
+      @apply absolute top-2 right-2 flex items-center gap-1 rounded-chip border border-border bg-surface/90 p-1 opacity-0 shadow-popover backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100;
     }
 
     .exam-image.is-selected .exam-image__actions {
@@ -1563,17 +1598,17 @@
     }
 
     .exam-image__actions button {
-      @apply m-0 rounded-sm p-1 text-vtk-muted hover:bg-vtk-paper-2 hover:text-vtk-ink;
+      @apply m-0 rounded-sm p-1 text-fg-muted hover:bg-surface-hover hover:text-fg;
     }
 
     .exam-image.is-selected img,
     .exam-image.is-selected .exam-image-placeholder {
-      @apply outline-2 outline-offset-2 outline-vtk-yellow;
+      @apply outline-2 outline-offset-2 outline-focus;
     }
 
     /* While an image uploads (ExamImageUpload, only you see it), loads, or cannot be shown. */
     .exam-image-placeholder {
-      @apply my-3 flex w-full items-center justify-center rounded-lg border border-dashed border-vtk-line bg-vtk-paper-2 px-4 py-6 text-center text-sm text-vtk-muted;
+      @apply my-3 flex w-full items-center justify-center rounded-lg border border-dashed border-border-strong bg-surface-muted px-4 py-6 text-center text-body text-fg-muted;
     }
 
     .exam-image .exam-image-placeholder {
@@ -1581,8 +1616,12 @@
     }
   }
 
+  .editor-container > div:last-child .exam-question:last-child .exam-question__thread {
+    @apply rounded-b-card;
+  }
+
   @keyframes exam-question-linked {
-    0%, 60% { box-shadow: 0 0 0 3px var(--color-vtk-yellow); }
+    0%, 60% { box-shadow: 0 0 0 3px var(--color-focus); }
     100% { box-shadow: 0 0 0 3px transparent; }
   }
 
@@ -1592,7 +1631,7 @@
   }
 
   button.exam-chip:hover {
-    @apply border-vtk-ink text-vtk-ink;
+    @apply border-border-field bg-surface-hover text-fg;
   }
 
   .exam-chip--active {
@@ -1600,10 +1639,15 @@
   }
 
   button.exam-chip--active:hover {
-    @apply bg-primary-hover text-on-primary;
+    @apply border-primary-hover bg-primary-hover text-on-primary;
   }
 
   .exam-chip--day {
-    @apply border-vtk-blue-soft bg-vtk-blue-soft text-vtk-ink;
+    @apply border-tag-grey-border bg-tag-grey-bg text-tag-grey-text;
+  }
+
+  button.exam-chip--day:hover,
+  .exam-chip--day:has(> button:hover) {
+    @apply border-border-field bg-surface-hover text-fg;
   }
 }

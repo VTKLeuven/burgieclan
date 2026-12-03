@@ -130,7 +130,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                     {editable ? (
                         editingTitle ? (
                             <form onSubmit={submitTitle} className="inline-flex items-center gap-1.5">
-                                <span className="text-sm font-semibold text-vtk-muted" aria-hidden="true">·</span>
+                                <span className="text-body font-semibold text-fg-muted" aria-hidden="true">·</span>
                                 <input
                                     autoFocus
                                     value={titleDraft}
@@ -144,7 +144,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                                     }}
                                     onKeyDown={handleTitleKeyDown}
                                     aria-label={t('exam.question.title-label')}
-                                    className="vtk-input min-h-7! w-48 rounded-md! px-2! py-0.5! text-sm font-medium"
+                                    className="vtk-input min-h-7! w-48 rounded-md! px-2! py-0.5! text-body font-medium"
                                 />
                             </form>
                         ) : title !== '' ? (
@@ -155,9 +155,9 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                                     setEditingTitle(true);
                                 }}
                                 title={t('exam.question.edit-title')}
-                                className="m-0! inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm font-semibold text-vtk-ink hover:bg-vtk-paper-2"
+                                className="m-0! inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-body font-semibold text-fg hover:bg-surface-hover"
                             >
-                                <span className="text-vtk-muted" aria-hidden="true">·</span>
+                                <span className="text-fg-muted" aria-hidden="true">·</span>
                                 <span>{title}</span>
                             </button>
                         ) : (
@@ -167,14 +167,14 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                                     setTitleDraft('');
                                     setEditingTitle(true);
                                 }}
-                                className="m-0! rounded-md px-1.5 py-0.5 text-xs font-medium text-vtk-muted hover:bg-vtk-paper-2 hover:text-vtk-ink"
+                                className="m-0! rounded-md px-1.5 py-0.5 text-caption font-medium text-fg-muted hover:bg-surface-hover hover:text-fg"
                             >
                                 + {t('exam.question.add-title')}
                             </button>
                         )
                     ) : title !== '' && (
-                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-vtk-ink">
-                            <span className="text-vtk-muted" aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1.5 text-body font-semibold text-fg">
+                            <span className="text-fg-muted" aria-hidden="true">·</span>
                             <span>{title}</span>
                         </span>
                     )}

@@ -25,10 +25,10 @@ export default function RemoveSittingDialog({ removal, open, onCancel, onConfirm
 
     return (
         <Dialog isOpen={open} onClose={onCancel} size="md">
-            <DialogTitle className="text-lg font-semibold text-vtk-ink">
+            <DialogTitle>
                 {t('exam.sittings.remove-confirm.title', { label: removal?.label })}
             </DialogTitle>
-            <DialogBody className="grid gap-2 text-sm text-vtk-body">
+            <DialogBody className="grid gap-2 text-body text-fg-secondary">
                 <p className="m-0">
                     {removal?.questions === 1
                         ? t('exam.sittings.remove-confirm.body-one', { label: removal.label })
