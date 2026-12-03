@@ -1,5 +1,6 @@
 'use client'
 
+import type { QuestionDeletion } from '@/components/exam/DeleteQuestionDialog';
 import type { QuestionDiscussion } from '@/components/exam/useQuestionDiscussion';
 import type { ExamSitting } from '@/types/entities';
 import { createContext, useContext } from 'react';
@@ -18,6 +19,8 @@ export interface ExamEditorContextValue {
      * available after a lock.
      */
     discussion: QuestionDiscussion | null;
+    /** Opens the confirmation dialog before deleting a non-empty or discussed question. */
+    requestQuestionDelete?: (deletion: QuestionDeletion) => void;
 }
 
 /**

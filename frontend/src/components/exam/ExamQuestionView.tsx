@@ -1,8 +1,14 @@
 'use client'
 
 import { useExamEditor } from '@/components/exam/ExamContext';
-import { findNeighborInSitting, MAX_QUESTION_TITLE } from '@/components/exam/ExamQuestion';
+import {
+    findNeighborInSitting,
+    isQuestionEmpty,
+    MAX_QUESTION_TITLE,
+    questionNumberAt,
+} from '@/components/exam/ExamQuestion';
 import ExamQuestionThread from '@/components/exam/ExamQuestionThread';
+import { useQuestionDrag } from '@/components/exam/useQuestionDrag';
 import { NodeViewContent, NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tiptap/react';
 import clsx from 'clsx';
 import { ArrowDown, ArrowUp, CalendarMinus, Check, GripVertical, MessageSquare, Trash2 } from 'lucide-react';
@@ -28,7 +34,7 @@ import { useTranslation } from 'react-i18next';
  */
 export default function ExamQuestionView({ node, editor, getPos, deleteNode }: ReactNodeViewProps) {
     const { t } = useTranslation();
-    const { sittings, activeSittingId, editable, discussion } = useExamEditor();
+    const { sittings, activeSittingId, editable, discussion, requestQuestionDelete } = useExamEditor();
     const [threadOpen, setThreadOpen] = useState(false);
     const [editingTitle, setEditingTitle] = useState(false);
     const [titleDraft, setTitleDraft] = useState('');
@@ -99,12 +105,34 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
         }
     };
 
+    const startDrag = useQuestionDrag({ editor, getPos, activeSittingId, editable });
+
     const uid: unknown = node.attrs.id;
     const questionUid = typeof uid === 'string' ? uid : null;
     const stats = questionUid !== null ? discussion?.stats[questionUid] : undefined;
     const comments = stats?.comments ?? 0;
     const confirmations = stats?.confirmations ?? 0;
     const confirmed = stats?.confirmed ?? false;
+
+    const handleDelete = () => {
+        if (isQuestionEmpty(node) && comments === 0 && confirmations === 0) {
+            deleteNode();
+            return;
+        }
+        const pos = position();
+        if (requestQuestionDelete && pos !== null) {
+            requestQuestionDelete({
+                uid: questionUid,
+                pos,
+                number: questionNumberAt(editor.state.doc, pos),
+                title,
+                comments,
+                confirmations,
+            });
+            return;
+        }
+        deleteNode();
+    };
 
     return (
         <NodeViewWrapper
@@ -115,9 +143,9 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                 {editable && (
                     <button
                         type="button"
-                        className="exam-question__handle"
-                        data-drag-handle=""
-                        draggable
+                        className="exam-question__handle touch-none disabled:pointer-events-none disabled:opacity-40"
+                        disabled={edges.first && edges.last}
+                        onPointerDown={startDrag}
                         aria-label={t('exam.question.drag')}
                         title={t('exam.question.drag')}
                     >
@@ -234,7 +262,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                                     <CalendarMinus className="h-4 w-4" aria-hidden="true" />
                                 </button>
                             ) : (
-                                <button type="button" onClick={() => deleteNode()} aria-label={t('exam.question.delete')} title={t('exam.question.delete')}>
+                                <button type="button" onClick={handleDelete} aria-label={t('exam.question.delete')} title={t('exam.question.delete')}>
                                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                                 </button>
                             )}

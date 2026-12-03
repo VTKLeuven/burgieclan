@@ -674,6 +674,7 @@
             "label": "Examenvragen",
             "empty": "Nog geen vragen.",
             "add-question": "Vraag toevoegen",
+            "add-text-block": "Tekstblok toevoegen",
             "shortcut": "Of Ctrl/⌘ + Shift + Enter om een vraag in te voegen na de vraag waarin je typt.",
             "stored-copy": "Je ziet de laatst opgeslagen versie.",
             "too-large": "Deze reconstructie is te groot geworden om nog te bewerken. Een moderator kan een eerdere versie terugzetten."
@@ -689,6 +690,16 @@
             "up": "Vraag omhoog",
             "down": "Vraag omlaag",
             "delete": "Vraag verwijderen",
+            "delete-confirm": {
+                "title": "{{label}} verwijderen?",
+                "body": "Deze vraag wordt voor iedereen uit de reconstructie verwijderd.",
+                "body-with-discussion": "Deze vraag heeft {{discussion}}. Als je ze verwijdert, verdwijnen die samen met de vraag uit de reconstructie.",
+                "confirmations_one": "1 bevestiging",
+                "confirmations_other": "{{count}} bevestigingen",
+                "and": "en",
+                "undo": "Per ongeluk verwijderd? Met Ctrl/⌘ + Z in de vragen haal je ze meteen terug.",
+                "submit": "Vraag verwijderen"
+            },
             "remove-from-day": "Weghalen bij {{label}}"
         },
         "images": {

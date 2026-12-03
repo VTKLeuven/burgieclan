@@ -1,8 +1,8 @@
 import ExamQuestionView from '@/components/exam/ExamQuestionView';
 import { isChangeOrigin } from '@tiptap/extension-collaboration';
 import { NodeRange, type Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
-import { mergeAttributes, Node, ReactNodeViewRenderer, type Editor, type JSONContent } from '@tiptap/react';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { mergeAttributes, Node, ReactNodeViewRenderer, type Editor } from '@tiptap/react';
 
 export const EXAM_QUESTION = 'examQuestion';
 export const MAX_QUESTION_TITLE = 80;
@@ -16,14 +16,23 @@ declare module '@tiptap/react' {
              * rather than left behind.
              */
             insertExamQuestion: (options?: { atEnd?: boolean; sittingId?: string | null }) => ReturnType;
+            /**
+             * Adds a free top-level paragraph at the end of the document (outside question cards)
+             * for section headings or general notes, or focuses an existing trailing empty one.
+             */
+            insertExamTextBlock: () => ReturnType;
             /** Swaps the question at `pos` with the visible block before (-1) or after (1) it. */
             moveExamQuestion: (pos: number, direction: -1 | 1, sittingId?: string | null) => ReturnType;
+            /** Moves the top-level question at `pos` to top-level child index `targetIndex`. */
+            moveExamQuestionToIndex: (pos: number, targetIndex: number) => ReturnType;
             /** Sets or clears the optional title shown next to "Vraag N". */
             setExamQuestionTitle: (pos: number, title: string) => ReturnType;
             /** Marks or unmarks that the question at `pos` came up on this day. */
             toggleExamQuestionSitting: (pos: number, sittingId: string) => ReturnType;
             /** Forgets a day on every question, after the day itself was removed. */
             removeSittingFromQuestions: (sittingId: string) => ReturnType;
+            /** Removes the question identified by `uid` (or `pos` as fallback when uid is null). */
+            deleteExamQuestion: (target: { uid: string | null; pos: number }) => ReturnType;
         };
     }
 }
@@ -111,12 +120,37 @@ export function countQuestionsWithSitting(doc: ProseMirrorNode, sittingId: strin
     return count;
 }
 
-function emptyQuestion(sittingId: string | null): JSONContent {
-    return {
-        type: EXAM_QUESTION,
-        attrs: { sittings: sittingId ? [sittingId] : [] },
-        content: [{ type: 'paragraph' }],
-    };
+/**
+ * Whether a question holds no title, no text, and no embedded leaf/atom nodes (images, formulas,
+ * horizontal rules). Used to let completely blank cards delete without a confirmation dialog.
+ */
+export function isQuestionEmpty(node: ProseMirrorNode): boolean {
+    if (typeof node.attrs.title === 'string' && node.attrs.title.trim() !== '') {
+        return false;
+    }
+    if (node.textContent.trim() !== '') {
+        return false;
+    }
+    let hasContentAtom = false;
+    node.descendants((child) => {
+        if (child.isAtom && !child.isText && child.type.name !== 'hardBreak') {
+            hasContentAtom = true;
+            return false;
+        }
+        return !hasContentAtom;
+    });
+    return !hasContentAtom;
+}
+
+/** 1-based number of the question at `pos` in "Alle vragen" order, matching the CSS counter. */
+export function questionNumberAt(doc: ProseMirrorNode, pos: number): number {
+    let number = 0;
+    doc.forEach((node, offset) => {
+        if (node.type.name === EXAM_QUESTION && offset <= pos) {
+            number++;
+        }
+    });
+    return number;
 }
 
 export function setExamQuestionSittingFilter(editor: Editor, sittingId: string | null) {
@@ -131,7 +165,7 @@ function isEmptyDocument(doc: ProseMirrorNode): boolean {
     return only !== null && only.type.name === 'paragraph' && only.content.size === 0;
 }
 
-function hasQuestion(doc: ProseMirrorNode): boolean {
+export function hasExamQuestion(doc: ProseMirrorNode): boolean {
     let found = false;
     doc.forEach((node) => {
         found ||= node.type.name === EXAM_QUESTION;
@@ -154,7 +188,7 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
     content: 'block+',
     defining: true,
     isolating: true,
-    draggable: true,
+    draggable: false,
 
     addStorage() {
         return { activeSittingId: null };
@@ -220,7 +254,7 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
                 appendTransaction: (transactions, oldState, newState) => {
                     const written = transactions.some((transaction) => transaction.docChanged && !isChangeOrigin(transaction));
                     const { doc } = newState;
-                    if (!written || !isEmptyDocument(oldState.doc) || isEmptyDocument(doc) || hasQuestion(doc)) {
+                    if (!written || !isEmptyDocument(oldState.doc) || isEmptyDocument(doc) || hasExamQuestion(doc)) {
                         return null;
                     }
 
@@ -236,8 +270,8 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
 
     addCommands() {
         return {
-            insertExamQuestion: (options) => ({ state, chain }) => {
-                const { doc, selection } = state;
+            insertExamQuestion: (options) => ({ state, tr, dispatch }) => {
+                const { doc, schema, selection } = state;
                 let from = doc.content.size;
                 let to = from;
 
@@ -258,16 +292,42 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
                     to = blockStart + block.nodeSize;
                 }
 
+                const paragraph = schema.nodes.paragraph?.create();
+                if (!paragraph) {
+                    return false;
+                }
                 const sittingId = options?.sittingId !== undefined ? options.sittingId : this.storage.activeSittingId;
+                const question = this.type.create({ sittings: sittingId ? [sittingId] : [] }, paragraph);
+
+                if (dispatch) {
+                    // Replace directly in ProseMirror instead of TipTap's insertContentAt so
+                    // replacing the initial empty paragraph never leaves a blank paragraph above.
+                    tr.replaceWith(from, to, question);
+                    tr.setSelection(TextSelection.near(tr.doc.resolve(from + 2)));
+                    dispatch(tr.scrollIntoView());
+                }
+                return true;
+            },
+
+            insertExamTextBlock: () => ({ state, chain }) => {
+                const { doc } = state;
+                const last = doc.lastChild;
+                if (last && last.type.name === 'paragraph' && last.content.size === 0) {
+                    return chain()
+                        .setTextSelection(doc.content.size - 1)
+                        .scrollIntoView()
+                        .run();
+                }
+
+                const pos = doc.content.size;
                 return chain()
-                    .insertContentAt({ from, to }, emptyQuestion(sittingId))
-                    // Inside the new question's paragraph: question start + 1, paragraph + 1.
-                    .setTextSelection(from + 2)
+                    .insertContentAt(pos, { type: 'paragraph' })
+                    .setTextSelection(pos + 1)
                     .scrollIntoView()
                     .run();
             },
 
-            moveExamQuestion: (pos, direction, sittingId) => ({ state, tr, dispatch }) => {
+            moveExamQuestion: (pos, direction, sittingId) => ({ state, commands }) => {
                 const node = state.doc.nodeAt(pos);
                 const $pos = state.doc.resolve(pos);
                 if (!node || node.type.name !== EXAM_QUESTION || $pos.depth !== 0) {
@@ -280,13 +340,28 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
                     return false;
                 }
 
+                return commands.moveExamQuestionToIndex(pos, targetIndex);
+            },
+
+            moveExamQuestionToIndex: (pos, targetIndex) => ({ state, tr, dispatch }) => {
+                const node = state.doc.nodeAt(pos);
+                const $pos = state.doc.resolve(pos);
+                if (!node || node.type.name !== EXAM_QUESTION || $pos.depth !== 0) {
+                    return false;
+                }
+
+                const fromIndex = $pos.index(0);
+                if (targetIndex < 0 || targetIndex >= state.doc.childCount || targetIndex === fromIndex) {
+                    return false;
+                }
+
                 if (dispatch) {
                     let targetPos = 0;
                     for (let i = 0; i < targetIndex; i++) {
                         targetPos += state.doc.child(i).nodeSize;
                     }
                     const sibling = state.doc.child(targetIndex);
-                    if (direction === -1) {
+                    if (targetIndex < fromIndex) {
                         tr.delete(pos, pos + node.nodeSize).insert(targetPos, node);
                     } else {
                         // Insert first: the positions before the question do not move.
@@ -344,6 +419,35 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
 
                 if (changed && dispatch) {
                     dispatch(tr);
+                }
+                return true;
+            },
+
+            deleteExamQuestion: ({ uid, pos }) => ({ state, tr, dispatch }) => {
+                let targetPos: number | null = null;
+                let targetNode: ProseMirrorNode | null = null;
+
+                if (uid !== null) {
+                    state.doc.forEach((node, offset) => {
+                        if (targetPos === null && node.type.name === EXAM_QUESTION && node.attrs.id === uid) {
+                            targetPos = offset;
+                            targetNode = node;
+                        }
+                    });
+                } else if (pos >= 0 && pos < state.doc.content.size) {
+                    const candidate = state.doc.nodeAt(pos);
+                    if (candidate && candidate.type.name === EXAM_QUESTION) {
+                        targetPos = pos;
+                        targetNode = candidate;
+                    }
+                }
+
+                if (targetPos === null || targetNode === null) {
+                    return false;
+                }
+
+                if (dispatch) {
+                    dispatch(tr.delete(targetPos, targetPos + (targetNode as ProseMirrorNode).nodeSize));
                 }
                 return true;
             },

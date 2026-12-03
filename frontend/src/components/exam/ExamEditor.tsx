@@ -3,6 +3,7 @@
 import CollabStatus from '@/components/collab/CollabStatus';
 import { caretColor, EDITOR_FIELD, useCollabSession, type CollabSession } from '@/components/collab/useCollabSession';
 import { Toolbar } from '@/components/editor/Editor';
+import DeleteQuestionDialog, { type QuestionDeletion } from '@/components/exam/DeleteQuestionDialog';
 import { ExamEditorContext } from '@/components/exam/ExamContext';
 import {
     ExamImageUpload,
@@ -13,6 +14,7 @@ import {
 } from '@/components/exam/ExamImageUpload';
 import {
     countQuestionsWithSitting,
+    hasExamQuestion,
     reusableQuestionsForSitting,
     setExamQuestionSittingFilter,
     type ReusableExamQuestion,
@@ -33,7 +35,7 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 import clsx from 'clsx';
 import 'katex/dist/katex.min.css';
-import { CopyPlus, Plus } from 'lucide-react';
+import { CopyPlus, Plus, Type } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -47,9 +49,15 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
 }) {
     const { t } = useTranslation();
     const { user } = useUser();
-    const { sittings, add, rename, remove } = useSittings(session.doc);
     const editable = !readOnly;
     const [selectedSittingId, setSelectedSittingId] = useState<string | null>(null);
+    const handleSittingMerge = useCallback((merges: ReadonlyMap<string, string>) => {
+        setSelectedSittingId((current) => (current ? merges.get(current) ?? current : null));
+    }, []);
+    const { sittings, add, rename, remove } = useSittings(session.doc, {
+        editable: editable && !hidden,
+        onMerge: handleSittingMerge,
+    });
     const activeSitting = useMemo(
         () => sittings.find((sitting) => sitting.id === selectedSittingId) ?? null,
         [sittings, selectedSittingId],
@@ -58,6 +66,8 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
     const [reusing, setReusing] = useState(false);
     const [removal, setRemoval] = useState<SittingRemoval | null>(null);
     const [confirmingRemoval, setConfirmingRemoval] = useState(false);
+    const [questionDeletion, setQuestionDeletion] = useState<QuestionDeletion | null>(null);
+    const [confirmingQuestionDeletion, setConfirmingQuestionDeletion] = useState(false);
     const { showToast } = useToast();
     const imageInput = useRef<HTMLInputElement>(null);
 
@@ -161,18 +171,37 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
         setConfirmingRemoval(false);
     };
 
+    const requestQuestionDelete = useCallback((deletion: QuestionDeletion) => {
+        setQuestionDeletion(deletion);
+        setConfirmingQuestionDeletion(true);
+    }, []);
+
+    const confirmQuestionDeletion = (deletion: QuestionDeletion) => {
+        editor?.commands.deleteExamQuestion({ uid: deletion.uid, pos: deletion.pos });
+        setConfirmingQuestionDeletion(false);
+    };
+
     const addQuestion = () => {
         editor?.chain().focus().insertExamQuestion({ atEnd: true, sittingId: activeSittingId }).run();
     };
 
+    const addTextBlock = () => {
+        editor?.chain().focus().insertExamTextBlock().run();
+    };
+
     const sittingState = useEditorState({
         editor,
-        selector: ({ editor: current }): { empty: boolean; reusable: ReusableExamQuestion[] } => {
-            if (!current || !activeSittingId) {
-                return { empty: false, reusable: [] };
+        selector: ({ editor: current }): { hasQuestions: boolean; empty: boolean; reusable: ReusableExamQuestion[] } => {
+            if (!current) {
+                return { hasQuestions: false, empty: false, reusable: [] };
             }
             const { doc } = current.state;
+            const hasQuestions = hasExamQuestion(doc);
+            if (!activeSittingId) {
+                return { hasQuestions, empty: false, reusable: [] };
+            }
             return {
+                hasQuestions,
                 empty: countQuestionsWithSitting(doc, activeSittingId) === 0,
                 reusable: reusableQuestionsForSitting(doc, activeSittingId),
             };
@@ -198,8 +227,8 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
     };
 
     const context = useMemo(
-        () => ({ examId: discussion.examId, sittings, activeSittingId, editable, discussion }),
-        [sittings, activeSittingId, editable, discussion],
+        () => ({ examId: discussion.examId, sittings, activeSittingId, editable, discussion, requestQuestionDelete }),
+        [sittings, activeSittingId, editable, discussion, requestQuestionDelete],
     );
 
     const sittingLabels = useMemo(
@@ -224,6 +253,12 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                     open={confirmingRemoval}
                     onCancel={() => setConfirmingRemoval(false)}
                     onConfirm={confirmSittingRemoval}
+                />
+                <DeleteQuestionDialog
+                    deletion={questionDeletion}
+                    open={confirmingQuestionDeletion}
+                    onCancel={() => setConfirmingQuestionDeletion(false)}
+                    onConfirm={confirmQuestionDeletion}
                 />
                 {activeSitting && (
                     <Dialog
@@ -321,6 +356,16 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                                 <Plus className="h-4 w-4" aria-hidden="true" />
                                 {t('exam.editor.add-question')}
                             </button>
+                            {!activeSitting && sittingState?.hasQuestions && (
+                                <button
+                                    type="button"
+                                    className="vtk-button vtk-button-sm vtk-button-ghost"
+                                    onClick={addTextBlock}
+                                >
+                                    <Type className="h-4 w-4" aria-hidden="true" />
+                                    {t('exam.editor.add-text-block')}
+                                </button>
+                            )}
                             {activeSitting && (sittingState?.reusable.length ?? 0) > 0 && (
                                 <button
                                     type="button"
