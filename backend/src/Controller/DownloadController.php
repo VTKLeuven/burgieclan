@@ -62,7 +62,13 @@ final class DownloadController extends AbstractController
     #[Route('/files/download/{filename}/pdf', name: 'document_preview_download', methods: ['GET'])]
     public function previewDownload(string $filename, Request $request): Response
     {
-        $document = $this->documentRepository->findOneBy(['file_name' => $filename]);
+        $document = $this->documentRepository->findOneBy(
+            [
+            // The one whose copy is ready: migrated documents can share a stored file.
+            'file_name' => $filename,
+            'preview_status' => Document::PREVIEW_READY,
+            ]
+        );
         if (null === $document || !$this->isGranted(DocumentFileVoter::VIEW_FILE, $document)) {
             return new Response('File not found', Response::HTTP_NOT_FOUND);
         }
@@ -91,7 +97,13 @@ final class DownloadController extends AbstractController
             return new Response('Link expired or invalid', Response::HTTP_FORBIDDEN);
         }
 
-        $document = $this->documentRepository->findOneBy(['file_name' => $filename]);
+        $document = $this->documentRepository->findOneBy(
+            [
+            // The one whose copy is ready: migrated documents can share a stored file.
+            'file_name' => $filename,
+            'preview_status' => Document::PREVIEW_READY,
+            ]
+        );
         $file = null !== $document && null !== $this->previewStore->readyName($document)
             ? $this->previewStore->open($filename)
             : null;

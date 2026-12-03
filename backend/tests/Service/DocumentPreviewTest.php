@@ -190,6 +190,42 @@ class DocumentPreviewTest extends ApiTestCase
         $this->browser()->get('/files/download/' . $document->getFileName() . '/pdf')->assertStatus(401);
     }
 
+    public function testACopySharedByMigratedDocumentsIsServedForTheReadyOne(): void
+    {
+        // The Seafile import can put one stored file on several documents.
+        DocumentFactory::createOne(
+            [
+            'file_name' => 'shared-notes-1.docx',
+            'preview_status' => Document::PREVIEW_PENDING,
+            'under_review' => false,
+            ]
+        );
+        $ready = DocumentFactory::createOne(
+            [
+            'file_name' => 'shared-notes-1.docx',
+            'preview_status' => Document::PREVIEW_READY,
+            'under_review' => false,
+            ]
+        );
+        $this->storedFiles[] = 'shared-notes-1.docx';
+        /** @var FilesystemOperator $storage */
+        $storage = self::getContainer()->get('previews.storage');
+        $storage->write(DocumentPreviewStore::nameFor('shared-notes-1.docx'), self::PDF);
+
+        $url = $this->browser()
+            ->get(
+                '/api/documents/' . $ready->getId() . '/file-url?format=pdf',
+                [
+                'headers' => ['Authorization' => 'Bearer ' . $this->token],
+                ]
+            )
+            ->assertStatus(200)
+            ->json()
+            ->decoded()['url'];
+
+        $this->browser()->get($url)->assertStatus(200)->assertHeaderContains('Content-Type', 'application/pdf');
+    }
+
     public function testReplacingOrDeletingTheFileRemovesItsCopy(): void
     {
         $document = $this->uploadDocument('summary.docx');

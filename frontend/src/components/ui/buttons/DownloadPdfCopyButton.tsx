@@ -29,7 +29,9 @@ export default function DownloadPdfCopyButton({ document, disabled = false }: { 
             {loading
                 ? <Loader className="size-4 animate-spin" aria-hidden="true" />
                 : <FileDown className="size-4" aria-hidden="true" />}
-            <span className="hidden sm:inline">{t('download.as-pdf')}</span>
+            {/* Icon only until there is room: beside the title, a third labelled button
+                squeezed the title into a narrow column on mid-size screens. */}
+            <span className="hidden xl:inline">{t('download.as-pdf')}</span>
         </button>
     );
 }

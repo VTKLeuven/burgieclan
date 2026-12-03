@@ -3,6 +3,7 @@
 namespace App\Controller\Admin;
 
 use App\Constants\PreviewableFile;
+use App\Entity\Document;
 use App\Repository\DocumentRepository;
 use App\Service\DocumentPreview\DocumentPreviewStore;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -32,7 +33,13 @@ final class DocumentPreviewController extends AbstractController
     ): Response {
         $this->denyAccessUnlessGranted('ROLE_MODERATOR');
 
-        $document = $documentRepository->findOneBy(['file_name' => $filename]);
+        $document = $documentRepository->findOneBy(
+            [
+            // The one whose copy is ready: migrated documents can share a stored file.
+            'file_name' => $filename,
+            'preview_status' => Document::PREVIEW_READY,
+            ]
+        );
         $file = null !== $document && null !== $previewStore->readyName($document)
             ? $previewStore->open($filename)
             : null;
