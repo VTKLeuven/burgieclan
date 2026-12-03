@@ -249,6 +249,10 @@
             "year-unknown": "Jaar onbekend",
             "show-older": "Toon oudere reacties ({{count}})",
             "hide-older": "Verberg oudere reacties",
+            "all-parts": "Alles",
+            "full-course": "Volledig vak",
+            "filter-by-part": "Filter op vakonderdeel",
+            "parts-label": "Vakonderdelen (optioneel)",
             "delete": {
                 "title": "Opmerking verwijderen?",
                 "description": "Je opmerking wordt definitief verwijderd. Dit kan je niet ongedaan maken.",

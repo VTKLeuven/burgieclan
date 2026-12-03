@@ -249,6 +249,10 @@
             "year-unknown": "Year unknown",
             "show-older": "Show older comments ({{count}})",
             "hide-older": "Hide older comments",
+            "all-parts": "All",
+            "full-course": "Full course",
+            "filter-by-part": "Filter by course part",
+            "parts-label": "Course parts (optional)",
             "delete": {
                 "title": "Delete comment?",
                 "description": "Your comment will be permanently deleted. This cannot be undone.",

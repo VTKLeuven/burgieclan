@@ -11,6 +11,7 @@ use App\Entity\User;
 use App\Repository\CourseCommentRepository;
 use Exception;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfonycasts\MicroMapper\AsMapper;
 use Symfonycasts\MicroMapper\MapperInterface;
 use Symfonycasts\MicroMapper\MicroMapperInterface;
@@ -75,6 +76,16 @@ class CourseCommentApiToEntityMapper implements MapperInterface
                 ]
             )
         );
+        $to->setParts($from->parts);
+
+        $allowedParts = $to->getCourse()->getParts();
+        foreach ($to->getParts() as $part) {
+            if (!in_array($part, $allowedParts, true)) {
+                throw new UnprocessableEntityHttpException(
+                    sprintf('Invalid course part "%s" for course %s.', $part, $to->getCourse()->getCode())
+                );
+            }
+        }
 
         return $to;
     }

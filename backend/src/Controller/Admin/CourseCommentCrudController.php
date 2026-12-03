@@ -10,6 +10,7 @@ use App\Entity\User;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
@@ -51,6 +52,9 @@ class CourseCommentCrudController extends AbstractCrudController
             ->autocomplete();
         yield AssociationField::new('category')
             ->autocomplete();
+        yield ArrayField::new('parts')
+            ->hideOnIndex()
+            ->setHelp('Optional course parts from the course. Leave empty if not tagged to specific parts.');
         yield DateTimeField::new('createdAt')
             ->hideOnForm();
         yield DateTimeField::new('updatedAt')

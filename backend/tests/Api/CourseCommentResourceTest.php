@@ -41,6 +41,7 @@ class CourseCommentResourceTest extends ApiTestCase
                 'anonymous',
                 'course',
                 'category',
+                'parts',
                 'creator',
                 'createdAt',
                 'updatedAt',
@@ -499,5 +500,133 @@ class CourseCommentResourceTest extends ApiTestCase
             )
             ->assertStatus(200)
             ->assertJsonMatches('creator', null);
+    }
+
+    public function testCourseCommentPartsCreateUpdateAndValidation(): void
+    {
+        $creator = UserFactory::createOne(['plainPassword' => 'password']);
+        $creatorToken = $this->getToken($creator->getUsername(), 'password');
+        $course = CourseFactory::createOne(
+            [
+                'parts' => ['Combustion Engines', 'Pneumatic and Hydraulic Drive Systems'],
+            ]
+        );
+        $category = CommentCategoryFactory::createOne();
+
+        // Reject invalid part on create.
+        $this->browser()
+            ->post(
+                '/api/course_comments',
+                [
+                    'json' => [
+                        'content' => 'Invalid part comment',
+                        'anonymous' => false,
+                        'course' => '/api/courses/' . $course->getId(),
+                        'category' => '/api/comment_categories/' . $category->getId(),
+                        'parts' => ['Nonexistent Part'],
+                    ],
+                    'headers' => [
+                        'Content-Type' => 'application/ld+json',
+                        'Authorization' => 'Bearer ' . $creatorToken,
+                    ],
+                ]
+            )
+            ->assertStatus(422);
+
+        // Create with valid part (deduplicated & trimmed).
+        $created = $this->browser()
+            ->post(
+                '/api/course_comments',
+                [
+                    'json' => [
+                        'content' => 'Great combustion lectures',
+                        'anonymous' => false,
+                        'course' => '/api/courses/' . $course->getId(),
+                        'category' => '/api/comment_categories/' . $category->getId(),
+                        'parts' => [' Combustion Engines ', 'Combustion Engines'],
+                    ],
+                    'headers' => [
+                        'Content-Type' => 'application/ld+json',
+                        'Authorization' => 'Bearer ' . $creatorToken,
+                    ],
+                ]
+            )
+            ->assertStatus(201)
+            ->assertJsonMatches('parts', ['Combustion Engines'])
+            ->json()
+            ->decoded();
+
+        $commentIri = $created['@id'];
+
+        // Embedded on the course endpoint as well.
+        $this->browser()
+            ->get(
+                '/api/courses/' . $course->getId(),
+                ['headers' => ['Authorization' => 'Bearer ' . $this->token]]
+            )
+            ->assertStatus(200)
+            ->assertJsonMatches('courseComments[0].parts', ['Combustion Engines']);
+
+        // PATCH without parts preserves existing parts.
+        $this->browser()
+            ->patch(
+                $commentIri,
+                [
+                    'json' => ['content' => 'Updated text only'],
+                    'headers' => [
+                        'Content-Type' => 'application/merge-patch+json',
+                        'Authorization' => 'Bearer ' . $creatorToken,
+                    ],
+                ]
+            )
+            ->assertStatus(200)
+            ->assertJsonMatches('content', 'Updated text only')
+            ->assertJsonMatches('parts', ['Combustion Engines']);
+
+        // PATCH updating parts to both parts (whole course).
+        $this->browser()
+            ->patch(
+                $commentIri,
+                [
+                    'json' => [
+                        'parts' => ['Combustion Engines', 'Pneumatic and Hydraulic Drive Systems'],
+                    ],
+                    'headers' => [
+                        'Content-Type' => 'application/merge-patch+json',
+                        'Authorization' => 'Bearer ' . $creatorToken,
+                    ],
+                ]
+            )
+            ->assertStatus(200)
+            ->assertJsonMatches('parts', ['Combustion Engines', 'Pneumatic and Hydraulic Drive Systems']);
+
+        // PATCH clearing parts back to empty.
+        $this->browser()
+            ->patch(
+                $commentIri,
+                [
+                    'json' => ['parts' => []],
+                    'headers' => [
+                        'Content-Type' => 'application/merge-patch+json',
+                        'Authorization' => 'Bearer ' . $creatorToken,
+                    ],
+                ]
+            )
+            ->assertStatus(200)
+            ->assertJsonMatches('parts', []);
+
+        // PATCH rejects invalid part with 422.
+        $this->browser()
+            ->patch(
+                $commentIri,
+                [
+                    'json' => ['parts' => ['Bogus']],
+                    'headers' => [
+                        'Content-Type' => 'application/merge-patch+json',
+                        'Authorization' => 'Bearer ' . $creatorToken,
+                    ],
+                ]
+            )
+            ->assertStatus(422);
     }
 }

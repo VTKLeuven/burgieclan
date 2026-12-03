@@ -9,7 +9,7 @@ export function useUpdateComment() {
     const { showToast } = useToast();
     const { t } = useTranslation();
 
-    return useCallback(async (commentId: number, data: { content?: string, anonymous?: boolean }) => {
+    return useCallback(async (commentId: number, data: { content?: string; anonymous?: boolean; parts?: string[] }) => {
         const result = await request('PATCH', `/api/course_comments/${commentId}`, data);
 
         if (!result) {

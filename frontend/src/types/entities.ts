@@ -145,6 +145,7 @@ export interface CourseComment extends AbstractComment {
      * Undefined on comments whose year could not be determined; those sort last.
      */
     academicYear?: string;
+    parts?: string[];
 }
 
 export interface DocumentComment extends AbstractComment {
