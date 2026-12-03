@@ -24,6 +24,18 @@ function sameTagList(prev: Tag[] | undefined, next: Tag[]): boolean {
     return true;
 }
 
+function sameStringList(prev: string[] | undefined, next: string[]): boolean {
+    if (!prev || prev.length !== next.length) {
+        return false;
+    }
+    for (let i = 0; i < prev.length; i += 1) {
+        if (prev[i] !== next[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
 interface DocumentListProps {
     course?: Course;
     category?: DocumentCategory;
@@ -71,6 +83,14 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
         () => (tagsState.scopeKey === scopeKey ? tagsState.bySection : {}),
         [tagsState, scopeKey],
     );
+    const [partsState, setPartsState] = useState<{ scopeKey: string; bySection: Record<string, string[]> }>({
+        scopeKey,
+        bySection: {},
+    });
+    const sectionParts = useMemo(
+        () => (partsState.scopeKey === scopeKey ? partsState.bySection : {}),
+        [partsState, scopeKey],
+    );
 
     const activeTagIds = filters.tagIds ?? [];
     const hasActiveTagFilter = activeTagIds.length > 0 || (filters.tagNames?.length ?? 0) > 0;
@@ -80,7 +100,14 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
     }, [hasActiveTagFilter]);
 
     const courseParts = useMemo(() => course?.parts ?? [], [course?.parts]);
-    const activePart = selectedPart && courseParts.includes(selectedPart) ? selectedPart : null;
+    // Hide the part filter tabs until at least one document in this folder is tagged with a part;
+    // UploadForm still offers the part picker whenever course.parts is configured.
+    const hasTaggedParts = useMemo(
+        () => courseParts.length > 0
+            && Object.values(sectionParts).some((parts) => parts.some((part) => courseParts.includes(part))),
+        [courseParts, sectionParts],
+    );
+    const activePart = hasTaggedParts && selectedPart && courseParts.includes(selectedPart) ? selectedPart : null;
 
     const handlePartChange = (part: string | null) => {
         setSelectedPart(part);
@@ -126,6 +153,26 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
     const reportOlderTags = useCallback(
         (courseId: number, tags: Tag[]) => reportSectionTags(String(courseId), tags),
         [reportSectionTags],
+    );
+
+    const reportSectionParts = useCallback((sectionKey: string, parts: string[]) => {
+        setPartsState((prev) => {
+            const base = prev.scopeKey === scopeKey ? prev.bySection : {};
+            if (sameStringList(base[sectionKey], parts)) {
+                return prev.scopeKey === scopeKey ? prev : { scopeKey, bySection: base };
+            }
+            return { scopeKey, bySection: { ...base, [sectionKey]: parts } };
+        });
+    }, [scopeKey]);
+
+    const reportOwnParts = useCallback(
+        (parts: string[]) => reportSectionParts('own', parts),
+        [reportSectionParts],
+    );
+
+    const reportOlderParts = useCallback(
+        (courseId: number, parts: string[]) => reportSectionParts(String(courseId), parts),
+        [reportSectionParts],
     );
 
     const topTags = useMemo(() => {
@@ -272,7 +319,7 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
 
     return (
         <section aria-label={t('course-page.documents.header')}>
-            {courseParts.length > 0 ? (
+            {hasTaggedParts ? (
                 <>
                     {/* Row 1: primary part switcher on the left, selection + "open as page" anchored on the right. */}
                     <div className="mb-2.5 flex min-h-8 flex-wrap items-center gap-2">
@@ -356,6 +403,7 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
                         onSelectMany={handleSelectMany}
                         onTotal={setOwnTotal}
                         onTags={reportOwnTags}
+                        onParts={reportOwnParts}
                         expectedCount={expectedCount}
                     />
                 )}
@@ -381,6 +429,7 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
                         onSelectMany={handleSelectMany}
                         onTotal={reportOlderTotal}
                         onTags={reportOlderTags}
+                        onParts={reportOlderParts}
                     />
                 ))}
             </div>
@@ -400,14 +449,16 @@ interface OlderCourseSectionProps {
     onSelectMany: (documents: Document[], select: boolean) => void;
     onTotal: (courseId: number, total: number) => void;
     onTags: (courseId: number, tags: Tag[]) => void;
+    onParts: (courseId: number, parts: string[]) => void;
 }
 
 /** One older course: its own memoised course list and total callback, so the section's fetch stays put. */
-function OlderCourseSection({ older, onTotal, onTags, ...rest }: OlderCourseSectionProps) {
+function OlderCourseSection({ older, onTotal, onTags, onParts, ...rest }: OlderCourseSectionProps) {
     const { t } = useTranslation();
     const courses = useMemo(() => [older], [older]);
     const handleTotal = useCallback((total: number) => onTotal(older.id, total), [older.id, onTotal]);
     const handleTags = useCallback((tags: Tag[]) => onTags(older.id, tags), [older.id, onTags]);
+    const handleParts = useCallback((parts: string[]) => onParts(older.id, parts), [older.id, onParts]);
 
     return (
         <DocumentSection
@@ -415,6 +466,7 @@ function OlderCourseSection({ older, onTotal, onTags, ...rest }: OlderCourseSect
             courses={courses}
             onTotal={handleTotal}
             onTags={handleTags}
+            onParts={handleParts}
             // The older course's own page holds what this folder cannot show, such as its comments.
             titleHref={`/course/${older.id}`}
             titleLinkLabel={t('course-page.documents.open-course', { code: older.code })}

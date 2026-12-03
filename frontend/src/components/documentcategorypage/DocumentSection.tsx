@@ -31,6 +31,7 @@ interface DocumentSectionProps {
     onSelectMany: (documents: Document[], select: boolean) => void;
     onTotal?: (total: number) => void;
     onTags?: (tags: Tag[]) => void;
+    onParts?: (parts: string[]) => void;
     /** How many documents the section is known to hold, so its skeleton has the list's height. */
     expectedCount?: number;
 }
@@ -129,6 +130,7 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
     onSelectMany,
     onTotal,
     onTags,
+    onParts,
     expectedCount,
 }) => {
     const { t } = useTranslation();
@@ -185,6 +187,20 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
             onTags(tags);
         }
     }, [loading, shown, onTags]);
+
+    useEffect(() => {
+        if (!loading && onParts) {
+            const parts: string[] = [];
+            for (const doc of deduped) {
+                for (const part of doc.parts ?? []) {
+                    if (part && !parts.includes(part)) {
+                        parts.push(part);
+                    }
+                }
+            }
+            onParts(parts);
+        }
+    }, [loading, deduped, onParts]);
     // The server counts every row; the copies hidden above are not files the reader will see.
     // Exact while everything fits on one page, which is the common case for a single folder.
     const shownTotal = selectedPart !== null
