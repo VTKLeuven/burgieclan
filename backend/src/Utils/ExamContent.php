@@ -2,6 +2,7 @@
 
 namespace App\Utils;
 
+use App\Entity\ExamImage;
 use App\Entity\ExamQuestion;
 
 /**
@@ -9,11 +10,13 @@ use App\Entity\ExamQuestion;
  *
  * The editor schema lives in the frontend (components/exam); this only knows the few things the
  * backend needs: questions are top-level `examQuestion` nodes, each listing in `attrs.sittings`
- * the ids of the days it came up on, and the days themselves are the `sittings` field.
+ * the ids of the days it came up on, images are `examImage` nodes holding `attrs.uuid`, and the
+ * days themselves are the `sittings` field.
  */
 final class ExamContent
 {
     public const QUESTION_NODE = 'examQuestion';
+    public const IMAGE_NODE = 'examImage';
 
     /**
      * @param array<string, mixed>|null $content TipTap JSON
@@ -88,6 +91,46 @@ final class ExamContent
             },
             self::questionNodes($content)
         );
+    }
+
+    /**
+     * UUIDs of every `examImage` node anywhere in the document, without duplicates. Malformed
+     * entries are skipped: this is a copy written by browsers, so it is never trusted.
+     *
+     * @param array<string, mixed>|null $content TipTap JSON
+     *
+     * @return list<string>
+     */
+    public static function imageUuids(?array $content): array
+    {
+        if (null === $content) {
+            return [];
+        }
+
+        $uuids = [];
+        self::collectImageUuids($content, $uuids);
+
+        return array_keys($uuids);
+    }
+
+    /**
+     * @param array<mixed>       $node
+     * @param array<string, true> $uuids
+     */
+    private static function collectImageUuids(array $node, array &$uuids): void
+    {
+        if (self::IMAGE_NODE === ($node['type'] ?? null)) {
+            $uuid = $node['attrs']['uuid'] ?? null;
+            if (is_string($uuid) && ExamImage::isValidUuid($uuid)) {
+                $uuids[$uuid] = true;
+            }
+        }
+
+        foreach ((array) ($node['content'] ?? []) as $child) {
+            if (is_array($child)) {
+                self::collectImageUuids($child, $uuids);
+            }
+        }
     }
 
     /**

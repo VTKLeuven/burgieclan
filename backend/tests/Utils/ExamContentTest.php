@@ -96,4 +96,44 @@ class ExamContentTest extends TestCase
         );
         $this->assertSame([], ExamContent::sittings(null));
     }
+
+    public function testImageUuidsFindsNestedImagesAndSkipsMalformed(): void
+    {
+        $topUuid = '11111111-1111-4111-8111-111111111111';
+        $nestedUuid = '22222222-2222-4222-8222-222222222222';
+        $listUuid = '33333333-3333-4333-8333-333333333333';
+
+        $content = [
+            'type' => 'doc',
+            'content' => [
+                ['type' => 'examImage', 'attrs' => ['uuid' => $topUuid]],
+                [
+                    'type' => 'examQuestion',
+                    'attrs' => ['id' => 'q1'],
+                    'content' => [
+                        ['type' => 'examImage', 'attrs' => ['uuid' => $nestedUuid]],
+                        ['type' => 'examImage', 'attrs' => ['uuid' => $nestedUuid]],
+                        ['type' => 'examImage', 'attrs' => ['uuid' => 'not-a-uuid']],
+                        ['type' => 'examImage', 'attrs' => ['uuid' => strtoupper($topUuid)]],
+                        ['type' => 'examImage', 'attrs' => []],
+                        [
+                            'type' => 'bulletList',
+                            'content' => [
+                                [
+                                    'type' => 'listItem',
+                                    'content' => [
+                                        ['type' => 'examImage', 'attrs' => ['uuid' => $listUuid]],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $this->assertSame([$topUuid, $nestedUuid, $listUuid], ExamContent::imageUuids($content));
+        $this->assertSame([], ExamContent::imageUuids(null));
+        $this->assertSame([], ExamContent::imageUuids(['type' => 'doc', 'content' => 'nonsense']));
+    }
 }

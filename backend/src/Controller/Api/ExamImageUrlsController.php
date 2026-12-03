@@ -2,29 +2,42 @@
 
 namespace App\Controller\Api;
 
+use App\Repository\CollabDocumentRepository;
 use App\Repository\ExamImageRepository;
 use App\Repository\ExamRepository;
 use App\Security\Voter\CollabDocumentVoter;
 use App\Service\Exam\ExamImageUrlGenerator;
+use App\Utils\ExamContent;
+use DateTimeImmutable;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * GET /api/exams/{id}/image-urls: short-lived links to every image in a reconstruction, by UUID,
- * for whoever may see it. The page asks once for all of them rather than once per image.
+ * GET /api/exams/{id}/image-urls: short-lived links to the images currently used in a
+ * reconstruction, by UUID, for whoever may see it. The page asks once for all of them rather than
+ * once per image.
  *
  *     {"images": {"<uuid>": {"url": "...", "width": 640, "height": 480}, "<uuid>": {"removed": true}}}
+ *
+ * Only images referenced in the stored document (from any exam of the same course, so copying
+ * images between exams of the same course works) and images uploaded to this exam within
+ * RECENT_UPLOAD_WINDOW (covering the collab store debounce) receive links; older unreferenced
+ * images remain stored for moderator rollback without being handed out to viewers.
  *
  * Links expire after ExamImageUrlGenerator::TTL_MINUTES; an image that fails to load after that
  * asks again.
  */
 class ExamImageUrlsController extends AbstractController
 {
+    /** Grace period after upload during which an image gets a link before the collab store runs. */
+    public const RECENT_UPLOAD_WINDOW = '15 minutes';
+
     #[Route('/api/exams/{id}/image-urls', name: 'api_exam_image_urls', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function __invoke(
         int $id,
         ExamRepository $exams,
+        CollabDocumentRepository $documents,
         ExamImageRepository $images,
         ExamImageUrlGenerator $urls,
     ): JsonResponse {
@@ -33,8 +46,12 @@ class ExamImageUrlsController extends AbstractController
             return new JsonResponse(['title' => 'Not Found', 'detail' => 'Exam reconstruction not found.'], 404);
         }
 
+        $document = $documents->findOneByName($exam->getDocumentName());
+        $referencedUuids = ExamContent::imageUuids($document?->getContent());
+        $recentSince = new DateTimeImmutable('-' . self::RECENT_UPLOAD_WINDOW);
+
         $links = [];
-        foreach ($images->findForExam($exam) as $image) {
+        foreach ($images->findVisibleForExam($exam, $referencedUuids, $recentSince) as $image) {
             $links[$image->getUuid()] = $image->isRemoved()
                 ? ['removed' => true]
                 : ['url' => $urls->generate($image), 'width' => $image->getWidth(), 'height' => $image->getHeight()];
