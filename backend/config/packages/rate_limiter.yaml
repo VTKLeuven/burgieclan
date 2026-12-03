@@ -76,3 +76,10 @@ framework:
             policy: sliding_window
             limit: 120
             interval: '1 minute'
+
+        # Flagging a document as outdated, changing the reason and taking it back
+        # (DocumentOutdatedFlagController).
+        document_flag:
+            policy: sliding_window
+            limit: 30
+            interval: '10 minutes'

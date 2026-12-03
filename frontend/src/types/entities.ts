@@ -209,6 +209,23 @@ export interface Document extends NodeEntity {
     filename?: string;
     tags?: Tag[];
     parts?: string[];
+    /** At least the threshold of people flagged it as outdated; the reasons are in OutdatedSummary. */
+    outdated?: boolean;
+}
+
+export const OUTDATED_REASONS = ['professor', 'material', 'content', 'other'] as const;
+export type OutdatedReason = typeof OUTDATED_REASONS[number];
+
+/** The outdated flags on one document, from /api/documents/{id}/outdated_flags. Never who flagged. */
+export interface OutdatedSummary {
+    count: number;
+    threshold: number;
+    outdated: boolean;
+    /** Most given first. */
+    reasons: { reason: OutdatedReason; count: number }[];
+    /** People's own words, newest first. Plain text. */
+    notes: string[];
+    currentUserFlag: { reason: OutdatedReason; note: string | null } | null;
 }
 
 export interface User extends BaseEntity {
