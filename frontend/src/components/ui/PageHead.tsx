@@ -38,7 +38,7 @@ export default function PageHead({
     return (
         <div className={cn('flex items-start gap-4', className)}>
             {Icon && (
-                <span className="mt-0.5 hidden size-10 shrink-0 place-items-center rounded-card border border-border bg-surface shadow-card sm:grid">
+                <span className="mt-0.5 hidden size-10 shrink-0 place-items-center rounded-card border border-border bg-surface shadow-card sm:grid print:hidden">
                     <Icon className="size-5 text-icon-strong" strokeWidth={1.75} aria-hidden="true" />
                 </span>
             )}

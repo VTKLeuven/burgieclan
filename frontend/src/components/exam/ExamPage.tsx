@@ -3,9 +3,12 @@
 import { usePublishCurriculumLocation } from '@/components/curriculum/CurriculumLocationContext';
 import ErrorPage from '@/components/error/ErrorPage';
 import ExamEditor from '@/components/exam/ExamEditor';
+import type { ExamPdfSource, GeneratedExamPdf } from '@/components/exam/examPdf';
+import ExamPdfPreviewDialog from '@/components/exam/ExamPdfPreviewDialog';
 import Loading from '@/components/loading/LoadingPage';
 import CurriculumPageHeader from '@/components/ui/DynamicBreadcrumb';
 import PageHead from '@/components/ui/PageHead';
+import { useToast } from '@/components/ui/Toast';
 import { useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Course, Exam } from '@/types/entities';
@@ -13,7 +16,7 @@ import { apiEndpoints } from '@/utils/apiEndpoints';
 import { convertToCourse, convertToExam } from '@/utils/convertToEntity';
 import { courseTitle } from '@/utils/courseName';
 import { examCalendarYear } from '@/utils/examPeriods';
-import { Copy, Lock, NotebookPen, PencilLine } from 'lucide-react';
+import { Copy, Download, Eye, Loader, Lock, NotebookPen, PencilLine } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -41,11 +44,24 @@ export default function ExamPage() {
     });
     const examApi = useApi();
     const courseApi = useApi();
+    const { showToast } = useToast();
     const requestExam = examApi.request;
     const requestCourse = courseApi.request;
     // Bumped when a moderator locks or reopens the exam while it is open here.
     const [examVersion, setExamVersion] = useState(0);
+    const [activeSittingLabel, setActiveSittingLabel] = useState<string | null>(null);
+    const [savingPdf, setSavingPdf] = useState(false);
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const [previewLoading, setPreviewLoading] = useState(false);
+    const [previewError, setPreviewError] = useState(false);
+    const [previewPdf, setPreviewPdf] = useState<GeneratedExamPdf | null>(null);
+    const exportSourceRef = useRef<(() => ExamPdfSource) | null>(null);
+    const previewRequestId = useRef(0);
     const lastAccess = useRef<boolean | null>(null);
+
+    const registerExportSource = useCallback((getter: (() => ExamPdfSource) | null) => {
+        exportSourceRef.current = getter;
+    }, []);
 
     useEffect(() => {
         lastAccess.current = null;
@@ -89,12 +105,100 @@ export default function ExamPage() {
 
     const courseName = courseTitle(activeCourse);
     const title = activeExam ? t(`exam.name.${activeExam.period}`, { year: examCalendarYear(activeExam.academicYear) }) : '';
+    const pageTitle = title && courseName ? `${title} · ${courseName} | Burgieclan` : '';
 
     useEffect(() => {
-        if (title && courseName) {
-            document.title = `${title} · ${courseName} | Burgieclan`;
+        if (pageTitle) {
+            document.title = pageTitle;
         }
-    }, [title, courseName]);
+    }, [pageTitle]);
+
+    const buildPdf = useCallback(async (): Promise<GeneratedExamPdf | null> => {
+        if (!activeExam || !activeCourse) return null;
+        // Commit any open inline title edit before capturing the live document.
+        if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+        }
+        const source: ExamPdfSource = exportSourceRef.current?.() ?? {
+            content: activeExam.content,
+            sittings: activeExam.sittings,
+            activeSitting: null,
+        };
+        const { generateExamPdf } = await import('@/components/exam/examPdf');
+        return generateExamPdf({
+            examId: activeExam.id,
+            title,
+            courseName,
+            courseCode: activeCourse.code,
+            academicYear: activeExam.academicYear,
+            source,
+            labels: {
+                question: t('exam.question.label'),
+                questionsCount: (count) => t('exam.section.questions', { count }),
+                pageOf: (page, total) => t('exam.pdf.page-of', { page, total }),
+                empty: source.activeSitting
+                    ? t('exam.sittings.empty', { label: source.activeSitting.label })
+                    : t('exam.editor.empty'),
+                imageRemoved: t('exam.images.removed'),
+                imageUnavailable: t('exam.images.unavailable'),
+            },
+        });
+    }, [activeExam, activeCourse, title, courseName, t]);
+
+    const handlePreviewPdf = async () => {
+        const requestId = ++previewRequestId.current;
+        setPreviewOpen(true);
+        setPreviewLoading(true);
+        setPreviewError(false);
+        setPreviewPdf(null);
+        try {
+            const generated = await buildPdf();
+            if (previewRequestId.current !== requestId) return;
+            if (!generated) {
+                setPreviewError(true);
+            } else {
+                setPreviewPdf(generated);
+            }
+        } catch (err) {
+            console.error('Failed to generate exam PDF preview:', err);
+            if (previewRequestId.current === requestId) {
+                setPreviewError(true);
+            }
+        } finally {
+            if (previewRequestId.current === requestId) {
+                setPreviewLoading(false);
+            }
+        }
+    };
+
+    const handleSavePdf = async () => {
+        if (savingPdf) return;
+        setSavingPdf(true);
+        try {
+            const generated = await buildPdf();
+            if (!generated) return;
+            const { downloadPdfBlob } = await import('@/components/exam/examPdf');
+            downloadPdfBlob(generated.blob, generated.filename);
+        } catch (err) {
+            console.error('Failed to generate exam PDF:', err);
+            showToast(t('exam.pdf.error'), 'error');
+        } finally {
+            setSavingPdf(false);
+        }
+    };
+
+    const handleDownloadPreviewed = async () => {
+        if (!previewPdf) return;
+        const { downloadPdfBlob } = await import('@/components/exam/examPdf');
+        downloadPdfBlob(previewPdf.blob, previewPdf.filename);
+    };
+
+    const handleClosePreview = () => {
+        previewRequestId.current += 1;
+        setPreviewOpen(false);
+        setPreviewLoading(false);
+        setPreviewPdf(null);
+    };
 
     const error = examApi.error ?? courseApi.error;
     if (error) {
@@ -117,30 +221,67 @@ export default function ExamPage() {
 
     return (
         <>
-        <CurriculumPageHeader />
+        <CurriculumPageHeader
+            actions={
+                <>
+                    <button
+                        type="button"
+                        onClick={() => void handlePreviewPdf()}
+                        className="vtk-icon-button"
+                        title={t('exam.pdf.preview')}
+                        aria-label={t('exam.pdf.preview')}
+                    >
+                        <Eye className="size-[18px]" aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => void handleSavePdf()}
+                        disabled={savingPdf}
+                        className="vtk-icon-button"
+                        title={t('exam.pdf.save')}
+                        aria-label={t('exam.pdf.save')}
+                    >
+                        {savingPdf
+                            ? <Loader className="size-[18px] animate-spin" aria-hidden="true" />
+                            : <Download className="size-[18px]" aria-hidden="true" />}
+                    </button>
+                </>
+            }
+        />
         <div className="vtk-shell vtk-shell-narrow">
             <PageHead
                 icon={NotebookPen}
                 title={title}
                 subtitle={
-                    <Link href={`/course/${activeCourse.id}`} className="hover:text-fg hover:underline">{courseName}</Link>
+                    <Link
+                        href={`/course/${activeCourse.id}`}
+                        className="hover:text-fg hover:underline print:text-fg-secondary print:no-underline"
+                    >
+                        {courseName}
+                        {activeCourse.code && <span className="hidden print:inline"> ({activeCourse.code})</span>}
+                    </Link>
                 }
             >
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-fg-secondary">
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-fg-secondary print:mt-2">
                     <span className="vtk-badge vtk-badge-muted tabular">{activeExam.academicYear}</span>
+                    {activeSittingLabel && (
+                        <span className="exam-chip exam-chip--day hidden print:inline-flex">
+                            {activeSittingLabel}
+                        </span>
+                    )}
                     {activeExam.editable ? (
-                        <span className="inline-flex items-center gap-2">
+                        <span className="inline-flex items-center gap-2 print:hidden">
                             <PencilLine size={15} className="text-icon" aria-hidden="true" />
                             {t('exam.page.editable-until', { date: editableUntil })}
                         </span>
                     ) : (
-                        <span className="inline-flex items-center gap-2">
+                        <span className="inline-flex items-center gap-2 print:hidden">
                             <Lock size={15} className="text-icon" aria-hidden="true" />
                             {t('exam.page.locked')}
                         </span>
                     )}
                     {activeExam.copiedFromId !== undefined && (
-                        <span className="inline-flex items-center gap-2">
+                        <span className="inline-flex items-center gap-2 print:hidden">
                             <Copy size={15} className="text-icon" aria-hidden="true" />
                             <Link href={`/course/${activeCourse.id}/exams/${activeExam.copiedFromId}`} className="vtk-link">
                                 {t('exam.page.copied-from')}
@@ -150,16 +291,30 @@ export default function ExamPage() {
                 </div>
             </PageHead>
 
-            <p className="m-0 mt-6 max-w-[70ch] text-body text-fg-muted">
+            <p className="m-0 mt-6 max-w-[70ch] text-body text-fg-muted print:hidden">
                 {t('exam.page.intro')}
             </p>
 
-            <div className="mt-5">
-                <ExamEditor exam={activeExam} onAccessChange={handleAccessChange} />
+            <div className="mt-5 print:mt-4 print:border-t print:border-border">
+                <ExamEditor
+                    exam={activeExam}
+                    onAccessChange={handleAccessChange}
+                    onActiveSittingChange={setActiveSittingLabel}
+                    onExportSourceChange={registerExportSource}
+                />
             </div>
 
-            <p className="vtk-help mt-6 max-w-[70ch]">{t('exam.page.privacy')}</p>
+            <p className="vtk-help mt-6 max-w-[70ch] print:hidden">{t('exam.page.privacy')}</p>
         </div>
+
+        <ExamPdfPreviewDialog
+            isOpen={previewOpen}
+            onClose={handleClosePreview}
+            loading={previewLoading}
+            error={previewError}
+            pdf={previewPdf}
+            onDownload={() => void handleDownloadPreviewed()}
+        />
         </>
     );
 }

@@ -709,6 +709,16 @@
             "intro": "Iedereen die het examen aflegde, kan hier tegelijk de vragen reconstrueren. Voeg de dagen toe waarop het examen doorging en duid bij elke vraag aan op welke dagen ze gevraagd werd.",
             "privacy": "Is je account anoniem ingesteld, dan zien anderen je hier onder een schuilnaam zoals \"Anonieme Pinguïn\". Elke wijziging wordt bijgehouden; moderatoren kunnen eerdere versies terugzetten."
         },
+        "pdf": {
+            "preview": "Voorbeeld als PDF",
+            "preview-title": "PDF-voorbeeld",
+            "save": "Opslaan als PDF",
+            "save-short": "PDF",
+            "pages_one": "1 pagina",
+            "pages_other": "{{count}} pagina's",
+            "page-of": "Pagina {{page}} / {{total}}",
+            "error": "De PDF kon niet aangemaakt worden. Probeer het opnieuw."
+        },
         "editor": {
             "label": "Examenvragen",
             "empty": "Nog geen vragen.",

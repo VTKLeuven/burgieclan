@@ -40,7 +40,7 @@ export default function ExamImageView({ node, selected, deleteNode }: ReactNodeV
                             className={clsx(!editable && 'cursor-zoom-in')}
                         />
                         <div
-                            className="exam-image__actions"
+                            className="exam-image__actions print:hidden"
                             contentEditable={false}
                             onMouseDown={(event) => event.stopPropagation()}
                         >
@@ -96,7 +96,7 @@ export default function ExamImageView({ node, selected, deleteNode }: ReactNodeV
                             onClick={() => deleteNode()}
                             aria-label={t('exam.images.delete')}
                             title={t('exam.images.delete')}
-                            className="m-0! rounded-sm p-1 text-fg-muted hover:bg-surface-hover hover:text-fg"
+                            className="m-0! rounded-sm p-1 text-fg-muted hover:bg-surface-hover hover:text-fg print:hidden"
                         >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>

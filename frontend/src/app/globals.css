@@ -290,8 +290,9 @@
  * fills (hover washes, subtle buttons, drop zones). The dark end stays dark: it backs the dialog
  * overlays and tooltips, which want to stay dark in both themes.
  */
-:root.dark {
-  color-scheme: dark;
+@media not print {
+  :root.dark {
+    color-scheme: dark;
 
   --color-sky-50: #15202c;
   --color-sky-100: #182a3d;
@@ -445,6 +446,7 @@
   --body: #dcdde0;
   --accent: #7dbdff;
   --danger: #fca5a5;
+  }
 }
 
 @layer base {
@@ -1649,5 +1651,91 @@
   button.exam-chip--day:hover,
   .exam-chip--day:has(> button:hover) {
     @apply border-border-field bg-surface-hover text-fg;
+  }
+}
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  :root {
+    color-scheme: only light;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+    color: var(--color-fg) !important;
+  }
+
+  /* Break out of full-height flex shells so browsers paginate past page 1. */
+  body > div {
+    display: block !important;
+    min-height: 0 !important;
+  }
+
+  .vtk-shell {
+    max-width: none;
+    padding: 0;
+    animation: none;
+  }
+
+  /* Exam reconstructions: drop the outer card frame and interactive chrome so the questions
+     read like an exam sheet on paper. */
+  .editor-container {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .exam-editor {
+    min-height: 0;
+  }
+
+  .exam-editor > :not(.exam-question),
+  .exam-editor .exam-question__head,
+  .exam-editor .exam-question__body,
+  .exam-editor .exam-question__thread {
+    padding-inline: 0;
+  }
+
+  .exam-editor .exam-question__head {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .exam-editor .exam-question__handle,
+  .exam-editor .exam-question__tools,
+  .exam-editor .exam-image__actions {
+    display: none;
+  }
+
+  .exam-editor .exam-question.ProseMirror-selectednode {
+    outline: none;
+  }
+
+  .exam-editor .exam-question__thread {
+    background: transparent;
+    border-top-style: dashed;
+  }
+
+  .exam-editor .exam-image,
+  .exam-editor pre,
+  .exam-editor blockquote,
+  .exam-editor .katex-display {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .exam-editor .exam-image img {
+    max-height: 14cm;
+  }
+
+  .exam-editor .exam-image.is-selected img,
+  .exam-editor .exam-image.is-selected .exam-image-placeholder {
+    outline: none;
   }
 }

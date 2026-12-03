@@ -112,7 +112,7 @@ export default function CurriculumPanel() {
     if (!panel.available) return null;
 
     return (
-        <SlideColumn open={panel.open} width={panel.width} className="hidden lg:flex">
+        <SlideColumn open={panel.open} width={panel.width} className="hidden lg:flex print:hidden!">
             <CurriculumColumn panel={panel} />
         </SlideColumn>
     );

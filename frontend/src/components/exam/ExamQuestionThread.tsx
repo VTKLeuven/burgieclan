@@ -99,9 +99,12 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
     });
 
     return (
-        <div className="exam-question__thread" contentEditable={false}>
-            {comments === null && <p className="vtk-help m-0">{t('exam.discussion.loading')}</p>}
-            {comments?.length === 0 && <p className="vtk-help m-0">{t('exam.discussion.empty')}</p>}
+        <div
+            className={`exam-question__thread${!comments || comments.length === 0 ? ' print:hidden!' : ''}`}
+            contentEditable={false}
+        >
+            {comments === null && <p className="vtk-help m-0 print:hidden">{t('exam.discussion.loading')}</p>}
+            {comments?.length === 0 && <p className="vtk-help m-0 print:hidden">{t('exam.discussion.empty')}</p>}
             {comments && comments.length > 0 && (
                 <ul className="m-0 grid list-none gap-3 p-0">
                     {comments.map((comment) => (
@@ -116,7 +119,7 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
                 </ul>
             )}
 
-            <form onSubmit={submit} className="grid gap-2">
+            <form onSubmit={submit} className="grid gap-2 print:hidden">
                 <textarea
                     value={draft}
                     maxLength={MAX_LENGTH}
@@ -200,7 +203,7 @@ function ThreadComment({ comment, date, onSave, onDelete }: {
             )}
 
             {comment.mine && !editing && (
-                <div className="flex flex-wrap items-center gap-3 text-caption">
+                <div className="flex flex-wrap items-center gap-3 text-caption print:hidden">
                     {confirmingDelete ? (
                         <>
                             <span className="text-fg-muted">{t('exam.discussion.delete-confirm')}</span>

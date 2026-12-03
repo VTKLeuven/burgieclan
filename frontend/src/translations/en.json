@@ -709,6 +709,16 @@
             "intro": "Everyone who took this exam can rebuild its questions here at the same time. Add the days the exam was held on, and mark on each question which days it came up.",
             "privacy": "If your account is set to anonymous, others see you here under a pseudonym such as \"Anonieme Pinguïn\". Every change is kept; moderators can restore earlier versions."
         },
+        "pdf": {
+            "preview": "Preview as PDF",
+            "preview-title": "PDF preview",
+            "save": "Save as PDF",
+            "save-short": "PDF",
+            "pages_one": "1 page",
+            "pages_other": "{{count}} pages",
+            "page-of": "Page {{page}} / {{total}}",
+            "error": "Could not generate the PDF. Please try again."
+        },
         "editor": {
             "label": "Exam questions",
             "empty": "No questions yet.",

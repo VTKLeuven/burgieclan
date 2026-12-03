@@ -26,14 +26,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
     const sidebarRef = useRef<HTMLElement>(null);
 
     return (
-        <div className="flex h-dvh bg-canvas">
+        <div className="flex h-dvh bg-canvas print:block print:h-auto print:bg-white">
             <a
                 href="#main-content"
-                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-control focus:bg-primary focus:px-4 focus:py-2 focus:text-body focus:font-medium focus:text-on-primary"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-control focus:bg-primary focus:px-4 focus:py-2 focus:text-body focus:font-medium focus:text-on-primary print:hidden"
             >
                 Skip to main content
             </a>
-            <SlideColumn open={sidebar.open} width={sidebar.width} className="hidden md:flex">
+            <SlideColumn open={sidebar.open} width={sidebar.width} className="hidden md:flex print:hidden!">
                 <aside ref={sidebarRef} style={{ width: sidebar.width }} className="relative shrink-0">
                     <Sidebar onCollapse={() => sidebar.setOpen(false)} />
                     <ResizeHandle panel={sidebar} targetRef={sidebarRef} label={t('shell.resize_sidebar')} />
@@ -43,7 +43,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 its own; only the page beside it is the scroll root. */}
             <div
                 className={cn(
-                    'relative flex min-w-0 flex-1 overflow-hidden bg-surface transition-[margin] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:my-[var(--panel-inset)] md:mr-[var(--panel-inset)] md:rounded-panel md:border md:border-border',
+                    'relative flex min-w-0 flex-1 overflow-hidden bg-surface transition-[margin] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:my-[var(--panel-inset)] md:mr-[var(--panel-inset)] md:rounded-panel md:border md:border-border print:m-0 print:block print:overflow-visible print:rounded-none print:border-0 print:bg-white',
                     !sidebar.open && 'md:ml-[var(--panel-inset)]',
                 )}
             >
@@ -57,7 +57,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                     data-scroll-root
                     // Never sideways: anything wider than the panel scrolls within itself (tables,
                     // the PDF viewer) rather than dragging the whole page along.
-                    className="relative flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto focus:outline-hidden"
+                    className="relative flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto focus:outline-hidden print:block print:overflow-visible"
                 >
                     {children}
                 </main>

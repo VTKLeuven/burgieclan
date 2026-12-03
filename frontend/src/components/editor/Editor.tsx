@@ -104,7 +104,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
 
     return (
         <>
-        <div className="tiptap sticky top-[var(--header-height)] z-[5] flex flex-wrap items-center justify-between gap-2 rounded-t-card border-b border-border bg-surface-muted p-2">
+        <div className="tiptap sticky top-[var(--header-height)] z-[5] flex flex-wrap items-center justify-between gap-2 rounded-t-card border-b border-border bg-surface-muted p-2 print:hidden">
             <div className="flex flex-wrap items-center">
                 <button
                     type="button"

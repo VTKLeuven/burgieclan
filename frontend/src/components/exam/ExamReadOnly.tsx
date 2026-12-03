@@ -1,6 +1,7 @@
 'use client'
 
 import { ExamEditorContext } from '@/components/exam/ExamContext';
+import type { ExamPdfSource } from '@/components/exam/examPdf';
 import { countQuestionsWithSitting } from '@/components/exam/ExamQuestion';
 import type { QuestionDiscussion } from '@/components/exam/useQuestionDiscussion';
 import { examExtensions } from '@/components/exam/extensions';
@@ -9,7 +10,7 @@ import type { Exam } from '@/types/entities';
 import { EditorContent, useEditor } from '@tiptap/react';
 import clsx from 'clsx';
 import 'katex/dist/katex.min.css';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -17,7 +18,12 @@ import { useTranslation } from 'react-i18next';
  * so only known nodes and marks ever reach the page. Shown until the live document has loaded,
  * and instead of it when the collab server cannot be reached.
  */
-export default function ExamReadOnly({ exam, discussion = null }: { exam: Exam; discussion?: QuestionDiscussion | null }) {
+export default function ExamReadOnly({ exam, discussion = null, onActiveSittingChange, onExportSourceChange }: {
+    exam: Exam;
+    discussion?: QuestionDiscussion | null;
+    onActiveSittingChange?: (label: string | null) => void;
+    onExportSourceChange?: (getter: (() => ExamPdfSource) | null) => void;
+}) {
     const { t } = useTranslation();
     const [selectedSittingId, setSelectedSittingId] = useState<string | null>(null);
     const activeSitting = useMemo(
@@ -25,6 +31,19 @@ export default function ExamReadOnly({ exam, discussion = null }: { exam: Exam; 
         [exam.sittings, selectedSittingId],
     );
     const activeSittingId = activeSitting ? activeSitting.id : null;
+
+    useEffect(() => {
+        onActiveSittingChange?.(activeSitting?.label ?? null);
+    }, [activeSitting?.label, onActiveSittingChange]);
+
+    useEffect(() => {
+        if (!onExportSourceChange) return;
+        onExportSourceChange(() => ({
+            content: exam.content,
+            sittings: exam.sittings,
+            activeSitting,
+        }));
+    }, [exam.content, exam.sittings, activeSitting, onExportSourceChange]);
     const hasContent = (exam.content?.content?.length ?? 0) > 0;
 
     const editor = useEditor({

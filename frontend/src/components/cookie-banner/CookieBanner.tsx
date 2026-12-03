@@ -28,7 +28,7 @@ const CookieBanner = () => {
     return (
         consentGiven !== 'undecided' ? <></> :
             // A small white card bottom-right, like a Dopl toast that waits for an answer.
-            <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[70] flex justify-end px-4">
+            <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[70] flex justify-end px-4 print:hidden">
                 <div className="pointer-events-auto flex w-full max-w-[440px] items-center gap-4 rounded-card border border-border bg-surface p-4 shadow-popover">
                     <p className="m-0 flex-1 text-small text-fg-secondary">
                         {t('cookie_banner_text')}

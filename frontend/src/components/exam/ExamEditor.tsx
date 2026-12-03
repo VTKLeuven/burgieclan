@@ -19,6 +19,7 @@ import {
     setExamQuestionSittingFilter,
     type ReusableExamQuestion,
 } from '@/components/exam/ExamQuestion';
+import type { ExamPdfSource } from '@/components/exam/examPdf';
 import ExamReadOnly from '@/components/exam/ExamReadOnly';
 import { examExtensions } from '@/components/exam/extensions';
 import RemoveSittingDialog, { type SittingRemoval } from '@/components/exam/RemoveSittingDialog';
@@ -42,11 +43,13 @@ import { useTranslation } from 'react-i18next';
 
 const SHOW_ALL_SITTINGS_EVENT = 'exam:show-all-sittings';
 
-function LiveExam({ session, readOnly, hidden, discussion }: {
+function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange, onExportSourceChange }: {
     session: CollabSession;
     readOnly: boolean;
     hidden: boolean;
     discussion: QuestionDiscussion;
+    onActiveSittingChange?: (label: string | null) => void;
+    onExportSourceChange?: (getter: (() => ExamPdfSource) | null) => void;
 }) {
     const { t } = useTranslation();
     const { user } = useUser();
@@ -127,6 +130,21 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
             setExamQuestionSittingFilter(editor, activeSittingId);
         }
     }, [editor, activeSittingId]);
+
+    useEffect(() => {
+        if (!hidden) {
+            onActiveSittingChange?.(activeSitting?.label ?? null);
+        }
+    }, [hidden, activeSitting?.label, onActiveSittingChange]);
+
+    useEffect(() => {
+        if (hidden || !editor || !onExportSourceChange) return;
+        onExportSourceChange(() => ({
+            content: editor.getJSON(),
+            sittings,
+            activeSitting,
+        }));
+    }, [hidden, editor, sittings, activeSitting, onExportSourceChange]);
 
     useEffect(() => {
         const showAll = () => setSelectedSittingId(null);
@@ -352,7 +370,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                         <p className="vtk-empty">{t('exam.sittings.empty', { label: activeSitting.label })}</p>
                     )}
                     {editable && (
-                        <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 print:hidden">
                             <button type="button" className="vtk-button vtk-button-sm" onClick={addQuestion}>
                                 <Plus className="h-4 w-4" aria-hidden="true" />
                                 {t('exam.editor.add-question')}
@@ -475,10 +493,14 @@ function useScrollToLinkedQuestion(ready: boolean, documentName: string) {
  * and stays when the collab server cannot be reached. Whether you may edit is up to the server:
  * a locked exam comes back as a read-only connection.
  */
-export default function ExamEditor({ exam, onAccessChange }: {
+export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange, onExportSourceChange }: {
     exam: Exam;
     /** Called with whether the connection is read-only, whenever the server (re)decides it. */
     onAccessChange?: (readOnly: boolean) => void;
+    /** Called with the selected exam day's label (or null when showing all questions). */
+    onActiveSittingChange?: (label: string | null) => void;
+    /** Registers a getter returning the live document and sitting filter for PDF export. */
+    onExportSourceChange?: (getter: (() => ExamPdfSource) | null) => void;
 }) {
     const { t } = useTranslation();
     const { user, updateUserProperty } = useUser();
@@ -514,8 +536,8 @@ export default function ExamEditor({ exam, onAccessChange }: {
     useScrollToLinkedQuestion(live || refused, exam.documentName);
 
     return (
-        <div className="grid gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="grid gap-4 print:block">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 print:hidden">
                 <CollabStatus status={status} readOnly={readOnly} people={people} />
                 {user && (
                     <label
@@ -535,16 +557,30 @@ export default function ExamEditor({ exam, onAccessChange }: {
             </div>
 
             {refused && (
-                <p className="vtk-help m-0">{t('exam.editor.stored-copy')}</p>
+                <p className="vtk-help m-0 print:hidden">{t('exam.editor.stored-copy')}</p>
             )}
             {tooLarge && (
-                <p className="vtk-error-text m-0">{t('exam.editor.too-large')}</p>
+                <p className="vtk-error-text m-0 print:hidden">{t('exam.editor.too-large')}</p>
             )}
 
             {session && !refused && (
-                <LiveExam session={session} readOnly={readOnly} hidden={!synced} discussion={discussion} />
+                <LiveExam
+                    session={session}
+                    readOnly={readOnly}
+                    hidden={!synced}
+                    discussion={discussion}
+                    onActiveSittingChange={onActiveSittingChange}
+                    onExportSourceChange={onExportSourceChange}
+                />
             )}
-            {!live && <ExamReadOnly exam={exam} discussion={discussion} />}
+            {!live && (
+                <ExamReadOnly
+                    exam={exam}
+                    discussion={discussion}
+                    onActiveSittingChange={onActiveSittingChange}
+                    onExportSourceChange={onExportSourceChange}
+                />
+            )}
         </div>
     );
 }

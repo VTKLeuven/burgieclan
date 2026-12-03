@@ -143,7 +143,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                 {editable && (
                     <button
                         type="button"
-                        className="exam-question__handle touch-none disabled:pointer-events-none disabled:opacity-40"
+                        className="exam-question__handle touch-none disabled:pointer-events-none disabled:opacity-40 print:hidden"
                         disabled={edges.first && edges.last}
                         onPointerDown={startDrag}
                         aria-label={t('exam.question.drag')}
@@ -183,7 +183,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                                     setEditingTitle(true);
                                 }}
                                 title={t('exam.question.edit-title')}
-                                className="m-0! inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-body font-semibold text-fg hover:bg-surface-hover"
+                                className="m-0! inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-body font-semibold text-fg hover:bg-surface-hover print:p-0!"
                             >
                                 <span className="text-fg-muted" aria-hidden="true">·</span>
                                 <span>{title}</span>
@@ -195,7 +195,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                                     setTitleDraft('');
                                     setEditingTitle(true);
                                 }}
-                                className="m-0! rounded-md px-1.5 py-0.5 text-caption font-medium text-fg-muted hover:bg-surface-hover hover:text-fg"
+                                className="m-0! rounded-md px-1.5 py-0.5 text-caption font-medium text-fg-muted hover:bg-surface-hover hover:text-fg print:hidden"
                             >
                                 + {t('exam.question.add-title')}
                             </button>
@@ -215,7 +215,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                     )}
                 </div>
 
-                <div className="exam-question__tools">
+                <div className="exam-question__tools print:hidden">
                     {discussion && questionUid !== null && (
                         <div className="flex items-center gap-1.5">
                             <button

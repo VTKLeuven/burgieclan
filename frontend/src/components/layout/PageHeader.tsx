@@ -189,7 +189,7 @@ export default function PageHeader({
     return (
         <header
             className={cn(
-                'sticky top-0 z-30 shrink-0 border-b border-border bg-surface/95 backdrop-blur-sm supports-[backdrop-filter]:bg-surface/85',
+                'sticky top-0 z-30 shrink-0 border-b border-border bg-surface/95 backdrop-blur-sm supports-[backdrop-filter]:bg-surface/85 print:hidden',
                 className,
             )}
         >
