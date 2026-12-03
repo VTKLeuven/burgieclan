@@ -11,25 +11,33 @@ import {
     uploadExamImage,
     type ExamImageUploadOptions,
 } from '@/components/exam/ExamImageUpload';
-import { countQuestionsWithSitting } from '@/components/exam/ExamQuestion';
+import {
+    countQuestionsWithSitting,
+    reusableQuestionsForSitting,
+    setExamQuestionSittingFilter,
+    type ReusableExamQuestion,
+} from '@/components/exam/ExamQuestion';
 import ExamReadOnly from '@/components/exam/ExamReadOnly';
 import { examExtensions } from '@/components/exam/extensions';
 import RemoveSittingDialog, { type SittingRemoval } from '@/components/exam/RemoveSittingDialog';
 import SittingsBar from '@/components/exam/SittingsBar';
 import { useQuestionDiscussion, type QuestionDiscussion } from '@/components/exam/useQuestionDiscussion';
 import { SITTINGS_FIELD, SITTINGS_ORIGIN, useSittings } from '@/components/exam/useSittings';
+import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog';
 import { useToast } from '@/components/ui/Toast';
 import { useUser } from '@/components/UserContext';
 import type { Exam } from '@/types/entities';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 import clsx from 'clsx';
 import 'katex/dist/katex.min.css';
-import { ImagePlus, Plus } from 'lucide-react';
+import { CopyPlus, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+const SHOW_ALL_SITTINGS_EVENT = 'exam:show-all-sittings';
 
 function LiveExam({ session, readOnly, hidden, discussion }: {
     session: CollabSession;
@@ -41,6 +49,13 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
     const { user } = useUser();
     const { sittings, add, rename, remove } = useSittings(session.doc);
     const editable = !readOnly;
+    const [selectedSittingId, setSelectedSittingId] = useState<string | null>(null);
+    const activeSitting = useMemo(
+        () => sittings.find((sitting) => sitting.id === selectedSittingId) ?? null,
+        [sittings, selectedSittingId],
+    );
+    const activeSittingId = activeSitting ? activeSitting.id : null;
+    const [reusing, setReusing] = useState(false);
     const [removal, setRemoval] = useState<SittingRemoval | null>(null);
     const [confirmingRemoval, setConfirmingRemoval] = useState(false);
     const { showToast } = useToast();
@@ -96,6 +111,18 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
         }
     }, [editor, uploadOptions]);
 
+    useEffect(() => {
+        if (editor) {
+            setExamQuestionSittingFilter(editor, activeSittingId);
+        }
+    }, [editor, activeSittingId]);
+
+    useEffect(() => {
+        const showAll = () => setSelectedSittingId(null);
+        window.addEventListener(SHOW_ALL_SITTINGS_EVENT, showAll);
+        return () => window.removeEventListener(SHOW_ALL_SITTINGS_EVENT, showAll);
+    }, []);
+
     // The days live next to the questions in the Y.Doc, not in them, so the undo history only
     // covers them once told to. Removing a day and unmarking it on the questions happen within
     // the same moment, so one undo brings back both.
@@ -104,6 +131,13 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
             yUndoPluginKey.getState(editor.state)?.undoManager.addToScope(session.doc.getArray(SITTINGS_FIELD));
         }
     }, [editor, session]);
+
+    const handleAddSitting = useCallback((label: string) => {
+        const id = add(label);
+        if (id) {
+            setSelectedSittingId(id);
+        }
+    }, [add]);
 
     const removeSitting = useCallback((id: string) => {
         remove(id);
@@ -128,7 +162,31 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
     };
 
     const addQuestion = () => {
-        editor?.chain().focus().insertExamQuestion({ atEnd: true }).run();
+        editor?.chain().focus().insertExamQuestion({ atEnd: true, sittingId: activeSittingId }).run();
+    };
+
+    const sittingState = useEditorState({
+        editor,
+        selector: ({ editor: current }): { empty: boolean; reusable: ReusableExamQuestion[] } => {
+            if (!current || !activeSittingId) {
+                return { empty: false, reusable: [] };
+            }
+            const { doc } = current.state;
+            return {
+                empty: countQuestionsWithSitting(doc, activeSittingId) === 0,
+                reusable: reusableQuestionsForSitting(doc, activeSittingId),
+            };
+        },
+    });
+
+    const reuseQuestion = (question: ReusableExamQuestion) => {
+        if (!editor || !activeSittingId) {
+            return;
+        }
+        editor.commands.toggleExamQuestionSitting(question.pos, activeSittingId);
+        if (sittingState && sittingState.reusable.length <= 1) {
+            setReusing(false);
+        }
     };
 
     /** The image button: where the cursor last was, as with pasting. */
@@ -140,8 +198,13 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
     };
 
     const context = useMemo(
-        () => ({ examId: discussion.examId, sittings, editable, discussion }),
-        [sittings, editable, discussion],
+        () => ({ examId: discussion.examId, sittings, activeSittingId, editable, discussion }),
+        [sittings, activeSittingId, editable, discussion],
+    );
+
+    const sittingLabels = useMemo(
+        () => new Map(sittings.map((sitting) => [sitting.id, sitting.label])),
+        [sittings],
     );
 
     return (
@@ -150,7 +213,9 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                 <SittingsBar
                     sittings={sittings}
                     editable={editable}
-                    onAdd={add}
+                    activeSittingId={activeSittingId}
+                    onSelect={setSelectedSittingId}
+                    onAdd={handleAddSitting}
                     onRename={rename}
                     onRemove={requestSittingRemoval}
                 />
@@ -160,24 +225,76 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                     onCancel={() => setConfirmingRemoval(false)}
                     onConfirm={confirmSittingRemoval}
                 />
-
-                <div className="editor-container rounded-md border border-vtk-ink/10 bg-vtk-surface">
-                    {editable && <Toolbar editor={editor} />}
-                    <EditorContent editor={editor} />
-                    {editable && (
-                        <div className="flex flex-wrap items-center gap-3 border-t border-vtk-line p-3">
-                            <button type="button" className="vtk-button vtk-button-sm" onClick={addQuestion}>
-                                <Plus className="h-4 w-4" aria-hidden="true" />
-                                {t('exam.editor.add-question')}
-                            </button>
+                {activeSitting && (
+                    <Dialog
+                        isOpen={reusing && (sittingState?.reusable.length ?? 0) > 0}
+                        onClose={() => setReusing(false)}
+                        size="2xl"
+                    >
+                        <DialogTitle>{t('exam.sittings.reuse.title', { label: activeSitting.label })}</DialogTitle>
+                        <DialogBody>
+                            <p className="m-0 text-sm text-vtk-muted">
+                                {t('exam.sittings.reuse.description')}
+                            </p>
+                            <ul className="m-0 mt-4 flex max-h-96 list-none flex-col gap-2 overflow-y-auto p-0">
+                                {(sittingState?.reusable ?? []).map((question) => {
+                                    const labels = question.sittings
+                                        .map((id) => sittingLabels.get(id))
+                                        .filter((label): label is string => Boolean(label));
+                                    return (
+                                        <li
+                                            key={question.uid ?? question.pos}
+                                            className="flex items-start justify-between gap-3 rounded-xl border border-vtk-line bg-vtk-paper p-3"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="text-xs font-semibold text-vtk-ink">
+                                                        {t('exam.question.label')} {question.number}
+                                                        {question.title && ` · ${question.title}`}
+                                                    </span>
+                                                    {labels.map((label) => (
+                                                        <span key={label} className="exam-chip exam-chip--day">
+                                                            {label}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                                <p className="m-0 mt-1 line-clamp-2 text-sm text-vtk-body">
+                                                    {question.text || t('exam.sittings.reuse.empty-question')}
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className="vtk-button vtk-button-sm shrink-0"
+                                                onClick={() => reuseQuestion(question)}
+                                            >
+                                                {t('exam.sittings.reuse.pick')}
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </DialogBody>
+                        <DialogActions>
                             <button
                                 type="button"
                                 className="vtk-button vtk-button-sm vtk-button-ghost"
-                                onClick={() => imageInput.current?.click()}
+                                onClick={() => setReusing(false)}
                             >
-                                <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                                {t('exam.images.add')}
+                                {t('dialog.close')}
                             </button>
+                        </DialogActions>
+                    </Dialog>
+                )}
+
+                <div
+                    className={clsx(
+                        'editor-container rounded-md border border-vtk-ink/10 bg-vtk-surface',
+                        activeSitting && 'exam-editor--filtered',
+                    )}
+                >
+                    {editable && (
+                        <>
+                            <Toolbar editor={editor} onAddImage={() => imageInput.current?.click()} />
                             <input
                                 ref={imageInput}
                                 type="file"
@@ -189,8 +306,32 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                                     event.target.value = '';
                                 }}
                             />
+                        </>
+                    )}
+                    <EditorContent
+                        editor={editor}
+                        className={clsx(activeSitting && sittingState?.empty && 'hidden')}
+                    />
+                    {activeSitting && sittingState?.empty && (
+                        <p className="vtk-empty">{t('exam.sittings.empty', { label: activeSitting.label })}</p>
+                    )}
+                    {editable && (
+                        <div className="flex flex-wrap items-center gap-3 border-t border-vtk-line p-3">
+                            <button type="button" className="vtk-button vtk-button-sm" onClick={addQuestion}>
+                                <Plus className="h-4 w-4" aria-hidden="true" />
+                                {t('exam.editor.add-question')}
+                            </button>
+                            {activeSitting && (sittingState?.reusable.length ?? 0) > 0 && (
+                                <button
+                                    type="button"
+                                    className="vtk-button vtk-button-sm vtk-button-ghost"
+                                    onClick={() => setReusing(true)}
+                                >
+                                    <CopyPlus className="h-4 w-4" aria-hidden="true" />
+                                    {t('exam.sittings.reuse.open')}
+                                </button>
+                            )}
                             <span className="vtk-help">{t('exam.editor.shortcut')}</span>
-                            <span className="vtk-help basis-full">{t('exam.images.hint')}</span>
                         </div>
                     )}
                 </div>
@@ -248,6 +389,9 @@ function useScrollToLinkedQuestion(ready: boolean, documentName: string) {
                         retry = window.setTimeout(find, 100);
                     }
                     return;
+                }
+                if (question.classList.contains('exam-question__inner--hidden')) {
+                    window.dispatchEvent(new Event(SHOW_ALL_SITTINGS_EVENT));
                 }
                 question.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 question.classList.add('exam-question__inner--linked');

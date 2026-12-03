@@ -24,8 +24,9 @@ function anchorOf(editor: Editor, target: MathEditTarget): { top: number; left: 
                 const coords = editor.view.coordsAtPos(target.pos);
                 return { left: coords.left, bottom: coords.bottom };
             })();
+        const maxTop = Math.max(80, window.innerHeight - 220);
         return {
-            top: rect.bottom + 6,
+            top: Math.max(80, Math.min(rect.bottom + 6, maxTop)),
             left: Math.max(Math.min(rect.left, window.innerWidth - popoverWidth() - MARGIN), MARGIN),
         };
     } catch {

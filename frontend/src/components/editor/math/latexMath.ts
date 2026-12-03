@@ -56,7 +56,7 @@ function findTypedInlineMath(text: string) {
 }
 
 /** Every formula in pasted text, `$$…$$` before `$…$` so the one never splits the other. */
-function findPastedMath(text: string) {
+export function findPastedMath(text: string) {
     const found: { index: number; text: string; data: { latex: string; display: boolean } }[] = [];
     const taken = (from: number, to: number) => found.some((match) => from < match.index + match.text.length && to > match.index);
 

@@ -653,6 +653,10 @@
         },
         "question": {
             "label": "Vraag",
+            "add-title": "Titel",
+            "edit-title": "Titel aanpassen",
+            "title-label": "Titel van deze vraag",
+            "title-placeholder": "bv. Stelling van Gauss of Deel 1a",
             "sittings": "Gevraagd op",
             "drag": "Sleep om te verplaatsen",
             "up": "Vraag omhoog",
@@ -661,10 +665,12 @@
         },
         "images": {
             "add": "Afbeelding toevoegen",
+            "zoom": "Afbeelding vergroten",
+            "delete": "Afbeelding verwijderen",
             "uploading": "Afbeelding uploaden…",
             "removed": "Afbeelding verwijderd door een moderator",
             "unavailable": "Deze afbeelding kan niet getoond worden",
-            "hint": "PNG, JPG of WebP tot 8 MB, ook door ze te plakken of in een vraag te slepen. Enkel eigen tekeningen, schema's en figuren: geen foto's van het examenblad zelf.",
+            "hint": "Afbeeldingen (PNG, JPG of WebP tot 8 MB) voeg je toe met de afbeeldingsknop, door ze te plakken of door ze in een vraag te slepen. Enkel eigen tekeningen, schema's en figuren: geen foto's van het examenblad zelf.",
             "errors": {
                 "type": "Alleen PNG-, JPG- en WebP-afbeeldingen kunnen toegevoegd worden.",
                 "unreadable": "Deze afbeelding kon niet gelezen worden.",
@@ -698,12 +704,21 @@
         },
         "sittings": {
             "title": "Examendagen",
+            "all": "Alle vragen",
+            "empty": "Nog geen vragen aangeduid voor {{label}}.",
             "new": "Nieuwe examendag",
             "placeholder": "bv. ma 20 jan of mondeling dag 2",
             "add": "Dag toevoegen",
             "add-first": "Examendag toevoegen",
             "rename": "{{label}} hernoemen",
             "remove": "{{label}} verwijderen",
+            "reuse": {
+                "open": "Bestaande vraag overnemen",
+                "title": "Vraag overnemen naar {{label}}",
+                "description": "Kies een vraag die ook op {{label}} werd gesteld. De vraag zelf, de afbeeldingen en de reacties blijven gedeeld.",
+                "pick": "Overnemen",
+                "empty-question": "(Lege vraag)"
+            },
             "remove-confirm": {
                 "title": "{{label}} verwijderen?",
                 "body-one": "{{label}} is aangeduid bij 1 vraag. Als je de dag verwijdert, verdwijnt hij ook bij die vraag.",

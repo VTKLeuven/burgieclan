@@ -12,6 +12,7 @@ import {
     Code as CodeIcon,
     Heading1,
     Heading2,
+    ImagePlus,
     Info,
     Italic,
     List,
@@ -28,12 +29,13 @@ interface InfoDialogProps {
     isOpen: boolean;
     setIsOpen: (isOpen: boolean) => void;
     parentDialogOpen?: boolean;
+    showImageHint?: boolean;
 }
 
 /**
  * Dialog explaining how mathematical functions can be inserted
  */
-const InfoDialog = ({ isOpen, setIsOpen, parentDialogOpen }: InfoDialogProps) => {
+const InfoDialog = ({ isOpen, setIsOpen, parentDialogOpen, showImageHint }: InfoDialogProps) => {
     const { t } = useTranslation();
 
     // Close this dialog when parent dialog closes
@@ -63,6 +65,12 @@ const InfoDialog = ({ isOpen, setIsOpen, parentDialogOpen }: InfoDialogProps) =>
                     {t('editor.info_dialog.katex_overview')}
                     <a href="https://katex.org/docs/supported" target="_blank">{t('editor.info_dialog.katex_doc')}</a>,
                     {t('editor.info_dialog.katex_end')}
+                    {showImageHint && (
+                        <>
+                            <br /><br />
+                            {t('exam.images.hint')}
+                        </>
+                    )}
                 </Text>
             </DialogBody>
             <DialogActions>
@@ -81,7 +89,7 @@ const InfoDialog = ({ isOpen, setIsOpen, parentDialogOpen }: InfoDialogProps) =>
  * Formatting buttons for a TipTap editor. Exported so the live editor (components/collab) shares
  * it; undo and redo work there too, because the Collaboration extension provides both commands.
  */
-export const Toolbar = ({ editor }: { editor: TipTapEditor|null }) => {
+export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onAddImage?: () => void }) => {
     const { t } = useTranslation();
     const [isInfoOpen, setIsInfoOpen] = useState(false);
 
@@ -95,8 +103,8 @@ export const Toolbar = ({ editor }: { editor: TipTapEditor|null }) => {
     }
 
     return (
-        <div className="tiptap flex justify-between p-2 items-center border-b border-vtk-ink/10">
-            <div>
+        <div className="tiptap sticky top-[var(--header-height)] z-[5] flex flex-wrap items-center justify-between gap-2 rounded-t-md border-b border-vtk-ink/10 bg-vtk-surface p-2">
+            <div className="flex flex-wrap items-center">
                 <button
                     type="button"
                     onClick={() => editor?.chain().focus().toggleBold().run()}
@@ -239,6 +247,17 @@ export const Toolbar = ({ editor }: { editor: TipTapEditor|null }) => {
                 >
                     <Sigma className="icon" aria-hidden="true" />
                 </button>
+                {onAddImage && (
+                    <button
+                        type="button"
+                        onClick={onAddImage}
+                        className="p-1 mx-2 clickable"
+                        title={t('exam.images.add')}
+                        aria-label={t('exam.images.add')}
+                    >
+                        <ImagePlus className="icon" aria-hidden="true" />
+                    </button>
+                )}
                 <MathEditPopover editor={editor} />
             </div>
             <div>
@@ -251,7 +270,7 @@ export const Toolbar = ({ editor }: { editor: TipTapEditor|null }) => {
                 >
                     <Info className="icon" aria-hidden="true" />
                 </button>
-                <InfoDialog isOpen={isInfoOpen} setIsOpen={setIsInfoOpen} />
+                <InfoDialog isOpen={isInfoOpen} setIsOpen={setIsInfoOpen} showImageHint={Boolean(onAddImage)} />
             </div>
         </div>
     )

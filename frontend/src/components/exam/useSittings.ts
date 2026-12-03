@@ -56,16 +56,18 @@ export function useSittings(doc: Y.Doc | null) {
         return () => array.unobserveDeep(update);
     }, [doc]);
 
-    const add = useCallback((label: string) => {
+    const add = useCallback((label: string): string | null => {
         const trimmed = label.trim().slice(0, MAX_SITTING_LABEL);
         if (!doc || trimmed === '') {
-            return;
+            return null;
         }
 
+        const id = newId();
         const sitting = new Y.Map<string>();
-        sitting.set('id', newId());
+        sitting.set('id', id);
         sitting.set('label', trimmed);
         doc.transact(() => doc.getArray<unknown>(SITTINGS_FIELD).push([sitting]), SITTINGS_ORIGIN);
+        return id;
     }, [doc]);
 
     const rename = useCallback((id: string, label: string) => {
