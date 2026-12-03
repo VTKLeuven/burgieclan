@@ -170,7 +170,13 @@ function EvaluationList({ courseId, comments, categories, courseParts, onComment
     const { request } = useApi();
 
     const parts = useMemo(() => courseParts ?? [], [courseParts]);
-    const activePart = selectedPart && parts.includes(selectedPart) ? selectedPart : null;
+    // Hide the part filter tabs until at least one comment is tagged with a valid part;
+    // the add/edit comment forms still show the part picker whenever course.parts is set.
+    const hasTaggedComments = useMemo(
+        () => parts.length > 0 && comments.some((comment) => comment.parts?.some((part) => parts.includes(part))),
+        [comments, parts],
+    );
+    const activePart = hasTaggedComments && selectedPart && parts.includes(selectedPart) ? selectedPart : null;
 
     // One request for every rated section on the course. Fetching per section would be a round
     // trip each, and the endpoint is built to answer them together for exactly that reason.
@@ -219,7 +225,7 @@ function EvaluationList({ courseId, comments, categories, courseParts, onComment
 
     return (
         <>
-            {parts.length > 0 && (
+            {hasTaggedComments && (
                 <div className="mb-3 flex min-h-8 flex-wrap items-center gap-2">
                     <div
                         className="vtk-tabs max-w-full overflow-x-auto"
