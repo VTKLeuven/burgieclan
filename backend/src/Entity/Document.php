@@ -95,11 +95,38 @@ class Document extends Node implements VotableInterface
     )]
     private Collection $votes;
 
+    /**
+     * Read through DocumentOutdatedFlagRepository; mapped here so the admin can count them and
+     * deleting a document takes its flags along.
+     *
+     * @var Collection<int, DocumentOutdatedFlag>
+     */
+    #[ORM\OneToMany(
+        mappedBy: 'document',
+        targetEntity: DocumentOutdatedFlag::class,
+        fetch: 'EXTRA_LAZY'
+    )]
+    private Collection $outdatedFlags;
+
     public function __construct($creator)
     {
         parent::__construct($creator);
         $this->tags = new ArrayCollection();
         $this->votes = new ArrayCollection();
+        $this->outdatedFlags = new ArrayCollection();
+    }
+
+    /**
+     * @return Collection<int, DocumentOutdatedFlag>
+     */
+    public function getOutdatedFlags(): Collection
+    {
+        return $this->outdatedFlags;
+    }
+
+    public function getOutdatedFlagCount(): int
+    {
+        return $this->outdatedFlags->count();
     }
 
     public function getName(): string

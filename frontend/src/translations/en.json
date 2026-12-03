@@ -496,7 +496,36 @@
             "show": "Show side panel",
             "hide": "Hide side panel"
         },
-        "details": "Details"
+        "details": "Details",
+        "outdated": {
+            "flag": "Outdated?",
+            "flagged": "Flagged as outdated",
+            "badge": "Possibly outdated",
+            "marker": "Possibly outdated: several people flagged this document",
+            "flagged-by_one": "{{count}} person flagged this as outdated",
+            "flagged-by_other": "{{count}} people flagged this as outdated",
+            "title": "Is this document outdated?",
+            "intro_one": "From {{count}} flag on, the document gets a red flag, so others know it may no longer be accurate. Flags are anonymous.",
+            "intro_other": "From {{count}} flags on, the document gets a red flag, so others know it may no longer be accurate. Flags are anonymous.",
+            "reason": "Why?",
+            "note": "Explanation (optional)",
+            "note-placeholder": "E.g. a different professor teaches this course since 2025",
+            "submit": "Flag",
+            "save": "Save",
+            "take-back": "Take back my flag",
+            "cancel": "Cancel",
+            "reasons": {
+                "professor": "Different professor",
+                "material": "Material is outdated",
+                "content": "Course content changed",
+                "other": "Something else"
+            },
+            "errors": {
+                "reason": "Choose a reason.",
+                "rate": "Slow down a little: try again in a few minutes.",
+                "failed": "That did not work. Please try again later."
+            }
+        }
     },
     "pagination": {
         "previous": "Previous",

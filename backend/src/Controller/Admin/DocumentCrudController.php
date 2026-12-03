@@ -2,14 +2,22 @@
 
 namespace App\Controller\Admin;
 
+use App\Constants\AdminActionCsrf;
 use App\Controller\Admin\Filter\EntityContainsFilter;
+use App\Controller\Admin\Filter\OutdatedFlagsFilter;
 use App\Entity\Course;
 use App\Entity\Document;
 use App\Entity\DocumentCategory;
 use App\Entity\Tag;
 use App\Entity\User;
+use Doctrine\ORM\EntityManagerInterface;
+use App\Repository\DocumentOutdatedFlagRepository;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
@@ -17,6 +25,9 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
+use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGeneratorInterface;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Vich\UploaderBundle\Form\Type\VichFileType;
@@ -35,6 +46,85 @@ class DocumentCrudController extends AbstractCrudController
         // pending document edit pages get the inline preview panel.
         return $crud
             ->overrideTemplate('crud/edit', 'admin/document_edit_with_preview.html.twig');
+    }
+
+    public function configureActions(Actions $actions): Actions
+    {
+        // Not on DocumentPendingCrudController, which inherits this: a document under review
+        // cannot be flagged.
+        if (self::class !== static::class) {
+            return parent::configureActions($actions);
+        }
+
+        $showFlags = Action::new('showOutdatedFlags', 'Show outdated flags')
+            ->linkToUrl(fn(Document $document): string => $this->outdatedFlagsUrl($document))
+            ->setIcon('fa fa-flag')
+            ->displayIf(static fn(Document $document): bool => $document->getOutdatedFlagCount() > 0);
+
+        $clearFlags = Action::new('clearOutdatedFlags', 'Clear outdated flags')
+            ->linkToCrudAction('clearOutdatedFlags')
+            ->setTemplatePath('admin/post_form_action.html.twig')
+            ->addCssClass('btn btn-secondary')
+            ->setIcon('fa fa-flag-checkered')
+            ->displayIf(static fn(Document $document): bool => $document->getOutdatedFlagCount() > 0)
+            ->renderAsForm();
+
+        return parent::configureActions($actions)
+            ->add(Crud::PAGE_INDEX, $showFlags)
+            ->add(Crud::PAGE_EDIT, $showFlags)
+            ->add(Crud::PAGE_EDIT, $clearFlags);
+    }
+
+    /**
+     * Takes every outdated flag off a document, e.g. after checking it is still current. Replacing
+     * the file does the same on its own (DocumentFileReplacedListener).
+     *
+     * POST only, with the admin CSRF token. Two segments, so a GET is not taken for an entity id.
+     */
+    #[AdminRoute('/outdated-flags/clear', name: 'clearOutdatedFlags', options: ['methods' => ['POST']])]
+    public function clearOutdatedFlags(
+        AdminContext $context,
+        EntityManagerInterface $entityManager,
+        DocumentOutdatedFlagRepository $flags,
+        AdminUrlGenerator $adminUrlGenerator,
+    ): RedirectResponse {
+        $entityId = $context->getRequest()->query->get('entityId');
+        $document = $entityId ? $entityManager->getRepository(Document::class)->find($entityId) : null;
+        if (!$document instanceof Document) {
+            $this->addFlash('danger', 'That document no longer exists.');
+
+            return $this->redirect(
+                $adminUrlGenerator->setController(self::class)->setAction(Crud::PAGE_INDEX)->generateUrl()
+            );
+        }
+
+        $editUrl = $adminUrlGenerator
+            ->setController(self::class)
+            ->setAction(Crud::PAGE_EDIT)
+            ->setEntityId($document->getId())
+            ->generateUrl();
+
+        $token = (string) $context->getRequest()->request->get('_token');
+        if (!$this->isCsrfTokenValid(AdminActionCsrf::INTENTION, $token)) {
+            $this->addFlash('danger', 'Invalid CSRF token, nothing was changed.');
+
+            return $this->redirect($editUrl);
+        }
+
+        $cleared = $flags->clearForDocument($document);
+        $this->addFlash('success', sprintf('Cleared %d outdated flag(s).', $cleared));
+
+        return $this->redirect($editUrl);
+    }
+
+    private function outdatedFlagsUrl(Document $document): string
+    {
+        return $this->container->get(AdminUrlGeneratorInterface::class)
+            ->unsetAll()
+            ->setController(DocumentOutdatedFlagCrudController::class)
+            ->setAction(Crud::PAGE_INDEX)
+            ->set('filters', ['document' => ['comparison' => '=', 'value' => $document->getId()]])
+            ->generateUrl();
     }
 
     public function createEntity(string $entityFqcn): Document
@@ -108,6 +198,9 @@ class DocumentCrudController extends AbstractCrudController
                 ]
             )
             ->hideOnIndex();
+        // A count; the site shows a red flag from DocumentOutdatedFlag::THRESHOLD on.
+        yield AssociationField::new('outdatedFlags', 'Outdated flags')
+            ->onlyOnIndex();
         yield TextField::new('file_name', 'File Name')
             ->onlyOnIndex();
         // Raised only by downloads (DocumentRepository::incrementDownloadCount), never by hand.
@@ -127,6 +220,7 @@ class DocumentCrudController extends AbstractCrudController
             ->add(EntityContainsFilter::new('category', DocumentCategory::class))
             ->add(EntityContainsFilter::new('tags', Tag::class))
             ->add('under_review')
-            ->add('anonymous');
+            ->add('anonymous')
+            ->add(OutdatedFlagsFilter::new());
     }
 }

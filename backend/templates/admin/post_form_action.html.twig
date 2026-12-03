@@ -1,0 +1,13 @@
+{# @var action \EasyCorp\Bundle\EasyAdminBundle\Dto\ActionDto #}
+{# A custom action as its own POST form with a CSRF token, for actions on the edit page that
+   use ->renderAsForm(). admin/approve_action.html.twig does not work there: EasyAdmin points its
+   button at the entity's edit form (form="edit-…-form"), so a click would save the document
+   instead. Every action that uses this template must check the token, see
+   App\Constants\AdminActionCsrf. #}
+<form action="{{ action.linkUrl }}" method="POST" class="d-inline">
+    <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Constants\\AdminActionCsrf::INTENTION')) }}">
+    <button type="submit" class="{{ action.cssClass }}" data-action-name="{{ action.name }}">
+        {%- if action.icon %}<i class="{{ action.icon }}"></i> {% endif -%}
+        <span class="action-label">{{ action.label|trans }}</span>
+    </button>
+</form>

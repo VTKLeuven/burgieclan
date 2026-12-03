@@ -241,6 +241,17 @@ class DocumentApi extends NodeApi
     #[Groups([SerializationGroups::DOCUMENT_GET])]
     public bool $canDelete = false;
 
+    /**
+     * Whether at least DocumentOutdatedFlag::THRESHOLD people flagged this document as outdated.
+     * The reasons are at /api/documents/{id}/outdated_flags.
+     *
+     * Filled in by App\State\DocumentApiProvider and SearchController with one query for the
+     * whole list, not by the mapper, which would count the flags of every row separately.
+     */
+    #[ApiProperty(writable: false)]
+    #[Groups([SerializationGroups::SEARCH, SerializationGroups::DOCUMENT_GET])]
+    public bool $outdated = false;
+
     #[Groups([SerializationGroups::DOCUMENT_GET])]
     public ?string $contentUrl = null;
 

@@ -496,7 +496,36 @@
             "show": "Zijpaneel tonen",
             "hide": "Zijpaneel verbergen"
         },
-        "details": "Details"
+        "details": "Details",
+        "outdated": {
+            "flag": "Verouderd?",
+            "flagged": "Gemeld als verouderd",
+            "badge": "Mogelijk verouderd",
+            "marker": "Mogelijk verouderd: meerdere mensen meldden dit document",
+            "flagged-by_one": "{{count}} persoon meldde dit als verouderd",
+            "flagged-by_other": "{{count}} mensen meldden dit als verouderd",
+            "title": "Is dit document verouderd?",
+            "intro_one": "Vanaf {{count}} melding krijgt het document een rode vlag, zodat anderen weten dat het misschien niet meer klopt. Wie iets meldt, blijft anoniem.",
+            "intro_other": "Vanaf {{count}} meldingen krijgt het document een rode vlag, zodat anderen weten dat het misschien niet meer klopt. Wie iets meldt, blijft anoniem.",
+            "reason": "Waarom?",
+            "note": "Toelichting (optioneel)",
+            "note-placeholder": "Bv. sinds 2025 doceert een andere prof dit vak",
+            "submit": "Melden",
+            "save": "Opslaan",
+            "take-back": "Melding intrekken",
+            "cancel": "Annuleren",
+            "reasons": {
+                "professor": "Andere prof",
+                "material": "Leerstof is verouderd",
+                "content": "Inhoud van het vak veranderd",
+                "other": "Iets anders"
+            },
+            "errors": {
+                "reason": "Kies een reden.",
+                "rate": "Even rustig aan: probeer het over een paar minuten opnieuw.",
+                "failed": "Dat lukte niet. Probeer het later opnieuw."
+            }
+        }
     },
     "pagination": {
         "previous": "Vorige",

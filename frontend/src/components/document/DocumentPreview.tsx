@@ -5,6 +5,7 @@ import DeleteDocumentButton from "@/components/document/DeleteDocumentButton";
 import DocumentCommentSection from "@/components/document/DocumentCommentSection";
 import DocumentFolderList from "@/components/document/DocumentFolderList";
 import DocumentSiblingNav from "@/components/document/DocumentSiblingNav";
+import OutdatedFlag from "@/components/document/OutdatedFlag";
 import UnderReviewBox from "@/components/document/UnderReviewBox";
 import ErrorPage from "@/components/error/ErrorPage";
 import LoadingPage, { PdfPageSkeleton } from "@/components/loading/LoadingPage";
@@ -266,6 +267,10 @@ export default function DocumentPreview({ id }: { id: string }) {
                                 title, so the column beside it is left for the folder and the comments. */}
                             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-small">
                                 <VoteButton type="document" objectId={Number(id)} disabled={!user} size="small" />
+                                {/* A document still under review has nothing to flag yet. */}
+                                {!document.underReview && (
+                                    <OutdatedFlag key={document.id} documentId={document.id} disabled={!user} />
+                                )}
                                 <Fact icon={<UserRound aria-hidden="true" />} label={t('document.uploaded-by')}>
                                     {document.anonymous ? t('document.anonymous') : (document.creator?.fullName || '')}
                                 </Fact>
