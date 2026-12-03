@@ -24,7 +24,7 @@ import { inlineUrl, previewKindFor } from "@/utils/previewableFile";
 import { useDocumentAsidePanel } from "@/components/layout/ShellPanels";
 import SlideColumn from "@/components/layout/SlideColumn";
 import { cn } from "@/lib/utils";
-import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, HardDrive, PenLine, UserRound } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Download, ExternalLink, HardDrive, PenLine, UserRound } from "lucide-react";
 import dynamic from "next/dynamic";
 import PDFZoomBar from "@/components/document/pdf/PDFZoomBar";
 import { useRouter } from "next/navigation";
@@ -287,6 +287,17 @@ export default function DocumentPreview({ id }: { id: string }) {
                                 {document.fileSize && (
                                     <Fact icon={<HardDrive aria-hidden="true" />}>
                                         <span className="tabular" title={t('document.size')}>{formatFileSize(document.fileSize)}</span>
+                                    </Fact>
+                                )}
+                                {/* Download button and zips only: opening the preview here does not count. */}
+                                {document.downloadCount !== undefined && (
+                                    <Fact icon={<Download aria-hidden="true" />}>
+                                        <span className="tabular">
+                                            {t('document.downloads', {
+                                                count: document.downloadCount,
+                                                formatted: document.downloadCount.toLocaleString(locale),
+                                            })}
+                                        </span>
                                     </Fact>
                                 )}
                             </div>

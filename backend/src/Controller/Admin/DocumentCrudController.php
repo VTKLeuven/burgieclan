@@ -15,6 +15,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -109,6 +110,9 @@ class DocumentCrudController extends AbstractCrudController
             ->hideOnIndex();
         yield TextField::new('file_name', 'File Name')
             ->onlyOnIndex();
+        // Raised only by downloads (DocumentRepository::incrementDownloadCount), never by hand.
+        yield IntegerField::new('download_count', 'Downloads')
+            ->hideOnForm();
         yield TextField::new('file_name', 'Preview')
             ->setTemplatePath('admin/field/file_preview_toggle.html.twig')
             ->onlyOnIndex();

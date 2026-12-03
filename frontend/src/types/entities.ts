@@ -203,6 +203,8 @@ export interface Document extends NodeEntity {
     /** The Seafile file a migrated document came from; one file can sit on identical courses. */
     seafileFileId?: string;
     fileSize?: number;
+    /** How often the file was downloaded; previews in the browser do not count. */
+    downloadCount?: number;
     mimetype?: string;
     filename?: string;
     tags?: Tag[];

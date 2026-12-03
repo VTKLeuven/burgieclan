@@ -68,6 +68,14 @@ final class DownloadZipController extends AbstractController
      */
     private array $tempFiles = [];
 
+    /**
+     * Every document in the requested zip, collected while its content hash is worked out,
+     * so each gets a download counted even when the zip comes from the cache.
+     *
+     * @var array<int, true>
+     */
+    private array $zippedDocumentIds = [];
+
     public function __invoke(ZipApi $zipApi): Response
     {
         $programs = $this->mapEntities($zipApi->programs, Program::class);
@@ -80,6 +88,7 @@ final class DownloadZipController extends AbstractController
             )
         );
 
+        $this->zippedDocumentIds = [];
         $contentHash = $this->generateContentHash($programs, $modules, $courses, $documents);
 
         if (null === $contentHash) {
@@ -100,6 +109,9 @@ final class DownloadZipController extends AbstractController
         );
         // Every response is a fresh credential; nothing may keep or share it.
         $response->headers->set('Cache-Control', 'no-store, private');
+
+        // Counted like a single download: when the link is handed out.
+        $this->documentRepository->incrementDownloadCount(array_keys($this->zippedDocumentIds));
 
         return $response;
     }
@@ -219,6 +231,8 @@ final class DownloadZipController extends AbstractController
      */
     private function getDocumentContent(Document $document): array
     {
+        $this->zippedDocumentIds[(int) $document->getId()] = true;
+
         $tags = array_map(fn ($tag) => $tag->getName(), $document->getTags()->toArray());
         sort($tags);
 
