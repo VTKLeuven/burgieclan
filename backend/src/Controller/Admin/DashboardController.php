@@ -106,6 +106,7 @@ class DashboardController extends AbstractDashboardController
                 [
                     MenuItem::linkTo(DocumentCrudController::class, 'Documents', 'fa fa-file'),
                     $pendingDocumentsMenu,
+                    MenuItem::linkTo(DocumentOutdatedFlagCrudController::class, 'Outdated flags', 'fa-solid fa-flag'),
                     MenuItem::linkToRoute('Bulk Upload', 'fa fa-upload', 'admin_bulk_upload_index'),
                     MenuItem::linkTo(DocumentCategoryCrudController::class, 'Categories', 'fa fa-tags')
                         ->setPermission(User::ROLE_ADMIN),

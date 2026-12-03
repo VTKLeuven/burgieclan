@@ -47,6 +47,9 @@ import {
     type Tag,
     type User,
     type VoteSummary,
+    type OutdatedReason,
+    type OutdatedSummary,
+    OUTDATED_REASONS,
     type VtkPoll,
     type VtkPollAnswer,
     type VtkPollQuestionKind,
@@ -219,7 +222,35 @@ export function convertToDocument(doc: unknown): Document {
         fileSize: typeof data.fileSize === 'number' ? data.fileSize : undefined,
         downloadCount: typeof data.downloadCount === 'number' ? data.downloadCount : undefined,
         tags: asArray(data.tags)?.map(convertToTag),
-        parts: asArray(data.parts)?.filter((p): p is string => typeof p === 'string')
+        parts: asArray(data.parts)?.filter((p): p is string => typeof p === 'string'),
+        outdated: typeof data.outdated === 'boolean' ? data.outdated : undefined,
+    };
+}
+
+function asOutdatedReason(value: unknown): OutdatedReason | undefined {
+    return OUTDATED_REASONS.find((reason) => reason === value);
+}
+
+export function convertToOutdatedSummary(summary: unknown): OutdatedSummary {
+    const data = toRecord(summary, 'OutdatedSummary');
+    const mine = data.currentUserFlag && typeof data.currentUserFlag === 'object'
+        ? data.currentUserFlag as ApiRecord
+        : null;
+    const myReason = mine ? asOutdatedReason(mine.reason) : undefined;
+
+    return {
+        count: typeof data.count === 'number' ? data.count : 0,
+        threshold: typeof data.threshold === 'number' ? data.threshold : 0,
+        outdated: data.outdated === true,
+        reasons: (asArray(data.reasons) ?? []).flatMap((row) => {
+            const record = row && typeof row === 'object' ? row as ApiRecord : {};
+            const reason = asOutdatedReason(record.reason);
+            return reason && typeof record.count === 'number' ? [{ reason, count: record.count }] : [];
+        }),
+        notes: (asArray(data.notes) ?? []).filter((note): note is string => typeof note === 'string'),
+        currentUserFlag: myReason
+            ? { reason: myReason, note: typeof mine?.note === 'string' ? mine.note : null }
+            : null,
     };
 }
 

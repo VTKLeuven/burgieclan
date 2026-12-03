@@ -15,6 +15,7 @@ use App\Constants\MappingContext;
 use App\Entity\Document;
 use App\Entity\DocumentCategory;
 use App\Entity\User;
+use App\Repository\DocumentOutdatedFlagRepository;
 use App\Security\Voter\DocumentFileVoter;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -32,6 +33,7 @@ class DocumentApiProvider implements ProviderInterface
         private readonly MicroMapperInterface $microMapper,
         private readonly StorageInterface $storage,
         private readonly Security $security,
+        private readonly DocumentOutdatedFlagRepository $outdatedFlags,
     ) {
         $this->mimeTypes = new MimeTypes();
     }
@@ -109,9 +111,11 @@ class DocumentApiProvider implements ProviderInterface
             // If it's an Paginator
             if ($paginator instanceof Paginator) {
                 // Process each document while maintaining pagination
+                $documents = iterator_to_array($paginator, false);
+                $outdated = $this->outdatedAmong($documents);
                 $processedItems = [];
-                foreach ($paginator as $document) {
-                    $processedItems[] = $this->processDocument($document, $mapperContext);
+                foreach ($documents as $document) {
+                    $processedItems[] = $this->processDocument($document, $mapperContext, $outdated);
                 }
 
                 // Create a custom TraversablePaginator with our processed items
@@ -124,9 +128,12 @@ class DocumentApiProvider implements ProviderInterface
             }
 
             // For non-paginated results (should not happen, but just in case)
+            $documents = iterator_to_array($paginator, false);
+            $outdated = $this->outdatedAmong($documents);
+
             return array_map(
-                fn($document) => $this->processDocument($document, $mapperContext),
-                iterator_to_array($paginator)
+                fn($document) => $this->processDocument($document, $mapperContext, $outdated),
+                $documents
             );
         }
 
@@ -143,16 +150,32 @@ class DocumentApiProvider implements ProviderInterface
             ) {
                 return null;
             }
-            return $this->processDocument($document, $mapperContext);
+            return $this->processDocument($document, $mapperContext, $this->outdatedAmong([$document]));
         }
 
         return $this->itemProvider->provide($operation, $uriVariables, $context);
     }
 
-    // Returns DocumentApi object with author removed if document is anonymous
-    private function processDocument(Document $document, array $mapperContext)
+    /**
+     * @param Document[] $documents
+     * @return array<int, true> the ids of the ones flagged as outdated, in one query
+     */
+    private function outdatedAmong(array $documents): array
+    {
+        return $this->outdatedFlags->findOutdatedAmong(
+            array_map(static fn(Document $document): int => (int) $document->getId(), $documents)
+        );
+    }
+
+    /**
+     * Returns DocumentApi object with author removed if document is anonymous
+     *
+     * @param array<int, true> $outdated from outdatedAmong()
+     */
+    private function processDocument(Document $document, array $mapperContext, array $outdated = [])
     {
         $documentApi = $this->microMapper->map($document, DocumentApi::class, $mapperContext);
+        $documentApi->outdated = isset($outdated[$document->getId()]);
 
         // Answered before the creator is stripped below, and kept in step with
         // App\Security\Voter\DocumentVoter: only the uploader, and only while the document is

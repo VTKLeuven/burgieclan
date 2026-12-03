@@ -7,6 +7,8 @@ import { examCalendarYear } from '@/utils/examPeriods';
 import { curriculumHref } from '@/components/curriculum/curriculumLinks';
 import { preloadApi } from '@/hooks/useApi';
 import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { OutdatedMarker } from '@/components/document/OutdatedFlag';
 
 type SearchResultProps = {
     mainResult: string;
@@ -14,9 +16,11 @@ type SearchResultProps = {
     extraInfo?: string;
     redirect: string;
     apiEndpoint?: string;
+    /** Something small after the name, e.g. the red flag of an outdated document. */
+    marker?: ReactNode;
 };
 
-export default function SearchResult({ mainResult, subtitle, extraInfo, redirect, apiEndpoint }: SearchResultProps) {
+export default function SearchResult({ mainResult, subtitle, extraInfo, redirect, apiEndpoint, marker }: SearchResultProps) {
     const router = useRouter();
     const prefetch = () => {
         router.prefetch(redirect);
@@ -32,6 +36,7 @@ export default function SearchResult({ mainResult, subtitle, extraInfo, redirect
         {({ focus }) => (<div className="flex items-baseline justify-between gap-2">
             <span className="min-w-0 truncate">
                 {mainResult}
+                {marker && <span className="ml-1.5 inline-flex align-[-2px]">{marker}</span>}
                 {subtitle && (
                     <span className={clsx('ml-1.5 text-caption', focus ? 'text-fg-secondary' : 'text-fg-muted')}>
                         · {subtitle}
@@ -72,6 +77,7 @@ export function ProgramSearchResult({ program }: { program: Program }) {
 export function DocumentSearchResult({ document }: { document: Document }) {
     const { i18n } = useTranslation();
     return <SearchResult mainResult={document.name || document.filename || `Document #${document.id}`} extraInfo={courseTitle(document.course)}
+        marker={document.outdated ? <OutdatedMarker /> : undefined}
         redirect={"/document/" + document.id} apiEndpoint={`/api/documents/${document.id}?lang=${i18n.language}`} />
 }
 

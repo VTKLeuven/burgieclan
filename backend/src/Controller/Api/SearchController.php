@@ -16,6 +16,7 @@ use App\Entity\ExamQuestion;
 use App\Entity\Module;
 use App\Entity\Program;
 use App\Repository\CourseRepository;
+use App\Repository\DocumentOutdatedFlagRepository;
 use App\Repository\DocumentRepository;
 use App\Repository\ExamQuestionRepository;
 use App\Service\Feature\FeatureFlags;
@@ -36,6 +37,7 @@ class SearchController extends AbstractController
         private readonly ExamQuestionRepository $examQuestionRepository,
         private readonly MicroMapperInterface $microMapper,
         private readonly FeatureFlags $flags,
+        private readonly DocumentOutdatedFlagRepository $outdatedFlags,
     ) {}
 
     public function __invoke(Request $request)
@@ -77,9 +79,15 @@ class SearchController extends AbstractController
             },
             $programs
         );
+        $outdated = $this->outdatedFlags->findOutdatedAmong(
+            array_map(static fn(Document $document): int => (int) $document->getId(), $documents)
+        );
         $searchApi->documents = array_map(
-            function (Document $document) {
-                return $this->microMapper->map($document, DocumentApi::class);
+            function (Document $document) use ($outdated) {
+                $documentApi = $this->microMapper->map($document, DocumentApi::class);
+                $documentApi->outdated = isset($outdated[$document->getId()]);
+
+                return $documentApi;
             },
             $documents
         );

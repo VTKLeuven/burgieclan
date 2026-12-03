@@ -1,4 +1,5 @@
 import Badge from '@/components/ui/Badge';
+import { OutdatedMarker } from '@/components/document/OutdatedFlag';
 import { Checkbox } from '@/components/ui/Checkbox';
 import DownloadButton from '@/components/ui/DownloadButton';
 import FavoriteButton from '@/components/ui/FavoriteButton';
@@ -135,6 +136,7 @@ const DocumentListItem: React.FC<DocumentListItemProps> = ({
                     {document.underReview && (
                         <Badge text={t('document.under_review')} color="yellow" />
                     )}
+                    {document.outdated && <OutdatedMarker />}
                 </div>
                 {tagLine && (
                     <p className="m-0 truncate text-caption text-fg-muted" title={tagLine}>{tagLine}</p>
