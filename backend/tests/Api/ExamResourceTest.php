@@ -6,12 +6,15 @@ use App\Constants\Feature;
 use App\Constants\AcademicYear;
 use App\Constants\ExamPeriod;
 use App\Entity\CollabDocument;
+use App\Entity\CollabDocumentRevision;
+use App\Entity\Course;
 use App\Entity\Exam;
 use App\Entity\User;
 use App\Factory\CourseFactory;
 use App\Factory\ExamFactory;
 use App\Factory\UserFactory;
 use App\Repository\CollabDocumentRepository;
+use App\Repository\CollabDocumentRevisionRepository;
 use App\Repository\ExamRepository;
 use App\Service\Collab\CollabRequestSignature;
 use App\Service\Collab\CollabServerClient;
@@ -388,5 +391,41 @@ class ExamResourceTest extends ApiTestCase
         $entityManager->flush();
 
         $this->assertNull(self::getContainer()->get(CollabDocumentRepository::class)->findOneByName($name));
+    }
+
+    public function testDeletingACourseDeletesItsExamsDocumentsAndRevisions(): void
+    {
+        $course = CourseFactory::createOne();
+        $january = ExamFactory::createOne(['course' => $course, 'period' => ExamPeriod::JANUARY]);
+        $june = ExamFactory::createOne(['course' => $course, 'period' => ExamPeriod::JUNE]);
+        $otherExam = ExamFactory::createOne();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        foreach ([$january, $june, $otherExam] as $exam) {
+            $document = new CollabDocument($exam->getDocumentName(), "\x01");
+            $document->setContent(self::QUESTIONS);
+            $entityManager->persist($document);
+            $entityManager->persist(new CollabDocumentRevision($document, []));
+        }
+        $entityManager->flush();
+
+        $januaryName = $january->getDocumentName();
+        $juneName = $june->getDocumentName();
+        $otherName = $otherExam->getDocumentName();
+
+        $entityManager->remove($entityManager->find(Course::class, $course->getId()));
+        $entityManager->flush();
+        $entityManager->clear();
+
+        $documents = self::getContainer()->get(CollabDocumentRepository::class);
+        $revisions = self::getContainer()->get(CollabDocumentRevisionRepository::class);
+
+        $this->assertNull($documents->findOneByName($januaryName));
+        $this->assertNull($documents->findOneByName($juneName));
+
+        $otherDocument = $documents->findOneByName($otherName);
+        $this->assertNotNull($otherDocument);
+        $this->assertCount(1, $revisions->findForDocument($otherDocument));
+        $this->assertSame(1, $revisions->count([]));
     }
 }

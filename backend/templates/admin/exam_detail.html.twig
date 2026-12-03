@@ -96,7 +96,12 @@
                             <a href="{{ image.url }}" target="_blank" rel="noopener"><img src="{{ image.url }}" alt=""></a>
                         {% endif %}
                         <div class="card-body small">
-                            <p class="mb-1">{{ image.uploader }}</p>
+                            <p class="mb-1">
+                                {{ image.uploader }}
+                                {% if not image.removed and not image.referenced %}
+                                    <span class="badge bg-secondary ms-1">Not in document</span>
+                                {% endif %}
+                            </p>
                             <p class="text-muted mb-2">
                                 {{ image.createdAt|date('j M Y H:i') }} · {{ image.width }}×{{ image.height }} · {{ (image.size / 1024)|round }} KB
                             </p>

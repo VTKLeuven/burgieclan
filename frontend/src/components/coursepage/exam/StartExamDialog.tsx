@@ -32,7 +32,8 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
     const years = useMemo(() => academicYearsWithExams(YEARS_OFFERED), []);
     const [academicYear, setAcademicYear] = useState(years[0]);
     const [period, setPeriod] = useState<ExamPeriod | null>(null);
-    const [copyFrom, setCopyFrom] = useState('');
+    const [copyExisting, setCopyExisting] = useState(false);
+    const [copyFrom, setCopyFrom] = useState(() => (exams[0] ? String(exams[0].id) : ''));
     const { request, loading, error } = useApi();
 
     const existing = (candidate: ExamPeriod) =>
@@ -40,6 +41,7 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
 
     const chosenExists = period !== null && existing(period) !== undefined;
     const chosenStarted = period !== null && periodHasStarted(period, academicYear);
+    const selectedCopyId = copyExisting ? (copyFrom || (exams[0] ? String(exams[0].id) : '')) : '';
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
@@ -51,7 +53,7 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
             course: `/api/courses/${courseId}`,
             academicYear,
             period,
-            ...(copyFrom !== '' ? { copiedFrom: `/api/exams/${copyFrom}` } : {}),
+            ...(selectedCopyId !== '' ? { copiedFrom: `/api/exams/${selectedCopyId}` } : {}),
         });
         if (created) {
             router.push(`/course/${courseId}/exams/${convertToExam(created).id}`);
@@ -61,9 +63,9 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
     return (
         <Dialog isOpen={isOpen} onClose={onClose} size="xl">
             <form onSubmit={submit}>
-                <DialogTitle className="m-0 text-lg font-semibold text-vtk-ink">{t('exam.start.title')}</DialogTitle>
+                <DialogTitle>{t('exam.start.title')}</DialogTitle>
                 <DialogBody className="grid gap-5">
-                    <p className="m-0 text-sm leading-relaxed text-vtk-muted">{t('exam.start.description')}</p>
+                    <p className="m-0 text-body leading-relaxed text-fg-muted">{t('exam.start.description')}</p>
 
                     <label className="vtk-field">
                         <span className="vtk-field-label">{t('exam.start.year')}</span>
@@ -86,9 +88,15 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                                 return (
                                     <label
                                         key={candidate}
-                                        className={`flex cursor-pointer flex-col gap-1 rounded-xl border p-3 text-sm ${period === candidate ? 'border-vtk-ink bg-vtk-paper' : 'border-vtk-line-2'} ${started ? '' : 'cursor-not-allowed opacity-50'}`}
+                                        className={`flex flex-col gap-1 rounded-card border p-3 text-body transition-colors ${
+                                            period === candidate
+                                                ? 'border-focus bg-surface-selected'
+                                                : `border-border-raised bg-surface-raised ${started ? 'hover:border-border-strong' : ''}`
+                                        } ${
+                                            started ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'
+                                        }`}
                                     >
-                                        <span className="flex items-center gap-2 font-semibold text-vtk-ink">
+                                        <span className="flex items-center gap-2 font-semibold text-fg">
                                             <input
                                                 type="radio"
                                                 name="period"
@@ -99,7 +107,7 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                                             />
                                             {t(`exam.period.${candidate}`)} {examCalendarYear(academicYear)}
                                         </span>
-                                        <span className="text-xs text-vtk-muted">
+                                        <span className="text-caption text-fg-muted">
                                             {!started ? t('exam.start.not-started') : taken ? t('exam.start.exists') : t(`exam.start.hint.${candidate}`)}
                                         </span>
                                     </label>
@@ -109,7 +117,7 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                     </fieldset>
 
                     {period !== null && chosenExists && (
-                        <p className="m-0 text-sm text-vtk-body">
+                        <p className="m-0 text-body text-fg-secondary">
                             {t('exam.start.exists-long')}{' '}
                             <Link href={`/course/${courseId}/exams/${existing(period)?.id}`} className="vtk-link" onClick={onClose}>
                                 {t('exam.start.open-existing')}
@@ -118,21 +126,37 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                     )}
 
                     {exams.length > 0 && !chosenExists && (
-                        <label className="vtk-field">
-                            <span className="vtk-field-label">{t('exam.start.copy')}</span>
-                            <Select
-                                value={copyFrom}
-                                onChange={setCopyFrom}
-                                options={[
-                                    { value: '', label: t('exam.start.copy-none') },
-                                    ...exams.map((exam) => ({
-                                        value: String(exam.id),
-                                        label: `${t(`exam.name.${exam.period}`, { year: examCalendarYear(exam.academicYear) })} (${t('exam.section.questions', { count: exam.questionCount })})`,
-                                    })),
-                                ]}
-                            />
-                            <span className="vtk-help">{t('exam.start.copy-help')}</span>
-                        </label>
+                        <div className="grid gap-3">
+                            <label className="flex cursor-pointer items-center gap-2 text-small text-fg-secondary">
+                                <input
+                                    type="checkbox"
+                                    className="size-4 accent-[var(--color-primary)]"
+                                    checked={copyExisting}
+                                    onChange={(event) => {
+                                        const checked = event.target.checked;
+                                        setCopyExisting(checked);
+                                        if (checked && copyFrom === '' && exams[0]) {
+                                            setCopyFrom(String(exams[0].id));
+                                        }
+                                    }}
+                                />
+                                {t('exam.start.copy-toggle')}
+                            </label>
+                            {copyExisting && (
+                                <label className="vtk-field">
+                                    <span className="vtk-field-label">{t('exam.start.copy')}</span>
+                                    <Select
+                                        value={selectedCopyId}
+                                        onChange={setCopyFrom}
+                                        options={exams.map((exam) => ({
+                                            value: String(exam.id),
+                                            label: `${t(`exam.name.${exam.period}`, { year: examCalendarYear(exam.academicYear) })} (${t('exam.section.questions', { count: exam.questionCount })})`,
+                                        }))}
+                                    />
+                                    <span className="vtk-help">{t('exam.start.copy-help')}</span>
+                                </label>
+                            )}
+                        </div>
                     )}
 
                     {error && (

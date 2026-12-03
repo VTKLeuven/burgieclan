@@ -3,6 +3,7 @@
 import CollabStatus from '@/components/collab/CollabStatus';
 import { caretColor, EDITOR_FIELD, useCollabSession, type CollabSession } from '@/components/collab/useCollabSession';
 import { Toolbar } from '@/components/editor/Editor';
+import DeleteQuestionDialog, { type QuestionDeletion } from '@/components/exam/DeleteQuestionDialog';
 import { ExamEditorContext } from '@/components/exam/ExamContext';
 import {
     ExamImageUpload,
@@ -13,6 +14,7 @@ import {
 } from '@/components/exam/ExamImageUpload';
 import {
     countQuestionsWithSitting,
+    hasExamQuestion,
     reusableQuestionsForSitting,
     setExamQuestionSittingFilter,
     type ReusableExamQuestion,
@@ -26,6 +28,7 @@ import { SITTINGS_FIELD, SITTINGS_ORIGIN, useSittings } from '@/components/exam/
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog';
 import { useToast } from '@/components/ui/Toast';
 import { useUser } from '@/components/UserContext';
+import { useApi } from '@/hooks/useApi';
 import type { Exam } from '@/types/entities';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
@@ -33,7 +36,7 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 import clsx from 'clsx';
 import 'katex/dist/katex.min.css';
-import { CopyPlus, Plus } from 'lucide-react';
+import { CopyPlus, Plus, Type } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -47,9 +50,15 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
 }) {
     const { t } = useTranslation();
     const { user } = useUser();
-    const { sittings, add, rename, remove } = useSittings(session.doc);
     const editable = !readOnly;
     const [selectedSittingId, setSelectedSittingId] = useState<string | null>(null);
+    const handleSittingMerge = useCallback((merges: ReadonlyMap<string, string>) => {
+        setSelectedSittingId((current) => (current ? merges.get(current) ?? current : null));
+    }, []);
+    const { sittings, add, rename, remove } = useSittings(session.doc, {
+        editable: editable && !hidden,
+        onMerge: handleSittingMerge,
+    });
     const activeSitting = useMemo(
         () => sittings.find((sitting) => sitting.id === selectedSittingId) ?? null,
         [sittings, selectedSittingId],
@@ -58,6 +67,8 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
     const [reusing, setReusing] = useState(false);
     const [removal, setRemoval] = useState<SittingRemoval | null>(null);
     const [confirmingRemoval, setConfirmingRemoval] = useState(false);
+    const [questionDeletion, setQuestionDeletion] = useState<QuestionDeletion | null>(null);
+    const [confirmingQuestionDeletion, setConfirmingQuestionDeletion] = useState(false);
     const { showToast } = useToast();
     const imageInput = useRef<HTMLInputElement>(null);
 
@@ -81,7 +92,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
         immediatelyRender: false, // Prevents hydration errors in Next.js
         editorProps: {
             attributes: {
-                class: 'tiptap exam-editor mx-auto min-h-48 p-3 focus:outline-hidden',
+                class: 'tiptap exam-editor mx-auto min-h-48 focus:outline-hidden',
                 'aria-label': t('exam.editor.label'),
             },
         },
@@ -161,18 +172,37 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
         setConfirmingRemoval(false);
     };
 
+    const requestQuestionDelete = useCallback((deletion: QuestionDeletion) => {
+        setQuestionDeletion(deletion);
+        setConfirmingQuestionDeletion(true);
+    }, []);
+
+    const confirmQuestionDeletion = (deletion: QuestionDeletion) => {
+        editor?.commands.deleteExamQuestion({ uid: deletion.uid, pos: deletion.pos });
+        setConfirmingQuestionDeletion(false);
+    };
+
     const addQuestion = () => {
         editor?.chain().focus().insertExamQuestion({ atEnd: true, sittingId: activeSittingId }).run();
     };
 
+    const addTextBlock = () => {
+        editor?.chain().focus().insertExamTextBlock().run();
+    };
+
     const sittingState = useEditorState({
         editor,
-        selector: ({ editor: current }): { empty: boolean; reusable: ReusableExamQuestion[] } => {
-            if (!current || !activeSittingId) {
-                return { empty: false, reusable: [] };
+        selector: ({ editor: current }): { hasQuestions: boolean; empty: boolean; reusable: ReusableExamQuestion[] } => {
+            if (!current) {
+                return { hasQuestions: false, empty: false, reusable: [] };
             }
             const { doc } = current.state;
+            const hasQuestions = hasExamQuestion(doc);
+            if (!activeSittingId) {
+                return { hasQuestions, empty: false, reusable: [] };
+            }
             return {
+                hasQuestions,
                 empty: countQuestionsWithSitting(doc, activeSittingId) === 0,
                 reusable: reusableQuestionsForSitting(doc, activeSittingId),
             };
@@ -198,8 +228,8 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
     };
 
     const context = useMemo(
-        () => ({ examId: discussion.examId, sittings, activeSittingId, editable, discussion }),
-        [sittings, activeSittingId, editable, discussion],
+        () => ({ examId: discussion.examId, sittings, activeSittingId, editable, discussion, requestQuestionDelete }),
+        [sittings, activeSittingId, editable, discussion, requestQuestionDelete],
     );
 
     const sittingLabels = useMemo(
@@ -225,6 +255,12 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                     onCancel={() => setConfirmingRemoval(false)}
                     onConfirm={confirmSittingRemoval}
                 />
+                <DeleteQuestionDialog
+                    deletion={questionDeletion}
+                    open={confirmingQuestionDeletion}
+                    onCancel={() => setConfirmingQuestionDeletion(false)}
+                    onConfirm={confirmQuestionDeletion}
+                />
                 {activeSitting && (
                     <Dialog
                         isOpen={reusing && (sittingState?.reusable.length ?? 0) > 0}
@@ -233,7 +269,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                     >
                         <DialogTitle>{t('exam.sittings.reuse.title', { label: activeSitting.label })}</DialogTitle>
                         <DialogBody>
-                            <p className="m-0 text-sm text-vtk-muted">
+                            <p className="m-0 text-body text-fg-muted">
                                 {t('exam.sittings.reuse.description', { label: activeSitting.label })}
                             </p>
                             <ul className="m-0 mt-4 flex max-h-96 list-none flex-col gap-2 overflow-y-auto p-0">
@@ -244,11 +280,11 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                                     return (
                                         <li
                                             key={question.uid ?? question.pos}
-                                            className="flex items-start justify-between gap-3 rounded-xl border border-vtk-line bg-vtk-paper p-3"
+                                            className="flex items-start justify-between gap-3 rounded-card border border-border-raised bg-surface-raised p-3"
                                         >
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex flex-wrap items-center gap-1.5">
-                                                    <span className="text-xs font-semibold text-vtk-ink">
+                                                    <span className="text-caption font-semibold text-fg">
                                                         {t('exam.question.label')} {question.number}
                                                         {question.title && ` · ${question.title}`}
                                                     </span>
@@ -258,7 +294,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                                                         </span>
                                                     ))}
                                                 </div>
-                                                <p className="m-0 mt-1 line-clamp-2 text-sm text-vtk-body">
+                                                <p className="m-0 mt-1 line-clamp-2 text-body text-fg-secondary">
                                                     {question.text || t('exam.sittings.reuse.empty-question')}
                                                 </p>
                                             </div>
@@ -288,7 +324,7 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
 
                 <div
                     className={clsx(
-                        'editor-container rounded-md border border-vtk-ink/10 bg-vtk-surface',
+                        'editor-container rounded-card border border-border-raised bg-surface-raised',
                         activeSitting && 'exam-editor--filtered',
                     )}
                 >
@@ -316,11 +352,21 @@ function LiveExam({ session, readOnly, hidden, discussion }: {
                         <p className="vtk-empty">{t('exam.sittings.empty', { label: activeSitting.label })}</p>
                     )}
                     {editable && (
-                        <div className="flex flex-wrap items-center gap-3 border-t border-vtk-line p-3">
+                        <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3">
                             <button type="button" className="vtk-button vtk-button-sm" onClick={addQuestion}>
                                 <Plus className="h-4 w-4" aria-hidden="true" />
                                 {t('exam.editor.add-question')}
                             </button>
+                            {!activeSitting && sittingState?.hasQuestions && (
+                                <button
+                                    type="button"
+                                    className="vtk-button vtk-button-sm vtk-button-ghost"
+                                    onClick={addTextBlock}
+                                >
+                                    <Type className="h-4 w-4" aria-hidden="true" />
+                                    {t('exam.editor.add-text-block')}
+                                </button>
+                            )}
                             {activeSitting && (sittingState?.reusable.length ?? 0) > 0 && (
                                 <button
                                     type="button"
@@ -435,8 +481,24 @@ export default function ExamEditor({ exam, onAccessChange }: {
     onAccessChange?: (readOnly: boolean) => void;
 }) {
     const { t } = useTranslation();
-    const { session, status, readOnly, synced, people, tooLarge, activity } = useCollabSession(exam.documentName);
+    const { user, updateUserProperty } = useUser();
+    const { showToast } = useToast();
+    const { request: saveAnonymous, loading: savingAnonymous } = useApi();
+    const { session, status, readOnly, synced, people, tooLarge, activity, reconnect } = useCollabSession(exam.documentName);
     const discussion = useQuestionDiscussion(exam.id, activity);
+
+    const toggleAnonymous = async (next: boolean) => {
+        if (!user || savingAnonymous) {
+            return;
+        }
+        const result = await saveAnonymous('PATCH', `/api/users/${user.id}`, { defaultAnonymous: next });
+        if (!result) {
+            showToast(t('account.anonymous_setting.update_error'), 'error');
+            return;
+        }
+        updateUserProperty('defaultAnonymous', next);
+        reconnect();
+    };
 
     const accessKnown = status === 'connected';
     useEffect(() => {
@@ -453,7 +515,24 @@ export default function ExamEditor({ exam, onAccessChange }: {
 
     return (
         <div className="grid gap-4">
-            <CollabStatus status={status} readOnly={readOnly} people={people} />
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <CollabStatus status={status} readOnly={readOnly} people={people} />
+                {user && (
+                    <label
+                        className="flex cursor-pointer items-center gap-2 text-small text-fg-secondary"
+                        title={t('exam.editor.anonymous-help')}
+                    >
+                        <input
+                            type="checkbox"
+                            className="size-4 accent-[var(--color-primary)]"
+                            checked={Boolean(user.defaultAnonymous)}
+                            disabled={savingAnonymous}
+                            onChange={(event) => void toggleAnonymous(event.target.checked)}
+                        />
+                        {t('exam.editor.anonymous')}
+                    </label>
+                )}
+            </div>
 
             {refused && (
                 <p className="vtk-help m-0">{t('exam.editor.stored-copy')}</p>

@@ -392,4 +392,48 @@ class ExamCrudControllerTest extends WebTestCase
 
         self::assertFalse($this->storage()->fileExists($fileName));
     }
+
+    public function testAdminBadgesImagesNoLongerReferencedInTheDocument(): void
+    {
+        $this->loginAs(User::ROLE_MODERATOR);
+        $exam = ExamFactory::createOne();
+        $used = $this->storedImage($exam);
+        $unused = $this->storedImage($exam);
+        $removed = $this->storedImage($exam);
+        static::getContainer()->get(ExamImageStore::class)->remove($removed);
+
+        $document = new CollabDocument($exam->getDocumentName(), 'state');
+        $document->setContent(
+            [
+            'type' => 'doc',
+            'content' => [
+                ['type' => 'examImage', 'attrs' => ['uuid' => $used->getUuid()]],
+            ],
+            ]
+        );
+        $this->entityManager()->persist($document);
+        $this->entityManager()->flush();
+
+        $crawler = $this->detailPage($exam);
+        $cards = $crawler->filter('.bc-exam-image');
+        self::assertCount(3, $cards);
+
+        $byHref = [];
+        $removedCardText = null;
+        foreach ($cards as $cardNode) {
+            $card = new Crawler($cardNode);
+            $img = $card->filter('img');
+            if ($img->count() > 0) {
+                $byHref[(string) $img->attr('src')] = $card->text();
+            } else {
+                $removedCardText = $card->text();
+            }
+        }
+
+        self::assertStringNotContainsString('Not in document', $byHref['/admin/exam-image/' . $used->getFileName()]);
+        self::assertStringContainsString('Not in document', $byHref['/admin/exam-image/' . $unused->getFileName()]);
+        self::assertNotNull($removedCardText);
+        self::assertStringContainsString('Removed', $removedCardText);
+        self::assertStringNotContainsString('Not in document', $removedCardText);
+    }
 }

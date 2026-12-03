@@ -28,8 +28,15 @@ class ExamImage extends BaseEntity
     /** Longest side of a stored image, in pixels; larger uploads are scaled down. */
     public const MAX_SIDE = 2000;
 
-    /** Images one reconstruction may hold, removed ones included. */
+    /** Active (non-removed) images one reconstruction may hold. */
     public const MAX_PER_EXAM = 150;
+
+    public const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
+
+    public static function isValidUuid(string $uuid): bool
+    {
+        return 1 === preg_match(self::UUID_PATTERN, $uuid);
+    }
 
     #[ORM\Column(type: Types::GUID, unique: true)]
     private string $uuid;

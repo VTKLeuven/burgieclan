@@ -96,7 +96,7 @@ export default function ExamImageView({ node, selected, deleteNode }: ReactNodeV
                             onClick={() => deleteNode()}
                             aria-label={t('exam.images.delete')}
                             title={t('exam.images.delete')}
-                            className="m-0 rounded-sm p-1 text-vtk-muted hover:bg-vtk-paper hover:text-vtk-ink"
+                            className="m-0! rounded-sm p-1 text-fg-muted hover:bg-surface-hover hover:text-fg"
                         >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>

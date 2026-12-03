@@ -4,10 +4,12 @@ namespace App\Tests\Api;
 
 use App\Constants\Feature;
 use App\Constants\ExamPeriod;
+use App\Entity\CollabDocument;
 use App\Entity\Course;
 use App\Entity\Exam;
 use App\Entity\ExamImage;
 use App\Factory\ExamFactory;
+use App\Repository\CollabDocumentRepository;
 use App\Repository\ExamImageRepository;
 use App\Service\Exam\ExamImageStore;
 use DateTimeImmutable;
@@ -175,6 +177,42 @@ class ExamImageResourceTest extends ApiTestCase
         )->assertStatus(404);
     }
 
+    /**
+     * @param list<string> $imageUuids
+     */
+    private function storeDocumentWithImages(Exam $exam, array $imageUuids): void
+    {
+        $nodes = array_map(
+            static fn(string $uuid): array => ['type' => 'examImage', 'attrs' => ['uuid' => $uuid]],
+            $imageUuids
+        );
+        $content = [
+            'type' => 'doc',
+            'content' => [
+                ['type' => 'examQuestion', 'attrs' => ['id' => 'q1'], 'content' => $nodes],
+            ],
+        ];
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $document = self::getContainer()->get(CollabDocumentRepository::class)->findOneByName($exam->getDocumentName());
+        if (null === $document) {
+            $document = new CollabDocument($exam->getDocumentName(), 'state');
+            $entityManager->persist($document);
+        }
+        $document->setContent($content);
+        $entityManager->flush();
+    }
+
+    private function ageImage(string $uuid, string $modify = '-20 minutes'): void
+    {
+        self::getContainer()->get(EntityManagerInterface::class)->createQuery(
+            'UPDATE ' . ExamImage::class . ' i SET i.createdAt = :createdAt WHERE i.uuid = :uuid'
+        )
+            ->setParameter('createdAt', new DateTimeImmutable($modify))
+            ->setParameter('uuid', $uuid)
+            ->execute();
+    }
+
     public function testAReconstructionHoldsALimitedNumberOfImages(): void
     {
         $exam = ExamFactory::createOne();
@@ -185,6 +223,23 @@ class ExamImageResourceTest extends ApiTestCase
         $entityManager->flush();
 
         $this->upload($exam, self::png(10, 10))->assertStatus(422);
+    }
+
+    public function testModeratorRemovedImagesDoNotCountAgainstTheUploadLimit(): void
+    {
+        $exam = ExamFactory::createOne();
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $last = null;
+        for ($i = 0; $i < ExamImage::MAX_PER_EXAM; $i++) {
+            $last = new ExamImage($exam, null, 'image/png', 'png', 1, 1, 1);
+            $entityManager->persist($last);
+        }
+        $last->markRemoved();
+        $entityManager->flush();
+
+        // 149 active images + 1 moderator-removed: one more upload fits, then the limit applies again.
+        $this->upload($exam, self::png(10, 10))->assertStatus(201);
+        $this->upload($exam, self::png(10, 10))->assertStatus(422)->assertJsonMatches('reason', 'limit');
     }
 
     public function testUploadingIsLimitedPerUser(): void
@@ -272,10 +327,69 @@ class ExamImageResourceTest extends ApiTestCase
         $source = ExamFactory::createOne();
         $uploaded = $this->upload($source, self::png(10, 10))->assertStatus(201)->json()->decoded();
         $copy = ExamFactory::createOne(['course' => $source->getCourse(), 'period' => ExamPeriod::JUNE, 'copiedFrom' => $source]);
+        $this->storeDocumentWithImages($copy, [$uploaded['uuid']]);
 
         $links = $this->links($copy);
         $this->assertSame([$uploaded['uuid']], array_keys($links));
         $this->serve($links[$uploaded['uuid']]['url'])->assertStatus(200);
+    }
+
+    public function testDeletedImagesStopGettingLinksAfterTheRecentUploadWindow(): void
+    {
+        $exam = ExamFactory::createOne();
+        $kept = $this->upload($exam, self::png(10, 10))->assertStatus(201)->json()->decoded();
+        $deleted = $this->upload($exam, self::png(10, 10))->assertStatus(201)->json()->decoded();
+        $this->storeDocumentWithImages($exam, [$kept['uuid']]);
+
+        // Both are recent uploads, so the unreferenced one still resolves during the store debounce window.
+        $this->assertEqualsCanonicalizing([$kept['uuid'], $deleted['uuid']], array_keys($this->links($exam)));
+
+        // Once older than the recent upload window, only images still in the stored document get links.
+        $this->ageImage($kept['uuid']);
+        $this->ageImage($deleted['uuid']);
+
+        $links = $this->links($exam);
+        $this->assertSame([$kept['uuid']], array_keys($links));
+        $this->serve($links[$kept['uuid']]['url'])->assertStatus(200);
+
+        // The deleted image's row and file are kept for moderator rollback.
+        $storage = self::getContainer()->get('exam_images.storage');
+        $this->assertInstanceOf(FilesystemOperator::class, $storage);
+        $this->assertTrue($storage->fileExists($deleted['uuid'] . '.png'));
+        $this->assertNotNull(self::getContainer()->get(ExamImageRepository::class)->findOneByUuid($deleted['uuid']));
+
+        // After a rollback puts the UUID back into the document, its link is handed out again.
+        $this->storeDocumentWithImages($exam, [$kept['uuid'], $deleted['uuid']]);
+        $restoredLinks = $this->links($exam);
+        $this->assertEqualsCanonicalizing([$kept['uuid'], $deleted['uuid']], array_keys($restoredLinks));
+        $this->serve($restoredLinks[$deleted['uuid']]['url'])->assertStatus(200);
+    }
+
+    public function testCopyPastingAnImageBetweenExamsOfTheSameCourseWorks(): void
+    {
+        $examA = ExamFactory::createOne(['period' => ExamPeriod::JANUARY]);
+        $examB = ExamFactory::createOne(['course' => $examA->getCourse(), 'period' => ExamPeriod::JUNE]);
+        $otherCourseExam = ExamFactory::createOne(['period' => ExamPeriod::JANUARY]);
+
+        $sameCourseImage = $this->upload($examA, self::png(10, 10))->assertStatus(201)->json()->decoded();
+        $otherCourseImage = $this->upload($otherCourseExam, self::png(10, 10))->assertStatus(201)->json()->decoded();
+
+        // Before the image is referenced in exam B's document, exam B does not expose a link to it.
+        $this->assertSame([], $this->links($examB));
+
+        // Once pasted into exam B's document, the same-course image resolves, while another course's does not.
+        $this->storeDocumentWithImages($examB, [$sameCourseImage['uuid'], $otherCourseImage['uuid']]);
+        $links = $this->links($examB);
+        $this->assertSame([$sameCourseImage['uuid']], array_keys($links));
+        $this->serve($links[$sameCourseImage['uuid']]['url'])->assertStatus(200);
+
+        // If a moderator removes the original image, exam B reports it as removed rather than signing a link.
+        $image = self::getContainer()->get(ExamImageRepository::class)->findOneByUuid($sameCourseImage['uuid']);
+        $this->assertInstanceOf(ExamImage::class, $image);
+        self::getContainer()->get(ExamImageStore::class)->remove($image);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->assertSame([$sameCourseImage['uuid'] => ['removed' => true]], $this->links($examB));
     }
 
     public function testDeletingAnExamWithCopiesHandsItsImagesToTheOldestCopy(): void
@@ -295,6 +409,8 @@ class ExamImageResourceTest extends ApiTestCase
             'copiedFrom' => $source,
             ]
         );
+        $this->storeDocumentWithImages($copy, [$uploaded['uuid']]);
+        $this->storeDocumentWithImages($laterCopy, [$uploaded['uuid']]);
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $entityManager->remove($entityManager->find(Exam::class, $source->getId()));

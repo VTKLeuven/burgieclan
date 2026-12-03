@@ -44,4 +44,24 @@ class ExamRepository extends ServiceEntityRepository
     {
         return $this->findBy(['copiedFrom' => $exam], ['id' => 'ASC']);
     }
+
+    /**
+     * Document names ("exam-{id}") of every reconstruction belonging to a course.
+     *
+     * @return list<string>
+     */
+    public function documentNamesForCourse(Course $course): array
+    {
+        $ids = $this->createQueryBuilder('e')
+            ->select('e.id')
+            ->where('e.course = :course')
+            ->setParameter('course', $course)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_map(
+            static fn(mixed $id): string => Exam::DOCUMENT_PREFIX . (int) $id,
+            $ids
+        );
+    }
 }

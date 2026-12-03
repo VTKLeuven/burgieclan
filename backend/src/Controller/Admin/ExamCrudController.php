@@ -219,9 +219,17 @@ class ExamCrudController extends AbstractCrudController
             )
         );
         $responseParameters->set('exam_comments', $this->commentsByQuestion($exam));
+        $referencedImages = array_flip(ExamContent::imageUuids($document?->getContent()));
         $responseParameters->set(
             'exam_images',
-            array_map(fn(ExamImage $image): array => $this->imageRow($exam, $image), $this->images->findForExam($exam))
+            array_map(
+                fn(ExamImage $image): array => $this->imageRow(
+                    $exam,
+                    $image,
+                    isset($referencedImages[$image->getUuid()])
+                ),
+                $this->images->findForExam($exam)
+            )
         );
 
         return $responseParameters;
@@ -413,7 +421,7 @@ class ExamCrudController extends AbstractCrudController
     /**
      * @return array<string, mixed>
      */
-    private function imageRow(Exam $exam, ExamImage $image): array
+    private function imageRow(Exam $exam, ExamImage $image, bool $referenced): array
     {
         $uploader = $image->getUploader();
 
@@ -428,6 +436,7 @@ class ExamCrudController extends AbstractCrudController
             'width' => $image->getWidth(),
             'height' => $image->getHeight(),
             'removed' => $image->isRemoved(),
+            'referenced' => $referenced,
             'removeUrl' => $this->adminUrlGenerator
                 ->unsetAll()
                 ->setController(self::class)

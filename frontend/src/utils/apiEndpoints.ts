@@ -15,6 +15,7 @@ export const apiEndpoints = {
     coursePaths: (id: number | string) => `/api/courses/${id}/paths`,
     courseRatings: (id: number | string) => `/api/courses/${id}/ratings`,
     courseExams: (id: number | string) => `/api/exams?course=/api/courses/${id}&itemsPerPage=100`,
+    exam: (id: number | string) => `/api/exams/${id}`,
     commentCategories: (lang: string) => `/api/comment_categories?lang=${lang}`,
     documentCategories: (lang: string) => `/api/document_categories?lang=${lang}`,
     document: (id: number | string, lang: string) => `/api/documents/${id}?lang=${lang}`,

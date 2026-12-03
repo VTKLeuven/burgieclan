@@ -1,5 +1,6 @@
 'use client'
 
+import { usePreloadedApi } from '@/components/ApiSeed';
 import StartExamDialog from '@/components/coursepage/exam/StartExamDialog';
 import Loading from '@/components/loading/LoadingPage';
 import { type HydraCollection, useApi } from '@/hooks/useApi';
@@ -18,21 +19,36 @@ import { apiEndpoints } from '@/utils/apiEndpoints';
  * button to start one. There is one per academic year and exam period.
  */
 export default function ExamSection({ courseId }: { courseId: number }) {
+    const readPreloadedApi = usePreloadedApi();
     const { t } = useTranslation();
-    const [exams, setExams] = useState<Exam[] | null>(null);
+    const endpoint = apiEndpoints.courseExams(courseId);
+    const [loaded, setLoaded] = useState<{ courseId: number; exams: Exam[] } | null>(() => {
+        const preloaded = readPreloadedApi(endpoint) as HydraCollection<unknown> | undefined;
+        if (!preloaded) return null;
+        return {
+            courseId,
+            exams: (preloaded['hydra:member'] ?? []).map(convertToExam).sort(compareExamsNewestFirst),
+        };
+    });
     const [starting, setStarting] = useState(false);
     const { request, error } = useApi<HydraCollection<unknown>>();
 
     useEffect(() => {
+        if (loaded?.courseId === courseId) return;
         let cancelled = false;
-        request('GET', apiEndpoints.courseExams(courseId)).then((data) => {
+        request('GET', endpoint).then((data) => {
             // On failure `error` is set and the list stays unknown rather than "empty".
             if (!cancelled && data) {
-                setExams((data['hydra:member'] ?? []).map(convertToExam).sort(compareExamsNewestFirst));
+                setLoaded({
+                    courseId,
+                    exams: (data['hydra:member'] ?? []).map(convertToExam).sort(compareExamsNewestFirst),
+                });
             }
         });
         return () => { cancelled = true; };
-    }, [courseId, request]);
+    }, [courseId, endpoint, loaded?.courseId, request]);
+
+    const exams = loaded?.courseId === courseId ? loaded.exams : null;
 
     return (
         <section aria-labelledby="exams-heading">

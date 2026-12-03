@@ -118,25 +118,25 @@ function Popover({ editor, target }: { editor: Editor; target: MathEditTarget })
             ref={box}
             role="dialog"
             aria-label={t(target.mode === 'edit' ? 'editor.math.edit' : 'editor.math.insert')}
-            className="fixed z-50 rounded-lg border border-vtk-line bg-vtk-surface p-3 shadow-lg"
+            className="fixed z-50 rounded-card border border-border bg-surface p-3 shadow-popover"
             style={{ top: anchor.top, left: anchor.left, width: WIDTH, maxWidth: `calc(100vw - ${2 * MARGIN}px)` }}
         >
             <div className="flex items-center justify-between">
-                <label className="block text-xs font-medium text-vtk-muted" htmlFor="math-edit-latex">
+                <label className="block text-caption font-medium text-fg-muted" htmlFor="math-edit-latex">
                     {t('editor.math.label')}
                 </label>
-                <div className="flex rounded-md bg-vtk-paper-2 p-0.5 text-xs">
+                <div className="flex rounded-chip bg-neutral-150 p-0.5 text-caption">
                     <button
                         type="button"
                         onClick={() => setIsBlock(false)}
-                        className={`rounded px-2 py-0.5 transition-colors ${!isBlock ? 'bg-vtk-paper font-semibold text-vtk-ink shadow-xs' : 'text-vtk-muted hover:text-vtk-ink'}`}
+                        className={`rounded-[6px] px-2 py-0.5 transition-colors ${!isBlock ? 'bg-primary font-medium text-on-primary' : 'text-fg-muted hover:text-fg'}`}
                     >
                         {t('editor.math.mode_inline')}
                     </button>
                     <button
                         type="button"
                         onClick={() => setIsBlock(true)}
-                        className={`rounded px-2 py-0.5 transition-colors ${isBlock ? 'bg-vtk-paper font-semibold text-vtk-ink shadow-xs' : 'text-vtk-muted hover:text-vtk-ink'}`}
+                        className={`rounded-[6px] px-2 py-0.5 transition-colors ${isBlock ? 'bg-primary font-medium text-on-primary' : 'text-fg-muted hover:text-fg'}`}
                     >
                         {t('editor.math.mode_block')}
                     </button>
@@ -159,17 +159,17 @@ function Popover({ editor, target }: { editor: Editor; target: MathEditTarget })
                 spellCheck={false}
                 autoComplete="off"
                 placeholder="\frac{a}{b}"
-                className="mt-2 w-full rounded-md border border-vtk-line bg-vtk-paper px-2 py-1.5 font-mono text-sm text-vtk-ink focus:outline-2 focus:outline-vtk-yellow"
+                className="mt-2 w-full rounded-control border border-border-field bg-surface-raised px-2.5 py-1.5 font-mono text-body text-fg placeholder:text-fg-placeholder focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus"
             />
             <div
-                className={`mt-2 min-h-8 overflow-x-auto rounded-md bg-vtk-paper-2 px-2 py-1.5 text-vtk-ink ${isBlock ? 'text-center' : ''}`}
+                className={`mt-2 min-h-8 overflow-x-auto rounded-control border border-border bg-surface-muted px-2.5 py-1.5 text-fg ${isBlock ? 'text-center' : ''}`}
                 aria-live="polite"
             >
                 {preview
                     ? <span dangerouslySetInnerHTML={{ __html: preview }} />
-                    : <span className="text-sm text-vtk-muted">{t('editor.math.preview_empty')}</span>}
+                    : <span className="text-body text-fg-muted">{t('editor.math.preview_empty')}</span>}
             </div>
-            <p className="m-0 mt-2 text-xs text-vtk-muted">{t('editor.math.keys')}</p>
+            <p className="m-0 mt-2 text-caption text-fg-muted">{t('editor.math.keys')}</p>
             <div className="mt-2 flex justify-end gap-2">
                 <button type="button" className="vtk-button vtk-button-sm vtk-button-ghost" onClick={cancel}>
                     {t('editor.math.cancel')}

@@ -658,8 +658,8 @@
             "exists": "Already exists",
             "exists-long": "This exam already has a reconstruction.",
             "open-existing": "Open it",
-            "copy": "Start from",
-            "copy-none": "An empty exam",
+            "copy-toggle": "Copy questions from an earlier exam",
+            "copy": "Copy from",
             "copy-help": "Useful when the exam was mostly the same as an earlier exam of this course.",
             "submit": "Start",
             "submitting": "Starting…",
@@ -676,9 +676,12 @@
             "label": "Exam questions",
             "empty": "No questions yet.",
             "add-question": "Add a question",
+            "add-text-block": "Add text block",
             "shortcut": "Or Ctrl/⌘ + Shift + Enter to insert a question after the one you are typing in.",
             "stored-copy": "You are seeing the last saved version.",
-            "too-large": "This reconstruction has grown too large to edit further. A moderator can restore an earlier version."
+            "too-large": "This reconstruction has grown too large to edit further. A moderator can restore an earlier version.",
+            "anonymous": "Anonymous",
+            "anonymous-help": "Show a pseudonym on your cursor and new comments (updates your account setting)."
         },
         "question": {
             "label": "Question",
@@ -691,6 +694,16 @@
             "up": "Move question up",
             "down": "Move question down",
             "delete": "Delete question",
+            "delete-confirm": {
+                "title": "Delete {{label}}?",
+                "body": "This question will be removed from the reconstruction for everyone.",
+                "body-with-discussion": "This question has {{discussion}}. Deleting it removes them from the reconstruction along with the question.",
+                "confirmations_one": "1 confirmation",
+                "confirmations_other": "{{count}} confirmations",
+                "and": "and",
+                "undo": "Deleted by mistake? Ctrl/⌘ + Z in the questions brings it right back.",
+                "submit": "Delete question"
+            },
             "remove-from-day": "Remove from {{label}}"
         },
         "images": {

@@ -5,6 +5,7 @@ namespace App\Repository;
 use App\Entity\Course;
 use App\Entity\Exam;
 use App\Entity\ExamImage;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -21,16 +22,20 @@ class ExamImageRepository extends ServiceEntityRepository
     public function findOneByUuid(string $uuid): ?ExamImage
     {
         // Postgres would reject a malformed value for the uuid column outright.
-        if (1 !== preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $uuid)) {
+        if (!ExamImage::isValidUuid($uuid)) {
             return null;
         }
 
         return $this->findOneBy(['uuid' => $uuid]);
     }
 
+    /**
+     * Non-removed images uploaded to this exam; moderator-removed ones no longer count against
+     * ExamImage::MAX_PER_EXAM.
+     */
     public function countForExam(Exam $exam): int
     {
-        return $this->count(['exam' => $exam]);
+        return $this->count(['exam' => $exam, 'removedAt' => null]);
     }
 
     /**
@@ -64,6 +69,51 @@ class ExamImageRepository extends ServiceEntityRepository
     public function findForExam(Exam $exam): array
     {
         return $this->findBy(['exam' => $this->examChain($exam)], ['createdAt' => 'DESC', 'id' => 'DESC']);
+    }
+
+    /**
+     * Images a viewer of $exam may receive links for: any image belonging to the same course
+     * whose UUID is currently referenced in the stored document (so copy-pasting between exams of
+     * the same course works), plus images uploaded to $exam since $recentSince (covering the
+     * collab server's store debounce before the UUID reaches the stored document).
+     *
+     * Older images deleted from the document stay in the database for moderator rollback, without
+     * exposing signed links to viewers.
+     *
+     * @param list<string> $referencedUuids
+     *
+     * @return ExamImage[]
+     */
+    public function findVisibleForExam(Exam $exam, array $referencedUuids, DateTimeImmutable $recentSince): array
+    {
+        $uuids = array_values(array_filter($referencedUuids, ExamImage::isValidUuid(...)));
+
+        $queryBuilder = $this->createQueryBuilder('i')
+            ->join('i.exam', 'e')
+            ->orderBy('i.createdAt', 'DESC')
+            ->addOrderBy('i.id', 'DESC');
+
+        if ([] === $uuids) {
+            $queryBuilder
+                ->where('i.exam = :exam AND i.createdAt >= :recentSince')
+                ->setParameter('exam', $exam)
+                ->setParameter('recentSince', $recentSince);
+        } else {
+            $queryBuilder
+                ->where(
+                    '(e.course = :course AND i.uuid IN (:uuids))'
+                    . ' OR (i.exam = :exam AND i.createdAt >= :recentSince)'
+                )
+                ->setParameter('course', $exam->getCourse())
+                ->setParameter('uuids', $uuids)
+                ->setParameter('exam', $exam)
+                ->setParameter('recentSince', $recentSince);
+        }
+
+        /** @var ExamImage[] $result */
+        $result = $queryBuilder->getQuery()->getResult();
+
+        return $result;
     }
 
     /**

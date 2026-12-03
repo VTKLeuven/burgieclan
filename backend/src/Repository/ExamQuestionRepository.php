@@ -9,6 +9,7 @@ use App\Entity\ExamQuestionConfirmation;
 use App\Entity\User;
 use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\Persistence\ManagerRegistry;
 use LogicException;
 
@@ -114,6 +115,10 @@ class ExamQuestionRepository extends ServiceEntityRepository
      * its course (code or one of its names), and at least one has to match the question itself:
      * a search for only a course lists the course, not all of its questions.
      *
+     * Hits that share a `uid` and identical text along the same `copiedFrom` chain collapse to the
+     * newest exam's hit, so reused questions do not appear once per copy or crowd out the result
+     * cap.
+     *
      * Case-insensitive, like the rest of the search. LOWER(q.text) LIKE is served by the trigram
      * index from Version20261003105945.
      *
@@ -122,7 +127,7 @@ class ExamQuestionRepository extends ServiceEntityRepository
     public function findBySearchQuery(string $query, int $limit = 20): array
     {
         $terms = $this->extractSearchTerms($query);
-        if ([] === $terms) {
+        if ([] === $terms || $limit <= 0) {
             return [];
         }
 
@@ -151,20 +156,108 @@ class ExamQuestionRepository extends ServiceEntityRepository
                 )
                 ->setParameter($parameter, '%' . mb_strtolower($term) . '%');
         }
-        $queryBuilder->andWhere('(' . implode(' OR ', $inQuestion) . ')');
-
-        /** @var ExamQuestion[] $result */
-        $result = $queryBuilder
+        $queryBuilder
+            ->andWhere('(' . implode(' OR ', $inQuestion) . ')')
             ->addSelect('CASE WHEN ' . implode(' AND ', $ownMatches) . ' THEN 0 ELSE 1 END AS HIDDEN matchRank')
             ->orderBy('matchRank', 'ASC')
             ->addOrderBy('e.academicYear', 'DESC')
             ->addOrderBy('e.id', 'DESC')
             ->addOrderBy('q.position', 'ASC')
-            ->setMaxResults($limit)
-            ->getQuery()
-            ->getResult();
+            ->addOrderBy('q.id', 'ASC');
 
-        return $result;
+        $batchSize = max($limit * 3, 60);
+        $offset = 0;
+        $deduped = [];
+        $seen = [];
+        /** @var array<int, int> $roots */
+        $roots = [];
+
+        while (count($deduped) < $limit) {
+            /** @var list<ExamQuestion> $batch */
+            $batch = $queryBuilder
+                ->setFirstResult($offset)
+                ->setMaxResults($batchSize)
+                ->getQuery()
+                ->getResult();
+
+            if ([] === $batch) {
+                break;
+            }
+
+            $this->resolveCopyChainRoots($batch, $roots);
+
+            foreach ($batch as $question) {
+                $examId = (int) $question->getExam()->getId();
+                $rootId = $roots[$examId] ?? $examId;
+                $key = $rootId . "\0" . $question->getUid() . "\0" . $question->getText();
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $deduped[] = $question;
+                if (count($deduped) >= $limit) {
+                    break;
+                }
+            }
+
+            if (count($batch) < $batchSize) {
+                break;
+            }
+            $offset += $batchSize;
+        }
+
+        return $deduped;
+    }
+
+    /**
+     * Resolves the root exam id of each hit's `copiedFrom` chain so copies of the same exam
+     * collapse onto the same key. Exams without a `copiedFrom` are their own root without a query.
+     *
+     * @param list<ExamQuestion> $questions
+     * @param array<int, int>    $roots
+     */
+    private function resolveCopyChainRoots(array $questions, array &$roots): void
+    {
+        $toResolve = [];
+        foreach ($questions as $question) {
+            $exam = $question->getExam();
+            $examId = (int) $exam->getId();
+            if (isset($roots[$examId])) {
+                continue;
+            }
+            if (null === $exam->getCopiedFrom()) {
+                $roots[$examId] = $examId;
+            } else {
+                $toResolve[$examId] = true;
+            }
+        }
+
+        if ([] === $toResolve) {
+            return;
+        }
+
+        $ids = array_keys($toResolve);
+        $rows = $this->getEntityManager()->getConnection()->fetchAllKeyValue(
+            'WITH RECURSIVE chain(exam_id, current_id, parent_id, visited) AS (
+                SELECT e.id, e.id, e.copied_from_id, ARRAY[e.id]
+                FROM exam e
+                WHERE e.id IN (:ids)
+                UNION ALL
+                SELECT c.exam_id, p.id, p.copied_from_id, c.visited || p.id
+                FROM chain c
+                JOIN exam p ON p.id = c.parent_id
+                WHERE NOT (p.id = ANY(c.visited))
+            )
+            SELECT exam_id, current_id
+            FROM chain
+            WHERE parent_id IS NULL',
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::INTEGER]
+        );
+
+        foreach ($ids as $examId) {
+            $roots[$examId] = isset($rows[$examId]) ? (int) $rows[$examId] : $examId;
+        }
     }
 
     /**

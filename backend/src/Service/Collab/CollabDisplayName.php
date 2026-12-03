@@ -9,7 +9,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * The name other people see on someone's cursor in a live document.
  *
- * In an exam reconstruction this follows the account setting `defaultAnonymous` (on for new
+ * In an exam reconstruction this follows the account setting `defaultAnonymous` (off for new
  * accounts), the same one that decides whether uploads and comments are anonymous. Anonymous
  * students show under a pseudonym like "Anonieme Pinguïn". It is stable per exam, so a question
  * can be followed up with "the Pinguïn who added question 3", but differs between exams, so it

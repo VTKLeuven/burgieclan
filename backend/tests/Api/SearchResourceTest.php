@@ -2,6 +2,7 @@
 
 namespace App\Tests\Api;
 
+use App\Constants\ExamPeriod;
 use App\Constants\Feature;
 use App\Entity\Exam;
 use App\Factory\CourseFactory;
@@ -421,6 +422,130 @@ class SearchResourceTest extends ApiTestCase
         // A question that was removed from the document is no longer found.
         self::storeQuestions($exam, ['q2' => 'Bereken de limiet.']);
         $this->assertSame(['c1'], array_column($this->searchExamQuestions('rolle'), 'uid'));
+    }
+
+    public function testSearchDeduplicatesCopiedQuestionsAndPreservesTheResultCap(): void
+    {
+        $course = CourseFactory::createOne(['name' => 'Thermodynamica', 'code' => 'H02T0A']);
+
+        // Linear chain: Jan -> Jun -> Aug, plus a sibling branch copied directly from Jan.
+        $january = ExamFactory::createOne(
+            [
+            'course' => $course,
+            'academicYear' => '2024 - 2025',
+            'period' => ExamPeriod::JANUARY,
+            ]
+        );
+        $june = ExamFactory::createOne(
+            [
+            'course' => $course,
+            'academicYear' => '2024 - 2025',
+            'period' => ExamPeriod::JUNE,
+            'copiedFrom' => $january,
+            ]
+        );
+        $august = ExamFactory::createOne(
+            [
+            'course' => $course,
+            'academicYear' => '2024 - 2025',
+            'period' => ExamPeriod::AUGUST,
+            'copiedFrom' => $june,
+            ]
+        );
+        $sibling = ExamFactory::createOne(
+            [
+            'course' => $course,
+            'academicYear' => '2025 - 2026',
+            'period' => ExamPeriod::JANUARY,
+            'copiedFrom' => $january,
+            ]
+        );
+        // Unrelated exam of the same course (no copiedFrom) with the same uid and text.
+        $independent = ExamFactory::createOne(
+            [
+            'course' => $course,
+            'academicYear' => '2023 - 2024',
+            'period' => ExamPeriod::JANUARY,
+            ]
+        );
+
+        self::storeQuestions(
+            $january,
+            [
+            'q-same' => 'Leg de Carnotcyclus volledig uit.',
+            'q-edited' => 'Bereken het Carnotrendement versie een.',
+            ]
+        );
+        self::storeQuestions(
+            $june,
+            [
+            'q-same' => 'Leg de Carnotcyclus volledig uit.',
+            'q-edited' => 'Bereken het Carnotrendement versie twee.',
+            ]
+        );
+        self::storeQuestions(
+            $august,
+            [
+            'q-same' => 'Leg de Carnotcyclus volledig uit.',
+            'q-edited' => 'Bereken het Carnotrendement versie twee.',
+            ]
+        );
+        self::storeQuestions(
+            $sibling,
+            [
+            'q-same' => 'Leg de Carnotcyclus volledig uit.',
+            ]
+        );
+        self::storeQuestions(
+            $independent,
+            [
+            'q-same' => 'Leg de Carnotcyclus volledig uit.',
+            ]
+        );
+
+        // q-same across the copiedFrom tree collapses to the newest exam ($sibling), while the
+        // independent exam (outside the copy tree) stays separate.
+        $sameHits = $this->searchExamQuestions('carnotcyclus');
+        $this->assertSame([$sibling->getId(), $independent->getId()], array_column($sameHits, 'examId'));
+
+        // q-edited changed text in June and stayed unchanged in August: August wins over June,
+        // while January (different text) stays as its own hit.
+        $editedHits = $this->searchExamQuestions('carnotrendement');
+        $this->assertSame([$august->getId(), $january->getId()], array_column($editedHits, 'examId'));
+
+        // Copies must not crowd out the 20-result cap: 3 copies x 10 identical questions = 30 rows,
+        // plus 15 older questions on another exam must still yield 20 distinct results.
+        $otherCourse = CourseFactory::createOne(['name' => 'Warmteleer', 'code' => 'H02W0A']);
+        $olderExam = ExamFactory::createOne(
+            [
+            'course' => $otherCourse,
+            'academicYear' => '2020 - 2021',
+            'period' => ExamPeriod::JANUARY,
+            ]
+        );
+        $copyQuestions = [];
+        for ($i = 1; $i <= 10; $i++) {
+            $copyQuestions['dup-' . $i] = 'Enthalpiebalans vraag nummer ' . $i;
+        }
+        $olderQuestions = [];
+        for ($i = 1; $i <= 15; $i++) {
+            $olderQuestions['old-' . $i] = 'Enthalpiebalans oudere vraag ' . $i;
+        }
+        self::storeQuestions($january, $copyQuestions);
+        self::storeQuestions($june, $copyQuestions);
+        self::storeQuestions($august, $copyQuestions);
+        self::storeQuestions($olderExam, $olderQuestions);
+
+        $cappedHits = $this->searchExamQuestions('enthalpiebalans');
+        $this->assertCount(20, $cappedHits);
+        $this->assertCount(
+            10,
+            array_filter($cappedHits, static fn(array $hit): bool => $hit['examId'] === $august->getId())
+        );
+        $this->assertCount(
+            10,
+            array_filter($cappedHits, static fn(array $hit): bool => $hit['examId'] === $olderExam->getId())
+        );
     }
 
     public function testSearchExcludesUnderReviewAndAnonymousCreator(): void
