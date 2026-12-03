@@ -92,6 +92,7 @@ const CommentCategories = ({ comments, courseId, course, onCommentsUpdate }: Com
                 courseId={courseId}
                 comments={comments}
                 categories={allCategories}
+                courseParts={course?.parts}
                 onCommentAdded={handleCommentAdded}
                 onCommentUpdated={handleCommentUpdated}
                 onCommentDeleted={handleCommentDeleted}
@@ -107,6 +108,7 @@ const CommentCategories = ({ comments, courseId, course, onCommentsUpdate }: Com
                 courseId={related.course.id}
                 comments={related.course.courseComments ?? []}
                 categories={allCategories}
+                courseParts={related.course.parts}
                 readOnly
             />
         );
@@ -147,22 +149,28 @@ const NO_COMMENTS: CourseComment[] = [];
  * The evaluation sections of one course, each with its comments and score. Without
  * `onCommentAdded` it only reads: that is how a related code's evaluations are shown.
  */
-function EvaluationList({ courseId, comments, categories, onCommentAdded, onCommentUpdated, onCommentDeleted, readOnly = false }: {
+function EvaluationList({ courseId, comments, categories, courseParts, onCommentAdded, onCommentUpdated, onCommentDeleted, readOnly = false }: {
     courseId: number;
     comments: CourseComment[];
     categories: CommentCategory[];
+    courseParts?: string[];
     onCommentAdded?: (comment: CourseComment) => void;
     onCommentUpdated?: (comment: CourseComment) => void;
     onCommentDeleted?: (commentId: number) => void;
     readOnly?: boolean;
 }) {
     const readPreloadedApi = usePreloadedApi();
+    const { t } = useTranslation();
     const ratingsEndpoint = apiEndpoints.courseRatings(courseId);
     const [ratings, setRatings] = useState<{ endpoint: string; summary: CourseRatingSummary } | null>(() => {
         const preloaded = readPreloadedApi(ratingsEndpoint);
         return preloaded ? { endpoint: ratingsEndpoint, summary: convertToCourseRatingSummary(preloaded) } : null;
     });
+    const [selectedPart, setSelectedPart] = useState<string | null>(null);
     const { request } = useApi();
+
+    const parts = useMemo(() => courseParts ?? [], [courseParts]);
+    const activePart = selectedPart && parts.includes(selectedPart) ? selectedPart : null;
 
     // One request for every rated section on the course. Fetching per section would be a round
     // trip each, and the endpoint is built to answer them together for exactly that reason.
@@ -189,10 +197,15 @@ function EvaluationList({ courseId, comments, categories, onCommentAdded, onComm
         [summary]
     );
 
+    const visibleComments = useMemo(
+        () => (activePart !== null ? comments.filter((comment) => comment.parts?.includes(activePart)) : comments),
+        [comments, activePart],
+    );
+
     // Group comments by category - memoized to prevent unnecessary recalculations
     const commentsByCategory = useMemo(() => {
         const grouped: { [key: number]: CourseComment[] } = {};
-        comments.forEach(comment => {
+        visibleComments.forEach(comment => {
             if (comment.commentCategory) {
                 const categoryId = comment.commentCategory.id;
                 if (!grouped[categoryId]) {
@@ -202,26 +215,61 @@ function EvaluationList({ courseId, comments, categories, onCommentAdded, onComm
             }
         });
         return grouped;
-    }, [comments]);
+    }, [visibleComments]);
 
     return (
-        // No overflow-hidden here, unlike .vtk-list: the comment rows show tooltips.
-        <div className="divide-y divide-border rounded-card border border-border bg-surface">
-            {categories.map((category) => (
-                <CourseCommentList
-                    key={category.id}
-                    category={category}
-                    comments={commentsByCategory[category.id] ?? NO_COMMENTS}
-                    courseId={courseId}
-                    onCommentAdded={onCommentAdded}
-                    onCommentUpdated={onCommentUpdated}
-                    onCommentDeleted={onCommentDeleted}
-                    rating={ratingFor(category.id)}
-                    recentYearCount={summary?.recentYears.length ?? 0}
-                    readOnly={readOnly}
-                />
-            ))}
-        </div>
+        <>
+            {parts.length > 0 && (
+                <div className="mb-3 flex min-h-8 flex-wrap items-center gap-2">
+                    <div
+                        className="vtk-tabs max-w-full overflow-x-auto"
+                        role="tablist"
+                        aria-label={t('course-page.comments.filter-by-part')}
+                    >
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activePart === null}
+                            onClick={() => setSelectedPart(null)}
+                            className="vtk-tab shrink-0"
+                        >
+                            {t('course-page.comments.all-parts')}
+                        </button>
+                        {parts.map((part) => (
+                            <button
+                                key={part}
+                                type="button"
+                                role="tab"
+                                aria-selected={activePart === part}
+                                onClick={() => setSelectedPart(part)}
+                                className="vtk-tab shrink-0"
+                            >
+                                {part}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+            {/* No overflow-hidden here, unlike .vtk-list: the comment rows show tooltips. */}
+            <div className="divide-y divide-border rounded-card border border-border bg-surface">
+                {categories.map((category) => (
+                    <CourseCommentList
+                        key={category.id}
+                        category={category}
+                        comments={commentsByCategory[category.id] ?? NO_COMMENTS}
+                        courseId={courseId}
+                        courseParts={parts}
+                        activePart={activePart}
+                        onCommentAdded={onCommentAdded}
+                        onCommentUpdated={onCommentUpdated}
+                        onCommentDeleted={onCommentDeleted}
+                        rating={ratingFor(category.id)}
+                        recentYearCount={summary?.recentYears.length ?? 0}
+                        readOnly={readOnly}
+                    />
+                ))}
+            </div>
+        </>
     );
 }
 

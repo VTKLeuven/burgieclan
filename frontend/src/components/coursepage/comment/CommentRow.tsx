@@ -1,6 +1,7 @@
 import { useUser } from '@/components/UserContext';
 import CommentActions from '@/components/coursepage/comment/CommentActions';
 import CommentMetadata from '@/components/coursepage/comment/CommentMetadata';
+import CommentPartPicker from '@/components/coursepage/comment/CommentPartPicker';
 import CommentUserIcon from '@/components/coursepage/comment/CommentUserIcon';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog';
@@ -14,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 export type CommentRowProps = {
     comment: CourseComment;
+    courseParts?: string[];
     /** Called with the comment as it is after an accepted edit. */
     onUpdate?: (comment: CourseComment) => void;
     /** Called once the backend has accepted the deletion. */
@@ -27,6 +29,7 @@ export type CommentRowProps = {
  */
 const CommentRow: React.FC<CommentRowProps> = ({
     comment,
+    courseParts = [],
     onUpdate,
     onDelete,
 }) => {
@@ -36,6 +39,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
     const [isEditing, setIsEditing] = useState(false);
     const [editContent, setEditContent] = useState(comment.content ?? '');
     const [editAnonymous, setEditAnonymous] = useState(comment.anonymous ?? false);
+    const [editParts, setEditParts] = useState<string[]>(comment.parts ?? []);
     const [editIsSubmitting, setEditIsSubmitting] = useState(false);
     const editTextareaRef = useRef<HTMLTextAreaElement>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -49,6 +53,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
     const handleEditClick = () => {
         setEditContent(comment.content ?? '');
         setEditAnonymous(comment.anonymous ?? false);
+        setEditParts(comment.parts ?? []);
         setIsEditing(true);
         // Set textarea height to fit content after state updates
         setTimeout(() => {
@@ -64,6 +69,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
         setIsEditing(false);
         setEditContent(comment.content ?? '');
         setEditAnonymous(comment.anonymous ?? false);
+        setEditParts(comment.parts ?? []);
     };
 
     // Handle content change in edit textarea
@@ -80,7 +86,10 @@ const CommentRow: React.FC<CommentRowProps> = ({
         if (!editContent.trim()) return;
         setEditIsSubmitting(true);
         try {
-            const updated = await updateComment(comment.id, { content: editContent, anonymous: editAnonymous });
+            const payload = courseParts.length > 0
+                ? { content: editContent, anonymous: editAnonymous, parts: editParts }
+                : { content: editContent, anonymous: editAnonymous };
+            const updated = await updateComment(comment.id, payload);
             // Only what an edit can change. The rest of the response is shallower than what the
             // course page has (the course comes back as a bare reference), so spreading it over
             // the row would blank fields that were fine.
@@ -88,6 +97,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
                 ...comment,
                 content: updated.content ?? editContent,
                 anonymous: updated.anonymous ?? editAnonymous,
+                parts: updated.parts ?? editParts,
                 updatedAt: updated.updatedAt ?? comment.updatedAt,
                 creator: updated.creator?.fullName ? updated.creator : comment.creator,
             });
@@ -114,6 +124,13 @@ const CommentRow: React.FC<CommentRowProps> = ({
     };
 
     const handleDeleteClick = () => setIsConfirmingDelete(true);
+
+    const commentParts = comment.parts ?? [];
+    const coversAllParts = Boolean(
+        commentParts.length > 0
+        && courseParts.length > 0
+        && courseParts.every((part) => commentParts.includes(part)),
+    );
 
     return (
         <div className="py-2 px-3 leading-tight flex flex-col sm:flex-row overflow-visible relative items-start group/comment">
@@ -142,6 +159,12 @@ const CommentRow: React.FC<CommentRowProps> = ({
                             required
                             disabled={editIsSubmitting}
                             style={{ minHeight: '2.5rem', overflow: 'hidden' }}
+                        />
+                        <CommentPartPicker
+                            courseParts={courseParts}
+                            selectedParts={editParts}
+                            onChange={setEditParts}
+                            disabled={editIsSubmitting}
                         />
                         <div className="flex items-center justify-end gap-3">
                             <button
@@ -185,7 +208,24 @@ const CommentRow: React.FC<CommentRowProps> = ({
                         </div>
                     </form>
                 ) : (
-                    <p className="text-sm min-h-[1.4rem] text-vtk-body whitespace-pre-line break-words leading-relaxed">{comment.content}</p>
+                    <div className="min-w-0 flex-1">
+                        {commentParts.length > 0 && (
+                            <div className="mb-1 flex flex-wrap gap-1">
+                                {coversAllParts ? (
+                                    <span className="vtk-badge vtk-badge-muted">
+                                        {t('course-page.comments.full-course')}
+                                    </span>
+                                ) : (
+                                    commentParts.map((part) => (
+                                        <span key={part} className="vtk-badge vtk-badge-muted">
+                                            {part}
+                                        </span>
+                                    ))
+                                )}
+                            </div>
+                        )}
+                        <p className="text-sm min-h-[1.4rem] text-vtk-body whitespace-pre-line break-words leading-relaxed">{comment.content}</p>
+                    </div>
                 )}
             </div>
 

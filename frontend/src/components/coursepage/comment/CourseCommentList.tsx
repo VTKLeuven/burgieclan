@@ -1,3 +1,4 @@
+import CommentPartPicker from '@/components/coursepage/comment/CommentPartPicker';
 import CommentRow from '@/components/coursepage/comment/CommentRow';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { useToast } from '@/components/ui/Toast';
@@ -86,6 +87,8 @@ type CourseCommentListProps = {
     category: CommentCategory;
     comments: CourseComment[];
     courseId: number;
+    courseParts?: string[];
+    activePart?: string | null;
     onCommentAdded?: (newComment: CourseComment) => void;
     onCommentUpdated?: (comment: CourseComment) => void;
     onCommentDeleted?: (commentId: number) => void;
@@ -103,6 +106,8 @@ const CourseCommentList = ({
     category,
     comments: initialComments,
     courseId,
+    courseParts = [],
+    activePart = null,
     onCommentAdded,
     onCommentUpdated,
     onCommentDeleted,
@@ -138,6 +143,7 @@ const CourseCommentList = ({
     const [showAddForm, setShowAddForm] = useState(false);
     const [formContent, setFormContent] = useState('');
     const [formAnonymous, setFormAnonymous] = useState(false);
+    const [formParts, setFormParts] = useState<string[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const { request } = useApi();
@@ -171,7 +177,8 @@ const CourseCommentList = ({
                 content: formContent,
                 anonymous: formAnonymous,
                 course: `/api/courses/${courseId}`,
-                category: `/api/comment_categories/${category.id}`
+                category: `/api/comment_categories/${category.id}`,
+                parts: formParts,
             });
 
             if (!res) {
@@ -185,7 +192,9 @@ const CourseCommentList = ({
             const newComment = convertToCourseComment(res);
             // Insert where the server would have put it - at the end of its academic year -
             // instead of at the top, so the optimistic list matches the next page load.
-            setComments((prev) => insertInServerOrder(prev, newComment));
+            if (!activePart || (newComment.parts?.includes(activePart) ?? false)) {
+                setComments((prev) => insertInServerOrder(prev, newComment));
+            }
             if (onCommentAdded) {
                 onCommentAdded(newComment);
             }
@@ -193,6 +202,7 @@ const CourseCommentList = ({
             // Reset form on success
             setFormContent('');
             setFormAnonymous(false);
+            setFormParts([]);
             setShowAddForm(false);
         } catch {
             // Error handling is done above
@@ -205,11 +215,13 @@ const CourseCommentList = ({
         setShowAddForm(false);
         setFormContent('');
         setFormAnonymous(false);
+        setFormParts([]);
     };
 
     const handleAddButtonClick = (e: React.MouseEvent | React.SyntheticEvent) => {
         e.stopPropagation();
         setFormAnonymous(user?.defaultAnonymous ?? false);
+        setFormParts(activePart ? [activePart] : []);
         setShowAddForm(true);
         setExpanded(true);
         setTimeout(() => {
@@ -373,6 +385,13 @@ const CourseCommentList = ({
                                     disabled={isSubmitting}
                                 />
 
+                                <CommentPartPicker
+                                    courseParts={courseParts}
+                                    selectedParts={formParts}
+                                    onChange={setFormParts}
+                                    disabled={isSubmitting}
+                                />
+
                                 <div className="flex flex-wrap items-center justify-end gap-3">
                                     {/* Anonymous checkbox */}
                                     <Checkbox
@@ -431,6 +450,7 @@ const CourseCommentList = ({
                                             <CommentRow
                                                 key={comment.id}
                                                 comment={comment}
+                                                courseParts={courseParts}
                                                 onUpdate={handleUpdateComment}
                                                 onDelete={handleDeleteComment}
                                             />

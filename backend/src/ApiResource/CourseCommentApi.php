@@ -69,4 +69,10 @@ class CourseCommentApi extends AbstractCommentApi
     #[ApiFilter(SearchFilter::class, strategy: 'exact')]
     #[Groups([SerializationGroups::COURSE_COMMENT_GET, SerializationGroups::COURSE_GET])]
     public ?string $academicYear = null;
+
+    /**
+     * @var string[]
+     */
+    #[Groups([SerializationGroups::COURSE_COMMENT_GET, SerializationGroups::COURSE_GET])]
+    public array $parts = [];
 }

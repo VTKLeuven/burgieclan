@@ -413,6 +413,7 @@ export function convertToCourseComment(comment: unknown): CourseComment {
         content: typeof data.content === 'string' ? data.content : undefined,
         anonymous: typeof data.anonymous === 'boolean' ? data.anonymous : undefined,
         academicYear: typeof data.academicYear === 'string' ? data.academicYear : undefined,
+        parts: asArray(data.parts)?.filter((p): p is string => typeof p === 'string'),
         createdAt: parseDate(data.createdAt),
         updatedAt: parseDate(data.updatedAt),
         creator: data.creator ? convertToUser(data.creator) : undefined
