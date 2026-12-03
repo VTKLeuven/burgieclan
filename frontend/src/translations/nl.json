@@ -661,7 +661,8 @@
             "drag": "Sleep om te verplaatsen",
             "up": "Vraag omhoog",
             "down": "Vraag omlaag",
-            "delete": "Vraag verwijderen"
+            "delete": "Vraag verwijderen",
+            "remove-from-day": "Weghalen bij {{label}}"
         },
         "images": {
             "add": "Afbeelding toevoegen",

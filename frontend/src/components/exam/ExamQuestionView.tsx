@@ -5,13 +5,17 @@ import { findNeighborInSitting, MAX_QUESTION_TITLE } from '@/components/exam/Exa
 import ExamQuestionThread from '@/components/exam/ExamQuestionThread';
 import { NodeViewContent, NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tiptap/react';
 import clsx from 'clsx';
-import { ArrowDown, ArrowUp, Check, GripVertical, MessageSquare, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarMinus, Check, GripVertical, MessageSquare, Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
  * How a question looks in the editor: a header with its number, the days it came up on and,
  * while editing, handles to move or delete it; below it the question itself.
+ *
+ * Filtered to one day, the header leaves that day out (every question shown has it) and lists
+ * only the other days. There the bin only takes the question off that day; deleting it from the
+ * whole exam is done in the view of all questions.
  *
  * The number is not stored anywhere: a CSS counter over the questions draws it (the label comes
  * from data-label), so it follows every reorder.
@@ -31,8 +35,10 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
 
     const title = typeof node.attrs.title === 'string' ? node.attrs.title.trim() : '';
     const marked: string[] = Array.isArray(node.attrs.sittings) ? node.attrs.sittings : [];
-    const activeSittingIds = sittings.map((sitting) => sitting.id);
-    const validMarked = marked.filter((id) => activeSittingIds.includes(id));
+    // In the order of the days bar. Days removed since stay in the attribute until someone edits
+    // it, and the day filtered to goes without saying; both are left out.
+    const shownDays = sittings.filter((sitting) => marked.includes(sitting.id) && sitting.id !== activeSittingId);
+    const activeSitting = sittings.find((sitting) => sitting.id === activeSittingId) ?? null;
     const hiddenByFilter = activeSittingId !== null && !marked.includes(activeSittingId);
 
     const position = () => {
@@ -57,13 +63,11 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
         }
     };
 
-    const removeQuestion = () => {
+    const removeFromDay = () => {
         const pos = position();
-        if (activeSittingId !== null && validMarked.length > 1 && pos !== null) {
-            editor.commands.toggleExamQuestionSitting(pos, activeSittingId);
-            return;
+        if (activeSitting !== null && pos !== null) {
+            editor.commands.toggleExamQuestionSitting(pos, activeSitting.id);
         }
-        deleteNode();
     };
 
     // Moving swaps with the visible block before or after, question or not, so only the first
@@ -174,6 +178,13 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                             <span>{title}</span>
                         </span>
                     )}
+                    {shownDays.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('exam.question.sittings')}>
+                            {shownDays.map((sitting) => (
+                                <span key={sitting.id} className="exam-chip exam-chip--day">{sitting.label}</span>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 <div className="exam-question__tools">
@@ -213,9 +224,20 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                             <button type="button" onClick={() => move(1)} disabled={edges.last} aria-label={t('exam.question.down')} title={t('exam.question.down')}>
                                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={removeQuestion} aria-label={t('exam.question.delete')} title={t('exam.question.delete')}>
-                                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            </button>
+                            {activeSitting !== null ? (
+                                <button
+                                    type="button"
+                                    onClick={removeFromDay}
+                                    aria-label={t('exam.question.remove-from-day', { label: activeSitting.label })}
+                                    title={t('exam.question.remove-from-day', { label: activeSitting.label })}
+                                >
+                                    <CalendarMinus className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                            ) : (
+                                <button type="button" onClick={() => deleteNode()} aria-label={t('exam.question.delete')} title={t('exam.question.delete')}>
+                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                            )}
                         </div>
                     )}
                 </div>

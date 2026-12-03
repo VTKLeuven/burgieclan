@@ -661,7 +661,8 @@
             "drag": "Drag to move",
             "up": "Move question up",
             "down": "Move question down",
-            "delete": "Delete question"
+            "delete": "Delete question",
+            "remove-from-day": "Remove from {{label}}"
         },
         "images": {
             "add": "Add image",
