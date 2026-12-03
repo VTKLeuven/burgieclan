@@ -7,6 +7,10 @@ on:
       - 'backend/config/**'
       - '.github/workflows/openapi-changes.yaml'
 
+concurrency:
+  group: openapi-changes-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   openapi-diff:
     name: Check OpenAPI spec changes
@@ -26,10 +30,11 @@ jobs:
           fetch-depth: 0
 
       - name: Cache Composer dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: composer-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: backend/vendor
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('backend/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
 
@@ -37,23 +42,32 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: "8.4"
+          coverage: none
 
       - name: Install dependencies
-        run: composer install
+        if: steps.composer-cache.outputs.cache-hit != 'true'
+        run: composer install --no-scripts --no-interaction --prefer-dist
 
       - name: Generate OpenAPI spec for PR branch
         run: php bin/console api:openapi:export > /tmp/openapi-pr.json
 
       - name: Checkout base branch
+        id: base-checkout
         run: |
+          if git diff --quiet HEAD "origin/${{ github.base_ref }}" -- composer.lock; then
+            echo "composer_lock_changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "composer_lock_changed=true" >> "$GITHUB_OUTPUT"
+          fi
           git reset --hard
-          git checkout -f origin/${{ github.base_ref }}
+          git checkout -f "origin/${{ github.base_ref }}"
 
       - name: Clear stale cache from PR branch
         run: rm -rf var/cache/*
 
       - name: Install dependencies for base branch
-        run: composer install
+        if: steps.base-checkout.outputs.composer_lock_changed == 'true'
+        run: composer install --no-scripts --no-interaction --prefer-dist
 
       - name: Generate OpenAPI spec for base branch
         run: php bin/console api:openapi:export > /tmp/openapi-base.json

@@ -11,6 +11,9 @@ use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
  */
 final class UserFactory extends PersistentObjectFactory
 {
+    // Precomputed bcrypt cost-4 hash of 'password' so fixtures/tests avoid hashing unless plainPassword is given.
+    private const DEFAULT_PASSWORD_HASH = '$2y$04$ZXKDqoGfxFTpymgAwIhM1.7JVabku.CaS4qs01hzTX18MTejGiqfy';
+
     /**
      * @see https://symfony.com/bundles/ZenstruckFoundryBundle/current/index.html#factories-as-services
      */
@@ -31,7 +34,7 @@ final class UserFactory extends PersistentObjectFactory
         return [
             'email' => self::faker()->email(),
             'fullName' => self::faker()->name(),
-            'plainPassword' => self::faker()->password(),
+            'password' => self::DEFAULT_PASSWORD_HASH,
             'roles' => [User::ROLE_USER],
             'username' => self::faker()->numerify('r0######'),
         ];
@@ -46,9 +49,9 @@ final class UserFactory extends PersistentObjectFactory
         return $this
             ->afterInstantiate(
                 function (User $user) {
-                    if ($user->getPlainPassword()) {
+                    if ($plainPassword = $user->getPlainPassword()) {
                         $user->setPassword(
-                            $this->passwordHasher->hashPassword($user, $user->getPlainPassword())
+                            $this->passwordHasher->hashPassword($user, $plainPassword)
                         );
                     }
                 }

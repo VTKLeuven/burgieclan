@@ -20,8 +20,80 @@ permissions:
   packages: write
 
 jobs:
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      collab: ${{ steps.filter.outputs.collab }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - name: Check changed paths
+        id: filter
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const setAll = (val) => {
+              for (const k of ['backend', 'frontend', 'collab', 'infra']) {
+                core.setOutput(k, String(val));
+              }
+            };
+
+            if (context.eventName !== 'push') {
+              core.info(`Event is ${context.eventName}; building and deploying all services.`);
+              setAll(true);
+              return;
+            }
+
+            const before = context.payload.before;
+            if (!before || /^0+$/.test(before)) {
+              core.info('No valid base commit (new branch or missing before SHA); building and deploying all services.');
+              setAll(true);
+              return;
+            }
+
+            let files;
+            try {
+              const { data } = await github.rest.repos.compareCommitsWithBasehead({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                basehead: `${before}...${context.sha}`,
+              });
+              files = data.files || [];
+            } catch (err) {
+              core.warning(`Failed to compare commits (${err.message}); falling back to building all services.`);
+              setAll(true);
+              return;
+            }
+
+            // GitHub's compare endpoint truncates files at 300 entries.
+            if (files.length >= 300) {
+              core.info('Diff has 300+ files; falling back to building all services.');
+              setAll(true);
+              return;
+            }
+
+            const names = files.map((f) => f.filename);
+            const backend = names.some((f) => /^(backend\/|\.github\/workflows\/(build-backend|deploy_dev))/.test(f));
+            const frontend = names.some((f) => /^(frontend\/|\.github\/workflows\/(build-frontend|deploy_dev))/.test(f));
+            const collab = names.some((f) => /^(collab\/|\.github\/workflows\/(build-collab|deploy_dev))/.test(f));
+            const infra = names.some((f) => /^\.docker\//.test(f));
+
+            core.info(`Changed files (${names.length}): ${names.join(', ')}`);
+            core.info(`Outputs => backend=${backend}, frontend=${frontend}, collab=${collab}, infra=${infra}`);
+
+            core.setOutput('backend', String(backend));
+            core.setOutput('frontend', String(frontend));
+            core.setOutput('collab', String(collab));
+            core.setOutput('infra', String(infra));
+
   build_backend:
     name: Build Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     uses: ./.github/workflows/build-backend.yaml
     permissions:
       contents: read
@@ -32,6 +104,8 @@ jobs:
 
   build_frontend:
     name: Build Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     uses: ./.github/workflows/build-frontend.yaml
     permissions:
       contents: read
@@ -43,6 +117,8 @@ jobs:
 
   build_collab:
     name: Build Collab
+    needs: changes
+    if: needs.changes.outputs.collab == 'true'
     uses: ./.github/workflows/build-collab.yaml
     permissions:
       contents: read
@@ -53,7 +129,8 @@ jobs:
   deploy:
     name: Deploy
     runs-on: self-hosted
-    needs: [build_backend, build_frontend, build_collab]
+    needs: [changes, build_backend, build_frontend, build_collab]
+    if: always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.collab == 'true' || needs.changes.outputs.infra == 'true')
     environment:
       name: dev
       url: https://dev.burgieclan.vtk.be

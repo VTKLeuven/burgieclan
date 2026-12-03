@@ -4,6 +4,8 @@ namespace App\Tests\Entity;
 
 use App\Entity\BaseEntity;
 use DateTime;
+use DateTimeImmutable;
+use ReflectionProperty;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 class BaseEntityTest extends KernelTestCase
@@ -46,32 +48,32 @@ class BaseEntityTest extends KernelTestCase
     {
         $entity = $this->createBaseEntityInstance();
 
-        // Call onPrePersist first time
+        // Call onPrePersist first time, then backdate timestamps to avoid waiting a wall-clock second.
         $entity->onPrePersist();
-        $firstCreatedAt = $entity->getCreatedAt();
-        $firstUpdatedAt = $entity->getUpdatedAt();
-
-        // Wait a moment
-        sleep(1);
+        $past = new DateTimeImmutable('-5 seconds');
+        (new ReflectionProperty(BaseEntity::class, 'createdAt'))->setValue($entity, $past);
+        (new ReflectionProperty(BaseEntity::class, 'updatedAt'))->setValue($entity, $past);
 
         // Call onPrePersist again - createdAt should not change (null coalescing)
         $entity->onPrePersist();
 
-        $this->assertEquals($firstCreatedAt, $entity->getCreatedAt(), 'createdAt should not change on subsequent onPrePersist calls');
-        $this->assertEquals($firstUpdatedAt, $entity->getUpdatedAt());
+        $this->assertEquals(
+            $past,
+            $entity->getCreatedAt(),
+            'createdAt should not change on subsequent onPrePersist calls'
+        );
+        $this->assertEquals($past, $entity->getUpdatedAt());
     }
 
     public function testOnPreUpdate(): void
     {
         $entity = $this->createBaseEntityInstance();
 
-        // Initialize timestamps via onPrePersist
+        // Initialize timestamps via onPrePersist, then backdate them to observe the update bump.
         $entity->onPrePersist();
-        $originalCreatedAt = $entity->getCreatedAt();
-        $originalUpdatedAt = $entity->getUpdatedAt();
-
-        // Wait a moment to ensure time difference
-        sleep(1);
+        $past = new DateTimeImmutable('-5 seconds');
+        (new ReflectionProperty(BaseEntity::class, 'createdAt'))->setValue($entity, $past);
+        (new ReflectionProperty(BaseEntity::class, 'updatedAt'))->setValue($entity, $past);
 
         // Call onPreUpdate
         $beforeTime = new DateTime();
@@ -79,10 +81,10 @@ class BaseEntityTest extends KernelTestCase
         $afterTime = new DateTime();
 
         // createdAt should not change on update
-        $this->assertEquals($originalCreatedAt, $entity->getCreatedAt());
+        $this->assertEquals($past, $entity->getCreatedAt());
 
         // updatedAt should be updated to a new time
-        $this->assertGreaterThan($originalUpdatedAt, $entity->getUpdatedAt());
+        $this->assertGreaterThan($past, $entity->getUpdatedAt());
         $this->assertGreaterThanOrEqual($beforeTime, $entity->getUpdatedAt());
         $this->assertLessThanOrEqual($afterTime, $entity->getUpdatedAt());
     }

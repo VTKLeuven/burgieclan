@@ -1,4 +1,4 @@
-.PHONY: up down test prod clean build rebuild db admin reset-password cache-clear phpstan phpunit phpcs phpcbf collab-shell collab-test
+.PHONY: up down test prod clean build rebuild db admin reset-password cache-clear phpstan phpunit phpunit-parallel phpcs phpcbf collab-shell collab-test
 
 # Development (default)
 up:
@@ -69,6 +69,10 @@ phpstan:
 # Run PHPUnit tests
 phpunit:
 	docker compose exec backend vendor/bin/phpunit tests
+
+# Run PHPUnit tests in parallel
+phpunit-parallel:
+	docker compose exec backend composer test:parallel
 
 # Run PHP CodeSniffer
 phpcs:

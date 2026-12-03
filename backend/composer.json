@@ -62,6 +62,7 @@
     "vich/uploader-bundle": "3.0.0"
   },
   "require-dev": {
+    "brianium/paratest": "^7.30",
     "dama/doctrine-test-bundle": "^8.6",
     "doctrine/doctrine-fixtures-bundle": "^4.3",
     "mtdowling/jmespath.php": "^2.7",
@@ -113,6 +114,10 @@
     ],
     "post-update-cmd": [
       "@auto-scripts"
+    ],
+    "test:parallel": [
+      "@php bin/console cache:warmup --env=test",
+      "vendor/bin/paratest --processes=4 tests"
     ]
   },
   "extra": {

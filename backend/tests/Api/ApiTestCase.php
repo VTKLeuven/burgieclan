@@ -6,6 +6,7 @@ use App\Constants\Feature;
 use App\Entity\FeatureFlag;
 use App\Factory\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
+use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Zenstruck\Browser\HttpOptions;
@@ -28,8 +29,8 @@ abstract class ApiTestCase extends KernelTestCase
 
     protected function setUp(): void
     {
-        $user = UserFactory::createOne(['plainPassword' => 'password']);
-        $this->token = $this->getToken($user->getUsername(), 'password');
+        $user = UserFactory::createOne();
+        $this->token = self::getContainer()->get(JWTTokenManagerInterface::class)->create($user);
     }
 
     /**

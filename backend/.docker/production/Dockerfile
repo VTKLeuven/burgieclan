@@ -93,13 +93,16 @@ RUN COMPOSER_MEMORY_LIMIT=512M composer install \
     --no-scripts \
     --no-interaction
 
+# Copy package files and install npm dependencies before source copy so PHP edits
+# don't invalidate the npm ci layer
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
 # Copy all source files
 COPY . .
 
-# Install npm dependencies (including devDependencies needed for build)
-RUN npm ci --no-audit && \
-    # Build frontend assets
-    npm run build && \
+# Build frontend assets
+RUN npm run build && \
     # Remove node_modules to reduce image size
     # The built assets in /app/public/build/ are all we need at runtime
     rm -rf node_modules && \
@@ -129,10 +132,10 @@ ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 ENV JWT_PUBLIC_KEY=/app/config/jwt/public.pem
 ENV JWT_SECRET_KEY=/app/config/jwt/private.pem
 
-# Install additional production dependencies (nginx, nodejs for asset building)
+# Install additional production dependencies (nginx)
 RUN apk add --no-cache \
     nginx \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/cache/apk/*
 
 # Copy nginx configuration
 COPY .docker/production/nginx.conf /etc/nginx/nginx.conf

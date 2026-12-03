@@ -14,8 +14,58 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  npm-build:
+  changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      collab: ${{ steps.filter.outputs.collab }}
+    steps:
+      - name: Detect changed areas
+        id: filter
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            if (context.eventName !== 'pull_request') {
+              core.setOutput('backend', 'true');
+              core.setOutput('frontend', 'true');
+              core.setOutput('collab', 'true');
+              return;
+            }
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+              per_page: 100,
+            });
+
+            const paths = files.flatMap((file) =>
+              file.previous_filename ? [file.filename, file.previous_filename] : [file.filename]
+            );
+            const runAll =
+              files.length >= 3000 ||
+              paths.some((path) => /^\.github\/workflows\/ci\.yaml$/.test(path));
+
+            const backend = runAll || paths.some((path) => /^backend\//.test(path));
+            const frontend = runAll || paths.some((path) => /^frontend\//.test(path));
+            const collab = runAll || paths.some((path) => /^collab\//.test(path));
+
+            core.info(`Changed files (${files.length}): backend=${backend}, frontend=${frontend}, collab=${collab}`);
+            core.setOutput('backend', String(backend));
+            core.setOutput('frontend', String(frontend));
+            core.setOutput('collab', String(collab));
+
+  npm-build:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
 
     defaults:
       run:
@@ -30,29 +80,58 @@ jobs:
         with:
           node-version: "26" # Specify the Node.js version
 
-      - name: Cache dependencies
+      - name: Cache Node.js dependencies
+        id: node-modules-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: frontend/node_modules
+          key: ${{ runner.os }}-node26-modules-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        run: npm ci --no-audit
+
+      - name: Cache Next.js and ESLint caches
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
-            frontend/node_modules
-            ~/.npm
             frontend/.next/cache
-          # Generate a new cache whenever packages or source files change.
-          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}
-          # If source files changed but packages didn't, rebuild from a prior cache.
+            frontend/.eslintcache
+          key: ${{ runner.os }}-nextjs-cache-${{ hashFiles('frontend/package-lock.json') }}-${{ hashFiles('frontend/src/**', 'frontend/next.config.ts') }}
           restore-keys: |
-            ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-
+            ${{ runner.os }}-nextjs-cache-${{ hashFiles('frontend/package-lock.json') }}-
+            ${{ runner.os }}-nextjs-cache-
 
-      - name: Install dependencies
-        run: npm install
+      - name: Run linter and build
+        run: |
+          npm run lint -- --cache --cache-location .eslintcache --cache-strategy content > "$RUNNER_TEMP/lint.log" 2>&1 &
+          lint_pid=$!
+          npm run build > "$RUNNER_TEMP/build.log" 2>&1 &
+          build_pid=$!
 
-      - name: Run linter
-        run: npm run lint
+          lint_status=0
+          build_status=0
+          wait "$lint_pid" || lint_status=$?
+          wait "$build_pid" || build_status=$?
 
-      - name: Run build
-        run: npm run build
+          echo "=== ESLint (exit $lint_status) ==="
+          cat "$RUNNER_TEMP/lint.log"
+          echo "=== Next.js build (exit $build_status) ==="
+          cat "$RUNNER_TEMP/build.log"
+
+          if [ "$lint_status" -ne 0 ]; then
+            echo "::error::ESLint failed (exit $lint_status)"
+          fi
+          if [ "$build_status" -ne 0 ]; then
+            echo "::error::Next.js build failed (exit $build_status)"
+          fi
+          if [ "$lint_status" -ne 0 ] || [ "$build_status" -ne 0 ]; then
+            exit 1
+          fi
 
   collab:
+    needs: changes
+    if: needs.changes.outputs.collab == 'true'
     runs-on: ubuntu-latest
 
     defaults:
@@ -67,9 +146,11 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "26" # Same as collab/.docker/production/Dockerfile
+          cache: "npm"
+          cache-dependency-path: collab/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit
 
       - name: Type-check
         run: npm run typecheck
@@ -78,6 +159,8 @@ jobs:
         run: npm test
 
   phpstan:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
 
     defaults:
@@ -89,10 +172,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Cache Composer dependencies
+        id: composer-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: backend/vendor
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('backend/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
 
@@ -100,14 +184,18 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: "8.4"
+          coverage: none
 
       - name: Install dependencies
-        run: composer install
+        if: steps.composer-cache.outputs.cache-hit != 'true'
+        run: composer install --no-scripts --no-interaction --prefer-dist
 
       - name: Run PHPStan
         run: vendor/bin/phpstan analyze
 
   php-codesniffer:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
 
     defaults:
@@ -119,10 +207,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Cache Composer dependencies
+        id: composer-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: backend/vendor
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('backend/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
 
@@ -130,12 +219,14 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: "8.4"
+          coverage: none
 
       - name: Install dependencies
-        run: composer install
+        if: steps.composer-cache.outputs.cache-hit != 'true'
+        run: composer install --no-scripts --no-interaction --prefer-dist
 
       - name: Run PHP Code Sniffer
-        run: vendor/bin/phpcs --runtime-set ignore_warnings_on_exit 1
+        run: vendor/bin/phpcs --parallel=4 --runtime-set ignore_warnings_on_exit 1
 
       - name: Print local fix instructions
         if: failure()
@@ -147,6 +238,8 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
   php-unit:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest # The job runs on the latest version of Ubuntu
 
     defaults:
@@ -155,28 +248,31 @@ jobs:
 
     services:
       db:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: burgieclan_db_user
           POSTGRES_PASSWORD: burgieclan_db_pass
-          POSTGRES_DATABASE: burgieclan_db
+          POSTGRES_DB: burgieclan_db
+          POSTGRES_INITDB_ARGS: "--nosync"
         ports:
           - 5432:5432
         options: >-
           --health-cmd="pg_isready -U burgieclan_db_user -d burgieclan_db"
-          --health-interval=10s
+          --health-interval=2s
           --health-timeout=5s
-          --health-retries=3
+          --health-retries=15
+          --tmpfs /var/lib/postgresql/18/docker:rw,noexec,nosuid
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Cache Composer dependencies
+        id: composer-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: backend/vendor
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('backend/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-composer-
 
@@ -184,16 +280,16 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: "8.4"
+          coverage: none
 
       - name: Install dependencies
-        run: |
-          composer install
-          php bin/console lexik:jwt:generate-keypair
+        if: steps.composer-cache.outputs.cache-hit != 'true'
+        run: composer install --no-scripts --no-interaction --prefer-dist
 
-      - name: Backend - Create database
-        run: |
-          bin/console doctrine:database:create --if-not-exists --env=test
-          bin/console doctrine:schema:create --env=test
+      - name: Generate JWT keypair
+        run: php bin/console lexik:jwt:generate-keypair --skip-if-exists --env=test
 
-      - name: Run PHPUnit tests
-        run: vendor/bin/phpunit tests
+      - name: Warm test cache and run PHPUnit in parallel
+        run: |
+          php bin/console cache:warmup --env=test
+          vendor/bin/paratest --processes=4 tests
