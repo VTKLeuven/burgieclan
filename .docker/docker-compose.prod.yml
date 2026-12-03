@@ -154,9 +154,15 @@ services:
       <<: *backend-environment
       GOTENBERG_URL: "http://gotenberg:3000"
     volumes: *backend-volumes
-    # The image's healthcheck asks nginx, which does not run here.
+    # The backend image's healthcheck asks nginx, which does not run here; `disable: true` makes
+    # `docker compose up --wait` fail ("has no healthcheck configured"), so check that the
+    # worker process (waiting for migrations, then messenger:consume) is alive instead.
     healthcheck:
-      disable: true
+      test: [ "CMD-SHELL", "kill -0 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     # Messages queued while it is down simply wait in the database.
     stop_grace_period: 120s
     depends_on:
