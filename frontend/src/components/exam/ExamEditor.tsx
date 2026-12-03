@@ -28,6 +28,7 @@ import { SITTINGS_FIELD, SITTINGS_ORIGIN, useSittings } from '@/components/exam/
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog';
 import { useToast } from '@/components/ui/Toast';
 import { useUser } from '@/components/UserContext';
+import { useApi } from '@/hooks/useApi';
 import type { Exam } from '@/types/entities';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
@@ -480,8 +481,24 @@ export default function ExamEditor({ exam, onAccessChange }: {
     onAccessChange?: (readOnly: boolean) => void;
 }) {
     const { t } = useTranslation();
-    const { session, status, readOnly, synced, people, tooLarge, activity } = useCollabSession(exam.documentName);
+    const { user, updateUserProperty } = useUser();
+    const { showToast } = useToast();
+    const { request: saveAnonymous, loading: savingAnonymous } = useApi();
+    const { session, status, readOnly, synced, people, tooLarge, activity, reconnect } = useCollabSession(exam.documentName);
     const discussion = useQuestionDiscussion(exam.id, activity);
+
+    const toggleAnonymous = async (next: boolean) => {
+        if (!user || savingAnonymous) {
+            return;
+        }
+        const result = await saveAnonymous('PATCH', `/api/users/${user.id}`, { defaultAnonymous: next });
+        if (!result) {
+            showToast(t('account.anonymous_setting.update_error'), 'error');
+            return;
+        }
+        updateUserProperty('defaultAnonymous', next);
+        reconnect();
+    };
 
     const accessKnown = status === 'connected';
     useEffect(() => {
@@ -498,7 +515,24 @@ export default function ExamEditor({ exam, onAccessChange }: {
 
     return (
         <div className="grid gap-4">
-            <CollabStatus status={status} readOnly={readOnly} people={people} />
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <CollabStatus status={status} readOnly={readOnly} people={people} />
+                {user && (
+                    <label
+                        className="flex cursor-pointer items-center gap-2 text-small text-fg-secondary"
+                        title={t('exam.editor.anonymous-help')}
+                    >
+                        <input
+                            type="checkbox"
+                            className="size-4 accent-[var(--color-primary)]"
+                            checked={Boolean(user.defaultAnonymous)}
+                            disabled={savingAnonymous}
+                            onChange={(event) => void toggleAnonymous(event.target.checked)}
+                        />
+                        {t('exam.editor.anonymous')}
+                    </label>
+                )}
+            </div>
 
             {refused && (
                 <p className="vtk-help m-0">{t('exam.editor.stored-copy')}</p>

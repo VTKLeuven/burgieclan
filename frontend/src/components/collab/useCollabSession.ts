@@ -2,7 +2,7 @@
 
 import { getCollabToken } from '@/actions/collab';
 import { HocuspocusProvider, WebSocketStatus } from '@hocuspocus/provider';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Y from 'yjs';
 
 /**
@@ -54,6 +54,8 @@ export interface CollabSessionState {
      * null until the first announcement.
      */
     activity: QuestionActivity | null;
+    /** Closes and reopens the socket so the collab server picks up a freshly issued token. */
+    reconnect: () => void;
 }
 
 export interface QuestionActivity {
@@ -125,6 +127,22 @@ export function useCollabSession(documentName: string): CollabSessionState {
     const [people, setPeople] = useState<string[]>([]);
     const [tooLarge, setTooLarge] = useState(false);
     const [activity, setActivity] = useState<QuestionActivity | null>(null);
+    const providerRef = useRef<HocuspocusProvider | null>(null);
+
+    const reconnect = useCallback(() => {
+        const provider = providerRef.current;
+        if (!provider) {
+            return;
+        }
+        const ws = provider.configuration.websocketProvider.webSocket;
+        if (ws) {
+            // Closing the socket while shouldConnect stays true triggers an automatic reconnect
+            // and invokes `token()` again so the server stamps the updated identity on our cursor.
+            ws.close();
+        } else {
+            provider.connect();
+        }
+    }, []);
 
     useEffect(() => {
         const doc = new Y.Doc();
@@ -206,10 +224,12 @@ export function useCollabSession(documentName: string): CollabSessionState {
 
         // The provider opens a websocket, so it can only be created in an effect (and must be
         // destroyed when the effect is cleaned up); the editor needs it as state.
+        providerRef.current = provider;
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setSession({ doc, provider });
 
         return () => {
+            providerRef.current = null;
             provider.destroy();
             doc.destroy();
             setSession(null);
@@ -222,5 +242,5 @@ export function useCollabSession(documentName: string): CollabSessionState {
         };
     }, [documentName]);
 
-    return { session, status, readOnly, synced, people, tooLarge, activity };
+    return { session, status, readOnly, synced, people, tooLarge, activity, reconnect };
 }

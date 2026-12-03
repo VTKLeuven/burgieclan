@@ -677,7 +677,9 @@
             "add-text-block": "Add text block",
             "shortcut": "Or Ctrl/⌘ + Shift + Enter to insert a question after the one you are typing in.",
             "stored-copy": "You are seeing the last saved version.",
-            "too-large": "This reconstruction has grown too large to edit further. A moderator can restore an earlier version."
+            "too-large": "This reconstruction has grown too large to edit further. A moderator can restore an earlier version.",
+            "anonymous": "Anonymous",
+            "anonymous-help": "Show a pseudonym on your cursor and new comments (updates your account setting)."
         },
         "question": {
             "label": "Question",

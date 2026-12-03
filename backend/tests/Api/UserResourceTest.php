@@ -388,6 +388,27 @@ class UserResourceTest extends ApiTestCase
 
     public function testGetDefaultAnonymous(): void
     {
+        $defaultUser = UserFactory::createOne(
+            [
+                'username' => 'defaultanonuser',
+                'plainPassword' => 'password',
+            ]
+        );
+        $defaultToken = $this->getToken('defaultanonuser', 'password');
+
+        $this->browser()
+            ->get(
+                '/api/users/' . $defaultUser->getId(),
+                [
+                    'headers' => [
+                        'Authorization' => 'Bearer ' . $defaultToken
+                    ]
+                ]
+            )
+            ->assertStatus(200)
+            ->assertJson()
+            ->assertJsonMatches('defaultAnonymous', false);
+
         $user = UserFactory::createOne(
             [
                 'username' => 'anonuser',

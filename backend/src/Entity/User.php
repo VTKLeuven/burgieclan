@@ -131,8 +131,8 @@ class User extends BaseEntity implements UserInterface, PasswordAuthenticatedUse
     /**
      * Indicates if the user wants uploads/comments to be anonymous by default.
      */
-    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
-    private bool $defaultAnonymous = true;
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $defaultAnonymous = false;
 
     /**
      * @var Collection<int, UserDocumentView>
