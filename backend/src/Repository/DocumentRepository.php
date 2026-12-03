@@ -85,6 +85,25 @@ class DocumentRepository extends ServiceEntityRepository
     }
 
     /**
+     * Migrated Seafile documents on identical courses can share one stored file name.
+     */
+    public function isFileSharedWithOtherDocument(string $fileName, ?int $excludeDocumentId): bool
+    {
+        $qb = $this->createQueryBuilder('d')
+            ->select('d.id')
+            ->andWhere('d.file_name = :fileName')
+            ->setParameter('fileName', $fileName)
+            ->setMaxResults(1);
+
+        if (null !== $excludeDocumentId) {
+            $qb->andWhere('d.id != :excludeId')
+                ->setParameter('excludeId', $excludeDocumentId);
+        }
+
+        return [] !== $qb->getQuery()->getScalarResult();
+    }
+
+    /**
      * @param Course $course
      * @return Document[]
      */

@@ -274,6 +274,15 @@ class DocumentApi extends NodeApi
     #[Groups([SerializationGroups::DOCUMENT_GET])]
     public int $downloadCount = 0;
 
+    /**
+     * The generated PDF copy of an office file: "pending" while the worker converts it, "ready"
+     * once `/api/documents/{id}/file-url?format=pdf` can hand it out, "failed" when the file
+     * could not be converted. Null for every other file.
+     */
+    #[ApiProperty(writable: false)]
+    #[Groups([SerializationGroups::DOCUMENT_GET])]
+    public ?string $previewStatus = null;
+
     #[Assert\NotNull(groups: [SerializationGroups::DOCUMENT_CREATE])]
     #[ApiProperty(readable: false)]
     public ?File $file = null;

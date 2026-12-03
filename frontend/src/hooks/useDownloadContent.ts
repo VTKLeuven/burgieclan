@@ -84,13 +84,15 @@ const useDownloadContent = () => {
      * Asks the backend for a short-lived link first, which also answers "not found" or "no
      * access" as a normal error for the toast. The browser then downloads from that link by
      * itself, so the file streams straight from storage to disk instead of through memory.
+     *
+     * With `pdfCopy`, it downloads the PDF copy the backend made of an office file instead.
      */
-    const downloadSingleDocument = async (document: Document) => {
+    const downloadSingleDocument = async (document: Document, pdfCopy = false) => {
         try {
             setLoading(true);
             setError(null);
 
-            const result = await fetchDocumentFileUrl(document.id, false);
+            const result = await fetchDocumentFileUrl(document.id, false, pdfCopy);
             if (result === null) {
                 return; // The session expired; ApiClient is redirecting to the login page.
             }

@@ -56,6 +56,26 @@ final class PreviewableFile
     ];
 
     /**
+     * Office formats that are previewed through a PDF copy rather than drawn themselves.
+     *
+     * The original is never served inline (a browser cannot draw it); the worker converts it
+     * once (App\MessageHandler\GenerateDocumentPreviewHandler) and the preview, the "open in
+     * the browser" link and "download as PDF" all use that copy. Spreadsheets are left out on
+     * purpose: printed to PDF they split into page-wide strips, often hundreds of pages long.
+     *
+     * Mirrored by CONVERTED_EXTENSIONS in `frontend/src/utils/previewableFile.ts`.
+     */
+    private const CONVERTED_EXTENSIONS = ['doc', 'docx', 'ppt', 'pptx', 'odt', 'odp', 'rtf'];
+
+    /**
+     * Whether this file gets a generated PDF copy for its preview.
+     */
+    public static function convertsToPdf(string $filename): bool
+    {
+        return in_array(self::extension($filename), self::CONVERTED_EXTENSIONS, true);
+    }
+
+    /**
      * The Content-Type to force for this file, or null when it is not one we preview.
      *
      * Null means "leave whatever the storage layer set" — the file still downloads, it

@@ -27,7 +27,7 @@ services:
       - "8000:8000"
     depends_on:
       - db
-    environment:
+    environment: &backend-environment
       DATABASE_URL: "postgresql://burgieclan_db_user:burgieclan_db_pass@db:5432/burgieclan_db?serverVersion=18&charset=utf8"
       # The VTK website hosts VTK, the authorization server. Locally it runs on 3000,
       # which is why the frontend below moved to 3002.
@@ -101,6 +101,64 @@ services:
     extra_hosts:
       - "localhost:host-gateway"
 
+  # Background jobs (Symfony Messenger, queued in the database): today the PDF copies of office
+  # documents for their preview. Same image and settings as the backend. It does not reload
+  # code, so after changing a message handler: `docker compose restart worker`.
+  worker:
+    container_name: burgieclan-worker
+    build:
+      context: .
+      dockerfile: ./backend/.docker/dev/Dockerfile
+    command: ["php", "bin/console", "messenger:consume", "async", "-vv", "--time-limit=3600", "--memory-limit=192M"]
+    restart: unless-stopped
+    volumes:
+      - .:/app
+      - backend-vendor:/app/backend/vendor
+      - backend-var:/app/backend/var
+      - ./backend/php.dev.ini:/usr/local/etc/php/conf.d/php.dev.ini:ro
+    depends_on:
+      - db
+      - gotenberg
+    environment:
+      <<: *backend-environment
+      GOTENBERG_URL: "http://gotenberg:3000"
+    networks:
+      - burgieclan-network
+      - converter
+
+  # Converts office documents to PDF (LibreOffice behind an HTTP API), for the worker only.
+  # Office files are untrusted, so it sits alone on the `converter` network, which has no route
+  # out: no internet, no database, nothing but the worker. Gotenberg's own outbound requests are
+  # off as well (deny-*-ips), and so are every route but the LibreOffice conversion.
+  # The same block is in .docker/docker-compose.prod.yml; keep the two in step.
+  gotenberg:
+    image: gotenberg/gotenberg:9.12.0-libreoffice@sha256:b0f364e7dbb06901a48d3663dbd332d0f87d7cdfb45c024a01bba5bb771fdb62
+    container_name: burgieclan-gotenberg
+    command:
+      - gotenberg
+      - --api-timeout=90s
+      - --api-disable-download-from
+      - --webhook-disable
+      - --pdf-disable-routes
+      - --pdf-disable-stages
+      - --libreoffice-auto-start
+      - --libreoffice-restart-after=10
+      - --libreoffice-max-queue-size=4
+      # Under the container limit, so a runaway file fails alone (422) instead of an OOM kill.
+      - --libreoffice-max-memory=900MB
+      - --libreoffice-deny-private-ips
+      - --libreoffice-deny-public-ips
+    restart: unless-stopped
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/gotenberg:uid=1001,gid=1001
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - converter
+
   # Live collaborative editing (Hocuspocus). Browsers connect to it over a websocket; it loads
   # and stores documents through Symfony's internal routes. See collab/README.md.
   collab:
@@ -143,6 +201,10 @@ services:
 networks:
   burgieclan-network:
     driver: bridge
+  # Gotenberg and the worker only. `internal` means no gateway: nothing on it reaches the internet.
+  converter:
+    driver: bridge
+    internal: true
 
 volumes:
   burgieclan-db: {}

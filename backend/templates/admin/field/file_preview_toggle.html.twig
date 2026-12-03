@@ -6,6 +6,12 @@
 {% set entityId = entity.primaryKeyValue %}
 {# Which extensions count lives in App\Constants\PreviewableFile, not here. #}
 {% set kind = preview_kind(filename) %}
+{# Office files are shown through their generated PDF copy, once the worker has made it. #}
+{% set convertedPdf = kind is null and entity.instance.previewStatus is defined and entity.instance.previewStatus == 'ready' %}
+{% if convertedPdf %}{% set kind = 'pdf' %}{% endif %}
+{% set previewUrl = convertedPdf
+    ? path('admin_document_preview_pdf', {filename: filename})
+    : path('admin_document_preview', {filename: filename}) %}
 
 {% if filename %}
     <div class="d-inline-flex align-items-center gap-1">
@@ -14,13 +20,13 @@
                     class="btn btn-xs btn-outline-primary d-inline-flex align-items-center py-0 px-2 toggle-pdf-btn"
                     data-entity-id="{{ entityId }}"
                     data-file-type="{{ kind }}"
-                    data-pdf-url="{{ path('admin_document_preview', {filename: filename}) }}"
+                    data-pdf-url="{{ previewUrl }}"
                     title="Toggle Full Row Preview">
                 <i class="fa-solid fa-chevron-down" id="chevron-{{ entityId }}"></i>
             </button>
         {% endif %}
 
-        <a href="{{ path('admin_document_preview', {filename: filename}) }}"
+        <a href="{{ previewUrl }}"
            target="_blank"
            rel="noopener noreferrer"
            class="btn btn-xs btn-outline-secondary d-inline-flex align-items-center py-0 px-2"

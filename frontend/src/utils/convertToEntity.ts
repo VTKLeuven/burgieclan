@@ -221,6 +221,9 @@ export function convertToDocument(doc: unknown): Document {
         filename: typeof data.filename === 'string' ? data.filename : undefined,
         fileSize: typeof data.fileSize === 'number' ? data.fileSize : undefined,
         downloadCount: typeof data.downloadCount === 'number' ? data.downloadCount : undefined,
+        previewStatus: data.previewStatus === 'pending' || data.previewStatus === 'ready' || data.previewStatus === 'failed'
+            ? data.previewStatus
+            : undefined,
         tags: asArray(data.tags)?.map(convertToTag),
         parts: asArray(data.parts)?.filter((p): p is string => typeof p === 'string'),
         outdated: typeof data.outdated === 'boolean' ? data.outdated : undefined,

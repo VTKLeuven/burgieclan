@@ -1,0 +1,34 @@
+# Background work, run by the `worker` container (`messenger:consume async`).
+#
+# The queue is a table in the app's own database (messenger_messages), so there is no broker
+# to run. Today only document previews go through it: converting an office file to PDF takes
+# seconds to a minute, which must not hold a PHP-FPM worker (see App\Message\GenerateDocumentPreview).
+
+parameters:
+    env(MESSENGER_TRANSPORT_DSN): 'doctrine://default?auto_setup=0'
+
+framework:
+    messenger:
+        failure_transport: failed
+
+        transports:
+            async:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                retry_strategy:
+                    # A converter that is restarting or busy gets two more chances, a minute
+                    # and four minutes later. After that the document's preview is marked failed
+                    # (App\EventListener\DocumentPreviewFailureListener) and the message parked.
+                    max_retries: 2
+                    delay: 60000
+                    multiplier: 4
+            failed: 'doctrine://default?queue_name=failed&auto_setup=0'
+
+        routing:
+            'App\Message\GenerateDocumentPreview': async
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                async: 'in-memory://'
+                failed: 'in-memory://'

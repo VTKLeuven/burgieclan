@@ -319,7 +319,9 @@
         "download-all": "Download alles",
         "downloading": "Downloaden...",
         "download-success": "Documenten succesvol gedownload!",
-        "download-error": "Downloaden mislukt."
+        "download-error": "Downloaden mislukt.",
+        "as-pdf": "PDF",
+        "as-pdf-title": "Download als PDF"
     },
     "favorites": {
         "add-favorite": "Voeg toe aan favorieten",
@@ -455,6 +457,8 @@
         "cancel": "Annuleren",
         "apply": "Toepassen",
         "no-preview": "Geen voorbeeld beschikbaar voor {{filename}}",
+        "preview-pending": "Er wordt een voorbeeld van {{filename}} gemaakt. Herlaad de pagina over een minuutje.",
+        "preview-failed": "Van {{filename}} kon geen voorbeeld gemaakt worden. Download het bestand om het te openen.",
         "preview-error": "Dit document kon niet geladen worden.",
         "loading": "Uw document tot leven brengen...",
         "load-more": "Meer pagina's laden ({{displayedPages}} van {{numPages}})",

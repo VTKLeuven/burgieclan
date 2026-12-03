@@ -18,7 +18,7 @@ This document provides a comprehensive technical overview of the production depl
 
 ### Service Topology
 
-The production deployment uses a 5-container architecture orchestrated by Docker Compose:
+The production deployment uses a 7-container architecture orchestrated by Docker Compose:
 
 ```
 Internet → External Reverse Proxy (HTTPS)
@@ -29,10 +29,14 @@ Internet → External Reverse Proxy (HTTPS)
   backend (8080)  frontend   collab (1234)
      ↑   │         (3000)      │
      │   ↓                     │
-     │ db (5432)               │
-     └─────────────────────────┘
-       load/store, internal network, signed
+     │ db (5432) ←── worker    │
+     └──────────────────│──────┘
+       load/store,      ↓ `converter` network (internal: no internet)
+       signed      gotenberg (3000)
 ```
+
+`worker` and `gotenberg` make the PDF previews of office documents; see
+[Document previews (worker + Gotenberg)](#document-previews-worker--gotenberg).
 
 ### Port Mappings
 
@@ -557,6 +561,55 @@ Examples:
 ```bash
 docker stats burgieclan-backend
 ```
+
+#### Document previews (worker + Gotenberg)
+
+Office documents (doc, docx, ppt, pptx, odt, odp, rtf; spreadsheets on purpose not) are previewed
+through a PDF copy, which also backs the "Download als PDF" button. Uploading one queues its
+conversion (Symfony Messenger, the `messenger_messages` table); the `worker` container takes the
+queue one file at a time and sends each file to `gotenberg`, LibreOffice behind an HTTP API. The
+copy is stored next to the originals, under `previews/` in the same bucket
+(`App\Service\DocumentPreview\DocumentPreviewStore`), and served the same way: pre-signed links,
+the same access check. `document.preview_status` says where a document stands: `pending`,
+`ready`, `failed`, or null for every other file.
+
+Nothing to configure: both containers are in `docker-compose.prod.yml`, the worker takes the
+backend's environment, and the migration adds the queue table. The worker waits until the
+database is migrated before it starts consuming, because the deploy starts the containers first.
+
+**Once, after the first deploy with previews**, queue the office documents that were uploaded
+before (newest first; safe to run again):
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend console app:documents:generate-previews --dry-run
+docker compose -f docker-compose.prod.yml exec backend console app:documents:generate-previews
+docker compose -f docker-compose.prod.yml logs -f worker
+```
+
+A small file converts in well under a second, a large slide deck in tens of seconds, so a few
+thousand documents take an hour or two; the site keeps working meanwhile, since page requests never
+wait for a conversion. `--failed` tries the failed ones again later, `--limit=N` queues fewer.
+
+**Resources**: Gotenberg uses ~100 MB idle and is capped at 1 GB (`mem_limit`), with LibreOffice
+killed at 900 MB on a runaway file, which then fails alone. The worker is one PHP process restarted
+at 192 MB or after an hour. Budget ~1.2 GB on top of the existing containers; check with
+`docker stats burgieclan-gotenberg burgieclan-worker` during the backfill. The image adds ~1.2 GB
+of disk. PDF copies are about as large as the originals; they are not backed up
+(`app:backup` only copies `documents/`), as `app:documents:generate-previews` can always make
+them again.
+
+**Failures**: a file Gotenberg refuses (corrupt, password-protected, over 50 MB, or over the memory
+limit) is marked `failed` at once. A converter that is down or busy is retried twice, a minute and
+four minutes later, and then marked `failed`; the message is kept in the `failed` queue
+(`console messenger:failed:show`). The page then shows "no preview" and the original stays
+downloadable. Warnings are logged as `No PDF preview for document {id}: {reason}`.
+
+**Security**: office files are untrusted. Gotenberg sits alone on the `converter` network, which is
+`internal` (no gateway, so no internet) and has no database on it: it can only answer the worker.
+Its own outbound requests are refused as well (`--libreoffice-deny-*-ips`), macros never run (the
+default), the download-from, webhook and PDF-manipulation features are off, and the container runs
+read-only as a non-root user. The generated PDFs are drawn by the same pdf.js viewer as uploaded
+PDFs. Keep the image on Renovate: it is LibreOffice that parses the files.
 
 #### Database Scaling
 

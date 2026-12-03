@@ -19,6 +19,9 @@ parameters:
     # the VTK app's access off; the planner itself keeps working.
     env(VTK_URL): 'http://localhost:3000'
     env(VTK_SERVICE_SECRET): ''
+    # The office-to-PDF converter for document previews (GotenbergConverter), only ever called
+    # by the worker. A sidecar container on its own network; see docker-compose.yml.
+    env(GOTENBERG_URL): 'http://gotenberg:3000'
 
 services:
     # default configuration for services in *this* file
