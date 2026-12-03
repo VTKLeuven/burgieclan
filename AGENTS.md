@@ -105,6 +105,45 @@ Other subsystems:
   array) exists only in the frontend, in `components/exam/`. Per-user rate limits are in
   `config/packages/rate_limiter.yaml`.
 
+- **Study planner and the VTK website**: `StudyPlanner` (one per user) holds the TimeEdit timetable
+  (`StudyPlannerSync`), the marks and deadlines, and the VTK events someone added (`StudyPlannerVtkEvent`,
+  copied from `{VTK_URL}/api/burgieclan/v1/events` and refreshed hourly by `VtkEventRefresher`). The VTK app
+  shows this same planner: vtk.be calls `/api/study_planner/*` for a member with a signed `X-Vtk-User`
+  header (`VtkServiceAuthenticator`, `VtkServiceSignature`, secret `VTK_SERVICE_SECRET`) instead of a JWT.
+  That signature counts only under `/api/study_planner`; keep it that way. The scheme has a twin in
+  vtk-website-new (`apps/web/lib/burgieclan/signature.ts`) with a shared test vector
+  (`StudyPlannerVtkTest::testSignatureMatchesTheVtkWebsite`): change both together. The full story is
+  `docs/burgieclan-planning.md` in vtk-website-new.
+- **The "Blok" calendar** (the Blok tab of the study planner): exams, what to study each day, free days and a
+  study timer, all filled in by the student and stored per user (`StudyPlannerExam`, `StudyPlannerTask`,
+  `StudyPlannerFreeDay`, `StudyPlannerSession`; `StudyPlannerBlok`), so it works without a timetable. Its operations
+  go through `/api/study_planner/operations` like the rest. For accounts that signed in through VTK the timer is
+  "Samen blokken" of the VTK app instead: `VtkStudy` asks `{VTK_URL}/api/burgieclan/v1/studeren` signed with
+  `VTK_SERVICE_SECRET`, and the page sends a heartbeat every minute (`/api/vtk_study`). Shared signature vector:
+  `VtkStudyTest::testSignatureMatchesTheVtkWebsite`.
+- **VTK POC polls**: the polls student representatives run on vtk.be also show here, as a sidebar tab
+  that only exists while one is open for the member (`useVtkPolls`, `components/polls/`). Burgieclan stores
+  nothing: `VtkPolls` asks `{VTK_URL}/api/burgieclan/v1/polls` on the member's behalf, signed with the same
+  `VTK_SERVICE_SECRET` the other way round, and passes the answers on. vtk.be decides who a poll is for and
+  keeps every answer anonymous. Only accounts that signed in through VTK (`fluxusSub`) get polls. The signature
+  has a shared vector with vtk-website-new (`VtkPollsTest::testSignatureMatchesTheVtkWebsite`).
+- **ATHENS** (the ATHENS tab of Uitwisselingen, `/exchange/athens`): the courses of the faculty's ATHENS catalogue
+  (`AthensCourse`, `AthensUniversity`), moderated reviews (`AthensReview`) and each student's private 1–5 stars
+  (`AthensCourseInterest`, never shown to anyone else), served by `AthensController`. The catalogue lives in
+  `backend/resources/athens/catalogue.json` and changes every year: `resources/athens/README.md` has the update
+  (PDF → `catalogue_from_pdf.py` → `app:exchange:import-athens --dry-run`). Every deploy runs the import. Courses
+  that leave the catalogue are made inactive, never deleted, so their reviews come back with them (`AthensCatalogue`).
+  Each course also links to its page on the ATHENS registration platform, with what that page says and whether it
+  is on the list of the session open there: `app:exchange:scrape-athens-register` writes `register.json`
+  (`AthensRegister`), the import copies it onto the courses. Scrape again when a new session's list goes up.
+- **Course notifications**: a favourite course ("Mijn vakken") is a followed course; `User::$mutedCourses` holds
+  the exceptions (the bell next to the star). `CourseNotifier` fans out with one DBAL statement per event from
+  `CourseNotificationListener` (document out of review, course comment, exam started) and from
+  `CollabDocumentStore::store()` (new exam questions, bundled per exam per Brussels day, `$contributors` left
+  out). Whoever caused it is never notified, and a notification never names them. Served by
+  `NotificationController` (`/api/notifications`), shown under `/notifications` with a sidebar count
+  (`useNotifications`). In-app only: there is no mailer.
+
 Tests: Zenstruck Foundry factories live in `src/Factory/` (not under `tests/`). API tests extend
 `tests/Api/ApiTestCase`, whose `setUp()` creates a user and logs in to obtain `$this->token`; requests use
 Zenstruck Browser. DAMA rolls the database back between tests.

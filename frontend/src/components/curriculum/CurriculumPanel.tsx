@@ -18,11 +18,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useUser } from '@/components/UserContext';
 import { HydraCollection, readPreloadedApi, useApi } from '@/hooks/useApi';
+import { usePreloadedApi } from '@/components/ApiSeed';
 import { useSiblingDocuments } from '@/hooks/useSiblingDocuments';
 import { cn } from '@/lib/utils';
 import type { Course, Document, DocumentCategory, Module, Program } from '@/types/entities';
+import { apiEndpoints } from '@/utils/apiEndpoints';
 import { convertToDocumentCategory, convertToModule, convertToProgram } from '@/utils/convertToEntity';
-import { courseTitle } from '@/utils/courseName';
+import { courseTitle, matchedAlternateTitle } from '@/utils/courseName';
 import { rememberBranch } from '@/utils/curriculumBranch';
 import { treeProgramName } from '@/utils/curriculumLabels';
 import {
@@ -38,8 +40,9 @@ import {
     Search,
     X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { categoryPageCourseEndpoint } from '@/utils/courseEndpoints';
 
 const PROGRAMS_ENDPOINT = '/api/programs?pagination=false&order[name]=asc';
 const TREE_ENDPOINT = '/api/programs/tree?pagination=false&order[name]=asc';
@@ -200,6 +203,7 @@ function CurriculumColumn({ panel }: { panel: PanelState }) {
 }
 
 function usePrograms(): Program[] {
+    const readPreloadedApi = usePreloadedApi();
     const { request } = useApi<HydraCollection<unknown>>();
     const [programs, setPrograms] = useState<Program[]>(() => {
         const preloaded = readPreloadedApi(PROGRAMS_ENDPOINT) as HydraCollection<unknown> | undefined;
@@ -278,6 +282,24 @@ function ProgramSwitcher({
 }
 
 /** One programme's modules, opened along the reader's own branch; deeper levels load on demand. */
+/**
+ * A level of the tree as the cache already holds it: the page that was just opened usually
+ * brought its branch along (ApiSeed primes the cache), and drawing from it puts the open branch
+ * on the page's first frame instead of rebuilding it level by level a moment later. The fetches
+ * below still run and take over; with the answer cached they cost nothing.
+ */
+function cachedProgramModules(id: number): Module[] | undefined {
+    const cached = readPreloadedApi(apiEndpoints.program(id));
+    return cached ? convertToProgram(cached).modules ?? [] : undefined;
+}
+
+function cachedModuleChildren(id: number): ModuleChildren | undefined {
+    const cached = readPreloadedApi(apiEndpoints.module(id));
+    if (!cached) return undefined;
+    const loaded = convertToModule(cached);
+    return { modules: loaded.modules ?? [], courses: loaded.courses ?? [] };
+}
+
 function ProgramTree({ programId }: { programId: number }) {
     const { t, i18n } = useTranslation();
     const { request } = useApi<unknown>();
@@ -303,7 +325,7 @@ function ProgramTree({ programId }: { programId: number }) {
 
         inFlight.current.add(key);
         markLoading(key, true);
-        const data = await request('GET', `/api/programs/${id}`);
+        const data = await request('GET', apiEndpoints.program(id));
         inFlight.current.delete(key);
         markLoading(key, false);
 
@@ -318,7 +340,7 @@ function ProgramTree({ programId }: { programId: number }) {
 
         inFlight.current.add(key);
         markLoading(key, true);
-        const data = await request('GET', `/api/modules/${id}`);
+        const data = await request('GET', apiEndpoints.module(id));
         inFlight.current.delete(key);
         markLoading(key, false);
 
@@ -351,7 +373,9 @@ function ProgramTree({ programId }: { programId: number }) {
     }, [onBranch, activePath, course, category, currentDocument]);
 
     const branchSignature = branchKeys.join('|');
-    useEffect(() => {
+    // Before paint, so the branch is drawn open on the frame the page arrives in, not folded shut
+    // for one frame first.
+    useLayoutEffect(() => {
         if (branchKeys.length === 0 || !activePath) return;
 
         // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -393,7 +417,7 @@ function ProgramTree({ programId }: { programId: number }) {
         : currentModule ? moduleKey(currentModule.id)
         : null;
 
-    const modules = programModules[programId];
+    const modules = programModules[programId] ?? cachedProgramModules(programId);
     if (!modules) {
         return <TreeSkeleton />;
     }
@@ -405,7 +429,7 @@ function ProgramTree({ programId }: { programId: number }) {
     const renderModule = (node: Module, depth: number): ReactNode => {
         const key = moduleKey(node.id);
         const isOpen = expanded.has(key);
-        const children = moduleChildren[node.id];
+        const children = moduleChildren[node.id] ?? cachedModuleChildren(node.id);
 
         return (
             <li key={key}>
@@ -471,7 +495,7 @@ function ProgramTree({ programId }: { programId: number }) {
                                         label={item.name ?? ''}
                                         href={href}
                                         apiEndpoints={[
-                                            `/api/courses/${node.id}?summary=true`,
+                                            categoryPageCourseEndpoint(node.id),
                                             `/api/document_categories/${item.id}?lang=${i18n.language}`,
                                         ]}
                                         depth={depth + 1}
@@ -588,24 +612,31 @@ function FilterResults({ programId, query }: { programId: number; query: string 
         if (!program) return [];
 
         const needle = normalize(query.trim());
-        const found: FilterHit[] = [];
+        const ownHits: FilterHit[] = [];
+        const altHits: FilterHit[] = [];
         const seen = new Set<number>();
 
         const walk = (module: Module, trail: string[]) => {
             const path = [...trail, module.name ?? ''];
             module.courses?.forEach((item) => {
                 if (seen.has(item.id)) return;
-                const haystack = [courseTitle(item), item.code].map(normalize).join(' ');
-                if (haystack.includes(needle)) {
+                const ownHaystack = [courseTitle(item), item.code].map(normalize).join(' ');
+                if (ownHaystack.includes(needle)) {
                     seen.add(item.id);
-                    found.push({ course: item, trail: path.join(' › '), leafModuleId: module.id });
+                    ownHits.push({ course: item, trail: path.join(' › '), leafModuleId: module.id });
+                    return;
+                }
+                const altHaystack = [item.nameNl, item.nameEn].map(normalize).join(' ');
+                if (altHaystack.includes(needle)) {
+                    seen.add(item.id);
+                    altHits.push({ course: item, trail: path.join(' › '), leafModuleId: module.id });
                 }
             });
             module.modules?.forEach((child) => walk(child, path));
         };
         program.modules?.forEach((module) => walk(module, []));
 
-        return found.slice(0, MAX_FILTER_RESULTS);
+        return [...ownHits, ...altHits].slice(0, MAX_FILTER_RESULTS);
     }, [tree, programId, query]);
 
     if (failed) {
@@ -624,6 +655,7 @@ function FilterResults({ programId, query }: { programId: number; query: string 
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0" aria-live="polite">
             {hits.map(({ course, trail, leafModuleId }) => {
                 const name = courseTitle(course) || course.code || '';
+                const alt = matchedAlternateTitle(course, query);
                 return (
                     <li key={course.id}>
                         <ApiPrefetchLink
@@ -636,6 +668,11 @@ function FilterResults({ programId, query }: { programId: number; query: string 
                             <BookOpen className="mt-0.5 size-4 shrink-0 text-icon" aria-hidden="true" />
                             <span className="min-w-0 flex-1">
                                 <span className="block truncate text-small font-medium text-fg-nav">{name}</span>
+                                {alt && (
+                                    <span className="block truncate text-micro text-fg-muted">
+                                        · {t('search.also_known_as', { title: alt })}
+                                    </span>
+                                )}
                                 <span className="block truncate text-caption text-fg-muted">{trail}</span>
                             </span>
                         </ApiPrefetchLink>

@@ -1,4 +1,11 @@
 import {
+    ATHENS_TOPICS,
+    type AthensCourse,
+    type AthensCourseDetail,
+    type AthensOverview,
+    type AthensRegisterInfo,
+    type AthensReview,
+    type AthensUniversity,
     type Announcement,
     type CommentCategory,
     type Course,
@@ -9,6 +16,13 @@ import {
     type DocumentComment,
     type DocumentView,
     type Exam,
+    EXCHANGE_TOPICS,
+    type ExchangeDestination,
+    type ExchangeDestinationDetail,
+    type ExchangeOverview,
+    type ExchangeRecent,
+    type ExchangeReport,
+    type ExchangeScheme,
     type ExamQuestionComment,
     type ExamQuestionSearchHit,
     type ExamQuestionStats,
@@ -21,14 +35,25 @@ import {
     type Program,
     type QuickLink,
     type StudyPlanner,
+    type StudyPlannerBlok,
+    type VtkStudy,
     type StudyPlannerEvent,
     type StudyPlannerItem,
     type StudyPlannerMark,
     type StudyPlannerRule,
+    type StudyPlannerVtkEvent,
+    type StudyPlannerVtkOption,
     type StudyPlannerSubject,
     type Tag,
     type User,
-    type VoteSummary
+    type VoteSummary,
+    type VtkPoll,
+    type VtkPollAnswer,
+    type VtkPollQuestionKind,
+    type VtkPolls,
+    type AppNotification,
+    type AppNotificationType,
+    type NotificationFeed
 } from '@/types/entities';
 
 type ApiRecord = Record<string, unknown>;
@@ -43,6 +68,17 @@ function toRecord(value: unknown, context: string): ApiRecord {
 
 function asArray(value: unknown): unknown[] | null {
     return Array.isArray(value) ? value : null;
+}
+
+/**
+ * A PHP `array<int, int>` keyed by category id. PHP serialises an empty one as `[]`, so an
+ * empty list means "no documents anywhere" ({}), while a missing field stays undefined.
+ */
+function asCountMap(value: unknown): Record<number, number> | undefined {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+        return value as Record<number, number>;
+    }
+    return Array.isArray(value) && value.length === 0 ? {} : undefined;
 }
 
 function parseDate(value: unknown): Date | undefined {
@@ -108,15 +144,15 @@ export function convertToCourse(course: unknown): Course {
         code: typeof data.code === 'string' ? data.code : undefined,
         professors: asArray(data.professors) as string[] | undefined,
         semesters: asArray(data.semesters) as string[] | undefined,
+        parts: asArray(data.parts)?.filter((p): p is string => typeof p === 'string'),
         credits: typeof data.credits === 'number' ? data.credits : undefined,
         oldCourses: asArray(data.oldCourses)?.map(convertToCourse),
         newCourses: asArray(data.newCourses)?.map(convertToCourse),
         identicalCourses: asArray(data.identicalCourses)?.map(convertToCourse),
         modules: asArray(data.modules)?.map(convertToModule),
         courseComments: asArray(data.courseComments)?.map(convertToCourseComment),
-        documentCounts: (data.documentCounts && typeof data.documentCounts === 'object' && !Array.isArray(data.documentCounts))
-            ? (data.documentCounts as Record<number, number>)
-            : (Array.isArray(data.documentCounts) && data.documentCounts.length === 0 ? {} : undefined),
+        documentCounts: asCountMap(data.documentCounts),
+        relatedDocumentCounts: asCountMap(data.relatedDocumentCounts),
         documentCount: typeof data.documentCount === 'number' ? data.documentCount : undefined,
         commentCount: typeof data.commentCount === 'number' ? data.commentCount : undefined
     };
@@ -177,10 +213,12 @@ export function convertToDocument(doc: unknown): Document {
         anonymous: typeof data.anonymous === 'boolean' ? data.anonymous : undefined,
         canDelete: typeof data.canDelete === 'boolean' ? data.canDelete : undefined,
         contentUrl: contentUrl ? process.env.NEXT_PUBLIC_BACKEND_URL + contentUrl : undefined,
+        seafileFileId: typeof data.seafileFileId === 'string' ? data.seafileFileId : undefined,
         mimetype: typeof data.mimetype === 'string' ? data.mimetype : undefined,
         filename: typeof data.filename === 'string' ? data.filename : undefined,
         fileSize: typeof data.fileSize === 'number' ? data.fileSize : undefined,
-        tags: asArray(data.tags)?.map(convertToTag)
+        tags: asArray(data.tags)?.map(convertToTag),
+        parts: asArray(data.parts)?.filter((p): p is string => typeof p === 'string')
     };
 }
 
@@ -408,6 +446,7 @@ export function convertToTag(tag: unknown): Tag {
     return {
         id: parseId(data['@id']),
         name: typeof data.name === 'string' ? data.name : undefined,
+        hidden: typeof data.hidden === 'boolean' ? data.hidden : undefined,
     };
 }
 
@@ -541,6 +580,29 @@ export function convertToStudyPlanner(planner: unknown): StudyPlanner {
         time: str(r.time),
         location: str(r.location),
     }));
+    const vtkEvents: StudyPlannerVtkEvent[] = records(data.vtkEvents).map((v) => ({
+        id: str(v.id),
+        slug: str(v.slug),
+        titleNl: str(v.titleNl),
+        titleEn: strOrNull(v.titleEn),
+        location: strOrNull(v.location),
+        urlNl: str(v.urlNl),
+        urlEn: str(v.urlEn),
+        allDay: v.allDay === true,
+        occurrences: records(v.occurrences).map((o) => ({
+            key: str(o.key),
+            date: str(o.date),
+            endDate: str(o.endDate) || str(o.date),
+            start: strOrNull(o.start),
+            end: strOrNull(o.end),
+            startMin: num(o.startMin),
+            endMin: num(o.endMin),
+            allDay: o.allDay === true,
+            label: strOrNull(o.label),
+            location: strOrNull(o.location),
+        })),
+    }));
+    const block = convertStudyPlannerBlok(data.block && typeof data.block === 'object' ? (data.block as ApiRecord) : {});
     return {
         subscribed: data.subscribed === true,
         icsUrl: strOrNull(data.icsUrl),
@@ -553,5 +615,384 @@ export function convertToStudyPlanner(planner: unknown): StudyPlanner {
         events,
         items,
         rules,
+        vtkEvents,
+        block,
+    };
+}
+
+function convertStudyPlannerBlok(data: ApiRecord): StudyPlannerBlok {
+    return {
+        exams: records(data.exams).map((e) => ({
+            id: str(e.id),
+            subject: str(e.subject),
+            subjectLabel: str(e.subjectLabel),
+            date: str(e.date),
+            time: strOrNull(e.time),
+        })),
+        tasks: records(data.tasks).map((t) => ({
+            id: str(t.id),
+            date: str(t.date),
+            subject: strOrNull(t.subject),
+            subjectLabel: strOrNull(t.subjectLabel),
+            title: str(t.title),
+            done: t.done === true,
+        })),
+        freeDays: Array.isArray(data.freeDays) ? data.freeDays.filter((d): d is string => typeof d === 'string') : [],
+        sessions: records(data.sessions).map((x) => ({
+            id: str(x.id),
+            date: str(x.date),
+            start: str(x.start),
+            end: strOrNull(x.end),
+        })),
+    };
+}
+
+export function convertToVtkStudy(value: unknown): VtkStudy {
+    const data = toRecord(value, 'VtkStudy');
+    const session = data.session && typeof data.session === 'object' ? (data.session as ApiRecord) : null;
+    const days: Record<string, number> = {};
+    for (const d of records(data.days)) days[str(d.date)] = num(d.seconds);
+    return {
+        available: data.available === true,
+        receivedAt: Date.now(),
+        session: session
+            ? {
+                startedAt: str(session.startedAt),
+                seconds: num(session.seconds),
+                paused: session.paused === true,
+                pausedAt: strOrNull(session.pausedAt),
+                maxSeconds: num(session.maxSeconds),
+            }
+            : null,
+        todaySeconds: num(data.todaySeconds),
+        dailyGoalMinutes: num(data.dailyGoalMinutes),
+        streak: num(data.streak),
+        friendsStudying: num(data.friendsStudying),
+        today: records(data.today).map((t) => ({ startedAt: str(t.startedAt), endedAt: strOrNull(t.endedAt), seconds: num(t.seconds) })),
+        days,
+    };
+}
+
+export function convertToStudyPlannerVtkOptions(payload: unknown): StudyPlannerVtkOption[] {
+    const data = toRecord(payload, 'StudyPlannerVtkEvents');
+    return records(data.events).map((e) => ({
+        id: str(e.id),
+        titleNl: str(e.titleNl),
+        titleEn: strOrNull(e.titleEn),
+        location: strOrNull(e.location),
+        date: str(e.date),
+        time: strOrNull(e.time),
+        endDate: str(e.endDate) || str(e.date),
+        allDay: e.allDay === true,
+        series: e.series === true,
+        urlNl: str(e.urlNl),
+        urlEn: str(e.urlEn),
+        inPlanner: e.inPlanner === true,
+    }));
+}
+
+// ---------------------------------------------------------------------------------------------
+// POC polls of the VTK website (GET /api/vtk_polls). Plain JSON, not Hydra.
+
+const POLL_KINDS: VtkPollQuestionKind[] = ['YES_NO', 'SCORE', 'OPEN'];
+
+export function convertToVtkPolls(value: unknown): VtkPolls {
+    const data = toRecord(value, 'VtkPolls');
+    return {
+        available: data.available === true,
+        missingProgramme: data.missingProgramme === true,
+        polls: records(data.polls).map((poll): VtkPoll => {
+            const answers: Record<string, VtkPollAnswer> = {};
+            const rawAnswers = poll.answers;
+            if (rawAnswers && typeof rawAnswers === 'object' && !Array.isArray(rawAnswers)) {
+                for (const [questionId, answer] of Object.entries(rawAnswers as ApiRecord)) {
+                    if (answer && typeof answer === 'object') {
+                        const record = answer as ApiRecord;
+                        answers[questionId] = { value: numOrNull(record.value), text: strOrNull(record.text) };
+                    }
+                }
+            }
+            return {
+                id: str(poll.id),
+                title: str(poll.title),
+                askedBy: str(poll.askedBy),
+                openUntil: str(poll.openUntil),
+                lead: str(poll.lead),
+                thanks: str(poll.thanks),
+                anonymous: str(poll.anonymous),
+                closesAt: new Date(str(poll.closesAt)),
+                answered: poll.answered === true,
+                questions: records(poll.questions)
+                    .filter((question) => POLL_KINDS.includes(question.kind as VtkPollQuestionKind))
+                    .map((question) => ({
+                        id: str(question.id),
+                        kind: question.kind as VtkPollQuestionKind,
+                        text: str(question.text),
+                        low: strOrNull(question.low),
+                        high: strOrNull(question.high),
+                    })),
+                answers,
+            };
+        }),
+    };
+}
+
+const NOTIFICATION_TYPES: AppNotificationType[] = ['document', 'course_comment', 'exam', 'exam_questions'];
+
+/** GET /api/notifications. Items of a kind this frontend does not know yet are left out. */
+export function convertToNotificationFeed(value: unknown): NotificationFeed {
+    const data = toRecord(value, 'NotificationFeed');
+    const items = records(data.items).flatMap((item): AppNotification[] => {
+        const type = NOTIFICATION_TYPES.find((known) => known === item.type);
+        if (!type) return [];
+        const course = item.course && typeof item.course === 'object' ? item.course as ApiRecord : {};
+        const document = item.document && typeof item.document === 'object' ? item.document as ApiRecord : null;
+        const exam = item.exam && typeof item.exam === 'object' ? item.exam as ApiRecord : null;
+        const comment = item.comment && typeof item.comment === 'object' ? item.comment as ApiRecord : null;
+        const period = EXAM_PERIODS.find((known) => known === exam?.period);
+
+        return [{
+            id: num(item.id),
+            type,
+            count: num(item.count, 1),
+            read: item.read === true,
+            createdAt: parseDate(item.createdAt) ?? new Date(0),
+            updatedAt: parseDate(item.updatedAt) ?? parseDate(item.createdAt) ?? new Date(0),
+            course: { id: num(course.id), code: str(course.code), name: str(course.name) },
+            document: document ? { id: num(document.id), name: str(document.name) } : null,
+            exam: exam && period ? { id: num(exam.id), academicYear: str(exam.academicYear), period } : null,
+            comment: comment ? { id: num(comment.id), excerpt: str(comment.excerpt) } : null,
+        }];
+    });
+
+    return {
+        unreadCount: num(data.unreadCount),
+        mutedCourseIds: (asArray(data.mutedCourseIds) ?? []).filter((id): id is number => typeof id === 'number'),
+        items,
+    };
+}
+
+const EXCHANGE_SCHEMES: ExchangeScheme[] = ['erasmus', 'semp', 'bilateral', 'belgium'];
+const stringList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []);
+
+function convertToExchangeDestination(value: unknown): ExchangeDestination {
+    const data = toRecord(value, 'ExchangeDestination');
+    return {
+        id: num(data.id),
+        name: str(data.name),
+        city: str(data.city),
+        country: str(data.country),
+        scheme: EXCHANGE_SCHEMES.find((scheme) => scheme === data.scheme) ?? 'erasmus',
+        programs: stringList(data.programs),
+        allPrograms: data.allPrograms === true,
+        source: data.source === 'wiki' || data.source === 'student' ? data.source : 'faculty',
+        approved: data.approved !== false,
+        reportCount: num(data.reportCount),
+        lastYear: typeof data.lastYear === 'string' ? data.lastYear : null,
+        website: typeof data.website === 'string' ? data.website : null,
+    };
+}
+
+function convertToExchangeReport(value: unknown): ExchangeReport {
+    const data = toRecord(value, 'ExchangeReport');
+    const sectionsRaw = data.sections && typeof data.sections === 'object' ? data.sections as ApiRecord : {};
+    const sections: ExchangeReport['sections'] = {};
+    for (const topic of EXCHANGE_TOPICS) {
+        const text = sectionsRaw[topic];
+        if (typeof text === 'string' && text.trim() !== '') sections[topic] = text;
+    }
+    const helpfulRaw = data.helpful && typeof data.helpful === 'object' ? data.helpful as ApiRecord : {};
+
+    return {
+        id: num(data.id),
+        academicYear: str(data.academicYear),
+        phase: str(data.phase),
+        period: str(data.period),
+        program: str(data.program),
+        sections,
+        courses: records(data.courses).map((course) => ({
+            name: str(course.name),
+            code: str(course.code),
+            equivalent: str(course.equivalent),
+            text: str(course.text),
+        })),
+        files: records(data.files).map((file) => ({
+            id: num(file.id),
+            name: str(file.name),
+            extension: str(file.extension),
+            size: num(file.size),
+        })),
+        author: typeof data.author === 'string' ? data.author : null,
+        contactEmail: typeof data.contactEmail === 'string' ? data.contactEmail : null,
+        helpful: Object.fromEntries(Object.entries(helpfulRaw).map(([part, count]) => [part, num(count)])),
+        myHelpful: stringList(data.myHelpful),
+        mine: data.mine === true,
+        underReview: data.underReview === true,
+    };
+}
+
+export function convertToExchangeOverview(value: unknown): ExchangeOverview {
+    const data = toRecord(value, 'ExchangeOverview');
+    return {
+        destinations: records(data.destinations).map(convertToExchangeDestination),
+        recent: records(data.recent).flatMap((item): ExchangeRecent[] => {
+            const topic = EXCHANGE_TOPICS.find((known) => known === item.topic);
+            const destination = item.destination && typeof item.destination === 'object' ? item.destination as ApiRecord : null;
+            if (!topic || !destination) return [];
+            return [{
+                reportId: num(item.reportId),
+                destination: { id: num(destination.id), name: str(destination.name) },
+                topic,
+                excerpt: str(item.excerpt),
+                academicYear: str(item.academicYear),
+                program: str(item.program),
+            }];
+        }),
+    };
+}
+
+export function convertToExchangeDestinationDetail(value: unknown): ExchangeDestinationDetail {
+    const data = toRecord(value, 'ExchangeDestinationDetail');
+    return {
+        destination: convertToExchangeDestination(data.destination),
+        reports: records(data.reports).map(convertToExchangeReport),
+        nearby: records(data.nearby).map(convertToExchangeDestination),
+        pendingSuggestions: records(data.pendingSuggestions).flatMap((item) => (
+            item.action === 'add' || item.action === 'remove' ? [{ program: str(item.program), action: item.action }] : []
+        )),
+    };
+}
+
+function convertToAthensUniversity(value: unknown): AthensUniversity {
+    const data = toRecord(value, 'AthensUniversity');
+    return {
+        id: num(data.id),
+        name: str(data.name),
+        city: str(data.city),
+        country: str(data.country),
+        erasmusDestinationId: numOrNull(data.erasmusDestinationId),
+    };
+}
+
+function convertToAthensCourse(value: unknown): AthensCourse {
+    const data = toRecord(value, 'AthensCourse');
+    return {
+        id: num(data.id),
+        code: str(data.code),
+        title: str(data.title),
+        evaluation: str(data.evaluation),
+        programs: stringList(data.programs),
+        universityId: num(data.universityId),
+        reviewCount: num(data.reviewCount),
+        rating: numOrNull(data.rating),
+        myStars: numOrNull(data.myStars),
+        onRegister: data.onRegister === true,
+    };
+}
+
+const REGISTER_TEXT_FIELDS = [
+    'type', 'language', 'minimumYear', 'location', 'address', 'city', 'professors', 'otherProfessors',
+    'prerequisites', 'objectives', 'programme', 'exam', 'activitiesStart', 'activitiesCost', 'activities',
+] as const;
+
+function convertToAthensRegisterInfo(value: unknown): AthensRegisterInfo | null {
+    if (!value || typeof value !== 'object') return null;
+    const data = value as ApiRecord;
+    const text = Object.fromEntries(REGISTER_TEXT_FIELDS.map((field) => [field, str(data[field]).trim()])) as Record<typeof REGISTER_TEXT_FIELDS[number], string>;
+    return {
+        ...text,
+        url: str(data.url),
+        onList: data.onList === true,
+        session: str(data.session),
+        fetched: str(data.fetched),
+        categories: stringList(data.categories),
+    };
+}
+
+function athensSections<K extends string>(value: unknown, topics: readonly K[]): Partial<Record<K, string>> {
+    const raw = value && typeof value === 'object' ? value as ApiRecord : {};
+    const sections: Partial<Record<K, string>> = {};
+    for (const topic of topics) {
+        const text = raw[topic];
+        if (typeof text === 'string' && text.trim() !== '') sections[topic] = text;
+    }
+    return sections;
+}
+
+function convertToAthensReview(value: unknown): AthensReview {
+    const data = toRecord(value, 'AthensReview');
+    return {
+        id: num(data.id),
+        session: str(data.session),
+        program: str(data.program),
+        rating: num(data.rating, 3),
+        sections: athensSections(data.sections, ATHENS_TOPICS),
+        author: strOrNull(data.author),
+        contactEmail: strOrNull(data.contactEmail),
+        mine: data.mine === true,
+        underReview: data.underReview === true,
+        createdAt: str(data.createdAt),
+    };
+}
+
+export function convertToAthensOverview(value: unknown): AthensOverview {
+    const data = toRecord(value, 'AthensOverview');
+    return {
+        edition: str(data.edition),
+        published: str(data.published),
+        source: str(data.source),
+        sessions: records(data.sessions).map((session) => ({
+            start: str(session.start),
+            end: str(session.end),
+            deadline: strOrNull(session.deadline),
+            registrationOpens: strOrNull(session.registrationOpens),
+        })),
+        universities: records(data.universities).map(convertToAthensUniversity),
+        courses: records(data.courses).map(convertToAthensCourse),
+        recent: records(data.recent).flatMap((item) => {
+            const topic = ATHENS_TOPICS.find((known) => known === item.topic);
+            const course = item.course && typeof item.course === 'object' ? item.course as ApiRecord : null;
+            if (!topic || !course) return [];
+            return [{
+                reviewId: num(item.reviewId),
+                course: { id: num(course.id), code: str(course.code), title: str(course.title) },
+                university: str(item.university),
+                topic,
+                excerpt: str(item.excerpt),
+                session: str(item.session),
+                program: str(item.program),
+                rating: num(item.rating, 3),
+            }];
+        }),
+        register: data.register && typeof data.register === 'object'
+            ? { session: str((data.register as ApiRecord).session), fetched: str((data.register as ApiRecord).fetched), source: str((data.register as ApiRecord).source) }
+            : null,
+    };
+}
+
+export function convertToAthensCourseDetail(value: unknown): AthensCourseDetail {
+    const data = toRecord(value, 'AthensCourseDetail');
+    const course = toRecord(data.course, 'AthensCourse');
+    return {
+        course: {
+            ...convertToAthensCourse(course),
+            active: course.active !== false,
+            firstEdition: str(course.firstEdition),
+            lastEdition: str(course.lastEdition),
+        },
+        university: convertToAthensUniversity(data.university),
+        reviews: records(data.reviews).map(convertToAthensReview),
+        siblings: records(data.siblings).map(convertToAthensCourse),
+        elsewhere: records(data.elsewhere).map((item) => {
+            const other = item.course && typeof item.course === 'object' ? item.course as ApiRecord : {};
+            return {
+                reviewId: num(item.reviewId),
+                course: { id: num(other.id), title: str(other.title), active: other.active !== false },
+                session: str(item.session),
+                program: str(item.program),
+                sections: athensSections(item.sections, ['city', 'practical'] as const),
+            };
+        }),
+        register: convertToAthensRegisterInfo(data.register),
     };
 }

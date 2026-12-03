@@ -1,11 +1,13 @@
 'use client';
 
 import { ApiClient } from '@/actions/api';
-import { isErrorResponse } from '@/hooks/useApi';
+import { usePreloadedApi } from '@/components/ApiSeed';
+import { apiGet, isErrorResponse } from '@/hooks/useApi';
+import { apiEndpoints } from '@/utils/apiEndpoints';
 import type { StudyPlanner, StudyPlannerOperation } from '@/types/entities';
 import { convertToStudyPlanner } from '@/utils/convertToEntity';
 import { captureException } from '@sentry/nextjs';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface PlannerApi {
     state: StudyPlanner;
@@ -28,6 +30,8 @@ export interface StudyPlannerHandle {
     subscribe: (icsUrl: string) => Promise<boolean>;
     unsubscribe: () => Promise<boolean>;
     sync: () => Promise<boolean>;
+    /** Adds the older sessions in a calendar file; resolves to how many, or null when it failed. */
+    importIcs: (ics: string) => Promise<number | null>;
     rotateFeed: () => Promise<boolean>;
 }
 
@@ -43,17 +47,26 @@ function message(result: unknown): string {
  * change: each POST answers with the whole planner, so there is never a second request.
  */
 export function useStudyPlanner(): StudyPlannerHandle {
-    const [state, setState] = useState<StudyPlanner | null>(null);
-    const [loading, setLoading] = useState(true);
+    const readPreloadedApi = usePreloadedApi();
+    // The page fetches the planner while it renders (see planner/page.tsx), so the timetable is
+    // there on the first frame instead of after a skeleton.
+    const [initial] = useState(() => {
+        const preloaded = readPreloadedApi(apiEndpoints.studyPlanner());
+        return preloaded && !isErrorResponse(preloaded) ? convertToStudyPlanner(preloaded) : null;
+    });
+    const [state, setState] = useState<StudyPlanner | null>(initial);
+    const [loading, setLoading] = useState(initial === null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
+        if (initial !== null) return;
+
         let cancelled = false;
         (async () => {
             try {
-                const result = await ApiClient('GET', '/api/study_planner');
+                const result = await apiGet(apiEndpoints.studyPlanner());
                 if (cancelled) return;
                 if (result === null || isErrorResponse(result)) {
                     setLoadError(message(result));
@@ -72,9 +85,15 @@ export function useStudyPlanner(): StudyPlannerHandle {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [initial]);
 
-    const send = useCallback(async (method: string, endpoint: string, body?: unknown): Promise<boolean> => {
+    // The planner as last received, so importIcs can count what an import added.
+    const latest = useRef(state);
+    useEffect(() => {
+        latest.current = state;
+    }, [state]);
+
+    const send = useCallback(async (method: string, endpoint: string, body?: unknown): Promise<StudyPlanner | null | false> => {
         setBusy(true);
         setError(null);
         try {
@@ -84,12 +103,13 @@ export function useStudyPlanner(): StudyPlannerHandle {
                 return false;
             }
             if (result === null) {
-                // DELETE: unsubscribed.
-                setState((s) => (s ? { ...s, subscribed: false, icsUrl: null, feedPath: null, events: [], items: [], rules: [], subjects: [] } : s));
-            } else {
-                setState(convertToStudyPlanner(result));
+                // DELETE: unsubscribed. The exam period does not depend on the timetable and stays.
+                setState((s) => (s ? { ...s, subscribed: false, icsUrl: null, feedPath: null, events: [], items: [], rules: [], subjects: [], vtkEvents: [] } : s));
+                return null;
             }
-            return true;
+            const planner = convertToStudyPlanner(result);
+            setState(planner);
+            return planner;
         } catch (err) {
             captureException(err);
             setError(err instanceof Error ? err.message : String(err));
@@ -106,10 +126,15 @@ export function useStudyPlanner(): StudyPlannerHandle {
         busy,
         error,
         clearError: useCallback(() => setError(null), []),
-        run: useCallback((op: StudyPlannerOperation) => send('POST', '/api/study_planner/operations', op), [send]),
-        subscribe: useCallback((icsUrl: string) => send('POST', '/api/study_planner/subscription', { icsUrl }), [send]),
-        unsubscribe: useCallback(() => send('DELETE', '/api/study_planner'), [send]),
-        sync: useCallback(() => send('POST', '/api/study_planner/sync', {}), [send]),
-        rotateFeed: useCallback(() => send('POST', '/api/study_planner/feed_token', {}), [send]),
+        run: useCallback(async (op: StudyPlannerOperation) => (await send('POST', '/api/study_planner/operations', op)) !== false, [send]),
+        subscribe: useCallback(async (icsUrl: string) => (await send('POST', '/api/study_planner/subscription', { icsUrl })) !== false, [send]),
+        unsubscribe: useCallback(async () => (await send('DELETE', '/api/study_planner')) !== false, [send]),
+        sync: useCallback(async () => (await send('POST', '/api/study_planner/sync', {})) !== false, [send]),
+        importIcs: useCallback(async (ics: string) => {
+            const before = latest.current?.events.length ?? 0;
+            const planner = await send('POST', '/api/study_planner/import', { ics });
+            return planner ? Math.max(0, planner.events.length - before) : null;
+        }, [send]),
+        rotateFeed: useCallback(async () => (await send('POST', '/api/study_planner/feed_token', {})) !== false, [send]),
     };
 }

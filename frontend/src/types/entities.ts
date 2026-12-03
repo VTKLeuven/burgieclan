@@ -24,6 +24,7 @@ export interface Course extends BaseEntity {
     location?: string;
     professors?: string[];
     semesters?: string[];
+    parts?: string[];
     description_top?: string;
     description_bottom?: string;
     oldCourses?: Course[];
@@ -31,6 +32,11 @@ export interface Course extends BaseEntity {
     /** Courses teaching the same subject under another code, e.g. a sister-faculty variant. */
     identicalCourses?: Course[];
     documentCounts?: Record<number, number>;
+    /**
+     * Per category, the published documents of the identical and older courses, which the
+     * category page lists below this course's own. Only on a full course response.
+     */
+    relatedDocumentCounts?: Record<number, number>;
     /**
      * Published documents on this course as a single total. Only sent for the related courses
      * on a course detail response, so it is undefined on a course fetched on its own.
@@ -194,10 +200,13 @@ export interface Document extends NodeEntity {
     // uploads - the default - come back without one.
     canDelete?: boolean;
     contentUrl?: string;
+    /** The Seafile file a migrated document came from; one file can sit on identical courses. */
+    seafileFileId?: string;
     fileSize?: number;
     mimetype?: string;
     filename?: string;
     tags?: Tag[];
+    parts?: string[];
 }
 
 export interface User extends BaseEntity {
@@ -225,6 +234,7 @@ export interface QuickLink extends BaseEntity {
 
 export interface Tag extends BaseEntity {
     name?: string;
+    hidden?: boolean;
 }
 
 export interface Announcement extends NodeEntity {
@@ -322,6 +332,51 @@ export interface StudyPlannerRule {
     location: string;
 }
 
+/** One time a VTK event takes place: the event itself, or one moment of a series. Leuven time. */
+export interface StudyPlannerVtkOccurrence {
+    key: string;
+    date: string;
+    /** The last day, for an evening past midnight or an event over several days. */
+    endDate: string;
+    start: string | null;
+    end: string | null;
+    startMin: number;
+    /** 1440 when it runs past midnight. */
+    endMin: number;
+    allDay: boolean;
+    label: string | null;
+    location: string | null;
+}
+
+/** A VTK event put in the planner; the details come from the VTK website. */
+export interface StudyPlannerVtkEvent {
+    id: string;
+    slug: string;
+    titleNl: string;
+    titleEn: string | null;
+    location: string | null;
+    urlNl: string;
+    urlEn: string;
+    allDay: boolean;
+    occurrences: StudyPlannerVtkOccurrence[];
+}
+
+/** A row of GET /api/study_planner/vtk_events: what is coming up at VTK. */
+export interface StudyPlannerVtkOption {
+    id: string;
+    titleNl: string;
+    titleEn: string | null;
+    location: string | null;
+    date: string;
+    time: string | null;
+    endDate: string;
+    allDay: boolean;
+    series: boolean;
+    urlNl: string;
+    urlEn: string;
+    inPlanner: boolean;
+}
+
 export interface StudyPlanner {
     subscribed: boolean;
     icsUrl: string | null;
@@ -336,6 +391,84 @@ export interface StudyPlanner {
     events: StudyPlannerEvent[];
     items: StudyPlannerItem[];
     rules: StudyPlannerRule[];
+    vtkEvents: StudyPlannerVtkEvent[];
+    /** The "Blok" calendar; there with or without a timetable. */
+    block: StudyPlannerBlok;
+}
+
+/** An exam in the "Blok" calendar. `subject` is "course:{id}" or "name:{name}". */
+export interface StudyPlannerExam {
+    id: string;
+    subject: string;
+    subjectLabel: string;
+    date: string;
+    time: string | null;
+}
+
+/** What someone plans to study on a day; past and not done = to catch up. */
+export interface StudyPlannerTask {
+    id: string;
+    date: string;
+    /** null for a task of no course in particular. */
+    subject: string | null;
+    subjectLabel: string | null;
+    title: string;
+    done: boolean;
+}
+
+/** A stretch timed with the study timer; `end` is null while it runs. ISO timestamps. */
+export interface StudyPlannerSession {
+    id: string;
+    /** The Leuven date it started on. */
+    date: string;
+    start: string;
+    end: string | null;
+}
+
+export interface StudyPlannerBlok {
+    exams: StudyPlannerExam[];
+    tasks: StudyPlannerTask[];
+    freeDays: string[];
+    sessions: StudyPlannerSession[];
+}
+
+/**
+ * The study timer as "Samen blokken" on vtk.be (GET /api/vtk_study), for accounts that signed in
+ * through VTK; `available` false otherwise, and the page uses Burgieclan's own timer.
+ */
+export interface VtkStudy {
+    available: boolean;
+    /** When the server answered, to count on from. */
+    receivedAt: number;
+    session: {
+        startedAt: string;
+        /** Net seconds when the server answered, pauses taken off. */
+        seconds: number;
+        paused: boolean;
+        pausedAt: string | null;
+        maxSeconds: number;
+    } | null;
+    todaySeconds: number;
+    dailyGoalMinutes: number;
+    streak: number;
+    /** Members of their study groups studying right now, themselves not counted. */
+    friendsStudying: number;
+    /** Today's sessions, oldest first. */
+    today: { startedAt: string; endedAt: string | null; seconds: number }[];
+    /** Seconds studied per day ("YYYY-MM-DD"), only days with time. */
+    days: Record<string, number>;
+}
+
+export interface StudyPlannerExamInput {
+    subject: string;
+    date: string;
+    time: string | null;
+}
+
+export interface StudyPlannerTaskInput {
+    date: string;
+    subject: string | null;
+    title: string;
 }
 
 export interface StudyPlannerItemInput {
@@ -359,4 +492,314 @@ export type StudyPlannerOperation =
     | { op: 'addItem'; item: StudyPlannerItemInput }
     | { op: 'updateItem'; id: string; item: StudyPlannerItemInput }
     | { op: 'deleteItem'; id: string }
-    | { op: 'itemDone'; id: string; value: boolean };
+    | { op: 'itemDone'; id: string; value: boolean }
+    | { op: 'addVtkEvent'; vtkEventId: string }
+    | { op: 'removeVtkEvent'; vtkEventId: string }
+    | { op: 'addExam'; exam: StudyPlannerExamInput }
+    | { op: 'updateExam'; id: string; exam: StudyPlannerExamInput }
+    | { op: 'deleteExam'; id: string }
+    | { op: 'addTask'; task: StudyPlannerTaskInput }
+    | { op: 'updateTask'; id: string; task: StudyPlannerTaskInput }
+    | { op: 'deleteTask'; id: string }
+    | { op: 'taskDone'; id: string; value: boolean }
+    | { op: 'catchUp'; date: string }
+    | { op: 'freeDay'; date: string; value: boolean }
+    | { op: 'timerStart' }
+    | { op: 'timerPause' }
+    | { op: 'deleteSession'; id: string };
+
+// ---------------------------------------------------------------------------------------------
+// POC polls of the VTK website, asked through the backend (GET /api/vtk_polls). The sentences
+// come from vtk.be already translated, the same ones its homepage shows.
+
+export type VtkPollQuestionKind = 'YES_NO' | 'SCORE' | 'OPEN';
+
+export interface VtkPollQuestion {
+    id: string;
+    kind: VtkPollQuestionKind;
+    text: string;
+    /** The labels under 1 and 5 of a score; null for the defaults. */
+    low: string | null;
+    high: string | null;
+}
+
+export interface VtkPollAnswer {
+    /** 1/0 for yes-no, 1-5 for a score. */
+    value: number | null;
+    /** An open answer. */
+    text: string | null;
+}
+
+export interface VtkPoll {
+    id: string;
+    title: string;
+    /** The POC asking, or "VTK Onderwijs" for a poll for every programme. */
+    askedBy: string;
+    /** E.g. "Open tot vrijdag 27 november". */
+    openUntil: string;
+    /** Why the answer matters, e.g. when the student representatives meet the professors. */
+    lead: string;
+    thanks: string;
+    /** The promise about anonymity, as vtk.be words it. */
+    anonymous: string;
+    closesAt: Date;
+    answered: boolean;
+    questions: VtkPollQuestion[];
+    answers: Record<string, VtkPollAnswer>;
+}
+
+export interface VtkPolls {
+    /** False when vtk.be cannot be asked for this account; the polls tab then stays hidden. */
+    available: boolean;
+    polls: VtkPoll[];
+    /** No study programme on the VTK account, so vtk.be cannot tell which POC asks. */
+    missingProgramme: boolean;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Notifications about the courses a user follows, i.e. their favourite courses
+// (GET /api/notifications). They never say who did something: comments and uploads can be anonymous.
+
+export type AppNotificationType = 'document' | 'course_comment' | 'exam' | 'exam_questions';
+
+export interface AppNotification {
+    id: number;
+    type: AppNotificationType;
+    /** How many questions a bundle of exam questions stands for; 1 for every other kind. */
+    count: number;
+    read: boolean;
+    createdAt: Date;
+    /** Moves when a bundle grows; the list is sorted on it. */
+    updatedAt: Date;
+    course: { id: number; code: string; name: string };
+    document: { id: number; name: string } | null;
+    exam: { id: number; academicYear: string; period: ExamPeriod } | null;
+    comment: { id: number; excerpt: string } | null;
+}
+
+export interface NotificationFeed {
+    unreadCount: number;
+    /** Favourite courses whose notifications are switched off. */
+    mutedCourseIds: number[];
+    items: AppNotification[];
+}
+
+/** How an exchange is arranged, from the destination's country. */
+export type ExchangeScheme = 'erasmus' | 'semp' | 'bilateral' | 'belgium';
+
+/** The parts of an exchange report, in the order they are shown. */
+export const EXCHANGE_TOPICS = ['general', 'education', 'housing', 'life', 'transport', 'other'] as const;
+export type ExchangeTopic = typeof EXCHANGE_TOPICS[number];
+
+export interface ExchangeDestination {
+    id: number;
+    name: string;
+    city: string;
+    /** ISO 3166-1 alpha-2. */
+    country: string;
+    scheme: ExchangeScheme;
+    /** Programme codes it is open to; see allPrograms. Empty without allPrograms: nobody knows yet. */
+    programs: string[];
+    /** Open to every programme, as most partners on the faculty's list outside Europe. */
+    allPrograms: boolean;
+    /** Where it comes from: the faculty's lists, the old VTK wiki, or a student. */
+    source: 'faculty' | 'wiki' | 'student';
+    /** False for a destination a student added that waits for a moderator. */
+    approved: boolean;
+    reportCount: number;
+    /** e.g. "2024 - 2025"; null without approved reports. */
+    lastYear: string | null;
+    website: string | null;
+}
+
+export interface ExchangeCourse {
+    name: string;
+    code: string;
+    /** What it was recognised as at KU Leuven. */
+    equivalent: string;
+    text: string;
+}
+
+/** A file attached to an exchange report, usually the whole course package at the host. */
+export interface ExchangeReportFile {
+    id: number;
+    name: string;
+    /** Lower case, without the dot: "pdf", "docx", … */
+    extension: string;
+    /** In bytes. */
+    size: number;
+}
+
+export interface ExchangeReport {
+    id: number;
+    academicYear: string;
+    phase: string;
+    /** S1, S2 or J (the whole year). */
+    period: string;
+    program: string;
+    sections: Partial<Record<ExchangeTopic, string>>;
+    courses: ExchangeCourse[];
+    files: ExchangeReportFile[];
+    /** Only when the author chose to show their name. */
+    author: string | null;
+    /** Only when the author is happy to answer questions. */
+    contactEmail: string | null;
+    /** "Nuttig" per part: a topic, or "course-{index}". */
+    helpful: Record<string, number>;
+    myHelpful: string[];
+    mine: boolean;
+    underReview: boolean;
+}
+
+export interface ExchangeRecent {
+    reportId: number;
+    destination: { id: number; name: string };
+    topic: ExchangeTopic;
+    excerpt: string;
+    academicYear: string;
+    program: string;
+}
+
+export interface ExchangeOverview {
+    destinations: ExchangeDestination[];
+    recent: ExchangeRecent[];
+}
+
+export interface ExchangeDestinationDetail {
+    destination: ExchangeDestination;
+    reports: ExchangeReport[];
+    nearby: ExchangeDestination[];
+    /** The reader's own programme suggestions that still wait for a moderator. */
+    pendingSuggestions: { program: string; action: 'add' | 'remove' }[];
+}
+
+/** The parts of an ATHENS review, in the order they are shown. */
+export const ATHENS_TOPICS = ['course', 'exam', 'city', 'practical'] as const;
+export type AthensTopic = typeof ATHENS_TOPICS[number];
+
+/** An ATHENS week, as in the catalogue file: dates as YYYY-MM-DD, registrationOpens as YYYY-MM. */
+export interface AthensSession {
+    start: string;
+    end: string;
+    deadline: string | null;
+    registrationOpens: string | null;
+}
+
+export interface AthensUniversity {
+    id: number;
+    name: string;
+    city: string;
+    country: string;
+    /** The same university among the Erasmus destinations, if it is one. */
+    erasmusDestinationId: number | null;
+}
+
+export interface AthensCourse {
+    id: number;
+    code: string;
+    title: string;
+    evaluation: string;
+    /** Programme codes with a positive advice; only those count for an application. */
+    programs: string[];
+    universityId: number;
+    reviewCount: number;
+    /** Average score of the approved reviews, one decimal. */
+    rating: number | null;
+    /** The reader's own stars: how much they would like to take it. Nobody else sees them. */
+    myStars: number | null;
+    /** On the list of the ATHENS registration platform for the session open there now. */
+    onRegister: boolean;
+}
+
+/** The list of the ATHENS registration platform, as last read: which session it shows. */
+export interface AthensRegisterList {
+    /** "2026-11" */
+    session: string;
+    /** YYYY-MM-DD */
+    fetched: string;
+    source: string;
+}
+
+/**
+ * What a course's own page on the ATHENS registration platform says, as plain text (paragraphs on
+ * lines of their own, list items starting with "• "). Empty strings where the page says nothing.
+ */
+export interface AthensRegisterInfo {
+    url: string;
+    /** On the list of the session open there now. */
+    onList: boolean;
+    /** The session the page was read for, "2026-11". */
+    session: string;
+    fetched: string;
+    type: string;
+    language: string;
+    minimumYear: string;
+    location: string;
+    address: string;
+    city: string;
+    professors: string;
+    otherProfessors: string;
+    prerequisites: string;
+    objectives: string;
+    programme: string;
+    exam: string;
+    /** The extra activities around the course week (city trip, welcome evening…). */
+    activitiesStart: string;
+    activitiesCost: string;
+    activities: string;
+    categories: string[];
+}
+
+export interface AthensReview {
+    id: number;
+    /** "2025-11" or "2026-03". */
+    session: string;
+    program: string;
+    rating: number;
+    sections: Partial<Record<AthensTopic, string>>;
+    author: string | null;
+    contactEmail: string | null;
+    mine: boolean;
+    underReview: boolean;
+    createdAt: string;
+}
+
+export interface AthensRecent {
+    reviewId: number;
+    course: { id: number; code: string; title: string };
+    university: string;
+    topic: AthensTopic;
+    excerpt: string;
+    session: string;
+    program: string;
+    rating: number;
+}
+
+export interface AthensOverview {
+    edition: string;
+    published: string;
+    source: string;
+    sessions: AthensSession[];
+    universities: AthensUniversity[];
+    courses: AthensCourse[];
+    recent: AthensRecent[];
+    register: AthensRegisterList | null;
+}
+
+/** What students of the university's other courses wrote about the city and the practical side. */
+export interface AthensElsewhere {
+    reviewId: number;
+    course: { id: number; title: string; active: boolean };
+    session: string;
+    program: string;
+    sections: Partial<Record<'city' | 'practical', string>>;
+}
+
+export interface AthensCourseDetail {
+    course: AthensCourse & { active: boolean; firstEdition: string; lastEdition: string };
+    university: AthensUniversity;
+    reviews: AthensReview[];
+    siblings: AthensCourse[];
+    elsewhere: AthensElsewhere[];
+    register: AthensRegisterInfo | null;
+}

@@ -62,6 +62,10 @@ services:
 
       # Fluxus SSO (OAuth2 / OIDC)
       FLUXUS_SSO_ISSUER: ${FLUXUS_SSO_ISSUER:?FLUXUS_SSO_ISSUER is required}
+      # The VTK website, for VTK events in the study planner, and the secret it signs with
+      # when the VTK app reads the planner. Empty secret = the VTK app gets no access.
+      VTK_URL: ${VTK_URL:-https://vtk.be}
+      VTK_SERVICE_SECRET: ${VTK_SERVICE_SECRET:-}
       FLUXUS_SSO_CLIENT_ID: ${FLUXUS_SSO_CLIENT_ID:?FLUXUS_SSO_CLIENT_ID is required}
       FLUXUS_SSO_CLIENT_SECRET: ${FLUXUS_SSO_CLIENT_SECRET:?FLUXUS_SSO_CLIENT_SECRET is required}
 
@@ -198,7 +202,7 @@ services:
 
   db:
     # Official PostgreSQL latest image
-    image: postgres:18@sha256:2ea8630df176ad090ec92136dee850397c5af8781e4bcf2e4162593691c61bbc
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     container_name: burgieclan-db
 
     # Restart policy

@@ -11,14 +11,17 @@ import PageHeader from '@/components/layout/PageHeader';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import PageHead from '@/components/ui/PageHead';
 import { useUser } from "@/components/UserContext";
-import { HydraCollection, readPreloadedApi, useApi } from '@/hooks/useApi';
+import { HydraCollection, useApi } from '@/hooks/useApi';
+import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Course, Module, Program } from '@/types/entities';
 import { convertToProgram } from "@/utils/convertToEntity";
+import { matchedAlternateTitle } from '@/utils/courseName';
 import { programQualifier, shortProgramName } from '@/utils/curriculumLabels';
 import { courseMatchesFilters, initializeFuseInstances } from '@/utils/curriculumSearchUtils';
 import { ChevronRight, GraduationCap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { apiEndpoints } from '@/utils/apiEndpoints';
 
 /** Every course in the curriculum, each with the branch it hangs under. */
 function flatten(programs: Program[]): CourseHit[] {
@@ -45,13 +48,15 @@ function flatten(programs: Program[]): CourseHit[] {
  * and opening one programme no longer pushes the other nine off the screen.
  */
 export default function CurriculumNavigator() {
-  const programsEndpoint = '/api/programs?pagination=false&order[name]=asc';
+  const readPreloadedApi = usePreloadedApi();
+  const programsEndpoint = apiEndpoints.programs();
   const [programs, setPrograms] = useState<Program[]>(() => {
     const preloaded = readPreloadedApi(programsEndpoint) as HydraCollection<unknown> | undefined;
     return preloaded?.['hydra:member'].map(convertToProgram) ?? [];
   });
   const [allHits, setAllHits] = useState<CourseHit[] | null>(null);
   const [results, setResults] = useState<CourseHit[] | null>(null);
+  const [activeQuery, setActiveQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const searchVersion = useRef(0);
 
@@ -98,6 +103,7 @@ export default function CurriculumNavigator() {
     const isEmpty = !filters.query && !filters.semester && !filters.minCredits
       && !filters.maxCredits && !filters.showOnlyFavorites;
     if (isEmpty) {
+      setActiveQuery('');
       setResults(null);
       return;
     }
@@ -109,12 +115,23 @@ export default function CurriculumNavigator() {
     if (!hits) return;
 
     const favorites: Course[] = user?.favoriteCourses ?? [];
-    setResults(hits.filter((hit) => courseMatchesFilters(hit.course, filters, favorites)));
+    const filtered = hits.filter((hit) => courseMatchesFilters(hit.course, filters, favorites));
+    if (filters.query) {
+      const query = filters.query;
+      filtered.sort((a, b) => {
+        const aAlt = matchedAlternateTitle(a.course, query) ? 1 : 0;
+        const bAlt = matchedAlternateTitle(b.course, query) ? 1 : 0;
+        return aAlt - bAlt;
+      });
+    }
+    setActiveQuery(filters.query ?? '');
+    setResults(filtered);
   };
 
   const clearSearch = () => {
     searchVersion.current += 1;
     setSearching(false);
+    setActiveQuery('');
     setResults(null);
   };
 
@@ -149,7 +166,7 @@ export default function CurriculumNavigator() {
         )}
 
         {!programError && (results
-          ? <CurriculumSearchResults hits={results} />
+          ? <CurriculumSearchResults hits={results} query={activeQuery} />
           : (
             // grid-cols-1 is minmax(0, 1fr): an implicit column grows to the longest programme name,
             // which pushed the whole page sideways on a phone instead of truncating the names.

@@ -87,9 +87,16 @@ type CourseCommentListProps = {
     comments: CourseComment[];
     courseId: number;
     onCommentAdded?: (newComment: CourseComment) => void;
+    onCommentUpdated?: (comment: CourseComment) => void;
+    onCommentDeleted?: (commentId: number) => void;
     /** Absent for a discussion section, and while the summary is still loading. */
     rating?: SectionRating;
     recentYearCount?: number;
+    /**
+     * Shown on another course's page, under the tab of a related code: the scores and comments
+     * are there to read, but rating happens on the course they belong to.
+     */
+    readOnly?: boolean;
 };
 
 const CourseCommentList = ({
@@ -97,8 +104,11 @@ const CourseCommentList = ({
     comments: initialComments,
     courseId,
     onCommentAdded,
+    onCommentUpdated,
+    onCommentDeleted,
     rating,
     recentYearCount = 0,
+    readOnly = false,
 }: CourseCommentListProps) => {
     const { user } = useUser();
 
@@ -240,8 +250,15 @@ const CourseCommentList = ({
         }
     };
 
+    // Kept here as well as handed up: on a related code's tab there is no parent list to update.
+    const handleUpdateComment = (updated: CourseComment) => {
+        setComments((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+        onCommentUpdated?.(updated);
+    };
+
     const handleDeleteComment = (commentId: number) => {
         setComments((prev) => prev.filter((c) => c.id !== commentId));
+        onCommentDeleted?.(commentId);
     };
 
     return (
@@ -308,7 +325,7 @@ const CourseCommentList = ({
                 inert={!expanded}
                 className={`grid transition-all duration-300 ease-in-out ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
             >
-                <div className={`min-h-0 space-y-2 px-4 ${expanded ? 'overflow-visible pb-4' : 'overflow-hidden'}`}>
+                <div className={`min-h-0 space-y-2 px-4 ${expanded ? 'overflow-visible pt-3 pb-4' : 'overflow-hidden'}`}>
                     {/* Category description */}
                     {category.description && (
                         <div className="flex items-start gap-2.5 rounded-card border border-border bg-surface-muted px-4 py-3">
@@ -321,19 +338,21 @@ const CourseCommentList = ({
                         once the summary has arrived - never a placeholder that shifts the layout. */}
                     {rating && (
                         <div className="flex flex-wrap items-start justify-between gap-4 rounded-card border border-border bg-surface px-4 py-3">
-                            <div className="flex flex-col gap-1.5">
-                                <span className="text-caption font-medium text-fg-muted">
-                                    {t('course-page.comments.your-rating')}
-                                </span>
-                                <StarRating
-                                    value={ownRating}
-                                    onChange={handleRate}
-                                    disabled={!user || savingRating}
-                                    lowLabel={category.ratingLowLabel}
-                                    highLabel={category.ratingHighLabel}
-                                    label={category.name ?? ''}
-                                />
-                            </div>
+                            {!readOnly && (
+                                <div className="flex flex-col gap-1.5">
+                                    <span className="text-caption font-medium text-fg-muted">
+                                        {t('course-page.comments.your-rating')}
+                                    </span>
+                                    <StarRating
+                                        value={ownRating}
+                                        onChange={handleRate}
+                                        disabled={!user || savingRating}
+                                        lowLabel={category.ratingLowLabel}
+                                        highLabel={category.ratingHighLabel}
+                                        label={category.name ?? ''}
+                                    />
+                                </div>
+                            )}
                             <RatingSummary rating={rating} recentYearCount={recentYearCount} />
                         </div>
                     )}
@@ -412,6 +431,7 @@ const CourseCommentList = ({
                                             <CommentRow
                                                 key={comment.id}
                                                 comment={comment}
+                                                onUpdate={handleUpdateComment}
                                                 onDelete={handleDeleteComment}
                                             />
                                         ))}

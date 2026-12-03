@@ -29,6 +29,12 @@ framework:
             limit: 30
             interval: '1 hour'
 
+        # Answering a POC poll of the VTK website (VtkPollController). Each one is a call to vtk.be.
+        vtk_poll_answer:
+            policy: sliding_window
+            limit: 20
+            interval: '10 minutes'
+
         # Syncing a study planner's timetable by hand, or subscribing (StudyPlannerProcessor).
         study_planner_sync:
             policy: sliding_window
@@ -39,4 +45,34 @@ framework:
         study_planner_change:
             policy: sliding_window
             limit: 240
+            interval: '1 minute'
+
+        # Sharing an exchange report (ExchangeController::create). Each one waits for a moderator.
+        exchange_report:
+            policy: sliding_window
+            limit: 5
+            interval: '1 day'
+
+        # "Nuttig" on exchange reports, on and off (ExchangeController::helpful).
+        exchange_helpful:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
+
+        # Suggesting that a destination is (no longer) open to a programme (ExchangeController::suggestPrograms).
+        exchange_suggestion:
+            policy: sliding_window
+            limit: 20
+            interval: '1 day'
+
+        # Reviewing an ATHENS course (AthensController::create). Each one waits for a moderator.
+        athens_review:
+            policy: sliding_window
+            limit: 5
+            interval: '1 day'
+
+        # Private stars on ATHENS courses (AthensController::stars).
+        athens_stars:
+            policy: sliding_window
+            limit: 120
             interval: '1 minute'

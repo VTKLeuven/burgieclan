@@ -97,6 +97,10 @@
                 "create": "Maak nieuwe tag \"{{tag}}\"",
                 "no-results": "Geen tags gevonden"
             },
+            "parts": {
+                "label": "Onderdelen (optioneel)",
+                "full_course": "Volledig vak"
+            },
             "validation": {
                 "name": {
                     "required": "Naam is verplicht",
@@ -189,7 +193,8 @@
         "document-count": {
             "zero": "0 documenten",
             "one": "1 document",
-            "other": "{{count}} documenten"
+            "other": "{{count}} documenten",
+            "related": "+{{count}} van gelijkwaardige en vorige vakken"
         },
         "comments": {
             "comment-single": "1 reactie",
@@ -243,7 +248,12 @@
             "rating-stars": "{{count}} van 5 sterren",
             "year-unknown": "Jaar onbekend",
             "show-older": "Toon oudere reacties ({{count}})",
-            "hide-older": "Verberg oudere reacties"
+            "hide-older": "Verberg oudere reacties",
+            "delete": {
+                "title": "Opmerking verwijderen?",
+                "description": "Je opmerking wordt definitief verwijderd. Dit kan je niet ongedaan maken.",
+                "submit": "Verwijderen"
+            }
         },
         "documents": {
             "header": "Documenten",
@@ -258,7 +268,18 @@
             "select-all": "Selecteer alles",
             "deselect-all": "Deselecteer alles",
             "clear-selection": "Selectie wissen",
-            "favorites-see-all": "Bekijk alle favorieten"
+            "favorites-see-all": "Bekijk alle favorieten",
+            "this-course": "Dit vak",
+            "older-courses": "Vroeger gegeven als",
+            "none-see-older": "Nog geen documenten onder deze code. Bekijk de vorige vakken hieronder.",
+            "no-year": "Jaar onbekend",
+            "from-course": "Staat op {{code}}, een gelijkwaardig vak",
+            "open-course": "Open de vakpagina van {{code}}",
+            "all-tags": "Alles",
+            "filter-by-tag": "Filter op tag",
+            "all-parts": "Alles",
+            "full-course": "Volledig vak",
+            "filter-by-part": "Filter op vakonderdeel"
         },
         "related": {
             "predecessors": "Vroeger gegeven als",
@@ -266,10 +287,15 @@
             "equivalents": "Gelijkwaardig aan",
             "documents_one": "{{count}} document",
             "documents_other": "{{count}} documenten",
-            "more_documents": "Meer documenten onder een andere vakcode",
-            "more_evaluations": "Meer vakevaluaties onder een andere vakcode",
-            "evaluations_one": "{{count}} evaluatie",
-            "evaluations_other": "{{count}} evaluaties"
+            "tabs-documents": "Documenten per vakcode",
+            "tabs-evaluations": "Vakevaluaties per vakcode",
+            "open-course": "Open vakpagina",
+            "load-error": "Het materiaal van {{code}} kon niet geladen worden. Je vindt het nog op de vakpagina.",
+            "short": {
+                "predecessors": "vorige code",
+                "successors": "nieuwe code",
+                "equivalents": "gelijkwaardig"
+            }
         },
         "show-empty-categories": "Toon lege mappen ({{count}})",
         "hide-empty-categories": "Verberg lege mappen",
@@ -477,7 +503,8 @@
         "info_sub": "Krijg snel toegang tot elke pagina door een globale zoekopdracht uit te voeren.",
         "no_results": "Geen resultaten gevonden",
         "no_results_sub": "Probeer een andere zoekopdracht of navigeer naar een andere pagina.",
-        "exam_questions": "Examenvragen"
+        "exam_questions": "Examenvragen",
+        "also_known_as": "ook: {{title}}"
     },
     "header": {
         "admin": "Beheer",
@@ -730,9 +757,12 @@
         }
     },
     "shell": {
+        "theme": "Thema",
+        "theme_light": "Licht",
+        "theme_dark": "Donker",
+        "theme_system": "Systeem",
         "my_account": "Mijn account",
         "my_courses": "Mijn vakken",
-        "favorite_documents": "Favoriete documenten",
         "browse": "Bekijk alle",
         "no_courses": "Markeer een vak met een ster om het hier vast te zetten.",
         "show_all": "Alle {{count}} bekijken",
@@ -758,7 +788,8 @@
         "tabs": {
             "week": "Week",
             "courses": "Per vak",
-            "grid": "Semester"
+            "grid": "Semester",
+            "block": "Blok"
         },
         "type": {
             "college": "Hoorcollege",
@@ -918,7 +949,7 @@
         "export": {
             "button": "Toevoegen aan agenda",
             "title": "Je rooster in je eigen agenda",
-            "intro": "Een link waarop Apple Agenda, Google Agenda of Outlook zich kan abonneren. Hij volgt deze pagina: verborgen lessen vallen weg, verplichte lessen heten \"MANDATORY: …\" en je deadlines komen erbij. Je agenda toont een wijziging na zijn volgende verversing.",
+            "intro": "Een link waarop Apple Agenda, Google Agenda of Outlook zich kan abonneren. Hij volgt deze pagina: verborgen lessen vallen weg, verplichte lessen heten \"MANDATORY: …\" en je deadlines en de VTK-evenementen die je toevoegde komen erbij. Je agenda toont een wijziging na zijn volgende verversing.",
             "link_label": "Link naar de agenda",
             "copy": "Kopieer",
             "copied": "Gekopieerd",
@@ -940,13 +971,16 @@
             "feature_overview": "Zie per vak wat je gevolgd hebt, wat je nog moet inhalen en wat er nog komt.",
             "feature_export": "Abonneer je in je eigen agenda-app op het opgekuiste rooster.",
             "how_title": "Waar vind je de link?",
-            "how_1": "Open je rooster op de KU Leuven-roosterwebsite (TimeEdit).",
-            "how_2": "Klik op Abonneren en kopieer de link (die begint met webcal://cloud.timeedit.net/be_kuleuven/).",
+            "how_1": "Open KU Loket en ga naar Agenda › Agenda Sync.",
+            "how_2": "Kopieer de iCal-link van je lessenrooster.",
             "how_3": "Plak hem hieronder.",
             "link_label": "Abonnementslink van je KU Leuven-lessenrooster",
             "submit": "Rooster toevoegen",
             "loading": "Rooster laden…",
-            "privacy": "Alleen jij ziet je planner. Burgieclan kijkt ongeveer elk uur of de link gewijzigd is."
+            "privacy": "Alleen jij ziet je planner. Burgieclan kijkt ongeveer elk uur of de link gewijzigd is.",
+            "exams_title": "Alleen je blok plannen?",
+            "exams_text": "Daarvoor heb je geen lessenrooster nodig: zet je examens in de kalender en plan per dag wat je wilt doen.",
+            "exams_button": "Naar je blok"
         },
         "settings": {
             "title": "Roosterinstellingen",
@@ -960,10 +994,140 @@
             "change_link": "Link wijzigen",
             "change_warning": "Een andere link begint een nieuw rooster: afvinkingen en markeringen op lessen verdwijnen. Wekelijkse regels en deadlines blijven.",
             "save_link": "Link opslaan",
+            "import_title": "Oudere lessen toevoegen",
+            "import_help": "KU Leuven houdt je rooster maar een paar weken terug bij. Heb je je oudere lessen nog in een agendabestand (.ics), bijvoorbeeld een export van een andere planner? Voeg dat hier toe: alleen de lessen van vóór je rooster in Burgieclan begint komen erbij.",
+            "import_button": "Agendabestand kiezen",
+            "imported_one": "{{count}} les toegevoegd.",
+            "imported_other": "{{count}} lessen toegevoegd.",
+            "imported_none": "Geen lessen toegevoegd: alles in dit bestand stond er al, of valt in de periode die je roosterlink zelf bijhoudt.",
+            "import_unreadable": "Dit bestand kon niet gelezen worden.",
             "stop_title": "Stoppen met de planner",
-            "stop_help": "Verwijdert je rooster, afvinkingen, deadlines en de agendalink.",
+            "stop_help": "Verwijdert je rooster, afvinkingen, deadlines en de agendalink. Je blok blijft staan.",
             "stop": "Verwijder mijn planner",
             "stop_confirm": "Alles verwijderen"
+        },
+        "vtk": {
+            "button": "VTK-evenementen",
+            "kind": "VTK-evenement",
+            "legend": "VTK-evenement",
+            "all_day": "Hele dag",
+            "until": "tot {{day}}",
+            "series": "meerdere dagen",
+            "open": "Open op vtk.be",
+            "add": "Toevoegen",
+            "add_named": "{{title}} aan je planner toevoegen",
+            "remove": "Uit je planner halen",
+            "remove_named": "{{title}} uit je planner halen",
+            "in_planner": "In je planner",
+            "dialog_hint": "Dit evenement blijft op de VTK-kalender staan; het verdwijnt enkel uit je planner en je geëxporteerde agenda. Past VTK het aan, dan zie je dat hier binnen het uur.",
+            "picker_title": "VTK-evenementen in je planner",
+            "picker_intro": "Zet de activiteiten van VTK naast je lessen: ze komen in de weekweergave, in de VTK-app en in je geëxporteerde agenda.",
+            "loading": "VTK-evenementen laden…",
+            "load_failed": "De VTK-evenementen konden niet geladen worden.",
+            "empty": "Er staat op dit moment niets gepland bij VTK."
+        },
+        "block": {
+            "title": "Je blok",
+            "intro": "Zet je examens in de kalender en plan per dag wat je wilt doen. Klik op een dag om te beginnen.",
+            "countdown_one": "Nog 1 dag tot je volgende examen",
+            "countdown_other": "Nog {{count}} dagen tot je volgende examen",
+            "exam_today": "Vandaag: examen {{course}}",
+            "next_exam": "Volgende: {{course}}, {{date}}",
+            "add_exam": "Examen toevoegen",
+            "catch_up_one": "1 taak is voorbij en niet afgevinkt.",
+            "catch_up_other": "{{count}} taken zijn voorbij en niet afgevinkt.",
+            "catch_up_hint": "Zet ze op vandaag, of open de dag om ze ergens anders te zetten.",
+            "catch_up_button": "Naar vandaag",
+            "today_free": "Vandaag is een vrije dag. Geniet ervan.",
+            "previous_month": "Vorige maand",
+            "next_month": "Volgende maand",
+            "free": "Vrij",
+            "exam": "Examen",
+            "missed": "in te halen",
+            "tasks_ratio": "{{done}}/{{total}} gedaan",
+            "no_exam": "Geen examen ingevuld",
+            "n_missed_one": "1 taak in te halen",
+            "n_missed_other": "{{count}} taken in te halen",
+            "save": "Opslaan",
+            "cancel": "Annuleren",
+            "close": "Sluiten",
+            "picker": {
+                "clear": "{{course}} wissen",
+                "searching": "Zoeken…",
+                "own": "‘{{name}}’ als eigen vak"
+            },
+            "task": {
+                "course": "Vak",
+                "course_placeholder": "Vak (optioneel)",
+                "title": "Wat wil je doen?",
+                "title_placeholder": "bv. H1–H3, lesvideo 1–2",
+                "date": "Dag",
+                "add": "Toevoegen",
+                "edit": "{{task}} wijzigen",
+                "delete": "{{task}} verwijderen"
+            },
+            "exam_form": {
+                "course": "Vak",
+                "course_placeholder": "Zoek een vak of typ een naam",
+                "date": "Datum",
+                "time": "Uur (optioneel)",
+                "add": "Examen toevoegen",
+                "pick_course": "Kies een vak."
+            },
+            "day": {
+                "free": "Vrije dag",
+                "exams": "Examens",
+                "edit_exam": "Examen wijzigen",
+                "delete_exam": "Examen verwijderen",
+                "add_exam": "Examen op deze dag",
+                "tasks": "Wat wil je doen?",
+                "no_tasks": "Nog niets gepland.",
+                "studied": "Gestudeerd: {{time}}",
+                "running": "nu",
+                "delete_session": "Deze meting verwijderen"
+            },
+            "timer": {
+                "title": "Studietimer",
+                "start": "Start",
+                "pause": "Pauze",
+                "resume": "Hervat",
+                "not_started": "Druk op start wanneer je begint.",
+                "running_since": "Bezig sinds {{time}}",
+                "paused_at": "Gepauzeerd om {{time}}",
+                "started": "Begonnen",
+                "stopped": "Gestopt",
+                "now": "Nu",
+                "breaks": "Pauzes",
+                "stop": "Stoppen",
+                "stop_title": "Sluit je sessie af in Samen blokken",
+                "samen": "Telt mee in Samen blokken",
+                "friends_one": "1 van je groep zit nu",
+                "friends_other": "{{count}} van je groep zitten nu",
+                "streak_one": "reeks van 1 dag",
+                "streak_other": "reeks van {{count}} dagen",
+                "goal": "{{percent}}% van je dagdoel van {{goal}}",
+                "unreachable": "Samen blokken is even niet bereikbaar.",
+                "now_lower": "nu",
+                "breaks_short": "{{time}} pauze",
+                "paused": "gepauzeerd"
+            },
+            "views": {
+                "month": "Maand",
+                "week": "Week"
+            },
+            "view_label": "Weergave",
+            "legend_done": "gedaan",
+            "legend_todo": "te doen",
+            "n_tasks_one": "1 taak",
+            "n_tasks_other": "{{count}} taken",
+            "previous_week": "Vorige week",
+            "next_week": "Volgende week",
+            "this_week": "Deze week",
+            "week_done": "Deze week: {{done}} van {{total}} taken gedaan",
+            "back_to_today": "Terug naar vandaag",
+            "today": "Vandaag",
+            "kurt_title": "Een bibplaats nodig?",
+            "kurt_text": "Reserveer via KURT"
         }
     },
     "curriculum-panel": {
@@ -976,5 +1140,558 @@
         "switch-program": "Andere opleiding bekijken",
         "favorite-programs": "Favoriete opleidingen",
         "all-programs": "Alle opleidingen"
+    },
+    "notifications": {
+        "nav": "Meldingen",
+        "title": "Meldingen",
+        "subtitle": "Wat er nieuw is in de vakken die je volgt. Je volgt een vak door het een ster te geven; met het belletje op de vakpagina zet je de meldingen van dat vak uit.",
+        "unread_one": "{{count}} ongelezen melding",
+        "unread_other": "{{count}} ongelezen meldingen",
+        "unread_label": "Ongelezen",
+        "new": "Nieuw",
+        "earlier": "Eerder",
+        "empty": "Nog geen meldingen. Geef een vak een ster en je hoort het hier zodra er een document, reactie of examenreconstructie bijkomt.",
+        "browse": "Naar de vakken",
+        "document": "Nieuw document",
+        "document_in": "Nieuw document in {{course}}",
+        "comment": "Nieuwe reactie",
+        "comment_in": "Nieuwe reactie bij {{course}}",
+        "exam": "Nieuwe reconstructie",
+        "exam_in": "Reconstructie gestart voor {{course}}",
+        "questions_one": "{{count}} nieuwe examenvraag",
+        "questions_other": "{{count}} nieuwe examenvragen",
+        "mute_course": "Meldingen voor dit vak uitzetten",
+        "unmute_course": "Meldingen voor dit vak aanzetten"
+    },
+    "polls": {
+        "nav": "Peilingen",
+        "title": "Peilingen",
+        "home_title": "Je RiVers vragen je mening",
+        "subtitle": "Je RiVers vragen je mening voor ze met je proffen rond de tafel zitten op de POC. Je antwoorden komen in dezelfde peiling als op vtk.be en Discord: wie op twee plaatsen antwoordt, telt één keer.",
+        "none": "Er loopt nu geen peiling voor jouw richting.",
+        "missing_programme": "Er loopt geen peiling die we je kunnen tonen: op je VTK-account staat nog geen richting. Stel ze in op vtk.be onder Account.",
+        "unanswered_one": "{{count}} peiling nog niet beantwoord",
+        "unanswered_other": "{{count}} peilingen nog niet beantwoord",
+        "yes": "Ja",
+        "no": "Nee",
+        "optional": "Optioneel",
+        "placeholder": "Typ hier je antwoord",
+        "default_low": "Oneens",
+        "default_high": "Eens",
+        "submit": "Verstuur mijn antwoorden",
+        "submitting": "Bezig met versturen...",
+        "saved": "Je antwoorden zijn genoteerd.",
+        "thanks_title": "Bedankt, je antwoorden zijn genoteerd.",
+        "edit": "Wijzig mijn antwoorden",
+        "errors": {
+            "POLL_CLOSED": "Niet verstuurd: deze peiling is intussen gesloten.",
+            "POLL_NOT_YOURS": "Niet verstuurd: deze peiling is voor een andere richting.",
+            "POLL_EMPTY": "Niet verstuurd: je hebt nog niets ingevuld.",
+            "POLL_INVALID": "Niet verstuurd: een van je antwoorden klopt niet. Vernieuw de pagina.",
+            "POLL_TOO_LONG": "Niet verstuurd: je antwoord op de open vraag is te lang.",
+            "failed": "Niet verstuurd: vtk.be was niet te bereiken. Probeer het opnieuw."
+        }
+    },
+    "exchange": {
+        "nav": "Uitwisselingen",
+        "title": "Uitwisselingen",
+        "tabs": {
+            "erasmus": "Erasmus",
+            "athens": "ATHENS",
+            "short": "Korter naar het buitenland"
+        },
+        "share": "Deel je ervaring",
+        "info": {
+            "button": "Hoe werkt deze pagina?",
+            "title": "Hoe werkt deze pagina?",
+            "read": "Hier lees je wat studenten die al op uitwisseling waren vertellen over hun bestemming: de vakken, een kot zoeken, het leven daar.",
+            "programme": "Kies je richting om de bestemmingen te zien die de faculteit voor jouw master aanraadt. Andere kunnen ook, maar bespreek dat met je uitwisselingscoördinator.",
+            "share": "Ben je zelf weggeweest? Schrijf over wat je wil, elk onderwerp is optioneel. Een moderator kijkt je verslag na voor het online komt.",
+            "private": "Je naam en je e-mailadres staan er enkel bij als je dat zelf aanzet."
+        },
+        "overview": {
+            "intro": "Wat studenten die al op uitwisseling waren vertellen over hun bestemming, en wat je moet weten om zelf te gaan.",
+            "destinations": "Bestemmingen",
+            "count_one": "{{count}} bestemming",
+            "count_other": "{{count}} bestemmingen",
+            "program": "Richting",
+            "all": "Alle",
+            "search": "Zoek een universiteit, stad of land",
+            "only_reports": "Enkel met ervaringen",
+            "program_hint": "Voorkeursbestemmingen van de faculteit voor {{program}}. Andere kunnen ook, in overleg met je uitwisselingscoördinator. Je keuze wordt onthouden.",
+            "empty": "Geen bestemmingen voor deze filters.",
+            "clear": "Filters wissen",
+            "reports_one": "{{count}} ervaring",
+            "reports_other": "{{count}} ervaringen",
+            "no_reports": "Nog geen ervaringen",
+            "last": "laatst {{year}}",
+            "all_programs": "Alle richtingen",
+            "pending": "Wacht op nazicht",
+            "recent": "Laatst gedeeld",
+            "recent_hint": "Uit de verslagen van studenten die al weg waren",
+            "load_failed": "De bestemmingen konden niet geladen worden. Probeer het later opnieuw.",
+            "unknown_programs": "Richtingen onbekend",
+            "from_wiki": "uit de oude wiki",
+            "region": {
+                "europe": "Europa",
+                "outside": "Buiten Europa"
+            }
+        },
+        "scheme": {
+            "erasmus": "Erasmus+",
+            "semp": "SEMP",
+            "bilateral": "Buiten Europa",
+            "belgium": "België"
+        },
+        "scheme_hint": {
+            "erasmus": "Uitwisseling binnen Erasmus+, met een Erasmusbeurs.",
+            "semp": "Zwitserland doet niet mee aan Erasmus+; de beurs heet hier SEMP.",
+            "bilateral": "Via een akkoord tussen de faculteit en de universiteit, met een beperkt aantal beurzen.",
+            "belgium": "Uitwisseling binnen België."
+        },
+        "round": {
+            "title": "Op uitwisseling in {{from}}–{{to}}",
+            "intro": "Zo verloopt een aanvraag bij de faculteit.",
+            "now": "Nu",
+            "steps": {
+                "info": {
+                    "title": "Infosessie",
+                    "text": "Tijdens de Go Global-week, met een infomarkt en vragen per master.",
+                    "when": "nov {{year}}"
+                },
+                "choose": {
+                    "title": "Bestemming kiezen",
+                    "text": "Bekijk de vakken en bespreek je keuze met je uitwisselingscoördinator. Zonder dat gesprek wordt je aanvraag niet bekeken.",
+                    "when": "nov – feb"
+                },
+                "apply": {
+                    "title": "Online aanvragen",
+                    "text": "Op set.kuleuven.be/exchange, met een motivatiebrief en een ondertekende intentieverklaring.",
+                    "when": "15 feb {{year}}"
+                },
+                "decision": {
+                    "title": "Beslissing",
+                    "text": "De faculteitsraad laat per mail weten welke bestemming je krijgt.",
+                    "when": "maart {{year}}"
+                },
+                "host": {
+                    "title": "Inschrijven aan de gastuniversiteit",
+                    "text": "Je coördinator stuurt de procedure door. Buiten Europa vraag je ook een studieverblijf in het buitenland aan in KU Loket.",
+                    "when": "maart – juni"
+                },
+                "agreement": {
+                    "title": "Learning agreement",
+                    "text": "30 studiepunten per semester, 60 voor een jaar. Verplichte vakken vervang je door gelijkaardige vakken daar.",
+                    "when": "voor vertrek"
+                },
+                "leave": {
+                    "title": "Vertrek",
+                    "text": "Voor een semester of een heel jaar.",
+                    "when": "sep {{year}} of feb {{next}}"
+                }
+            },
+            "requirements": "Voorwaarden",
+            "req_master": "Je gaat in je master, in het eerste of tweede jaar.",
+            "req_bachelor": "Je bachelordiploma heb je behaald voor je vertrekt.",
+            "req_grade": "Je haalde gemiddeld minstens 60%, voor Global E3 70%.",
+            "req_priority": "Wie nog niet in het buitenland studeerde, krijgt voorrang.",
+            "links": "Handige links",
+            "link": {
+                "procedure": "Procedure van de faculteit",
+                "application": "Online aanvraag",
+                "preferred": "Voorkeursbestemmingen per master",
+                "outside": "Partners buiten Europa",
+                "contacts": "Uitwisselingscoördinatoren",
+                "erasmus_grant": "Erasmus+-beurs",
+                "exchange_grants": "Beurzen buiten Europa",
+                "go_global": "Go Global-week",
+                "global_e3": "Global E3",
+                "double_degree": "Dubbel diploma",
+                "discord": "Discord Uitwisselingen FirW"
+            },
+            "contact": "Vragen voor de faculteit:"
+        },
+        "destination": {
+            "by_topic": "Per onderwerp",
+            "courses": "Vakken",
+            "reports": "Verslagen",
+            "not_found": "Deze bestemming bestaat niet (meer).",
+            "back": "Terug naar de bestemmingen",
+            "load_failed": "Deze bestemming kon niet geladen worden. Probeer het later opnieuw.",
+            "properties": "Eigenschappen",
+            "country": "Land",
+            "city": "Stad",
+            "scheme": "Programma",
+            "programs": "Richtingen",
+            "reports_label": "Ervaringen",
+            "reports_none": "nog geen",
+            "website": "Website",
+            "nearby": "Ook in {{country}}",
+            "empty_title": "Nog geen ervaringen over {{name}}",
+            "empty_text": "Ben je in {{city}} op uitwisseling geweest? Help de volgende studenten met een kort verslag. Je kiest zelf welke onderwerpen je invult.",
+            "topic_empty": "Nog niemand schreef hierover.",
+            "fill_in": "Vul aan",
+            "helpful": "Nuttig",
+            "helpful_label": "Duid aan als nuttig",
+            "contact": "Stel een vraag",
+            "contactable": "Beantwoordt graag vragen",
+            "under_review": "Wacht op nazicht",
+            "under_review_hint": "Enkel jij ziet dit verslag tot een moderator het nakijkt.",
+            "delete": "Verwijderen",
+            "delete_confirm": "Echt verwijderen?",
+            "delete_failed": "Verwijderen lukte niet.",
+            "courses_intro": "Vakken die studenten hier volgden en waarvoor ze erkend werden. Handig voor je learning agreement.",
+            "course_host": "Vak",
+            "course_equivalent": "Erkend als",
+            "course_who": "Wie",
+            "course_opinion": "Mening",
+            "recognised_as": "Erkend als",
+            "courses_empty": "Nog geen vakken gedeeld.",
+            "topics_of": "{{count}} van {{total}} onderwerpen",
+            "unapproved": "Jij voegde deze bestemming toe. Ze staat in de lijst zodra een moderator ze nakijkt.",
+            "wiki_hint": "Deze bestemming stond op de oude VTK-wiki (2023), maar niet op de huidige lijst van de faculteit. Ze is misschien geen partner meer: vraag het na bij je uitwisselingscoördinator.",
+            "programs_wrong": "Klopt dit niet?",
+            "programs_unknown": "Nog niet bekend",
+            "contacts": "Studenten die je kan contacteren",
+            "files": "Vakkenpakketten",
+            "files_intro": "Volledige vakkenpakketten van studenten die hier waren, als bestand.",
+            "file_open": "{{name}} openen",
+            "file_failed": "Dit bestand openen lukte niet. Probeer het opnieuw."
+        },
+        "topics": {
+            "general": {
+                "name": "Algemeen",
+                "prompt": "Taal, administratie, aankomst"
+            },
+            "education": {
+                "name": "Onderwijs",
+                "prompt": "Lessen, examens, begeleiding, niveau"
+            },
+            "housing": {
+                "name": "Wonen",
+                "prompt": "Een kot zoeken, prijzen, buurt"
+            },
+            "life": {
+                "name": "Leven",
+                "prompt": "De stad, verenigingen, uitgaan, uitstappen"
+            },
+            "transport": {
+                "name": "Transport",
+                "prompt": "Heen en terug, je verplaatsen ter plekke"
+            },
+            "other": {
+                "name": "Andere",
+                "prompt": "Gsm, bankrekening, beurs, tips"
+            }
+        },
+        "programs": {
+            "ARCH": "Architectuur",
+            "AI": "Artificiële intelligentie",
+            "BMT": "Biomedische technologie",
+            "BWK": "Bouwkunde",
+            "CIT": "Chemische technologie",
+            "CW": "Computerwetenschappen",
+            "ELT": "Elektrotechniek",
+            "ENE": "Energie",
+            "MTK": "Materiaalkunde",
+            "MSCE": "Mobility and Supply Chain Engineering",
+            "NANO": "Nanotechnologie",
+            "WIT": "Wiskundige ingenieurstechnieken",
+            "WTK": "Werktuigkunde"
+        },
+        "period": {
+            "S1": "S1",
+            "S2": "S2",
+            "J": "Jaar"
+        },
+        "period_long": {
+            "S1": "Eerste semester",
+            "S2": "Tweede semester",
+            "J": "Volledig jaar"
+        },
+        "form": {
+            "title": "Deel je ervaring",
+            "intro": "Schrijf over wat je wil, elk onderwerp is optioneel. Je verslag komt online nadat een moderator het nagekeken heeft.",
+            "destination": "Bestemming",
+            "choose_destination": "Kies je bestemming",
+            "other_destination": "Mijn universiteit staat er niet tussen",
+            "new_name": "Naam van de universiteit",
+            "new_city": "Stad",
+            "new_country": "Land",
+            "choose_country": "Kies een land",
+            "program": "Richting",
+            "year": "Academiejaar",
+            "phase": "Fase",
+            "period": "Periode",
+            "topics": "Onderwerpen",
+            "courses": "Vakken",
+            "courses_hint": "Upload je volledige vakkenpakket als bestand, of voeg de vakken één voor één toe. Allebei mag ook.",
+            "course_name": "Vak aan de gastuniversiteit",
+            "course_code": "Code",
+            "course_equivalent": "Erkend als (KU Leuven)",
+            "course_text": "Wat vond je ervan?",
+            "add_course": "Vak toevoegen",
+            "remove_course": "Vak verwijderen",
+            "contactable": "Ik beantwoord graag vragen",
+            "contactable_hint": "Ingelogde studenten zien dan je e-mailadres bij je verslag.",
+            "show_name": "Toon mijn naam",
+            "show_name_hint": "Anders staat er enkel je richting, fase en jaar bij.",
+            "cancel": "Annuleren",
+            "submit": "Insturen",
+            "submitting": "Bezig…",
+            "sent": "Bedankt! Je verslag staat online zodra een moderator het nagekeken heeft.",
+            "errors": {
+                "destination": "Kies een bestemming, of vul de naam, stad en het land van je universiteit in.",
+                "empty": "Schrijf over minstens één onderwerp of vak, of voeg een bestand toe.",
+                "rate": "Je deelde vandaag al veel verslagen. Probeer het morgen opnieuw.",
+                "failed": "Insturen lukte niet. {{detail}}",
+                "program": "Kies je richting.",
+                "file_type": "\"{{name}}\" kan niet: kies een PDF-, Word-, Excel-, PowerPoint-, OpenDocument- of afbeeldingsbestand.",
+                "file_size": "\"{{name}}\" is groter dan 20 MB.",
+                "file_count": "Je kan maximaal 5 bestanden toevoegen.",
+                "file_failed": "Een bestand kwam niet goed aan. Probeer het opnieuw."
+            },
+            "files_drop": "Sleep je vakkenpakket hierheen of",
+            "files_choose": "kies een bestand",
+            "files_types": "PDF, Word, Excel, PowerPoint, OpenDocument of afbeelding · tot 20 MB · max. 5 bestanden",
+            "files_dragging": "Laat los om toe te voegen",
+            "remove_file": "Bestand verwijderen",
+            "or_per_course": "Of vak per vak"
+        },
+        "short": {
+            "intro": "Niet meteen een heel semester weg? Dit zijn de kortere manieren om in het buitenland te studeren of te werken.",
+            "more": "Meer op de site van de faculteit",
+            "athens": {
+                "title": "ATHENS-week",
+                "text": "Een intensief vak van een week aan een van de 21 Europese partneruniversiteiten, met les en examen. Het telt mee in je master.",
+                "facts": "1 week · 30 uur les + examen · 3 studiepunten · november of maart",
+                "note": "Eén keer per master."
+            },
+            "best": {
+                "title": "BEST Courses",
+                "text": "Korte vakken in heel Europa, georganiseerd door de lokale BEST-groepen, samen met ongeveer twintig andere STEM-studenten. Logement, eten en activiteiten zitten in de prijs.",
+                "facts": "1–2 weken · rond €70–90 · kandidaat stellen per seizoen",
+                "note": "Je stelt je kandidaat voor maximaal drie courses per seizoen, met een motivatiebrief, en wordt voor één toegelaten."
+            },
+            "summer": {
+                "title": "Summer en winter schools",
+                "text": "Intensieve programma's van universiteiten over de hele wereld. Met goedkeuring vooraf van je programmadirecteur tellen ze voor 3 studiepunten (Capita Selecta H0V03A of H0V04A).",
+                "facts": "Enkele weken · 3 studiepunten mogelijk · geen beurs",
+                "note": "Je schrijft je in bij de gastuniversiteit en vraagt een studieverblijf in het buitenland aan in KU Loket."
+            },
+            "internship": {
+                "title": "Stage of masterproef in het buitenland",
+                "text": "Een stage of je masterproef in het buitenland kan, van enkele weken tot enkele maanden. Bespreek het op tijd met je stagecoördinator of promotor.",
+                "facts": "Enkele weken tot maanden",
+                "note": "IAESTE bemiddelt technische stages in het buitenland voor studenten van Belgische universiteiten. HUMASOL en AIESEC hebben ook stages."
+            },
+            "south": {
+                "title": "Naar het Zuiden",
+                "text": "Projecten, stages en masterproeven in het Zuiden, met reisbeurzen van de KU Leuven.",
+                "facts": "Reisbeurzen mogelijk",
+                "note": ""
+            },
+            "link": {
+                "athens": "ATHENS bij de faculteit",
+                "best": "Lijst van BEST Courses",
+                "summer": "Summer schools bij de faculteit",
+                "internships": "Stage en masterproef in het buitenland",
+                "iaeste": "IAESTE België",
+                "humasol": "HUMASOL",
+                "aiesec": "AIESEC",
+                "south": "Naar het Zuiden",
+                "travel_grants": "Reisbeurzen",
+                "athens_tab": "Vakken, reviews en inschrijven"
+            }
+        },
+        "suggest": {
+            "title": "Richtingen aanpassen",
+            "intro": "Duid aan voor welke richtingen je naar {{name}} kan. Een moderator kijkt je voorstel na voor de lijst verandert.",
+            "note": "Toelichting (optioneel)",
+            "note_placeholder": "Bv. staat niet meer in de lijst van de faculteit voor 2027–2028",
+            "submit": "Voorstel insturen",
+            "nothing": "Je hebt nog niets veranderd.",
+            "sent": "Bedankt! Een moderator kijkt je voorstel na.",
+            "failed": "Insturen lukte niet. {{detail}}",
+            "pending": "Jouw voorstel wacht op nazicht: {{changes}}"
+        },
+        "athens": {
+            "share": "Schrijf een review",
+            "intro": "Een intensief vak van een week aan een andere Europese technische universiteit, in november of maart. Hier vind je welke vakken uit de catalogus van de faculteit meetellen voor jouw richting, wat studenten die ze volgden ervan vonden, en hoe je je inschrijft.",
+            "courses": "Vakken",
+            "edition": "Catalogus {{edition}} van de faculteit",
+            "count_one": "{{count}} vak",
+            "count_other": "{{count}} vakken",
+            "search": "Zoek een vak, code, universiteit of stad",
+            "all_universities": "Alle universiteiten",
+            "choose_program": "Kies je richting: enkel vakken met een positief advies voor jouw richting tellen mee.",
+            "sort": {
+                "label": "Sorteren",
+                "university": "Per universiteit",
+                "mine": "Mijn sterren eerst",
+                "rating": "Best beoordeeld"
+            },
+            "empty": "Geen vakken voor deze filters.",
+            "empty_starred": "Je gaf nog geen enkel vak sterren. Klik op de sterren naast een vak om bij te houden wat je interesseert.",
+            "load_failed": "De ATHENS-vakken konden niet geladen worden. Probeer het later opnieuw.",
+            "average": "Gemiddeld {{rating}} op 5",
+            "advice_count_one": "positief advies voor {{count}} richting",
+            "advice_count_other": "positief advies voor {{count}} richtingen",
+            "advice_none": "voor geen enkele richting",
+            "erasmus_too": "Ook een Erasmus-bestemming",
+            "recent_hint": "Uit de reviews van studenten die al een ATHENS-week deden",
+            "under_review_hint": "Enkel jij ziet deze review tot een moderator ze nakijkt.",
+            "stars": {
+                "label": "Mijn interesse",
+                "private": "Enkel jij ziet dit, ook na het vernieuwen.",
+                "n_one": "{{count}} ster",
+                "n_other": "{{count}} sterren"
+            },
+            "session": {
+                "november": "november {{year}}",
+                "march": "maart {{year}}"
+            },
+            "session_short": {
+                "november": "nov {{year}}",
+                "march": "mrt {{year}}"
+            },
+            "sessions": {
+                "title": "Volgende sessies",
+                "none": "De volgende data staan nog niet vast. Kijk op de site van de faculteit.",
+                "range": "{{start}} – {{end}}",
+                "deadline": "Inschrijven tot {{date}}",
+                "opens": "Aanbod en inschrijvingen vanaf {{month}}"
+            },
+            "steps": {
+                "title": "Zo schrijf je je in",
+                "register": "Maak een account op het ATHENS-registratieplatform met je student.kuleuven.be-adres en vul je gegevens in.",
+                "choose": "Kies minstens drie vakken met een positief advies voor je richting, en keur de Student Commitment goed.",
+                "sign": "Druk je aanvraag af, onderteken ze en mail de scan voor de deadline naar de ATHENS-coördinator van de faculteit. Dien ze ook online in.",
+                "selection": "Je programmadirecteur keurt je keuzes goed; daarna wijst ParisTech de vakken willekeurig toe. Je krijgt een mail met je vak en de praktische info.",
+                "isp": "Zet H0V01A (Capita Selecta ATHENS I, november) of H0V02A (ATHENS II, maart) in je ISP."
+            },
+            "rules": {
+                "title": "Goed om te weten",
+                "once": "Je kan één keer meedoen, tijdens je master.",
+                "before": "Enkel vóór een semester- of jaaruitwisseling, niet erna.",
+                "room": "Je moet in je ISP nog ruimte hebben voor keuzevakken.",
+                "retake": "Er is geen herexamen. Doe je het in je laatste jaar, dan moet je slagen om af te studeren.",
+                "costs": "Geen beurs en geen logement: reken op €250 tot €600 voor de week, plus de bijdrage voor de European Dimension-activiteiten.",
+                "cancel": "Afzeggen na de selectie kost een annulatievergoeding."
+            },
+            "link": {
+                "practical": "ATHENS voor KU Leuven-studenten",
+                "procedure": "Aanvraagprocedure",
+                "catalogue": "Catalogus met het advies per richting (pdf)",
+                "register": "Registratieplatform",
+                "network": "ATHENS Network",
+                "coordinator": "ATHENS-coördinator van de faculteit"
+            },
+            "topics": {
+                "course": {
+                    "name": "Het vak",
+                    "prompt": "Inhoud, niveau, docenten, hoeveel werk"
+                },
+                "exam": {
+                    "name": "Evaluatie",
+                    "prompt": "Hoe werd je beoordeeld, en hoe zwaar was dat"
+                },
+                "city": {
+                    "name": "Stad en activiteiten",
+                    "prompt": "De stad, de European Dimension-activiteiten, de groep"
+                },
+                "practical": {
+                    "name": "Praktisch",
+                    "prompt": "Logement, kosten, de reis"
+                }
+            },
+            "form": {
+                "title": "Schrijf een review",
+                "intro": "Een paar zinnen helpen al. Elk onderwerp is optioneel. Je review komt online nadat een moderator ze nagekeken heeft.",
+                "course": "Vak",
+                "choose_course": "Kies het vak dat je volgde",
+                "session": "Sessie",
+                "rating": "Zou je het aanraden?",
+                "rating_words": {
+                    "1": "Zeker niet",
+                    "2": "Eerder niet",
+                    "3": "Gaat wel",
+                    "4": "Ja",
+                    "5": "Absoluut"
+                },
+                "contactable_hint": "Ingelogde studenten zien dan je e-mailadres bij je review.",
+                "show_name_hint": "Anders staat er enkel je richting en de sessie bij.",
+                "sent": "Bedankt! Je review staat online zodra een moderator ze nagekeken heeft.",
+                "errors": {
+                    "course": "Kies het vak dat je volgde.",
+                    "rating": "Geef het vak een score van 1 tot 5 sterren.",
+                    "empty": "Schrijf over minstens één onderwerp.",
+                    "rate": "Je schreef vandaag al veel reviews. Probeer het morgen opnieuw."
+                }
+            },
+            "course": {
+                "advice": "Telt het mee voor jouw richting?",
+                "advice_hint": "Het advies van de programmadirecteurs in de catalogus. Enkel vakken met een positief advies voor jouw richting komen in aanmerking.",
+                "advice_yes": "Positief advies voor {{program}}: dit vak telt mee voor je aanvraag.",
+                "advice_no": "Geen positief advies voor {{program}}: dit vak telt niet mee voor je aanvraag.",
+                "positive": "positief advies",
+                "negative": "geen positief advies",
+                "university": "Universiteit",
+                "code": "Code",
+                "evaluation": "Evaluatie",
+                "catalogue": "In de catalogus",
+                "erasmus": "Ervaringen met een semester aan {{name}}",
+                "siblings": "Ook aan {{name}}",
+                "reviews": "Reviews",
+                "empty_title": "Nog geen reviews",
+                "empty_text": "Volgde je dit vak in {{city}}? Help wie nog moet kiezen met een korte review.",
+                "inactive": "Dit vak staat niet meer in de catalogus van de faculteit (het laatst in {{last}}), dus je kan het nu niet kiezen. De reviews blijven staan voor als het terugkomt.",
+                "elsewhere": "Over {{city}}",
+                "elsewhere_hint": "Uit reviews van andere vakken aan {{name}}",
+                "load_failed": "Dit vak kon niet geladen worden. Probeer het later opnieuw.",
+                "not_found": "Dit vak bestaat niet.",
+                "back": "Terug naar de ATHENS-vakken"
+            },
+            "edition_program": "Catalogus {{edition}} · enkel vakken met een positief advies voor {{program}}",
+            "all_programs": "Alle richtingen",
+            "filter": {
+                "starred": "Mijn sterren",
+                "reviews": "Met reviews",
+                "starred_hint": "De sterren naast elk vak zijn enkel voor jou: hoe graag je het zou doen. Niemand anders ziet ze."
+            },
+            "register": {
+                "label": "Lijst van het registratieplatform",
+                "all": "Alle vakken",
+                "on": "In {{month}}",
+                "off": "Niet in {{month}}",
+                "hint": "Volgens de lijst van het ATHENS-registratieplatform voor {{session}} (bijgewerkt op {{date}}). Vakken die er niet op staan, gaan dan niet door.",
+                "badge_title": "Op de lijst van {{session}} van het ATHENS-registratieplatform",
+                "empty_on": "Geen van deze vakken staat op de lijst van {{session}}."
+            },
+            "info": {
+                "title": "Over dit vak",
+                "source": "Van de pagina van het vak op het ATHENS-registratieplatform, in de taal van de universiteit.",
+                "on_list": "Op de lijst van {{session}} van het ATHENS-registratieplatform.",
+                "off_list": "Stond het laatst op de lijst van {{session}} van het ATHENS-registratieplatform; nu staat het er niet op.",
+                "open": "Bekijk op het registratieplatform",
+                "prerequisites": "Voorkennis",
+                "objectives": "Doelstellingen",
+                "programme": "Programma",
+                "exam": "Examen",
+                "activities": "European Dimension-activiteiten",
+                "language": "Taal",
+                "minimum_year": "Vanaf",
+                "year": "{{year}}e jaar",
+                "type": "Soort",
+                "professors": "Docenten",
+                "address": "Adres",
+                "start": "Begint op",
+                "cost": "Kost activiteiten",
+                "categories": "Domeinen",
+                "more": "Lees meer",
+                "less": "Minder"
+            },
+            "no_reviews": "Nog geen reviews"
+        }
     }
 }

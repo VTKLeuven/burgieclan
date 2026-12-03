@@ -97,6 +97,10 @@
                 "create": "Create new tag \"{{tag}}\"",
                 "no-results": "No tags found"
             },
+            "parts": {
+                "label": "Course parts (optional)",
+                "full_course": "Full course"
+            },
             "validation": {
                 "name": {
                     "required": "Name is required",
@@ -189,7 +193,8 @@
         "document-count": {
             "zero": "0 documents",
             "one": "1 document",
-            "other": "{{count}} documents"
+            "other": "{{count}} documents",
+            "related": "+{{count}} from equivalent and previous courses"
         },
         "comments": {
             "comment-single": "1 comment",
@@ -243,7 +248,12 @@
             "rating-stars": "{{count}} out of 5 stars",
             "year-unknown": "Year unknown",
             "show-older": "Show older comments ({{count}})",
-            "hide-older": "Hide older comments"
+            "hide-older": "Hide older comments",
+            "delete": {
+                "title": "Delete comment?",
+                "description": "Your comment will be permanently deleted. This cannot be undone.",
+                "submit": "Delete"
+            }
         },
         "documents": {
             "header": "Documents",
@@ -258,7 +268,18 @@
             "select-all": "Select all",
             "deselect-all": "Deselect all",
             "clear-selection": "Clear selection",
-            "favorites-see-all": "See all favorites"
+            "favorites-see-all": "See all favorites",
+            "this-course": "This course",
+            "older-courses": "Previously taught as",
+            "none-see-older": "No documents under this code yet. See the previous courses below.",
+            "no-year": "Year unknown",
+            "from-course": "On {{code}}, an equivalent course",
+            "open-course": "Open the course page of {{code}}",
+            "all-tags": "All",
+            "filter-by-tag": "Filter by tag",
+            "all-parts": "All",
+            "full-course": "Full course",
+            "filter-by-part": "Filter by course part"
         },
         "related": {
             "predecessors": "Previously taught as",
@@ -266,10 +287,15 @@
             "equivalents": "Equivalent to",
             "documents_one": "{{count}} document",
             "documents_other": "{{count}} documents",
-            "more_documents": "More documents under another course code",
-            "more_evaluations": "More subject evaluations under another course code",
-            "evaluations_one": "{{count}} evaluation",
-            "evaluations_other": "{{count}} evaluations"
+            "tabs-documents": "Documents per course code",
+            "tabs-evaluations": "Subject evaluations per course code",
+            "open-course": "Open course page",
+            "load-error": "The material of {{code}} could not be loaded. Its course page still has it.",
+            "short": {
+                "predecessors": "previous code",
+                "successors": "new code",
+                "equivalents": "equivalent"
+            }
         },
         "show-empty-categories": "Show empty folders ({{count}})",
         "hide-empty-categories": "Hide empty folders",
@@ -477,7 +503,8 @@
         "info_sub": "Quickly access any page by running a global search.",
         "no_results": "No results found",
         "no_results_sub": "Try searching for something else or check your spelling.",
-        "exam_questions": "Exam questions"
+        "exam_questions": "Exam questions",
+        "also_known_as": "also: {{title}}"
     },
     "header": {
         "admin": "Admin",
@@ -730,9 +757,12 @@
         }
     },
     "shell": {
+        "theme": "Theme",
+        "theme_light": "Light",
+        "theme_dark": "Dark",
+        "theme_system": "System",
         "my_account": "My account",
         "my_courses": "My courses",
-        "favorite_documents": "Favourite documents",
         "browse": "Browse",
         "no_courses": "Star a course to pin it here.",
         "show_all": "View all {{count}}",
@@ -758,7 +788,8 @@
         "tabs": {
             "week": "Week",
             "courses": "Per course",
-            "grid": "Semester"
+            "grid": "Semester",
+            "block": "Exams"
         },
         "type": {
             "college": "Lecture",
@@ -918,7 +949,7 @@
         "export": {
             "button": "Add to calendar",
             "title": "Add your timetable to your calendar",
-            "intro": "A link that Apple Calendar, Google Calendar or Outlook can subscribe to. It follows this page: hidden sessions are left out, mandatory sessions are titled \"MANDATORY: …\" and your deadlines are added. Your calendar shows a change after its next refresh.",
+            "intro": "A link that Apple Calendar, Google Calendar or Outlook can subscribe to. It follows this page: hidden sessions are left out, mandatory sessions are titled \"MANDATORY: …\" and your deadlines and the VTK events you added come along. Your calendar shows a change after its next refresh.",
             "link_label": "Link to the calendar",
             "copy": "Copy",
             "copied": "Copied",
@@ -940,13 +971,16 @@
             "feature_overview": "See per course what you followed, what to catch up on and what is still to come.",
             "feature_export": "Subscribe to the cleaned-up timetable in your own calendar app.",
             "how_title": "Where to find the link",
-            "how_1": "Open your timetable on the KU Leuven timetable website (TimeEdit).",
-            "how_2": "Click Subscribe and copy the link (it starts with webcal://cloud.timeedit.net/be_kuleuven/).",
+            "how_1": "Open KU Loket and go to Agenda › Agenda Sync.",
+            "how_2": "Copy the iCal link of your timetable.",
             "how_3": "Paste it below.",
             "link_label": "Subscription link of your KU Leuven timetable",
             "submit": "Add timetable",
             "loading": "Loading the timetable…",
-            "privacy": "Only you can see your planner. Burgieclan checks the link for changes about once an hour."
+            "privacy": "Only you can see your planner. Burgieclan checks the link for changes about once an hour.",
+            "exams_title": "Only planning your exam period?",
+            "exams_text": "You need no timetable for that: put your exams in the calendar and plan what you want to do each day.",
+            "exams_button": "Go to your exam period"
         },
         "settings": {
             "title": "Timetable settings",
@@ -960,10 +994,140 @@
             "change_link": "Change link",
             "change_warning": "A different link starts a fresh timetable: ticks and marks on sessions are cleared. Weekly rules and deadlines stay.",
             "save_link": "Save link",
+            "import_title": "Add older sessions",
+            "import_help": "KU Leuven only keeps a few weeks of your timetable. Do you still have your older sessions in a calendar file (.ics), for example an export of another planner? Add it here: only the sessions from before your timetable in Burgieclan begins are added.",
+            "import_button": "Choose calendar file",
+            "imported_one": "{{count}} session added.",
+            "imported_other": "{{count}} sessions added.",
+            "imported_none": "No sessions added: everything in this file was already there, or falls in the period your timetable link keeps itself.",
+            "import_unreadable": "This file could not be read.",
             "stop_title": "Stop using the planner",
-            "stop_help": "Removes your timetable, ticks, deadlines and the calendar link.",
+            "stop_help": "Removes your timetable, ticks, deadlines and the calendar link. Your exam period stays.",
             "stop": "Remove my planner",
             "stop_confirm": "Remove everything"
+        },
+        "vtk": {
+            "button": "VTK events",
+            "kind": "VTK event",
+            "legend": "VTK event",
+            "all_day": "All day",
+            "until": "until {{day}}",
+            "series": "several days",
+            "open": "Open on vtk.be",
+            "add": "Add",
+            "add_named": "Add {{title}} to the planner",
+            "remove": "Take out of the planner",
+            "remove_named": "Take {{title}} out of the planner",
+            "in_planner": "In planner",
+            "dialog_hint": "This event stays on the VTK calendar; taking it out only removes it from your planner and your exported calendar. Changes VTK makes to it show up here within the hour.",
+            "picker_title": "VTK events in your planner",
+            "picker_intro": "Put VTK's activities next to your lessons: they show up in the week view, in the VTK app and in your exported calendar.",
+            "loading": "Loading VTK events…",
+            "load_failed": "The VTK events could not be loaded.",
+            "empty": "Nothing is planned at VTK right now."
+        },
+        "block": {
+            "title": "Your exam period",
+            "intro": "Put your exams in the calendar and plan what you want to do each day. Click a day to start.",
+            "countdown_one": "1 day to your next exam",
+            "countdown_other": "{{count}} days to your next exam",
+            "exam_today": "Today: exam {{course}}",
+            "next_exam": "Next: {{course}}, {{date}}",
+            "add_exam": "Add an exam",
+            "catch_up_one": "1 task is past and not ticked off.",
+            "catch_up_other": "{{count}} tasks are past and not ticked off.",
+            "catch_up_hint": "Move them to today, or open their day to put them elsewhere.",
+            "catch_up_button": "Move to today",
+            "today_free": "Today is a day off. Enjoy it.",
+            "previous_month": "Previous month",
+            "next_month": "Next month",
+            "free": "Off",
+            "exam": "Exam",
+            "missed": "to catch up",
+            "tasks_ratio": "{{done}}/{{total}} done",
+            "no_exam": "No exam entered",
+            "n_missed_one": "1 task to catch up",
+            "n_missed_other": "{{count}} tasks to catch up",
+            "save": "Save",
+            "cancel": "Cancel",
+            "close": "Close",
+            "picker": {
+                "clear": "Clear {{course}}",
+                "searching": "Searching…",
+                "own": "‘{{name}}’ as your own course"
+            },
+            "task": {
+                "course": "Course",
+                "course_placeholder": "Course (optional)",
+                "title": "What do you want to do?",
+                "title_placeholder": "e.g. ch. 1–3, lecture video 1–2",
+                "date": "Day",
+                "add": "Add",
+                "edit": "Edit {{task}}",
+                "delete": "Delete {{task}}"
+            },
+            "exam_form": {
+                "course": "Course",
+                "course_placeholder": "Search for a course or type a name",
+                "date": "Date",
+                "time": "Time (optional)",
+                "add": "Add exam",
+                "pick_course": "Pick a course."
+            },
+            "day": {
+                "free": "Day off",
+                "exams": "Exams",
+                "edit_exam": "Edit exam",
+                "delete_exam": "Delete exam",
+                "add_exam": "Exam on this day",
+                "tasks": "What do you want to do?",
+                "no_tasks": "Nothing planned yet.",
+                "studied": "Studied: {{time}}",
+                "running": "now",
+                "delete_session": "Delete this stretch"
+            },
+            "timer": {
+                "title": "Study timer",
+                "start": "Start",
+                "pause": "Pause",
+                "resume": "Resume",
+                "not_started": "Press start when you begin.",
+                "running_since": "Running since {{time}}",
+                "paused_at": "Paused at {{time}}",
+                "started": "Started",
+                "stopped": "Stopped",
+                "now": "Now",
+                "breaks": "Breaks",
+                "stop": "Stop",
+                "stop_title": "End your session in Samen blokken",
+                "samen": "Counts in Samen blokken",
+                "friends_one": "1 of your group is studying now",
+                "friends_other": "{{count}} of your group are studying now",
+                "streak_one": "1-day streak",
+                "streak_other": "{{count}}-day streak",
+                "goal": "{{percent}}% of your daily goal of {{goal}}",
+                "unreachable": "Samen blokken cannot be reached right now.",
+                "now_lower": "now",
+                "breaks_short": "{{time}} of breaks",
+                "paused": "paused"
+            },
+            "views": {
+                "month": "Month",
+                "week": "Week"
+            },
+            "view_label": "View",
+            "legend_done": "done",
+            "legend_todo": "to do",
+            "n_tasks_one": "1 task",
+            "n_tasks_other": "{{count}} tasks",
+            "previous_week": "Previous week",
+            "next_week": "Next week",
+            "this_week": "This week",
+            "week_done": "This week: {{done}} of {{total}} tasks done",
+            "back_to_today": "Back to today",
+            "today": "Today",
+            "kurt_title": "Need a library seat?",
+            "kurt_text": "Book one in KURT"
         }
     },
     "curriculum-panel": {
@@ -976,5 +1140,558 @@
         "switch-program": "Look at another programme",
         "favorite-programs": "Favourite programmes",
         "all-programs": "All programmes"
+    },
+    "notifications": {
+        "nav": "Notifications",
+        "title": "Notifications",
+        "subtitle": "What is new in the courses you follow. You follow a course by starring it; the bell on the course page switches that course's notifications off.",
+        "unread_one": "{{count}} unread notification",
+        "unread_other": "{{count}} unread notifications",
+        "unread_label": "Unread",
+        "new": "New",
+        "earlier": "Earlier",
+        "empty": "No notifications yet. Star a course and you will hear about it here as soon as a document, comment or exam reconstruction is added.",
+        "browse": "Browse courses",
+        "document": "New document",
+        "document_in": "New document in {{course}}",
+        "comment": "New comment",
+        "comment_in": "New comment on {{course}}",
+        "exam": "New reconstruction",
+        "exam_in": "Reconstruction started for {{course}}",
+        "questions_one": "{{count}} new exam question",
+        "questions_other": "{{count}} new exam questions",
+        "mute_course": "Turn off notifications for this course",
+        "unmute_course": "Turn on notifications for this course"
+    },
+    "polls": {
+        "nav": "Polls",
+        "title": "Polls",
+        "home_title": "Your student representatives want your opinion",
+        "subtitle": "Your student representatives ask for your opinion before they sit down with your professors at the POC. Your answers go into the same poll as on vtk.be and Discord: answering in two places counts once.",
+        "none": "There is no poll running for your programme right now.",
+        "missing_programme": "There is no poll we can show you: your VTK account has no study programme yet. Set it on vtk.be under Account.",
+        "unanswered_one": "{{count}} poll not answered yet",
+        "unanswered_other": "{{count}} polls not answered yet",
+        "yes": "Yes",
+        "no": "No",
+        "optional": "Optional",
+        "placeholder": "Type your answer here",
+        "default_low": "Disagree",
+        "default_high": "Agree",
+        "submit": "Send my answers",
+        "submitting": "Sending...",
+        "saved": "Your answers have been recorded.",
+        "thanks_title": "Thanks, your answers have been recorded.",
+        "edit": "Change my answers",
+        "errors": {
+            "POLL_CLOSED": "Not sent: this poll has closed in the meantime.",
+            "POLL_NOT_YOURS": "Not sent: this poll is for another programme.",
+            "POLL_EMPTY": "Not sent: you have not filled in anything yet.",
+            "POLL_INVALID": "Not sent: one of your answers is not valid. Refresh the page.",
+            "POLL_TOO_LONG": "Not sent: your answer to the open question is too long.",
+            "failed": "Not sent: vtk.be could not be reached. Please try again."
+        }
+    },
+    "exchange": {
+        "nav": "Exchanges",
+        "title": "Exchanges",
+        "tabs": {
+            "erasmus": "Erasmus",
+            "athens": "ATHENS",
+            "short": "Shorter stays abroad"
+        },
+        "share": "Share your experience",
+        "info": {
+            "button": "How does this page work?",
+            "title": "How does this page work?",
+            "read": "Read what students who already went on exchange say about their destination: the courses, finding a room, life there.",
+            "programme": "Pick your programme to see the destinations the faculty recommends for your master. Others are possible too, but talk them over with your exchange coordinator.",
+            "share": "Been away yourself? Write about whatever you like, every topic is optional. A moderator reads your report before it goes online.",
+            "private": "Your name and e-mail address only show if you switch that on yourself."
+        },
+        "overview": {
+            "intro": "What students who already went on exchange say about their destination, and what you need to know to go yourself.",
+            "destinations": "Destinations",
+            "count_one": "{{count}} destination",
+            "count_other": "{{count}} destinations",
+            "program": "Programme",
+            "all": "All",
+            "search": "Search a university, city or country",
+            "only_reports": "Only with experiences",
+            "program_hint": "The faculty's preferred destinations for {{program}}. Others are possible too, in consultation with your exchange coordinator. Your choice is remembered.",
+            "empty": "No destinations for these filters.",
+            "clear": "Clear filters",
+            "reports_one": "{{count}} experience",
+            "reports_other": "{{count}} experiences",
+            "no_reports": "No experiences yet",
+            "last": "latest {{year}}",
+            "all_programs": "All programmes",
+            "pending": "Awaiting review",
+            "recent": "Recently shared",
+            "recent_hint": "From the reports of students who went",
+            "load_failed": "The destinations could not be loaded. Please try again later.",
+            "unknown_programs": "Programmes unknown",
+            "from_wiki": "from the old wiki",
+            "region": {
+                "europe": "Europe",
+                "outside": "Outside Europe"
+            }
+        },
+        "scheme": {
+            "erasmus": "Erasmus+",
+            "semp": "SEMP",
+            "bilateral": "Outside Europe",
+            "belgium": "Belgium"
+        },
+        "scheme_hint": {
+            "erasmus": "Exchange within Erasmus+, with an Erasmus grant.",
+            "semp": "Switzerland is not part of Erasmus+; its grant is called SEMP.",
+            "bilateral": "Through an agreement between the faculty and the university, with a limited number of grants.",
+            "belgium": "Exchange within Belgium."
+        },
+        "round": {
+            "title": "On exchange in {{from}}–{{to}}",
+            "intro": "This is how applying through the faculty works.",
+            "now": "Now",
+            "steps": {
+                "info": {
+                    "title": "Info session",
+                    "text": "During Go Global week, with an info market and questions per master.",
+                    "when": "Nov {{year}}"
+                },
+                "choose": {
+                    "title": "Choose a destination",
+                    "text": "Look at the courses and discuss your choice with your exchange coordinator. Applications without that talk are not considered.",
+                    "when": "Nov – Feb"
+                },
+                "apply": {
+                    "title": "Apply online",
+                    "text": "At set.kuleuven.be/exchange, with a motivation letter and a signed declaration of intent.",
+                    "when": "15 Feb {{year}}"
+                },
+                "decision": {
+                    "title": "Decision",
+                    "text": "The faculty board tells you by e-mail which destination you get.",
+                    "when": "March {{year}}"
+                },
+                "host": {
+                    "title": "Apply at the host university",
+                    "text": "Your coordinator passes on the procedure. Outside Europe you also request a study period abroad in KU Loket.",
+                    "when": "March – June"
+                },
+                "agreement": {
+                    "title": "Learning agreement",
+                    "text": "30 credits per semester, 60 for a year. Compulsory courses are replaced by similar courses there.",
+                    "when": "before leaving"
+                },
+                "leave": {
+                    "title": "Departure",
+                    "text": "For one semester or a whole year.",
+                    "when": "Sep {{year}} or Feb {{next}}"
+                }
+            },
+            "requirements": "Requirements",
+            "req_master": "You go during your master, in the first or second year.",
+            "req_bachelor": "You have your bachelor's degree before you leave.",
+            "req_grade": "Your average is at least 60%, 70% for Global E3.",
+            "req_priority": "Students who have not studied abroad before get priority.",
+            "links": "Useful links",
+            "link": {
+                "procedure": "The faculty's procedure",
+                "application": "Online application",
+                "preferred": "Preferred destinations per master",
+                "outside": "Partners outside Europe",
+                "contacts": "Exchange coordinators",
+                "erasmus_grant": "Erasmus+ grant",
+                "exchange_grants": "Grants outside Europe",
+                "go_global": "Go Global week",
+                "global_e3": "Global E3",
+                "double_degree": "Double degree",
+                "discord": "FirW exchanges Discord"
+            },
+            "contact": "Questions for the faculty:"
+        },
+        "destination": {
+            "by_topic": "By topic",
+            "courses": "Courses",
+            "reports": "Reports",
+            "not_found": "This destination does not exist (anymore).",
+            "back": "Back to the destinations",
+            "load_failed": "This destination could not be loaded. Please try again later.",
+            "properties": "Properties",
+            "country": "Country",
+            "city": "City",
+            "scheme": "Programme",
+            "programs": "Programmes",
+            "reports_label": "Experiences",
+            "reports_none": "none yet",
+            "website": "Website",
+            "nearby": "Also in {{country}}",
+            "empty_title": "No experiences about {{name}} yet",
+            "empty_text": "Did you go on exchange in {{city}}? Help the next students with a short report. You choose which topics to fill in.",
+            "topic_empty": "Nobody wrote about this yet.",
+            "fill_in": "Add",
+            "helpful": "Helpful",
+            "helpful_label": "Mark as helpful",
+            "contact": "Ask a question",
+            "contactable": "Happy to answer questions",
+            "under_review": "Awaiting review",
+            "under_review_hint": "Only you see this report until a moderator reviews it.",
+            "delete": "Delete",
+            "delete_confirm": "Really delete?",
+            "delete_failed": "Deleting failed.",
+            "courses_intro": "Courses students took here and what they were recognised as. Handy for your learning agreement.",
+            "course_host": "Course",
+            "course_equivalent": "Recognised as",
+            "course_who": "Who",
+            "course_opinion": "Opinion",
+            "recognised_as": "Recognised as",
+            "courses_empty": "No courses shared yet.",
+            "topics_of": "{{count}} of {{total}} topics",
+            "unapproved": "You added this destination. It is listed once a moderator has reviewed it.",
+            "wiki_hint": "This destination was on the old VTK wiki (2023) but is not on the faculty's current list. It may no longer be a partner: check with your exchange coordinator.",
+            "programs_wrong": "Not right?",
+            "programs_unknown": "Not known yet",
+            "contacts": "Students you can contact",
+            "files": "Course packages",
+            "files_intro": "Whole course packages of students who went here, as a file.",
+            "file_open": "Open {{name}}",
+            "file_failed": "This file could not be opened. Please try again."
+        },
+        "topics": {
+            "general": {
+                "name": "General",
+                "prompt": "Language, paperwork, arriving"
+            },
+            "education": {
+                "name": "Education",
+                "prompt": "Classes, exams, guidance, level"
+            },
+            "housing": {
+                "name": "Housing",
+                "prompt": "Finding a room, prices, neighbourhood"
+            },
+            "life": {
+                "name": "Life",
+                "prompt": "The city, student associations, going out, trips"
+            },
+            "transport": {
+                "name": "Transport",
+                "prompt": "Getting there and back, getting around"
+            },
+            "other": {
+                "name": "Other",
+                "prompt": "Phone, bank account, grant, tips"
+            }
+        },
+        "programs": {
+            "ARCH": "Architecture",
+            "AI": "Artificial Intelligence",
+            "BMT": "Biomedical Engineering",
+            "BWK": "Civil Engineering",
+            "CIT": "Chemical Engineering",
+            "CW": "Computer Science",
+            "ELT": "Electrical Engineering",
+            "ENE": "Energy",
+            "MTK": "Materials Engineering",
+            "MSCE": "Mobility and Supply Chain Engineering",
+            "NANO": "Nanotechnology",
+            "WIT": "Mathematical Engineering",
+            "WTK": "Mechanical Engineering"
+        },
+        "period": {
+            "S1": "S1",
+            "S2": "S2",
+            "J": "Year"
+        },
+        "period_long": {
+            "S1": "First semester",
+            "S2": "Second semester",
+            "J": "Whole year"
+        },
+        "form": {
+            "title": "Share your experience",
+            "intro": "Write about whatever you like, every topic is optional. Your report goes online once a moderator has reviewed it.",
+            "destination": "Destination",
+            "choose_destination": "Choose your destination",
+            "other_destination": "My university is not in the list",
+            "new_name": "Name of the university",
+            "new_city": "City",
+            "new_country": "Country",
+            "choose_country": "Choose a country",
+            "program": "Programme",
+            "year": "Academic year",
+            "phase": "Phase",
+            "period": "Period",
+            "topics": "Topics",
+            "courses": "Courses",
+            "courses_hint": "Upload your whole course package as a file, or add the courses one by one. Both is fine too.",
+            "course_name": "Course at the host university",
+            "course_code": "Code",
+            "course_equivalent": "Recognised as (KU Leuven)",
+            "course_text": "What did you think of it?",
+            "add_course": "Add a course",
+            "remove_course": "Remove course",
+            "contactable": "I'm happy to answer questions",
+            "contactable_hint": "Signed-in students then see your e-mail address with your report.",
+            "show_name": "Show my name",
+            "show_name_hint": "Otherwise only your programme, phase and year are shown.",
+            "cancel": "Cancel",
+            "submit": "Submit",
+            "submitting": "Submitting…",
+            "sent": "Thanks! Your report goes online once a moderator has reviewed it.",
+            "errors": {
+                "destination": "Choose a destination, or fill in the name, city and country of your university.",
+                "empty": "Write about at least one topic or course, or attach a file.",
+                "rate": "You shared a lot of reports today. Please try again tomorrow.",
+                "failed": "Submitting failed. {{detail}}",
+                "program": "Choose your programme.",
+                "file_type": "\"{{name}}\" won't work: choose a PDF, Word, Excel, PowerPoint, OpenDocument or image file.",
+                "file_size": "\"{{name}}\" is larger than 20 MB.",
+                "file_count": "You can attach at most 5 files.",
+                "file_failed": "A file did not arrive properly. Please try again."
+            },
+            "files_drop": "Drop your course package here or",
+            "files_choose": "choose a file",
+            "files_types": "PDF, Word, Excel, PowerPoint, OpenDocument or image · up to 20 MB · max. 5 files",
+            "files_dragging": "Release to add",
+            "remove_file": "Remove file",
+            "or_per_course": "Or course by course"
+        },
+        "short": {
+            "intro": "Not ready for a whole semester away? These are the shorter ways to study or work abroad.",
+            "more": "More on the faculty's website",
+            "athens": {
+                "title": "ATHENS week",
+                "text": "An intensive one-week course at one of 21 European partner universities, with classes and an exam. It counts towards your master.",
+                "facts": "1 week · 30 hours of classes + exam · 3 credits · November or March",
+                "note": "Once per master."
+            },
+            "best": {
+                "title": "BEST Courses",
+                "text": "Short courses all over Europe, organised by local BEST groups, together with about twenty other STEM students. Accommodation, food and activities are included in the price.",
+                "facts": "1–2 weeks · around €70–90 · apply per season",
+                "note": "You apply for up to three courses per season, with a motivation letter, and are accepted for one."
+            },
+            "summer": {
+                "title": "Summer and winter schools",
+                "text": "Intensive programmes at universities all over the world. With prior approval from your programme director they count for 3 credits (Capita Selecta H0V03A or H0V04A).",
+                "facts": "A few weeks · 3 credits possible · no grant",
+                "note": "You register at the host university and request a study period abroad in KU Loket."
+            },
+            "internship": {
+                "title": "Internship or thesis abroad",
+                "text": "An internship or your master's thesis abroad is possible, from a few weeks to several months. Talk it over in time with your internship coordinator or supervisor.",
+                "facts": "A few weeks to several months",
+                "note": "IAESTE arranges technical internships abroad for students of Belgian universities. HUMASOL and AIESEC offer internships too."
+            },
+            "south": {
+                "title": "Going South",
+                "text": "Projects, internships and theses in the Global South, with travel grants from KU Leuven.",
+                "facts": "Travel grants possible",
+                "note": ""
+            },
+            "link": {
+                "athens": "ATHENS at the faculty",
+                "best": "List of BEST Courses",
+                "summer": "Summer schools at the faculty",
+                "internships": "Internship and thesis abroad",
+                "iaeste": "IAESTE Belgium",
+                "humasol": "HUMASOL",
+                "aiesec": "AIESEC",
+                "south": "Going South",
+                "travel_grants": "Travel grants",
+                "athens_tab": "Courses, reviews and how to apply"
+            }
+        },
+        "suggest": {
+            "title": "Change programmes",
+            "intro": "Tick the programmes you can go to {{name}} with. A moderator reviews your suggestion before the list changes.",
+            "note": "Explanation (optional)",
+            "note_placeholder": "E.g. no longer on the faculty's list for 2027–2028",
+            "submit": "Send suggestion",
+            "nothing": "You have not changed anything yet.",
+            "sent": "Thanks! A moderator will review your suggestion.",
+            "failed": "Sending failed. {{detail}}",
+            "pending": "Your suggestion awaits review: {{changes}}"
+        },
+        "athens": {
+            "share": "Write a review",
+            "intro": "An intensive one-week course at another European technical university, in November or March. Here you find which courses of the faculty's catalogue count for your programme, what students who took them thought, and how to apply.",
+            "courses": "Courses",
+            "edition": "The faculty's {{edition}} catalogue",
+            "count_one": "{{count}} course",
+            "count_other": "{{count}} courses",
+            "search": "Search a course, code, university or city",
+            "all_universities": "All universities",
+            "choose_program": "Choose your programme: only courses with a positive advice for your programme count.",
+            "sort": {
+                "label": "Sort",
+                "university": "By university",
+                "mine": "My stars first",
+                "rating": "Best rated"
+            },
+            "empty": "No courses for these filters.",
+            "empty_starred": "You have not starred any course yet. Click the stars next to a course to keep track of what interests you.",
+            "load_failed": "The ATHENS courses could not be loaded. Try again later.",
+            "average": "{{rating}} out of 5 on average",
+            "advice_count_one": "positive advice for {{count}} programme",
+            "advice_count_other": "positive advice for {{count}} programmes",
+            "advice_none": "for no programme",
+            "erasmus_too": "Also an Erasmus destination",
+            "recent_hint": "From the reviews of students who did an ATHENS week",
+            "under_review_hint": "Only you see this review until a moderator checks it.",
+            "stars": {
+                "label": "My interest",
+                "private": "Only you see this, also after a reload.",
+                "n_one": "{{count}} star",
+                "n_other": "{{count}} stars"
+            },
+            "session": {
+                "november": "November {{year}}",
+                "march": "March {{year}}"
+            },
+            "session_short": {
+                "november": "Nov {{year}}",
+                "march": "Mar {{year}}"
+            },
+            "sessions": {
+                "title": "Next sessions",
+                "none": "The next dates are not known yet. See the faculty's site.",
+                "range": "{{start}} – {{end}}",
+                "deadline": "Apply until {{date}}",
+                "opens": "Courses and registration from {{month}}"
+            },
+            "steps": {
+                "title": "How to apply",
+                "register": "Create an account on the ATHENS registration platform with your student.kuleuven.be address and fill in your details.",
+                "choose": "Choose at least three courses with a positive advice for your programme, and approve the Student Commitment.",
+                "sign": "Print your application, sign it and e-mail the scan to the faculty's ATHENS coordinator before the deadline. Submit it online too.",
+                "selection": "Your programme director approves your choices; then ParisTech assigns the courses at random. You get an e-mail with your course and the practical details.",
+                "isp": "Add H0V01A (Capita Selecta ATHENS I, November) or H0V02A (ATHENS II, March) to your ISP."
+            },
+            "rules": {
+                "title": "Good to know",
+                "once": "You can take part once, during your master's.",
+                "before": "Only before a semester or year abroad, not after it.",
+                "room": "Your ISP must still have room for electives.",
+                "retake": "There is no resit. If you take it in your final year, you must pass to graduate.",
+                "costs": "No grant and no housing: count on €250 to €600 for the week, plus the fee for the European Dimension activities.",
+                "cancel": "Cancelling after the selection costs a cancellation fee."
+            },
+            "link": {
+                "practical": "ATHENS for KU Leuven students",
+                "procedure": "Application procedure",
+                "catalogue": "Catalogue with the advice per programme (pdf)",
+                "register": "Registration platform",
+                "network": "ATHENS Network",
+                "coordinator": "The faculty's ATHENS coordinator"
+            },
+            "topics": {
+                "course": {
+                    "name": "The course",
+                    "prompt": "Content, level, teachers, workload"
+                },
+                "exam": {
+                    "name": "Evaluation",
+                    "prompt": "How you were assessed, and how hard it was"
+                },
+                "city": {
+                    "name": "City and activities",
+                    "prompt": "The city, the European Dimension activities, the group"
+                },
+                "practical": {
+                    "name": "Practical",
+                    "prompt": "Housing, costs, the journey"
+                }
+            },
+            "form": {
+                "title": "Write a review",
+                "intro": "A few sentences already help. Every topic is optional. Your review goes online once a moderator has checked it.",
+                "course": "Course",
+                "choose_course": "Choose the course you took",
+                "session": "Session",
+                "rating": "Would you recommend it?",
+                "rating_words": {
+                    "1": "Not at all",
+                    "2": "Rather not",
+                    "3": "It's okay",
+                    "4": "Yes",
+                    "5": "Absolutely"
+                },
+                "contactable_hint": "Signed-in students then see your e-mail address with your review.",
+                "show_name_hint": "Otherwise only your programme and the session are shown.",
+                "sent": "Thanks! Your review goes online once a moderator has checked it.",
+                "errors": {
+                    "course": "Choose the course you took.",
+                    "rating": "Give the course a score from 1 to 5 stars.",
+                    "empty": "Write about at least one topic.",
+                    "rate": "You wrote a lot of reviews today. Try again tomorrow."
+                }
+            },
+            "course": {
+                "advice": "Does it count for your programme?",
+                "advice_hint": "The programme directors' advice in the catalogue. Only courses with a positive advice for your programme are considered.",
+                "advice_yes": "Positive advice for {{program}}: this course counts for your application.",
+                "advice_no": "No positive advice for {{program}}: this course does not count for your application.",
+                "positive": "positive advice",
+                "negative": "no positive advice",
+                "university": "University",
+                "code": "Code",
+                "evaluation": "Evaluation",
+                "catalogue": "In the catalogue",
+                "erasmus": "Experiences of a semester at {{name}}",
+                "siblings": "Also at {{name}}",
+                "reviews": "Reviews",
+                "empty_title": "No reviews yet",
+                "empty_text": "Did you take this course in {{city}}? Help those still choosing with a short review.",
+                "inactive": "This course is no longer in the faculty's catalogue (last in {{last}}), so you cannot choose it now. The reviews stay for when it comes back.",
+                "elsewhere": "About {{city}}",
+                "elsewhere_hint": "From reviews of other courses at {{name}}",
+                "load_failed": "This course could not be loaded. Try again later.",
+                "not_found": "This course does not exist.",
+                "back": "Back to the ATHENS courses"
+            },
+            "edition_program": "The faculty's {{edition}} catalogue · only courses with a positive advice for {{program}}",
+            "all_programs": "All programmes",
+            "filter": {
+                "starred": "My stars",
+                "reviews": "With reviews",
+                "starred_hint": "The stars next to each course are yours alone: how much you would like to take it. Nobody else sees them."
+            },
+            "register": {
+                "label": "List of the registration platform",
+                "all": "All courses",
+                "on": "In {{month}}",
+                "off": "Not in {{month}}",
+                "hint": "According to the list of the ATHENS registration platform for {{session}} (updated {{date}}). Courses not on it do not run then.",
+                "badge_title": "On the {{session}} list of the ATHENS registration platform",
+                "empty_on": "None of these courses is on the {{session}} list."
+            },
+            "info": {
+                "title": "About this course",
+                "source": "From the course's page on the ATHENS registration platform, in the university's language.",
+                "on_list": "On the {{session}} list of the ATHENS registration platform.",
+                "off_list": "Last on the {{session}} list of the ATHENS registration platform; it is not on it now.",
+                "open": "View on the registration platform",
+                "prerequisites": "Prerequisites",
+                "objectives": "Objectives",
+                "programme": "Programme",
+                "exam": "Exam",
+                "activities": "European Dimension activities",
+                "language": "Language",
+                "minimum_year": "From",
+                "year": "year {{year}}",
+                "type": "Type",
+                "professors": "Professors",
+                "address": "Address",
+                "start": "Starts",
+                "cost": "Activities cost",
+                "categories": "Fields",
+                "more": "Read more",
+                "less": "Less"
+            },
+            "no_reviews": "No reviews yet"
+        }
     }
 }

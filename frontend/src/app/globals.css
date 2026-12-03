@@ -63,10 +63,21 @@
   --color-surface-muted: #f4f5f8;
   --color-surface-hover: #f1f2f5;
   --color-surface-selected: #deefff;
+  /* An object on the panel: a list, an empty state, the upload bar, a form card. Light mode draws
+     it as the panel's own white inside a hairline; dark mode lifts it with a fill of its own and
+     drops the line (:root.dark), because a 1px grey line barely shows on a dark ground. */
+  --color-surface-raised: #ffffff;
+  --color-border-raised: #d9dae0;
   /* Also used inside the panel (CurriculumPanel, DocumentFolderList), so the active tint stays a
      grey; the sidebar marks its own active item with a navy fill instead. */
   --color-sidebar-hover: #dcdde3;
   --color-sidebar-active: #d4d5dc;
+  /* The sidebar's "you are here" row: the primary navy in light mode, a raised grey in dark. */
+  --color-nav-active: #0f1a36;
+  --color-on-nav-active: #ffffff;
+  /* Page titles are set in the navy; in dark mode plain text, as lavender headings would compete
+     with the one primary button beside them. */
+  --color-page-title: #0f1a36;
   --color-border: #d9dae0;
   --color-border-strong: #c4c5cd;
   /* Edges of fields and outlined buttons: 3:1 on white (WCAG 1.4.11), where border-strong is
@@ -87,6 +98,9 @@
   --color-primary: #0f1a36;
   --color-primary-hover: #1d2b52;
   --color-primary-active: #0a1226;
+  /* The primary as text on the panel (active tabs, table headers): the navy in light mode, white
+     in dark, next to the near-white button. */
+  --color-primary-text: #0f1a36;
   --color-on-primary: #ffffff;
   --color-focus: #1f82d1;
 
@@ -136,21 +150,29 @@
   --color-tag-grey-border: #c4c5cd;
   --color-tag-grey-text: #52525b;
 
-  /* Study planner session kinds, drawn from the house palette rather than beside it: lectures in
-     a tint of the navy, practicals and exercise sessions in a muted blue-green that sits with
-     it, everything else in the neutrals. Pale for a block, solid once ticked off. */
-  --color-plan-lecture-bg: #eef1f8;
-  --color-plan-lecture-border: #c5cde0;
-  --color-plan-lecture-text: #1d2b52;
-  --color-plan-lecture-fill: #2a3a66;
-  --color-plan-practice-bg: #ecf4f2;
-  --color-plan-practice-border: #b4d2cc;
-  --color-plan-practice-text: #24524c;
-  --color-plan-practice-fill: #3f7a71;
-  --color-plan-other-bg: #f3f3f5;
-  --color-plan-other-border: #d3d4db;
-  --color-plan-other-text: #484a55;
-  --color-plan-other-fill: #757888;
+  /* Study planner session kinds: lectures in the house sky blue, practicals and exercise sessions
+     in a clear teal, everything else in the lavender of the accent. Pale for a block, solid once
+     ticked off. */
+  --color-plan-lecture-bg: #e8f2fd;
+  --color-plan-lecture-border: #a9cdf3;
+  --color-plan-lecture-text: #0b4f8c;
+  --color-plan-lecture-fill: #2477c9;
+  --color-plan-practice-bg: #e2f5ef;
+  --color-plan-practice-border: #94d6c2;
+  --color-plan-practice-text: #0b5c4c;
+  --color-plan-practice-fill: #129278;
+  --color-plan-other-bg: #f0effc;
+  --color-plan-other-border: #c9c4f3;
+  --color-plan-other-text: #463c9f;
+  --color-plan-other-fill: #6b5fd6;
+
+  /* What is past and not ticked off ("in te halen"): a raspberry that stands apart from the
+     session colours without shouting like the danger red. */
+  --color-plan-catchup-bg: #fdf0f6;
+  --color-plan-catchup-border: #f5bdd5;
+  --color-plan-catchup-text: #a3245a;
+  --color-plan-catchup-fill: #d6407a;
+
 
   /* Legacy names, remapped onto the palette above. */
   --color-vtk-ink: #18181b;
@@ -212,6 +234,24 @@
 }
 
 :root {
+  /* One colour per course in the block planner, handed out in order (components/study-planner/
+     block/colors.ts). Only the solid tone is defined; the pale block, its edge and its text are
+     mixed from it with the surface and the text colour (.plan-course-* below), so dark mode only
+     needs eight lighter tones. Outside @theme on purpose: no utility uses them, and Tailwind
+     leaves out the theme variables no utility uses. */
+  /* The line between rows of a raised list (.vtk-list). Here, not in @theme: only CSS reads it. */
+  --color-divider-raised: #d9dae0;
+  --divider-raised-width: 1px;
+
+  --color-course-1: #2477c9;
+  --color-course-2: #129278;
+  --color-course-3: #6b5fd6;
+  --color-course-4: #b98900;
+  --color-course-5: #0e8fb3;
+  --color-course-6: #3e9a45;
+  --color-course-7: #33478f;
+  --color-course-8: #9b4fb0;
+
   /* Kept for the few places that read them as plain custom properties. */
   --ink: #18181b;
   --navy: #0f1a36;
@@ -231,6 +271,180 @@
   --panel-inset: 8px;
   --header-height: 56px;
   color-scheme: light;
+}
+
+/*
+ * Dark mode ("Grafiet"): the light mode turned around. Neutral near-black greys without a blue
+ * cast; the canvas a clear step below the panel, so the panel still reads as one object. The same
+ * token names as above, redefined while <html> carries `.dark` (set before first paint by the
+ * script in the root layout, see components/theme/). Components keep saying `bg-surface` or
+ * `text-fg-muted` and land on these values without a `dark:` variant of their own.
+ *
+ * Where the light mode has one near-black navy button on white, this has one near-white button
+ * on black, with dark text. Sky stays for links and focus, as in the light mode; where you are in
+ * the sidebar is a raised grey, since a white row would shout on every page. Every text pairing
+ * meets WCAG AA on the surface: fg 15:1, fg-muted 6.9:1, link 8.6:1, placeholder 5.2:1, field
+ * edges 3.5:1.
+ *
+ * Only the light end of the neutral and sky scales is remapped, because those steps are used as
+ * fills (hover washes, subtle buttons, drop zones). The dark end stays dark: it backs the dialog
+ * overlays and tooltips, which want to stay dark in both themes.
+ */
+:root.dark {
+  color-scheme: dark;
+
+  --color-sky-50: #15202c;
+  --color-sky-100: #182a3d;
+  --color-sky-200: #1f3954;
+  --color-sky-300: #2a4d70;
+  --color-sky-700: #7dbdff;
+
+  --color-neutral-0: #1a1a1e;
+  --color-neutral-25: #1b1b1f;
+  --color-neutral-50: #1d1d21;
+  --color-neutral-100: #202024;
+  --color-neutral-150: #2c2c31;
+  --color-neutral-200: #29292e;
+  --color-neutral-250: #2f2f34;
+  --color-neutral-300: #38383e;
+
+  --color-canvas: #121214;
+  --color-surface: #1a1a1e;
+  --color-surface-muted: #1e1e22;
+  --color-surface-hover: #2a2a2f;
+  --color-surface-selected: #182a3d;
+  /* Lists and the other objects on the panel are a filled step lighter, without a line; their
+     rows are parted by a groove of panel colour. The steps follow Discord's dark theme. */
+  --color-surface-raised: #222327;
+  --color-border-raised: transparent;
+  --color-divider-raised: #1a1a1e;
+  --divider-raised-width: 2px;
+  --color-sidebar-hover: #1e1e22;
+  --color-sidebar-active: #26262a;
+  --color-nav-active: #2c2c30;
+  --color-on-nav-active: #ffffff;
+  --color-page-title: #f2f3f5;
+  --color-border: #2a2a2e;
+  --color-border-strong: #38383e;
+  --color-border-field: #6f6f78;
+  --color-fg: #f2f3f5;
+  --color-fg-secondary: #dcdde0;
+  --color-fg-muted: #96979e;
+  --color-fg-placeholder: #8c8c95;
+  --color-fg-disabled: #6b6b73;
+  --color-fg-nav: #e6e7ea;
+  --color-link: #7dbdff;
+  --color-link-underline: #2a4d70;
+  --color-icon: #a3a4ab;
+  --color-icon-strong: #d4d5d9;
+
+  --color-primary: #f2f3f5;
+  --color-primary-hover: #ffffff;
+  --color-primary-active: #d4d4d8;
+  --color-on-primary: #16161a;
+  --color-primary-text: #ffffff;
+  --color-focus: #7dbdff;
+
+  --color-danger-text: #fca5a5;
+  --color-danger-bg: rgb(239 68 68 / 0.14);
+  --color-danger-border: rgb(248 113 113 / 0.35);
+  --color-warning-text: #fcd34d;
+  --color-warning-bg: rgb(245 158 11 / 0.14);
+  --color-warning-border: rgb(252 211 77 / 0.3);
+  --color-success-text: #86efac;
+  --color-success-bg: rgb(34 197 94 / 0.14);
+  --color-success-border: rgb(134 239 172 / 0.3);
+  --color-info-text: #7dbdff;
+  --color-info-bg: rgb(49 153 232 / 0.16);
+  --color-info-border: rgb(136 201 254 / 0.3);
+
+  --color-tag-purple-bg: rgb(168 85 247 / 0.16);
+  --color-tag-purple-border: rgb(216 180 254 / 0.3);
+  --color-tag-purple-text: #d8b4fe;
+  --color-tag-blue-bg: rgb(59 130 246 / 0.16);
+  --color-tag-blue-border: rgb(147 197 253 / 0.3);
+  --color-tag-blue-text: #93c5fd;
+  --color-tag-green-bg: rgb(34 197 94 / 0.14);
+  --color-tag-green-border: rgb(134 239 172 / 0.3);
+  --color-tag-green-text: #86efac;
+  --color-tag-amber-bg: rgb(245 158 11 / 0.14);
+  --color-tag-amber-border: rgb(252 211 77 / 0.3);
+  --color-tag-amber-text: #fcd34d;
+  --color-tag-teal-bg: rgb(20 184 166 / 0.14);
+  --color-tag-teal-border: rgb(94 234 212 / 0.28);
+  --color-tag-teal-text: #5eead4;
+  --color-tag-pink-bg: rgb(236 72 153 / 0.14);
+  --color-tag-pink-border: rgb(249 168 212 / 0.3);
+  --color-tag-pink-text: #f9a8d4;
+  --color-tag-orange-bg: rgb(249 115 22 / 0.14);
+  --color-tag-orange-border: rgb(253 186 116 / 0.3);
+  --color-tag-orange-text: #fdba74;
+  --color-tag-grey-bg: #26262b;
+  --color-tag-grey-border: #36363c;
+  --color-tag-grey-text: #d0d0d5;
+
+  --color-plan-lecture-bg: #16202e;
+  --color-plan-lecture-border: #2a3f5c;
+  --color-plan-lecture-text: #b5d6fa;
+  --color-plan-lecture-fill: #3a8ee0;
+  --color-plan-practice-bg: #142420;
+  --color-plan-practice-border: #24483f;
+  --color-plan-practice-text: #9fe2cf;
+  --color-plan-practice-fill: #1fa587;
+  --color-plan-other-bg: #1e1c33;
+  --color-plan-other-border: #383466;
+  --color-plan-other-text: #cbc6ff;
+  --color-plan-other-fill: #7f73ea;
+
+  --color-plan-catchup-bg: rgb(214 64 122 / 0.16);
+  --color-plan-catchup-border: rgb(245 130 180 / 0.38);
+  --color-plan-catchup-text: #f7a8c9;
+  --color-plan-catchup-fill: #e0598f;
+
+  --color-course-1: #4a9be8;
+  --color-course-2: #2bb596;
+  --color-course-3: #8f84f0;
+  --color-course-4: #d9a92a;
+  --color-course-5: #35b2d4;
+  --color-course-6: #5cb862;
+  --color-course-7: #7085d6;
+  --color-course-8: #bb78d1;
+
+  /* Legacy names. `vtk-ink` was the darkest text and `vtk-paper` the canvas, so a chip that
+     paints `bg-vtk-ink text-vtk-paper` simply inverts and still reads. */
+  --color-vtk-ink: #f2f3f5;
+  --color-vtk-navy: #ededef;
+  --color-vtk-blue: #ededef;
+  --color-vtk-blue-dark: #d4d4d8;
+  --color-vtk-blue-light: #ffffff;
+  --color-vtk-blue-soft: #212126;
+  --color-vtk-blue-muted: #1e1e22;
+  --color-vtk-paper: #121214;
+  --color-vtk-paper-2: #212126;
+  --color-vtk-surface: #1a1a1e;
+  --color-vtk-surface-elevated: #222327;
+  --color-vtk-muted: #96979e;
+  --color-vtk-body: #dcdde0;
+  --color-vtk-line: #2a2a2e;
+  --color-vtk-line-2: #36363c;
+
+  /* On a near-black ground a shadow barely shows, so floating layers also get a faint light edge. */
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.2);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.2), 0 1px 1px rgb(0 0 0 / 0.12);
+  --shadow-popover: 0 8px 24px -6px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-dialog: 0 24px 64px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06);
+
+  --ink: #f2f3f5;
+  --navy: #ededef;
+  --paper: #121214;
+  --paper-2: #212126;
+  --surface: #1a1a1e;
+  --line: #2a2a2e;
+  --line-2: #36363c;
+  --muted: #96979e;
+  --body: #dcdde0;
+  --accent: #7dbdff;
+  --danger: #fca5a5;
 }
 
 @layer base {
@@ -362,6 +576,19 @@
 }
 
 @layer components {
+  /* A course in the block planner; the element sets --course to one of --color-course-N. */
+  .plan-course-block {
+    background-color: color-mix(in oklab, var(--course) 13%, var(--color-surface));
+    border-color: color-mix(in oklab, var(--course) 42%, var(--color-surface));
+    color: color-mix(in oklab, var(--course) 55%, var(--color-fg));
+  }
+  .plan-course-text {
+    color: color-mix(in oklab, var(--course) 55%, var(--color-fg));
+  }
+  .plan-course-fill {
+    background-color: var(--course);
+  }
+
   /* ---------------------------------------------------------------------
      Page content inside the white panel. The panel itself and its header
      belong to the app shell (components/layout).
@@ -371,13 +598,13 @@
     max-width: 1200px;
     margin: 0 auto;
     padding: 28px 16px 64px;
-    /* A page settles in as it replaces its skeleton (see page-in). */
-    animation: vtk-rise-in 200ms var(--ease-out) both;
+    /* A page settles in as it replaces the previous one (see page-in). */
+    animation: vtk-rise-in 180ms var(--ease-out) both;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .vtk-shell {
-      animation: vtk-fade-in 120ms linear both;
+      animation: none;
     }
   }
 
@@ -395,7 +622,7 @@
   .vtk-page-title {
     margin: 0;
     min-width: 0;
-    color: var(--color-primary);
+    color: var(--color-page-title);
     font-size: 24px;
     line-height: 32px;
     letter-spacing: -0.015em;
@@ -455,13 +682,13 @@
   /* A bordered list: rows separated by hairlines, the Dopl list pattern. */
   .vtk-list {
     overflow: hidden;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-border-raised);
     border-radius: var(--radius-card);
-    background: var(--color-surface);
+    background: var(--color-surface-raised);
   }
 
   .vtk-list > * + * {
-    border-top: 1px solid var(--color-border);
+    border-top: var(--divider-raised-width) solid var(--color-divider-raised);
   }
 
   .vtk-list-row {
@@ -545,7 +772,7 @@
   .vtk-button-primary svg,
   .primary-button svg,
   .vtk-button-accent svg {
-    color: rgb(255 255 255 / 0.8);
+    color: color-mix(in srgb, var(--color-on-primary) 80%, transparent);
   }
 
   .vtk-button-primary:hover:not(:disabled),
@@ -860,6 +1087,11 @@
     background: var(--color-surface-hover);
   }
 
+  .vtk-panel.vtk-empty {
+    border-color: var(--color-border-raised);
+    background: var(--color-surface-raised);
+  }
+
   .vtk-empty {
     padding: 24px 16px;
     color: var(--color-fg-muted);
@@ -1030,21 +1262,31 @@
 }
 
 /* Loading and arrival. A skeleton waits a moment before it shows, so a fast load never flashes
-   one for a single frame, then breathes gently; the page that replaces it fades in rather than
+   one for a single frame, then breathes gently; the page that replaces it settles in rather than
    snapping into place. */
 @keyframes vtk-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
+/* A page arrives drawn whole and usually replaces another one, not a blank panel. Starting from
+   transparent flashed the white panel between the two; starting half-way it reads as the new page
+   settling into place. */
 @keyframes vtk-rise-in {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0.5; transform: translateY(3px); }
   to { opacity: 1; transform: none; }
 }
 
 @keyframes vtk-breathe {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }
+}
+
+/* A count in the sidebar (open polls, unread notifications) arrives after the page: it pops in
+   instead of shoving the row's label aside in one frame. */
+@keyframes nav-count-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
 }
 
 @utility skeleton-in {
@@ -1062,10 +1304,37 @@
 }
 
 @utility page-in {
-  animation: vtk-rise-in 200ms var(--ease-out) both;
+  animation: vtk-rise-in 180ms var(--ease-out) both;
   @media (prefers-reduced-motion: reduce) {
-    animation: vtk-fade-in 120ms linear both;
+    animation: none;
   }
+}
+
+/* The bar along the top of the panel while the next page is on its way (NavigationProgress).
+   It slows as it goes, never reaching the end on its own, then fills and fades when the page lands. */
+@keyframes vtk-progress-run {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(0.9); }
+}
+
+@keyframes vtk-progress-done {
+  from { transform: scaleX(0.9); opacity: 1; }
+  60% { transform: scaleX(1); opacity: 1; }
+  to { transform: scaleX(1); opacity: 0; }
+}
+
+@utility nav-progress-run {
+  height: 100%;
+  background: var(--color-primary);
+  transform-origin: left;
+  animation: vtk-progress-run 6s cubic-bezier(0.1, 0.6, 0.2, 1) both;
+}
+
+@utility nav-progress-done {
+  height: 100%;
+  background: var(--color-primary);
+  transform-origin: left;
+  animation: vtk-progress-done 300ms var(--ease-out) both;
 }
 
 /* Row actions that only show while their row is hovered or focused, so long lists stay quiet. */
@@ -1327,11 +1596,11 @@
   }
 
   .exam-chip--active {
-    @apply border-vtk-navy bg-vtk-navy text-vtk-paper;
+    @apply border-primary bg-primary text-on-primary;
   }
 
   button.exam-chip--active:hover {
-    @apply bg-vtk-blue-light text-vtk-paper;
+    @apply bg-primary-hover text-on-primary;
   }
 
   .exam-chip--day {

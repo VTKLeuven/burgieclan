@@ -2,7 +2,7 @@
 
 import { captureException } from '@sentry/nextjs';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -84,7 +84,7 @@ export default function ProfessorDiv({
     }, [sanitizedUnumber]);
 
     const roleText = index === 0 ? t('course-page.coordinator') : t('course-page.professor');
-    const borderClass = size < 36 ? 'border border-white' : 'border-2 border-white';
+    const borderClass = size < 36 ? 'border border-surface' : 'border-2 border-surface';
 
     const avatarContent = !imageError ? (
         <div

@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:18@sha256:2ea8630df176ad090ec92136dee850397c5af8781e4bcf2e4162593691c61bbc
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     container_name: burgieclan-db
     volumes:
       - burgieclan-db:/var/lib/postgresql
@@ -35,6 +35,12 @@ services:
       FLUXUS_SSO_CLIENT_ID: ${FLUXUS_SSO_CLIENT_ID:?FLUXUS_SSO_CLIENT_ID is required}
       FLUXUS_SSO_CLIENT_SECRET: ${FLUXUS_SSO_CLIENT_SECRET:?FLUXUS_SSO_CLIENT_SECRET is required}
       FRONTEND_URL: "http://localhost:3002"
+      # The VTK website (VTK events in the study planner) and the secret it signs with when the
+      # VTK app reads the planner. Must equal BURGIECLAN_SERVICE_SECRET in the VTK website's .env.
+      # host.docker.internal and not localhost: inside the container `localhost` resolves to
+      # 127.0.0.1 before the extra_hosts entry below, so it would reach the container itself.
+      VTK_URL: ${VTK_URL:-http://host.docker.internal:3000}
+      VTK_SERVICE_SECRET: ${VTK_SERVICE_SECRET:-dev-only-vtk-service-secret-not-for-production}
       # Shared with the collab service below. A development-only value; production sets its own.
       COLLAB_SECRET: &collab-secret "dev-only-collab-secret-not-for-production-0000"
       # Where uploaded documents live: `local` (backend/data/documents, the default) or
@@ -57,6 +63,7 @@ services:
     # container itself.
     extra_hosts:
       - "localhost:host-gateway"
+      - "host.docker.internal:host-gateway"
 
   frontend:
     container_name: burgieclan-frontend
@@ -118,7 +125,7 @@ services:
   # Local S3-compatible object storage, standing in for the production bucket.
   # Only used when the backend runs with DOCUMENT_STORAGE=s3, so it only starts with the s3 profile.
   s3:
-    image: chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
     profiles: [ s3 ]
     container_name: burgieclan-s3
     command: >-
