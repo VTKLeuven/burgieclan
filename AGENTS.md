@@ -136,6 +136,14 @@ Other subsystems:
   Each course also links to its page on the ATHENS registration platform, with what that page says and whether it
   is on the list of the session open there: `app:exchange:scrape-athens-register` writes `register.json`
   (`AthensRegister`), the import copies it onto the courses. Scrape again when a new session's list goes up.
+- **Office document previews**: doc/docx/ppt/pptx/odt/odp/rtf are previewed through a PDF copy, which also backs
+  "Download als PDF". The upload queues it (`DocumentPreviewListener` on VichUploader's events → Symfony Messenger,
+  Doctrine transport); the `worker` container converts it through `gotenberg` (LibreOffice over HTTP,
+  `GotenbergConverter`), alone on the `internal` `converter` network, and stores it in the `previews.*` Flysystem
+  storage (`DocumentPreviewStore`). `Document::$preview_status` is pending/ready/failed; `file-url?format=pdf` and
+  `/files/{download,signed}/{name}/pdf` serve it. Which extensions convert is `PreviewableFile::convertsToPdf()`,
+  mirrored in `frontend/src/utils/previewableFile.ts`. Older documents: `app:documents:generate-previews`. The
+  worker does not reload code: `docker compose restart worker` after changing a handler. Prod: PRODUCTION.md.
 - **Course notifications**: a favourite course ("Mijn vakken") is a followed course; `User::$mutedCourses` holds
   the exceptions (the bell next to the star). `CourseNotifier` fans out with one DBAL statement per event from
   `CourseNotificationListener` (document out of review, course comment, exam started) and from

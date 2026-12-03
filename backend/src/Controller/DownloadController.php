@@ -6,6 +6,8 @@ use App\Constants\PreviewableFile;
 use App\Entity\Document;
 use App\Repository\DocumentRepository;
 use App\Security\Voter\DocumentFileVoter;
+use App\Service\DocumentFileUrlGenerator;
+use App\Service\DocumentPreview\DocumentPreviewStore;
 use App\Service\PresignedUrlGenerator;
 use App\Utils\DownloadFilename;
 use League\Flysystem\FilesystemException;
@@ -35,6 +37,10 @@ use Vich\UploaderBundle\Handler\DownloadHandler;
  *    Only issued while documents are stored locally; on S3 the signed link points at the
  *    bucket instead.
  *
+ * Each has a twin ending in /pdf that serves the generated PDF copy of an office document
+ * (DocumentPreviewStore) under the document's name with .pdf, for the preview and the
+ * "download as PDF" button. Both 404 until the copy exists.
+ *
  * /files/export/{name} serves generated zips the same way (see DownloadZipController).
  */
 final class DownloadController extends AbstractController
@@ -48,7 +54,74 @@ final class DownloadController extends AbstractController
         private readonly FilesystemOperator $exportsStorage,
         #[Autowire(service: 'default.storage')]
         private readonly FilesystemOperator $documentStorage,
+        private readonly DocumentPreviewStore $previewStore,
+        private readonly DocumentFileUrlGenerator $fileUrlGenerator,
     ) {
+    }
+
+    #[Route('/files/download/{filename}/pdf', name: 'document_preview_download', methods: ['GET'])]
+    public function previewDownload(string $filename, Request $request): Response
+    {
+        $document = $this->documentRepository->findOneBy(['file_name' => $filename]);
+        if (null === $document || !$this->isGranted(DocumentFileVoter::VIEW_FILE, $document)) {
+            return new Response('File not found', Response::HTTP_NOT_FOUND);
+        }
+
+        $isInline = (bool) $request->query->get('inline');
+        $previewName = $this->previewStore->readyName($document);
+        if (null === $previewName || !$this->previewStore->exists($filename)) {
+            return new Response('File not found', Response::HTTP_NOT_FOUND);
+        }
+
+        // On S3 this is a pre-signed bucket URL, as for the original; locally a signed link
+        // back to the route below, so there is one place that streams the copy.
+        $response = new RedirectResponse(
+            $this->fileUrlGenerator->generateForPreview($document, $previewName, $isInline),
+            Response::HTTP_FOUND,
+        );
+        $response->headers->set('Cache-Control', 'private, no-cache');
+
+        return $response;
+    }
+
+    #[Route('/files/signed/{filename}/pdf', name: 'document_preview_signed_download', methods: ['GET'])]
+    public function signedPreviewDownload(string $filename, Request $request): Response
+    {
+        if (!$this->uriSigner->check($request->getRequestUri())) {
+            return new Response('Link expired or invalid', Response::HTTP_FORBIDDEN);
+        }
+
+        $document = $this->documentRepository->findOneBy(['file_name' => $filename]);
+        $file = null !== $document && null !== $this->previewStore->readyName($document)
+            ? $this->previewStore->open($filename)
+            : null;
+        if (null === $document || null === $file) {
+            return new Response('File not found', Response::HTTP_NOT_FOUND);
+        }
+
+        $stream = $file['stream'];
+        $response = new StreamedResponse(
+            static function () use ($stream): void {
+                $output = fopen('php://output', 'wb');
+                stream_copy_to_stream($stream, $output);
+                fclose($stream);
+            }
+        );
+
+        $displayName = DownloadFilename::forDocumentAsPdf($document);
+        $fallback = preg_replace('/[^A-Za-z0-9._-]/', '_', $displayName) ?: 'document.pdf';
+        $response->headers->set('Content-Type', 'application/pdf');
+        $response->headers->set('Content-Length', (string) $file['size']);
+        $response->headers->set(
+            'Content-Disposition',
+            HeaderUtils::makeDisposition(
+                $request->query->get('inline') ? HeaderUtils::DISPOSITION_INLINE : HeaderUtils::DISPOSITION_ATTACHMENT,
+                $displayName,
+                $fallback,
+            )
+        );
+
+        return $response;
     }
 
     #[Route('/files/download/{filename}', name: 'document_download', methods: ['GET'])]

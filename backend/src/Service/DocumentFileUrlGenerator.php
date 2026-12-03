@@ -4,6 +4,8 @@ namespace App\Service;
 
 use App\Constants\ZipExport;
 use App\Entity\Document;
+use App\Service\DocumentPreview\DocumentPreviewStore;
+use App\Utils\DownloadFilename;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -43,6 +45,30 @@ class DocumentFileUrlGenerator
         );
 
         return $this->sign($path);
+    }
+
+    /**
+     * A link to the generated PDF copy of an office document, saved as "<its name>.pdf".
+     *
+     * @param string $previewName the copy's name in the previews storage (DocumentPreviewStore::readyName)
+     */
+    public function generateForPreview(Document $document, string $previewName, bool $inline = false): string
+    {
+        if ($this->presignedUrlGenerator->isEnabled()) {
+            return $this->presignedUrlGenerator->generateForKey(
+                DocumentPreviewStore::BUCKET_PREFIX . $previewName,
+                DownloadFilename::forDocumentAsPdf($document),
+                $inline,
+                'application/pdf',
+            );
+        }
+
+        return $this->sign(
+            $this->urlGenerator->generate(
+                'document_preview_signed_download',
+                array_filter(['filename' => $document->getFileName(), 'inline' => $inline ? 1 : null]),
+            )
+        );
     }
 
     /**

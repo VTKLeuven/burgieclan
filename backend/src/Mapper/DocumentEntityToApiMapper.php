@@ -85,6 +85,7 @@ class DocumentEntityToApiMapper extends BaseEntityToApiMapper
         // string built from the stored filename, with no filesystem access behind it, and a
         // document row needs it to offer "open in the browser" next to its download button.
         $to->contentUrl = $this->storage->resolveUri($from, 'file');
+        $to->previewStatus = $from->getPreviewStatus();
         $to->tags = array_map(
             function (Tag $tag) {
                 return $this->microMapper->map(

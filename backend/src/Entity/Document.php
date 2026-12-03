@@ -18,6 +18,13 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
 #[ORM\UniqueConstraint(name: 'uniq_document_seafile_file_id_course', columns: ['seafile_file_id', 'course_id'])]
 class Document extends Node implements VotableInterface
 {
+    /** Queued for the worker, or being converted. */
+    public const PREVIEW_PENDING = 'pending';
+    /** The PDF copy exists. */
+    public const PREVIEW_READY = 'ready';
+    /** The converter gave up: corrupt, password-protected, too large, or kept timing out. */
+    public const PREVIEW_FAILED = 'failed';
+
     #[ORM\Column(length: 255)]
     private string $name;
 
@@ -52,6 +59,16 @@ class Document extends Node implements VotableInterface
      */
     #[ORM\Column(options: ['default' => 0])]
     private int $download_count = 0;
+
+    /**
+     * Where the PDF copy of an office file stands (App\Constants\PreviewableFile::convertsToPdf).
+     *
+     * Null for every other file, and for office files uploaded before previews existed until
+     * `app:documents:generate-previews` has queued them. The copy itself sits in the previews
+     * storage under the file name plus ".pdf" (App\Service\DocumentPreview\DocumentPreviewStore).
+     */
+    #[ORM\Column(length: 16, nullable: true)]
+    private ?string $preview_status = null;
 
     #[ORM\Column(length: 11, nullable: true)]
     private ?string $year = null; // Ex. 2024 - 2025
@@ -214,6 +231,18 @@ class Document extends Node implements VotableInterface
     public function getDownloadCount(): int
     {
         return $this->download_count;
+    }
+
+    public function getPreviewStatus(): ?string
+    {
+        return $this->preview_status;
+    }
+
+    public function setPreviewStatus(?string $previewStatus): static
+    {
+        $this->preview_status = $previewStatus;
+
+        return $this;
     }
 
     public function getFile(): ?File

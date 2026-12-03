@@ -39,7 +39,10 @@ interface ScrollAnchor {
     stackHeight: number;
 }
 
-export default function PDFViewer({ documentId }: { documentId: number }): JSX.Element {
+/**
+ * @param pdfCopy show the PDF copy the backend made of the document's office file
+ */
+export default function PDFViewer({ documentId, pdfCopy = false }: { documentId: number; pdfCopy?: boolean }): JSX.Element {
     const { preference, setFit, setZoom } = usePdfZoomPreference();
 
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -389,6 +392,7 @@ export default function PDFViewer({ documentId }: { documentId: number }): JSX.E
                 >
                     <PDFPages
                         documentId={documentId}
+                        pdfCopy={pdfCopy}
                         width={renderWidth}
                         pageAspect={pageAspect}
                         onDocumentLoad={onDocumentLoad}

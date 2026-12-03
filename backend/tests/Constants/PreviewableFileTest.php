@@ -62,4 +62,37 @@ class PreviewableFileTest extends TestCase
         self::assertSame(PreviewableFile::KIND_PDF, PreviewableFile::previewKind('THESIS.PDF'));
         self::assertSame(PreviewableFile::KIND_TEXT, PreviewableFile::previewKind('Oefening.M'));
     }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function convertsProvider(): array
+    {
+        return [
+            'word' => ['summary.docx', true],
+            'old word' => ['summary.DOC', true],
+            'powerpoint' => ['slides.pptx', true],
+            'old powerpoint' => ['slides.ppt', true],
+            'opendocument text' => ['notes.odt', true],
+            'opendocument slides' => ['slides.odp', true],
+            'rich text' => ['notes.rtf', true],
+            // Spreadsheets print to page-wide strips; left out on purpose.
+            'excel' => ['grades.xlsx', false],
+            'opendocument sheet' => ['grades.ods', false],
+            // Already drawn as themselves.
+            'pdf' => ['thesis.pdf', false],
+            'text' => ['notes.txt', false],
+            'no extension' => ['README', false],
+        ];
+    }
+
+    #[DataProvider('convertsProvider')]
+    public function testConvertsToPdf(string $filename, bool $expected): void
+    {
+        $this->assertSame($expected, PreviewableFile::convertsToPdf($filename));
+        // A file is either drawn itself or through its PDF copy, never both.
+        if ($expected) {
+            $this->assertNull(PreviewableFile::previewKind($filename));
+        }
+    }
 }

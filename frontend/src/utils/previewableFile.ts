@@ -32,6 +32,25 @@ const KIND_BY_EXTENSION: Record<string, PreviewKind> = {
     java: 'text',
 };
 
+/**
+ * Office formats previewed through a PDF copy the backend makes of them, not drawn themselves.
+ * Mirrors CONVERTED_EXTENSIONS in `backend/src/Constants/PreviewableFile.php`; spreadsheets are
+ * left out on purpose there. Whether the copy exists yet is the document's `previewStatus`.
+ */
+const CONVERTED_EXTENSIONS = new Set(['doc', 'docx', 'ppt', 'pptx', 'odt', 'odp', 'rtf']);
+
+/** Whether this file is previewed through a generated PDF copy (see `previewStatus`). */
+export function convertsToPdf(source?: string): boolean {
+    const extension = fileExtensionFor(source);
+
+    return extension !== null && CONVERTED_EXTENSIONS.has(extension);
+}
+
+/** The URL that opens the generated PDF copy of an office document in the browser. */
+export function pdfCopyInlineUrl(contentUrl: string): string {
+    return `${contentUrl}/pdf?inline=1`;
+}
+
 const MIME_KIND: [prefix: string, kind: PreviewKind][] = [
     ['application/pdf', 'pdf'],
     ['image/', 'image'],

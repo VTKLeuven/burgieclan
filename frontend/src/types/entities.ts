@@ -208,6 +208,12 @@ export interface Document extends NodeEntity {
     downloadCount?: number;
     mimetype?: string;
     filename?: string;
+    /**
+     * The PDF copy the backend makes of an office file (`convertsToPdf`): 'pending' while it is
+     * being made, 'ready' once it can be shown and downloaded, 'failed' when the file could not be
+     * converted. Undefined for every other file.
+     */
+    previewStatus?: PreviewStatus;
     tags?: Tag[];
     parts?: string[];
     /** At least the threshold of people flagged it as outdated; the reasons are in OutdatedSummary. */
@@ -228,6 +234,8 @@ export interface OutdatedSummary {
     notes: string[];
     currentUserFlag: { reason: OutdatedReason; note: string | null } | null;
 }
+
+export type PreviewStatus = 'pending' | 'ready' | 'failed';
 
 export interface User extends BaseEntity {
     fullName?: string;

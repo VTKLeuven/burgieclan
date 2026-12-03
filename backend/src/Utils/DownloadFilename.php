@@ -53,6 +53,22 @@ final class DownloadFilename
     }
 
     /**
+     * The name for the generated PDF copy of an office document: its usual download name with
+     * the office extension swapped for .pdf ("Samenvatting.docx" -> "Samenvatting.pdf").
+     */
+    public static function forDocumentAsPdf(Document $document): string
+    {
+        $name = self::forDocument($document);
+        $extension = pathinfo((string) $document->getFileName(), PATHINFO_EXTENSION);
+
+        if ('' !== $extension && str_ends_with(strtolower($name), '.' . strtolower($extension))) {
+            $name = substr($name, 0, -strlen($extension) - 1);
+        }
+
+        return $name . '.pdf';
+    }
+
+    /**
      * Strips what a filename may not contain: path separators, control characters
      * and the quoting characters that would break the Content-Disposition header.
      */

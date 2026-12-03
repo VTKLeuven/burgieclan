@@ -319,7 +319,9 @@
         "download-all": "Download all",
         "downloading": "Downloading...",
         "download-success": "Documents downloaded successfully!",
-        "download-error": "Failed to download documents."
+        "download-error": "Failed to download documents.",
+        "as-pdf": "PDF",
+        "as-pdf-title": "Download as PDF"
     },
     "favorites": {
         "add-favorite": "Add to favorites",
@@ -455,6 +457,8 @@
         "cancel": "Cancel",
         "apply": "Apply",
         "no-preview": "No preview available for {{filename}}",
+        "preview-pending": "A preview of {{filename}} is on its way. Reload the page in a minute.",
+        "preview-failed": "No preview could be made of {{filename}}. Download it to open it.",
         "preview-error": "This document could not be loaded.",
         "loading": "Bringing your document to life...",
         "load-more": "Load More Pages ({{displayedPages}} of {{numPages}})",

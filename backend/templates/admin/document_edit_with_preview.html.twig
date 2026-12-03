@@ -11,6 +11,10 @@
 
     {# Which extensions count lives in App\Constants\PreviewableFile, not here. #}
     {% set kind = preview_kind(filename) %}
+    {# Office files are shown through their generated PDF copy, once the worker has made it. #}
+    {% set convertedPdf = kind is null and document.previewStatus == 'ready' %}
+    {% set convertingPdf = kind is null and document.previewStatus == 'pending' %}
+    {% if convertedPdf %}{% set kind = 'pdf' %}{% endif %}
     {% set isPdf = kind == 'pdf' %}
     {% set isImage = kind == 'image' %}
     {% set isText = kind == 'text' %}
@@ -20,7 +24,9 @@
        makes the browser ignore the 'unsafe-inline' in nelmio_security.yaml, so inline
        style attributes are blocked on every admin page. #}
     {% if filename %}
-        {% set previewUrl = path('admin_document_preview', {filename: filename}) %}
+        {% set previewUrl = convertedPdf
+            ? path('admin_document_preview_pdf', {filename: filename})
+            : path('admin_document_preview', {filename: filename}) %}
 
         <div class="card mb-4 shadow-sm">
             <div class="card-header d-flex align-items-center justify-content-between py-2 bc-preview-panel-header">
@@ -64,7 +70,11 @@
                 {% elseif not kind %}
                     <div class="bc-preview-nopreview">
                         <i class="fa-solid fa-file-circle-question me-1"></i>
-                        This file type cannot be shown in the browser - use the download button above.
+                        {% if convertingPdf %}
+                            A PDF preview of this file is being made - reload in a minute.
+                        {% else %}
+                            This file type cannot be shown in the browser - use the download button above.
+                        {% endif %}
                     </div>
                 {% else %}
                     {# Navigation bar #}

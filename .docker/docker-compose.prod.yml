@@ -48,7 +48,7 @@ services:
       - "8080"
 
     # Environment variables
-    environment:
+    environment: &backend-environment
       # PHP-FPM worker processes
       # Calculate: (Available RAM - System RAM) / 256MB per process
       MAX_REQUESTS: 8
@@ -102,7 +102,7 @@ services:
       S3_BACKUP_SECRET_KEY: ${S3_BACKUP_SECRET_KEY:-}
 
     # Volume mounts
-    volumes:
+    volumes: &backend-volumes
       # Data directory - where uploaded files are stored
       - ${DATA_DIR:?DATA_DIR is required}:/app/data
       # JWT directory - where JWT keys are stored
@@ -131,6 +131,88 @@ services:
         max-size: "50m" # Rotate when file reaches 50MB
         max-file: "5" # Keep 5 rotated files (250MB total per service)
         compress: "true" # Compress rotated logs to save space
+
+  worker:
+    # Background jobs (Symfony Messenger, queued in the messenger_messages table): the PDF copies
+    # of office documents for their preview. The backend image with its settings, running the
+    # consumer instead of nginx + PHP-FPM. One process, one conversion at a time; it restarts
+    # itself every hour (--time-limit) and when it grows past --memory-limit.
+    image: ghcr.io/vtkleuven/burgieclan/backend:${IMAGE_TAG:-dev}
+    container_name: burgieclan-worker
+    restart: unless-stopped
+    # The deploy starts the containers before it runs the migrations, so the worker first waits
+    # until the database is migrated (the queue is a table): consuming earlier would crash-loop it
+    # and fail the deploy's `--wait`. The console wrapper runs it as www-data, like PHP-FPM, so it
+    # never writes a root-owned cache.
+    command:
+      - sh
+      - -c
+      - >-
+        until console doctrine:migrations:up-to-date >/dev/null 2>&1; do sleep 5; done;
+        exec console messenger:consume async --time-limit=3600 --memory-limit=192M
+    environment:
+      <<: *backend-environment
+      GOTENBERG_URL: "http://gotenberg:3000"
+    volumes: *backend-volumes
+    # The image's healthcheck asks nginx, which does not run here.
+    healthcheck:
+      disable: true
+    # Messages queued while it is down simply wait in the database.
+    stop_grace_period: 120s
+    depends_on:
+      backend:
+        condition: service_healthy
+      gotenberg:
+        condition: service_started
+    networks:
+      - default
+      - converter
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+        compress: "true"
+
+  gotenberg:
+    # Converts office documents to PDF (LibreOffice behind an HTTP API), for the worker only.
+    # Office files are untrusted, so it sits alone on the `converter` network, which has no route
+    # out: no internet, no database, nothing but the worker. Gotenberg's own outbound requests are
+    # off as well (deny-*-ips), macros never run (its default), and every route but the
+    # LibreOffice conversion is switched off. Same block as in docker-compose.yml (dev).
+    image: gotenberg/gotenberg:9.12.0-libreoffice@sha256:b0f364e7dbb06901a48d3663dbd332d0f87d7cdfb45c024a01bba5bb771fdb62
+    container_name: burgieclan-gotenberg
+    restart: unless-stopped
+    command:
+      - gotenberg
+      - --api-timeout=90s
+      - --api-disable-download-from
+      - --webhook-disable
+      - --pdf-disable-routes
+      - --pdf-disable-stages
+      - --libreoffice-auto-start
+      - --libreoffice-restart-after=10
+      - --libreoffice-max-queue-size=4
+      # Under the container limit, so a runaway file fails alone (422) instead of an OOM kill.
+      - --libreoffice-max-memory=900MB
+      - --libreoffice-deny-private-ips
+      - --libreoffice-deny-public-ips
+    # ~100 MB idle; a large slide deck can take most of this while it converts.
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/gotenberg:uid=1001,gid=1001
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - converter
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+        compress: "true"
 
   frontend:
     # Image from GitHub Container Registry
@@ -242,3 +324,8 @@ services:
         max-size: "50m" # Rotate when file reaches 50MB
         max-file: "5" # Keep 5 rotated files (250MB total per service)
         compress: "true" # Compress rotated logs to save space
+
+networks:
+  # Gotenberg and the worker only. `internal` means no gateway: nothing on it reaches the internet.
+  converter:
+    internal: true

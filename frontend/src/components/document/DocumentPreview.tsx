@@ -9,6 +9,7 @@ import OutdatedFlag from "@/components/document/OutdatedFlag";
 import UnderReviewBox from "@/components/document/UnderReviewBox";
 import ErrorPage from "@/components/error/ErrorPage";
 import LoadingPage, { PdfPageSkeleton } from "@/components/loading/LoadingPage";
+import DownloadPdfCopyButton from "@/components/ui/buttons/DownloadPdfCopyButton";
 import DownloadSingleDocumentButton from "@/components/ui/buttons/DownloadSingleDocumentButton";
 import VoteButton from "@/components/ui/buttons/VoteButton";
 import CurriculumPageHeader from "@/components/ui/DynamicBreadcrumb";
@@ -21,7 +22,7 @@ import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Document } from "@/types/entities";
 import { convertToDocument } from "@/utils/convertToEntity";
 import { formatFileSize } from "@/utils/fileSize";
-import { inlineUrl, previewKindFor } from "@/utils/previewableFile";
+import { convertsToPdf, inlineUrl, pdfCopyInlineUrl, previewKindFor } from "@/utils/previewableFile";
 import { useDocumentAsidePanel } from "@/components/layout/ShellPanels";
 import SlideColumn from "@/components/layout/SlideColumn";
 import { cn } from "@/lib/utils";
@@ -158,11 +159,18 @@ export default function DocumentPreview({ id }: { id: string }) {
     // Which types render in-browser lives in one place now, shared with the document rows
     // and kept in step with the backend list that decides what ?inline=1 actually serves.
     const previewKind = previewKindFor(document.filename ?? document.contentUrl, document.mimetype);
+    // Office files are shown through the PDF copy the backend makes of them, once it is ready.
+    const isOfficeFile = !previewKind && convertsToPdf(document.filename ?? document.contentUrl);
+    const hasPdfCopy = isOfficeFile && document.previewStatus === 'ready';
     const isPdf = previewKind === 'pdf';
     const isImage = previewKind === 'image';
     // Null when the file is not one the browser can draw, which is also the only case where
     // the "open in a new tab" control has nothing to point at.
-    const inlineHref = document.contentUrl && previewKind ? inlineUrl(document.contentUrl) : null;
+    const inlineHref = !document.contentUrl
+        ? null
+        : previewKind
+            ? inlineUrl(document.contentUrl)
+            : hasPdfCopy ? pdfCopyInlineUrl(document.contentUrl) : null;
     const locale = currentLocale === 'nl' ? 'nl-BE' : 'en-GB';
 
     const comments = (
@@ -205,6 +213,7 @@ export default function DocumentPreview({ id }: { id: string }) {
                     <ExternalLink className="size-[18px]" />
                 </a>
             )}
+            {hasPdfCopy && <DownloadPdfCopyButton document={document} disabled={!user} />}
             <DownloadSingleDocumentButton
                 document={document}
                 fileSize={document.fileSize ? formatFileSize(document.fileSize) : undefined}
@@ -334,8 +343,8 @@ export default function DocumentPreview({ id }: { id: string }) {
                         and scroll the column itself — so it sits outside the padded box the other
                         preview kinds share. */}
                     <div className="mt-6 overflow-hidden rounded-card border border-border bg-surface-muted">
-                        {document.contentUrl && isPdf ? (
-                            <PDFViewer documentId={document.id} />
+                        {document.contentUrl && (isPdf || hasPdfCopy) ? (
+                            <PDFViewer documentId={document.id} pdfCopy={hasPdfCopy} />
                         ) : (
                             <div className="flex justify-center overflow-x-auto p-4">
                                 {document.contentUrl && isImage ? (
@@ -350,8 +359,15 @@ export default function DocumentPreview({ id }: { id: string }) {
                                         className="max-h-[75vh] max-w-full rounded-[6px] object-contain"
                                     />
                                 ) : (
-                                    <div className="vtk-empty flex h-80 w-full items-center justify-center">
-                                        {t('document.no-preview', { filename: document.filename })}
+                                    <div className="vtk-empty flex h-80 w-full items-center justify-center text-center">
+                                        {t(
+                                            isOfficeFile && document.previewStatus === 'pending'
+                                                ? 'document.preview-pending'
+                                                : isOfficeFile && document.previewStatus === 'failed'
+                                                    ? 'document.preview-failed'
+                                                    : 'document.no-preview',
+                                            { filename: document.filename },
+                                        )}
                                     </div>
                                 )}
                             </div>

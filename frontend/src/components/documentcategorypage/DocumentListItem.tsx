@@ -6,7 +6,7 @@ import FavoriteButton from '@/components/ui/FavoriteButton';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import VoteButton from '@/components/ui/buttons/VoteButton';
 import type { Document } from '@/types/entities';
-import { fileExtensionFor, inlineUrl, previewKindFor } from '@/utils/previewableFile';
+import { convertsToPdf, fileExtensionFor, inlineUrl, pdfCopyInlineUrl, previewKindFor } from '@/utils/previewableFile';
 import { ExternalLink, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -41,9 +41,14 @@ const DocumentListItem: React.FC<DocumentListItemProps> = ({
 
     // Collection responses carry no mimetype - resolving one means touching the file - but the
     // content URL ends in the stored filename, which is what decides previewability anyway.
-    const inlineHref = document.contentUrl && previewKindFor(document.contentUrl)
-        ? inlineUrl(document.contentUrl)
-        : null;
+    // Office files open their PDF copy once the backend has made it.
+    const inlineHref = !document.contentUrl
+        ? null
+        : previewKindFor(document.contentUrl)
+            ? inlineUrl(document.contentUrl)
+            : document.previewStatus === 'ready' && convertsToPdf(document.contentUrl)
+                ? pdfCopyInlineUrl(document.contentUrl)
+                : null;
     const fileType = (
         fileExtensionFor(document.filename) ?? fileExtensionFor(document.contentUrl)
     )?.toUpperCase();

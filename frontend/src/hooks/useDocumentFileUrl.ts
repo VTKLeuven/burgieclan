@@ -19,13 +19,25 @@ export type DocumentFileUrlResult =
  * Links expire after ten minutes, so ask for one right before it is used rather than
  * keeping it around; the request deliberately bypasses useApi's GET cache for that reason.
  *
+ * With `pdfCopy`, the link is to the PDF copy the backend made of an office file instead of
+ * the file itself; it 404s until the document's `previewStatus` is 'ready'.
+ *
  * Resolves to null when the session has expired: ApiClient is then already redirecting to
  * the login page.
  */
-export async function fetchDocumentFileUrl(documentId: number, inline: boolean): Promise<DocumentFileUrlResult | null> {
+export async function fetchDocumentFileUrl(
+    documentId: number,
+    inline: boolean,
+    pdfCopy = false,
+): Promise<DocumentFileUrlResult | null> {
+    const query = new URLSearchParams();
+    if (inline) query.set('inline', '1');
+    if (pdfCopy) query.set('format', 'pdf');
+    const search = query.toString() ? `?${query}` : '';
+
     let result: unknown;
     try {
-        result = await apiGet(`/api/documents/${documentId}/file-url${inline ? '?inline=1' : ''}`);
+        result = await apiGet(`/api/documents/${documentId}/file-url${search}`);
     } catch {
         // A redirect to the login page surfaces here; Next.js carries it out.
         return null;
@@ -49,14 +61,14 @@ export async function fetchDocumentFileUrl(documentId: number, inline: boolean):
  * The link for a document while a component shows it. `url` is null until it arrives;
  * `failed` is set when the file cannot be opened (missing, no access, or a server error).
  */
-export function useDocumentFileUrl(documentId: number, { inline }: { inline: boolean }) {
-    const key = `${documentId}:${inline}`;
+export function useDocumentFileUrl(documentId: number, { inline, pdfCopy = false }: { inline: boolean; pdfCopy?: boolean }) {
+    const key = `${documentId}:${inline}:${pdfCopy}`;
     const [result, setResult] = useState<{ key: string; url: string | null } | null>(null);
 
     useEffect(() => {
         let cancelled = false;
 
-        fetchDocumentFileUrl(documentId, inline).then((response) => {
+        fetchDocumentFileUrl(documentId, inline, pdfCopy).then((response) => {
             if (cancelled || response === null) return;
             setResult({ key, url: 'url' in response ? response.url : null });
         });
@@ -64,7 +76,7 @@ export function useDocumentFileUrl(documentId: number, { inline }: { inline: boo
         return () => {
             cancelled = true;
         };
-    }, [documentId, inline, key]);
+    }, [documentId, inline, pdfCopy, key]);
 
     // A result for another document (the component was reused) counts as still loading.
     const current = result?.key === key ? result : null;

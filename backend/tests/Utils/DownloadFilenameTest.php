@@ -82,4 +82,18 @@ class DownloadFilenameTest extends TestCase
         $this->assertLessThanOrEqual(255, strlen($result));
         $this->assertStringEndsWith('.pdf', $result);
     }
+
+    public function testPdfCopySwapsTheOfficeExtension(): void
+    {
+        $document = $this->document('Samenvatting H3', 'samenvatting-h3-6a641a9a023cf688284941.docx');
+
+        $this->assertSame('Samenvatting H3.pdf', DownloadFilename::forDocumentAsPdf($document));
+    }
+
+    public function testPdfCopyOfANameThatCarriesItsExtension(): void
+    {
+        $document = $this->document('Slides week 2.PPTX', 'slides-week-2-6a641a9a023cf688284941.pptx');
+
+        $this->assertSame('Slides week 2.pdf', DownloadFilename::forDocumentAsPdf($document));
+    }
 }

@@ -181,14 +181,16 @@ function PDFPage({ pageNumber, width, pageAspect }: PDFPageProps): JSX.Element {
 interface PDFPagesProps {
     /** The document whose file to show; PDFPages fetches a signed link for it. */
     documentId: number;
+    /** Show the PDF copy the backend made of the document's office file, not the file itself. */
+    pdfCopy?: boolean;
     width: number;
     pageAspect?: number;
     onDocumentLoad?: (pdf: PDFDocumentProxy) => void;
 }
 
-export default function PDFPages({ documentId, width, pageAspect = 1.414, onDocumentLoad }: PDFPagesProps): JSX.Element {
+export default function PDFPages({ documentId, pdfCopy = false, width, pageAspect = 1.414, onDocumentLoad }: PDFPagesProps): JSX.Element {
     const { t } = useTranslation();
-    const { url: file, failed } = useDocumentFileUrl(documentId, { inline: true });
+    const { url: file, failed } = useDocumentFileUrl(documentId, { inline: true, pdfCopy });
 
     const [numPages, setNumPages] = useState<number>();
     const [displayedPages, setDisplayedPages] = useState<number>(PAGES_PER_LOAD);
