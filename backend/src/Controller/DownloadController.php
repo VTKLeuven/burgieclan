@@ -79,6 +79,8 @@ final class DownloadController extends AbstractController
             return new Response('File not found', Response::HTTP_NOT_FOUND);
         }
 
+        $this->countDownload($document, $isInline);
+
         // On S3 this is a pre-signed bucket URL, as for the original; locally a signed link
         // back to the route below, so there is one place that streams the copy.
         $response = new RedirectResponse(

@@ -7,6 +7,7 @@ use App\Entity\Document;
 use App\Message\GenerateDocumentPreview;
 use App\Service\DocumentPreview\DocumentPreviewStore;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events as DoctrineEvents;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -37,6 +38,7 @@ final class DocumentPreviewListener
     public function __construct(
         private readonly MessageBusInterface $bus,
         private readonly DocumentPreviewStore $previewStore,
+        private readonly Connection $connection,
     ) {
     }
 
@@ -61,10 +63,37 @@ final class DocumentPreviewListener
     public function onPreRemove(Event $event): void
     {
         $document = $event->getObject();
-        $fileName = $document instanceof Document ? $document->getFileName() : null;
-        if (null !== $fileName && PreviewableFile::convertsToPdf($fileName)) {
-            $this->previewStore->delete($fileName);
+        if (!$document instanceof Document) {
+            return;
         }
+
+        $fileName = $document->getFileName();
+        if (null === $fileName || !PreviewableFile::convertsToPdf($fileName)) {
+            return;
+        }
+
+        // Migrated Seafile documents on identical courses can share one stored file; keep the PDF
+        // copy while another document still points at it.
+        if ($this->isSharedFile($fileName, $document->getId())) {
+            return;
+        }
+
+        $this->previewStore->delete($fileName);
+    }
+
+    private function isSharedFile(string $fileName, ?int $excludeDocumentId): bool
+    {
+        if (null === $excludeDocumentId) {
+            return false !== $this->connection->fetchOne(
+                'SELECT 1 FROM document WHERE file_name = :fileName LIMIT 1',
+                ['fileName' => $fileName],
+            );
+        }
+
+        return false !== $this->connection->fetchOne(
+            'SELECT 1 FROM document WHERE file_name = :fileName AND id <> :id LIMIT 1',
+            ['fileName' => $fileName, 'id' => $excludeDocumentId],
+        );
     }
 
     public function postFlush(PostFlushEventArgs $args): void

@@ -54,8 +54,14 @@ final class GenerateDocumentPreviewHandler
             return;
         }
 
-        // Queued twice (a backfill next to an upload): the first one did the work.
-        if (Document::PREVIEW_READY === $document->getPreviewStatus() && $this->previewStore->exists($fileName)) {
+        // Queued twice (a backfill next to an upload, or migrated twins sharing one stored file):
+        // reuse the existing copy instead of running LibreOffice again.
+        if ($this->previewStore->exists($fileName)) {
+            if (Document::PREVIEW_READY !== $document->getPreviewStatus()) {
+                $document->setPreviewStatus(Document::PREVIEW_READY);
+                $this->entityManager->flush();
+            }
+
             return;
         }
 
@@ -109,7 +115,9 @@ final class GenerateDocumentPreviewHandler
         // The conversion took a while; the document may have been given a new file meanwhile.
         $this->entityManager->refresh($document);
         if ($document->getFileName() !== $fileName) {
-            $this->previewStore->delete($fileName);
+            if (!$this->documentRepository->isFileSharedWithOtherDocument($fileName, $document->getId())) {
+                $this->previewStore->delete($fileName);
+            }
 
             return;
         }

@@ -226,6 +226,96 @@ class DocumentPreviewTest extends ApiTestCase
         $this->browser()->get($url)->assertStatus(200)->assertHeaderContains('Content-Type', 'application/pdf');
     }
 
+    public function testDeletingOneSharedDocumentKeepsTheCopyForTheOther(): void
+    {
+        $first = $this->uploadDocument('shared-notes.docx');
+        $fileName = (string) $first->getFileName();
+        $this->handler(fn() => new MockResponse(self::PDF))($this->transport()->getSent()[0]->getMessage());
+
+        $second = DocumentFactory::createOne(
+            [
+                'file_name' => $fileName,
+                'preview_status' => Document::PREVIEW_READY,
+                'under_review' => false,
+            ]
+        );
+        $this->assertNotNull($this->previewContents($fileName));
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->remove($entityManager->find(Document::class, $first->getId()));
+        $entityManager->flush();
+
+        // Still referenced by the twin: the PDF copy stays put.
+        $this->assertNotNull($this->previewContents($fileName));
+
+        $entityManager->remove($entityManager->find(Document::class, $second->getId()));
+        $entityManager->flush();
+
+        // No document uses it anymore: now it is cleaned up.
+        $this->assertNull($this->previewContents($fileName));
+    }
+
+    public function testSharedFileReusesExistingCopyWithoutReconverting(): void
+    {
+        $fileName = 'shared-reused-1.docx';
+        $this->storedFiles[] = $fileName;
+        /** @var FilesystemOperator $storage */
+        $storage = self::getContainer()->get('previews.storage');
+        $storage->write(DocumentPreviewStore::nameFor($fileName), self::PDF);
+
+        $pending = DocumentFactory::createOne(
+            [
+                'file_name' => $fileName,
+                'preview_status' => Document::PREVIEW_PENDING,
+                'under_review' => false,
+            ]
+        );
+
+        $handler = $this->handler(
+            function (): MockResponse {
+                $this->fail('Existing PDF copy should be reused without calling Gotenberg.');
+            }
+        );
+        $handler(new GenerateDocumentPreview((int) $pending->getId(), $fileName));
+
+        refresh($pending);
+        $this->assertSame(Document::PREVIEW_READY, $pending->getPreviewStatus());
+    }
+
+    public function testDownloadingThePdfCopyCountsAsADownloadButPreviewingDoesNot(): void
+    {
+        $document = $this->uploadDocument('summary.docx');
+        $this->handler(fn() => new MockResponse(self::PDF))($this->transport()->getSent()[0]->getMessage());
+        $auth = ['headers' => ['Authorization' => 'Bearer ' . $this->token]];
+
+        // Inline preview link does not count.
+        $inlineUrl = $this->browser()
+            ->get('/api/documents/' . $document->getId() . '/file-url?format=pdf&inline=1', $auth)
+            ->assertStatus(200)
+            ->json()
+            ->decoded()['url'];
+        $this->browser()->get($inlineUrl)->assertStatus(200);
+        $this->browser()
+            ->get('/files/download/' . $document->getFileName() . '/pdf?inline=1', $auth)
+            ->assertStatus(200);
+
+        // "Download as PDF" counts once; following the signed link does not count again.
+        $downloadUrl = $this->browser()
+            ->get('/api/documents/' . $document->getId() . '/file-url?format=pdf', $auth)
+            ->assertStatus(200)
+            ->json()
+            ->decoded()['url'];
+        $this->browser()->get($downloadUrl)->assertStatus(200);
+
+        // Direct cookie/bearer PDF download counts too.
+        $this->browser()->get('/files/download/' . $document->getFileName() . '/pdf', $auth)->assertStatus(200);
+
+        $this->browser()
+            ->get('/api/documents/' . $document->getId(), $auth)
+            ->assertStatus(200)
+            ->assertJsonMatches('downloadCount', 2);
+    }
+
     public function testReplacingOrDeletingTheFileRemovesItsCopy(): void
     {
         $document = $this->uploadDocument('summary.docx');
