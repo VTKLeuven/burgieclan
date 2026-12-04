@@ -11,6 +11,7 @@ export interface DocumentFilters {
     tagNames?: string[];
     creator?: string;
     year?: string;
+    part?: string;
 }
 
 export interface DocumentSortOptions {
@@ -85,6 +86,9 @@ const useRetrieveDocuments = (
                     }
                     if (filters.year) {
                         url += `&year=${encodeURIComponent(filters.year)}`;
+                    }
+                    if (filters.part) {
+                        url += `&part=${encodeURIComponent(filters.part)}`;
                     }
                 }
 

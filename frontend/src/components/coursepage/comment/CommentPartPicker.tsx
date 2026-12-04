@@ -26,17 +26,20 @@ const CommentPartPicker: React.FC<CommentPartPickerProps> = ({
         return null;
     }
 
-    const allPartsSelected = courseParts.every((part) => selectedParts.includes(part));
+    const allPartsSelected = courseParts.length > 1 && courseParts.every((part) => selectedParts.includes(part));
 
     const handleToggleFullCourse = () => {
         onChange(allPartsSelected ? [] : [...courseParts]);
     };
 
     const handleTogglePart = (part: string) => {
-        const next = selectedParts.includes(part)
-            ? selectedParts.filter((item) => item !== part)
-            : [...selectedParts, part];
-        onChange(next);
+        const nextSet = new Set(selectedParts);
+        if (nextSet.has(part)) {
+            nextSet.delete(part);
+        } else {
+            nextSet.add(part);
+        }
+        onChange(courseParts.filter((item) => nextSet.has(item)));
     };
 
     return (
@@ -45,19 +48,21 @@ const CommentPartPicker: React.FC<CommentPartPickerProps> = ({
                 {t('course-page.comments.parts-label')}
             </span>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('course-page.comments.parts-label')}>
-                <button
-                    type="button"
-                    disabled={disabled}
-                    aria-pressed={allPartsSelected}
-                    onClick={handleToggleFullCourse}
-                    className={`inline-flex h-7 items-center rounded-[7px] border px-2.5 text-small font-medium transition-colors disabled:opacity-50 ${
-                        allPartsSelected
-                            ? 'border-primary bg-primary text-on-primary'
-                            : 'border-border bg-surface text-fg-secondary hover:border-border-strong hover:text-fg'
-                    }`}
-                >
-                    {t('course-page.comments.full-course')}
-                </button>
+                {courseParts.length > 1 && (
+                    <button
+                        type="button"
+                        disabled={disabled}
+                        aria-pressed={allPartsSelected}
+                        onClick={handleToggleFullCourse}
+                        className={`inline-flex h-7 items-center rounded-[7px] border px-2.5 text-small font-medium transition-colors disabled:opacity-50 ${
+                            allPartsSelected
+                                ? 'border-primary bg-primary text-on-primary'
+                                : 'border-border bg-surface text-fg-secondary hover:border-border-strong hover:text-fg'
+                        }`}
+                    >
+                        {t('course-page.comments.full-course')}
+                    </button>
+                )}
                 {courseParts.map((part) => {
                     const isActive = selectedParts.includes(part);
                     return (

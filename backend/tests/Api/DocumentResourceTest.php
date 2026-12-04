@@ -1773,6 +1773,79 @@ class DocumentResourceTest extends ApiTestCase
         }
     }
 
+    public function testFilterDocumentsByPartIncludingDiacriticsAndPagination(): void
+    {
+        $part1 = 'Continuümmechanica en sterkteleer';
+        $part2 = 'Dynamica';
+        $course = CourseFactory::createOne(
+            [
+                'parts' => [$part1, $part2],
+            ]
+        );
+        $category = DocumentCategoryFactory::createOne();
+
+        $doc1 = DocumentFactory::createOne(
+            [
+                'course' => $course,
+                'category' => $category,
+                'underReview' => false,
+                'parts' => [$part1],
+                'name' => 'Sterkteleer notes',
+            ]
+        );
+        $doc2 = DocumentFactory::createOne(
+            [
+                'course' => $course,
+                'category' => $category,
+                'underReview' => false,
+                'parts' => [$part1, $part2],
+                'name' => 'Full course exam',
+            ]
+        );
+        DocumentFactory::createOne(
+            [
+                'course' => $course,
+                'category' => $category,
+                'underReview' => false,
+                'parts' => [$part2],
+                'name' => 'Dynamica slides',
+            ]
+        );
+        DocumentFactory::createOne(
+            [
+                'course' => $course,
+                'category' => $category,
+                'underReview' => false,
+                'parts' => [],
+                'name' => 'Untagged legacy file',
+            ]
+        );
+
+        // Filtering by a non-ASCII part matches both single-part and full-course docs,
+        // excludes other-part and untagged docs, and paginates accurately on the server.
+        $this->browser()
+            ->get(
+                '/api/documents?course=/api/courses/' . $course->getId()
+                . '&part=' . rawurlencode($part1)
+                . '&itemsPerPage=1&page=1&order[name]=asc',
+                ['headers' => ['Authorization' => 'Bearer ' . $this->token]]
+            )
+            ->assertStatus(200)
+            ->assertJsonMatches('"hydra:totalItems"', 2)
+            ->assertJsonMatches('length("hydra:member")', 1)
+            ->assertJsonMatches('"hydra:member"[0]."@id"', '/api/documents/' . $doc2->getId())
+            ->get(
+                '/api/documents?course=/api/courses/' . $course->getId()
+                . '&part=' . rawurlencode($part1)
+                . '&itemsPerPage=1&page=2&order[name]=asc',
+                ['headers' => ['Authorization' => 'Bearer ' . $this->token]]
+            )
+            ->assertStatus(200)
+            ->assertJsonMatches('"hydra:totalItems"', 2)
+            ->assertJsonMatches('length("hydra:member")', 1)
+            ->assertJsonMatches('"hydra:member"[0]."@id"', '/api/documents/' . $doc1->getId());
+    }
+
     /**
      * @return iterable<string, array{string, string, string}>
      */

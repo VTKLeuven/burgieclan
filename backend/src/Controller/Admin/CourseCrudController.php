@@ -7,6 +7,8 @@ use App\Controller\Admin\Filter\EntityContainsFilter;
 use App\Entity\Course;
 use App\Entity\Module;
 use App\Entity\User;
+use App\Service\CoursePartsPruner;
+use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
@@ -20,9 +22,22 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(User::ROLE_ADMIN)]
 class CourseCrudController extends AbstractCrudController
 {
+    public function __construct(
+        private readonly CoursePartsPruner $coursePartsPruner,
+    ) {}
+
     public static function getEntityFqcn(): string
     {
         return Course::class;
+    }
+
+    public function updateEntity(EntityManagerInterface $entityManager, $entityInstance): void
+    {
+        parent::updateEntity($entityManager, $entityInstance);
+
+        if ($entityInstance instanceof Course) {
+            $this->coursePartsPruner->pruneForCourse($entityInstance);
+        }
     }
 
     public function configureFields(string $pageName): iterable

@@ -71,8 +71,9 @@ class CourseCommentApi extends AbstractCommentApi
     public ?string $academicYear = null;
 
     /**
-     * @var string[]
+     * @var string[]|null
      */
+    #[Assert\All([new Assert\Type('string')])]
     #[Groups([SerializationGroups::COURSE_COMMENT_GET, SerializationGroups::COURSE_GET])]
-    public array $parts = [];
+    public ?array $parts = [];
 }

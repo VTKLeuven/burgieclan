@@ -176,6 +176,15 @@ function EvaluationList({ courseId, comments, categories, courseParts, onComment
         () => parts.length > 0 && comments.some((comment) => comment.parts?.some((part) => parts.includes(part))),
         [comments, parts],
     );
+    // Clear selectedPart if the last tagged comment disappears so it cannot snap back later
+    // when a new comment is tagged to a different part.
+    const [prevHasTagged, setPrevHasTagged] = useState(hasTaggedComments);
+    if (hasTaggedComments !== prevHasTagged) {
+        setPrevHasTagged(hasTaggedComments);
+        if (!hasTaggedComments && selectedPart !== null) {
+            setSelectedPart(null);
+        }
+    }
     const activePart = hasTaggedComments && selectedPart && parts.includes(selectedPart) ? selectedPart : null;
 
     // One request for every rated section on the course. Fetching per section would be a round
@@ -266,6 +275,7 @@ function EvaluationList({ courseId, comments, categories, courseParts, onComment
                         courseId={courseId}
                         courseParts={parts}
                         activePart={activePart}
+                        onSelectPart={setSelectedPart}
                         onCommentAdded={onCommentAdded}
                         onCommentUpdated={onCommentUpdated}
                         onCommentDeleted={onCommentDeleted}

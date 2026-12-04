@@ -19,6 +19,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
@@ -170,6 +171,18 @@ class DocumentCrudController extends AbstractCrudController
             ->autocomplete()
             ->hideOnIndex()
             ->setFormTypeOption('by_reference', false);
+        $courseParts = $instance instanceof Document && $instance->getId() !== null
+            ? $instance->getCourse()->getParts()
+            : [];
+        $partsHelp = $courseParts !== []
+            ? sprintf(
+                'Valid parts for this course: %s. Leave empty if not tagged to specific parts.',
+                implode(', ', $courseParts)
+            )
+            : 'Optional course parts from the course. Leave empty if not tagged to specific parts.';
+        yield ArrayField::new('parts')
+            ->hideOnIndex()
+            ->setHelp($partsHelp);
         yield BooleanField::new('under_review')
             ->setLabel('Under review')
             ->renderAsSwitch(false);
