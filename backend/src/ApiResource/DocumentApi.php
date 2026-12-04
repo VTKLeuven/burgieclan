@@ -18,6 +18,7 @@ use ApiPlatform\OpenApi\Model;
 use App\Constants\SerializationGroups;
 use App\Controller\Api\CreateDocumentController;
 use App\Entity\Document;
+use App\Filter\DocumentPartFilter;
 use App\Filter\TagFilter;
 use App\State\DocumentApiProvider;
 use App\State\EntityClassDtoStateProcessor;
@@ -161,6 +162,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         'creator.fullName',
     ]
 )]
+#[ApiFilter(DocumentPartFilter::class, properties: ['part'])]
 class DocumentApi extends NodeApi
 {
     #[Assert\NotBlank]
