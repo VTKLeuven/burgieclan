@@ -1,0 +1,405 @@
+{# Usage & legacy analytics dashboard. No inline style="" attributes here —
+   EasyAdmin emits a CSP nonce on style-src, see public/admin-assets/css/admin.css. #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% block content_title %}Usage &amp; Analytics{% endblock %}
+
+{% block page_actions %}
+    <div class="btn-group" role="group" aria-label="Time window">
+        {% for key, cfg in stats.windows %}
+            <a href="{{ path('admin_usage_analytics', { window: key }) }}"
+               class="btn {{ stats.window.key == key ? 'btn-primary' : 'btn-secondary' }}">
+                {{ cfg.label }}
+            </a>
+        {% endfor %}
+    </div>
+{% endblock %}
+
+{% block main %}
+    {% set p = stats.platform %}
+    {% set l = stats.legacy %}
+    {% set ch = l.channels %}
+
+    {# ---- 1. New Burgieclan platform usage ---- #}
+    <section class="bc-stats-section">
+        <div class="bc-stats-section-header">
+            <h2 class="h4 mb-0">Burgieclan usage</h2>
+            <span class="text-muted small">{{ stats.window.label }}</span>
+        </div>
+
+        <div class="bc-kpi-grid">
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Active users ({{ stats.window.label|lower }})</div>
+                <div class="bc-kpi-value">{{ p.activeUsersInWindow|number_format }}</div>
+                <div class="bc-kpi-meta">
+                    7d: {{ p.activeUsers7d|number_format }} · 30d: {{ p.activeUsers30d|number_format }}
+                </div>
+            </div>
+
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Total accounts</div>
+                <div class="bc-kpi-value">{{ p.totalUsers|number_format }}</div>
+                <div class="bc-kpi-meta">
+                    +{{ p.newUsersInWindow|number_format }} new · {{ p.fluxusUsers|number_format }} VTK SSO
+                </div>
+            </div>
+
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Document views</div>
+                <div class="bc-kpi-value">{{ p.documentViewsInWindow|number_format }}</div>
+                <div class="bc-kpi-meta">
+                    {{ p.documentViewersInWindow|number_format }} unique viewers · {{ p.documentsUploadedInWindow|number_format }} uploads
+                </div>
+            </div>
+
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Community &amp; planner</div>
+                <div class="bc-kpi-value">{{ (p.commentsInWindow + p.examConfirmationsInWindow)|number_format }}</div>
+                <div class="bc-kpi-meta">
+                    {{ p.commentsInWindow|number_format }} comments · {{ p.examConfirmationsInWindow|number_format }} exam checks · {{ p.activePlannersInWindow|number_format }} planners
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# ---- 2. Old Burgieclan (sidebar + backup sync) ---- #}
+    <section class="bc-stats-section">
+        <div class="bc-stats-section-header">
+            <h2 class="h4 mb-0">Old Burgieclan (burgieclan-backup.vtk.be)</h2>
+            <span class="text-muted small">
+                {% if l.lastSyncedAt is not null %}
+                    Backup synced {{ l.lastSyncedAt|date('j M Y H:i') }} UTC
+                {% elseif l.syncConfigured %}
+                    Sync configured — waiting for first push from 10.10.10.27
+                {% else %}
+                    Backup sync not configured (set <code>LEGACY_BACKUP_SYNC_SECRET</code>)
+                {% endif %}
+            </span>
+        </div>
+
+        {% if l.lastSyncedAt is null %}
+            <div class="alert alert-info mb-3">
+                <strong>Backup direct-visit sync has not received data yet.</strong>
+                Sidebar clicks from the new Burgieclan are shown below. To also include students who go straight to
+                <code>burgieclan-backup.vtk.be</code> without opening the new site, set
+                <code>LEGACY_BACKUP_SYNC_SECRET</code> and run <code>scripts/legacy-backup-sync/sync_seafile_usage.py</code>
+                on the backup VM.
+            </div>
+        {% endif %}
+
+        <div class="bc-kpi-grid">
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Sidebar clickers ({{ stats.window.label|lower }})</div>
+                <div class="bc-kpi-value">{{ l.sidebarUsersInWindow|number_format }}</div>
+                <div class="bc-kpi-meta">
+                    All time: {{ l.sidebarUsersTotal|number_format }} users · {{ l.sidebarClicksTotal|number_format }} clicks
+                </div>
+            </div>
+
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Backup visitors ({{ stats.window.label|lower }})</div>
+                <div class="bc-kpi-value">{{ l.backupUsersInWindow|number_format }}</div>
+                <div class="bc-kpi-meta">
+                    All time: {{ l.backupUsersTotal|number_format }} visitors · {{ l.backupLoginsTotal|number_format }} logins
+                </div>
+            </div>
+
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Direct to old site (no sidebar click)</div>
+                <div class="bc-kpi-value">{{ ch.directTotal|number_format }}</div>
+                <div class="bc-kpi-meta">
+                    {% if ch.directSharePct is not null %}
+                        {{ ch.directSharePct }}% of backup visitors · {{ ch.directUnmatched|number_format }} without new account
+                    {% else %}
+                        Awaiting backup sync
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Combined old-site reach</div>
+                <div class="bc-kpi-value">{{ ch.totalLegacyReach|number_format }}</div>
+                <div class="bc-kpi-meta">
+                    {{ ch.both|number_format }} both · {{ ch.sidebarOnly|number_format }} sidebar only · {{ ch.directKnown|number_format }} direct (known)
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# ---- 3. Older vs. younger: Study year & r-number cohort ---- #}
+    <section class="bc-stats-section">
+        <div class="bc-stats-grid-2">
+            <div class="bc-merge-card mb-0">
+                <div class="bc-merge-card-header">
+                    <span>By VTK study year (younger → older)</span>
+                    <span class="ms-auto text-muted small fw-normal">
+                        {{ p.usersWithStudyYear|number_format }} / {{ p.totalUsers|number_format }} accounts synced
+                    </span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 bc-stats-table">
+                        <thead>
+                            <tr>
+                                <th>Study year</th>
+                                <th class="text-end">New active</th>
+                                <th class="text-end">Old sidebar</th>
+                                <th class="text-end">Old direct</th>
+                                <th class="text-end">Old share</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in stats.byStudyYear %}
+                                <tr>
+                                    <td>{{ row.label }}</td>
+                                    <td class="text-end">{{ row.newActiveUsers|number_format }}</td>
+                                    <td class="text-end">{{ row.sidebarUsers|number_format }}</td>
+                                    <td class="text-end">{{ row.backupDirectUsers|number_format }}</td>
+                                    <td class="text-end bc-share-cell">
+                                        {% if row.legacySharePct is not null %}
+                                            <span class="bc-share-pct">{{ row.legacySharePct }}%</span>
+                                            <progress class="bc-stat-bar bc-stat-bar-legacy" value="{{ row.legacySharePct }}" max="100"></progress>
+                                        {% else %}
+                                            <span class="text-muted">—</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr>
+                                    <td colspan="5" class="text-muted text-center py-3">No activity in this window yet.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bc-merge-card mb-0">
+                <div class="bc-merge-card-header">
+                    <span>By KU Leuven r-number cohort (older → younger)</span>
+                    <span class="ms-auto text-muted small fw-normal">Immediate proxy</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 bc-stats-table">
+                        <thead>
+                            <tr>
+                                <th>Cohort</th>
+                                <th class="text-end">New active</th>
+                                <th class="text-end">Old sidebar</th>
+                                <th class="text-end">Old direct</th>
+                                <th class="text-end">Old share</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in stats.byCohort %}
+                                <tr>
+                                    <td><code>{{ row.label }}</code></td>
+                                    <td class="text-end">{{ row.newActiveUsers|number_format }}</td>
+                                    <td class="text-end">{{ row.sidebarUsers|number_format }}</td>
+                                    <td class="text-end">{{ row.backupDirectUsers|number_format }}</td>
+                                    <td class="text-end bc-share-cell">
+                                        {% if row.legacySharePct is not null %}
+                                            <span class="bc-share-pct">{{ row.legacySharePct }}%</span>
+                                            <progress class="bc-stat-bar bc-stat-bar-legacy" value="{{ row.legacySharePct }}" max="100"></progress>
+                                        {% else %}
+                                            <span class="text-muted">—</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr>
+                                    <td colspan="5" class="text-muted text-center py-3">No activity in this window yet.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# ---- 4. Weekly migration trend (last 12 weeks) ---- #}
+    <section class="bc-stats-section">
+        <div class="bc-merge-card mb-0">
+            <div class="bc-merge-card-header">
+                <span>Weekly activity trend (last 12 weeks)</span>
+                <span class="ms-auto text-muted small fw-normal">
+                    Distinct active users per week
+                </span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 bc-stats-table">
+                    <thead>
+                        <tr>
+                            <th>Week of</th>
+                            <th class="text-end">New Burgieclan</th>
+                            <th class="bc-trend-bar-col">New activity</th>
+                            <th class="text-end">Old sidebar</th>
+                            <th class="text-end">Old backup</th>
+                            <th class="bc-trend-bar-col">Old activity</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for wk in stats.weeklyTrend.weeks %}
+                            {% set oldWk = wk.sidebarUsers > wk.backupUsers ? wk.sidebarUsers : wk.backupUsers %}
+                            <tr>
+                                <td><code>{{ wk.weekStart }}</code></td>
+                                <td class="text-end">{{ wk.newActiveUsers|number_format }}</td>
+                                <td class="bc-trend-bar-col">
+                                    <progress class="bc-stat-bar bc-stat-bar-new" value="{{ wk.newActiveUsers }}" max="{{ stats.weeklyTrend.maxUsers }}"></progress>
+                                </td>
+                                <td class="text-end">{{ wk.sidebarUsers|number_format }}</td>
+                                <td class="text-end">{{ wk.backupUsers|number_format }}</td>
+                                <td class="bc-trend-bar-col">
+                                    <progress class="bc-stat-bar bc-stat-bar-legacy" value="{{ oldWk }}" max="{{ stats.weeklyTrend.maxUsers }}"></progress>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    {# ---- 5. Programmes & favorite programs ---- #}
+    <section class="bc-stats-section">
+        <div class="bc-stats-grid-2">
+            <div class="bc-merge-card mb-0">
+                <div class="bc-merge-card-header">
+                    <span>By VTK study programme</span>
+                    <span class="ms-auto text-muted small fw-normal">Top 15</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 bc-stats-table">
+                        <thead>
+                            <tr>
+                                <th>Programme</th>
+                                <th class="text-end">New active</th>
+                                <th class="text-end">Old (any)</th>
+                                <th class="text-end">Old share</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in stats.byProgramme %}
+                                <tr>
+                                    <td>{{ row.label }}</td>
+                                    <td class="text-end">{{ row.newActiveUsers|number_format }}</td>
+                                    <td class="text-end">{{ row.legacyAnyUsers|number_format }}</td>
+                                    <td class="text-end">
+                                        {% if row.legacySharePct is not null %}
+                                            {{ row.legacySharePct }}%
+                                        {% else %}
+                                            <span class="text-muted">—</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr>
+                                    <td colspan="4" class="text-muted text-center py-3">
+                                        Populates automatically as users log in via VTK SSO.
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bc-merge-card mb-0">
+                <div class="bc-merge-card-header">
+                    <span>By favorite Burgieclan program</span>
+                    <span class="ms-auto text-muted small fw-normal">{{ p.usersWithFavorites|number_format }} users with favorites</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 bc-stats-table">
+                        <thead>
+                            <tr>
+                                <th>Program</th>
+                                <th class="text-end">New active</th>
+                                <th class="text-end">Old (any)</th>
+                                <th class="text-end">Old share</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in stats.byFavoriteProgram %}
+                                <tr>
+                                    <td>{{ row.name }}</td>
+                                    <td class="text-end">{{ row.newActiveUsers|number_format }}</td>
+                                    <td class="text-end">{{ row.legacyUsers|number_format }}</td>
+                                    <td class="text-end">
+                                        {% if row.legacySharePct is not null %}
+                                            {{ row.legacySharePct }}%
+                                        {% else %}
+                                            <span class="text-muted">—</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr>
+                                    <td colspan="4" class="text-muted text-center py-3">No favorite programs recorded in this window.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# ---- 6. Most frequent Old Burgieclan users ---- #}
+    <section class="bc-stats-section">
+        <div class="bc-merge-card mb-0">
+            <div class="bc-merge-card-header">
+                <span>Heaviest Old Burgieclan users ({{ stats.window.label|lower }})</span>
+                <span class="ms-auto text-muted small fw-normal">Top 20</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 bc-stats-table">
+                    <thead>
+                        <tr>
+                            <th>User / identifier</th>
+                            <th>Year / cohort</th>
+                            <th>Channel</th>
+                            <th class="text-end">Sidebar clicks</th>
+                            <th class="text-end">Backup logins</th>
+                            <th class="text-end">Last seen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in stats.topLegacyUsers %}
+                            <tr>
+                                <td>
+                                    <div class="fw-medium">{{ row.label }}</div>
+                                    <div class="text-muted small">{{ row.sublabel }}</div>
+                                </td>
+                                <td>
+                                    {% if row.studyYears is not empty %}
+                                        {% for yr in row.studyYears %}
+                                            <span class="badge bg-secondary me-1">{{ yr }}</span>
+                                        {% endfor %}
+                                    {% endif %}
+                                    <span class="text-muted small"><code>{{ row.cohort }}</code></span>
+                                </td>
+                                <td>
+                                    {% if row.channel == 'Sidebar + Backup' %}
+                                        <span class="badge bg-primary">{{ row.channel }}</span>
+                                    {% elseif row.channel starts with 'Direct' %}
+                                        <span class="badge bg-warning text-dark">{{ row.channel }}</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ row.channel }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">{{ row.sidebarClicks|number_format }}</td>
+                                <td class="text-end">{{ row.backupLogins|number_format }}</td>
+                                <td class="text-end text-muted small">{{ row.lastActivityAt|date('j M Y H:i') }}</td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="6" class="text-muted text-center py-3">No Old Burgieclan usage in this window.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+{% endblock %}

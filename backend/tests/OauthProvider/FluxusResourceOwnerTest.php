@@ -45,6 +45,8 @@ class FluxusResourceOwnerTest extends TestCase
             ]
         );
 
+        $this->assertTrue($owner->hasStudyProgrammesClaim());
+        $this->assertTrue($owner->hasStudyYearsClaim());
         $this->assertSame(['COMPUTER_SCIENCE', 'ARTIFICIAL_INTELLIGENCE'], $owner->getStudyProgrammes());
         $this->assertSame(['MASTER_1'], $owner->getStudyYears());
         $this->assertSame('r0812345', $owner->getStudentNumber());
@@ -77,6 +79,9 @@ class FluxusResourceOwnerTest extends TestCase
         $this->assertNull($owner->getId());
         $this->assertNull($owner->getEmail());
         $this->assertNull($owner->getFullName());
+        $this->assertFalse($owner->hasStudyProgrammesClaim());
+        $this->assertFalse($owner->hasStudyYearsClaim());
         $this->assertSame([], $owner->getStudyProgrammes());
+        $this->assertSame([], $owner->getStudyYears());
     }
 }

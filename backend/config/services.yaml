@@ -22,6 +22,9 @@ parameters:
     # The office-to-PDF converter for document previews (GotenbergConverter), only ever called
     # by the worker. A sidecar container on its own network; see docker-compose.yml.
     env(GOTENBERG_URL): 'http://gotenberg:3000'
+    # Shared secret for signed usage syncs pushed from the legacy Seafile backup VM
+    # (`burgieclan-backup.vtk.be`). Empty leaves the ingest endpoint disabled (503).
+    env(LEGACY_BACKUP_SYNC_SECRET): ''
 
 services:
     # default configuration for services in *this* file

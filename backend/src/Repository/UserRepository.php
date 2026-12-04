@@ -14,6 +14,7 @@ namespace App\Repository;
 use App\Entity\User;
 use App\OauthProvider\FluxusResourceOwner;
 use App\Service\FluxusRoleSynchronizer;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use League\OAuth2\Client\Token\AccessToken;
@@ -62,6 +63,15 @@ class UserRepository extends ServiceEntityRepository
         $user = $this->findOrCreateFromFluxusClaims($fluxusUser);
 
         $this->roleSynchronizer->synchronize($user, $fluxusUser);
+
+        // Keep study metadata fresh on every login without wiping it if a scope was absent.
+        if ($fluxusUser->hasStudyYearsClaim()) {
+            $user->setStudyYears($fluxusUser->getStudyYears());
+        }
+        if ($fluxusUser->hasStudyProgrammesClaim()) {
+            $user->setStudyProgrammes($fluxusUser->getStudyProgrammes());
+        }
+        $user->setLastLoginAt(new DateTimeImmutable());
 
         $user->setAccessToken($accessToken);
 

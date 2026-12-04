@@ -3,6 +3,7 @@
 namespace App\Entity;
 
 use App\Repository\UserRepository;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
@@ -14,6 +15,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: 'burgieclan_user')]
+#[ORM\Index(columns: ['last_login_at'])]
 class User extends BaseEntity implements UserInterface, PasswordAuthenticatedUserInterface
 {
     // We can use constants for roles to find usages all over the application rather
@@ -81,6 +83,30 @@ class User extends BaseEntity implements UserInterface, PasswordAuthenticatedUse
      */
     #[ORM\Column(type: Types::STRING, unique: true, nullable: true)]
     private ?string $fluxusSub = null;
+
+    /**
+     * Study years reported by VTK (`vtk:study_years`, e.g. `BACHELOR_1`, `MASTER_2`).
+     * Updated on every Fluxus SSO login so analytics reflect each student's current year.
+     *
+     * @var list<string>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $studyYears = [];
+
+    /**
+     * Study programmes reported by VTK (`vtk:study_programmes`, e.g. `COMPUTER_SCIENCE`).
+     * Updated on every Fluxus SSO login.
+     *
+     * @var list<string>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $studyProgrammes = [];
+
+    /**
+     * Timestamp of the user's most recent Fluxus SSO login.
+     */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $lastLoginAt = null;
 
     /**
      * @var string|null
@@ -317,6 +343,48 @@ class User extends BaseEntity implements UserInterface, PasswordAuthenticatedUse
     public function setFluxusSub(?string $fluxusSub): void
     {
         $this->fluxusSub = $fluxusSub;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getStudyYears(): array
+    {
+        return $this->studyYears;
+    }
+
+    /**
+     * @param list<string> $studyYears
+     */
+    public function setStudyYears(array $studyYears): void
+    {
+        $this->studyYears = array_values(array_unique($studyYears));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getStudyProgrammes(): array
+    {
+        return $this->studyProgrammes;
+    }
+
+    /**
+     * @param list<string> $studyProgrammes
+     */
+    public function setStudyProgrammes(array $studyProgrammes): void
+    {
+        $this->studyProgrammes = array_values(array_unique($studyProgrammes));
+    }
+
+    public function getLastLoginAt(): ?DateTimeImmutable
+    {
+        return $this->lastLoginAt;
+    }
+
+    public function setLastLoginAt(?DateTimeImmutable $lastLoginAt): void
+    {
+        $this->lastLoginAt = $lastLoginAt;
     }
 
     /**

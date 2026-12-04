@@ -56,6 +56,7 @@ class AdminInlineStyleCspTest extends WebTestCase
             '/admin/program/' . $program->getId() . '/tree',
             '/admin/user',
             '/admin/user/' . $user->getId() . '/edit',
+            '/admin/usage-analytics',
         ];
 
         $offenders = [];

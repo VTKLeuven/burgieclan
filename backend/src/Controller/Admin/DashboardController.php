@@ -78,9 +78,17 @@ class DashboardController extends AbstractDashboardController
             ->setPermission(User::ROLE_SUPER_ADMIN);
         yield MenuItem::linkTo(AnnouncementCrudController::class, 'Announcements', "fa-solid fa-bullhorn")
             ->setPermission(User::ROLE_ADMIN);
-        yield MenuItem::linkTo(LegacySiteClickCrudController::class, 'Old Burgieclan usage', 'fa-solid fa-chart-column')
+        yield MenuItem::subMenu('Analytics', 'fa-solid fa-chart-column')
             ->setPermission(User::ROLE_ADMIN)
-            ->setBadge($this->legacySiteClickRepository->count([]), 'info');
+            ->setSubItems(
+                [
+                    MenuItem::linkToRoute('Usage dashboard', 'fa-solid fa-gauge-high', 'admin_usage_analytics')
+                        ->setPermission(User::ROLE_ADMIN),
+                    MenuItem::linkTo(LegacySiteClickCrudController::class, 'Old Burgieclan clicks', 'fa-solid fa-arrow-up-right-from-square')
+                        ->setPermission(User::ROLE_ADMIN)
+                        ->setBadge($this->legacySiteClickRepository->count([]), 'info'),
+                ]
+            );
         yield MenuItem::linkTo(ProgramCrudController::class, 'Programs', 'fa fa-briefcase')
             ->setPermission(User::ROLE_ADMIN);
         yield MenuItem::linkTo(ModuleCrudController::class, 'Modules', 'fa fa-folder')

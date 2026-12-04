@@ -120,6 +120,7 @@ security:
         - { path: ^/api/pages, roles: PUBLIC_ACCESS } # Allows accessing the public available pages (see PageVoter)
         - { path: ^/api/healthcheck, roles: PUBLIC_ACCESS } # Allows accessing the healthcheck endpoint
         - { path: ^/api/features$, roles: PUBLIC_ACCESS } # Which features are switched on, read on every page (FeatureController)
+        - { path: ^/api/analytics/legacy-backup-sync$, roles: PUBLIC_ACCESS } # Signed server-to-server push from burgieclan-backup.vtk.be (LegacyBackupSyncController)
         - { path: ^/api/study_planner/feed/, roles: PUBLIC_ACCESS } # Exported calendars: the token in the link is the key (StudyPlannerFeedController)
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY } # Restricts access to all api endpoints for not logged-in users
         - { path: ^/files/download, roles: IS_AUTHENTICATED_REMEMBERED } # Restricts access to download endpoint for not logged-in users

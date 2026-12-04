@@ -138,6 +138,11 @@ class FluxusResourceOwner implements ResourceOwnerInterface
         return array_values(array_filter($permissions, 'is_string'));
     }
 
+    public function hasStudyProgrammesClaim(): bool
+    {
+        return is_array($this->getValueByKey($this->response, 'vtk:study_programmes'));
+    }
+
     /**
      * Study programmes as VTK enum values, e.g. `COMPUTER_SCIENCE`.
      *
@@ -152,6 +157,11 @@ class FluxusResourceOwner implements ResourceOwnerInterface
         }
 
         return array_values(array_filter($programmes, 'is_string'));
+    }
+
+    public function hasStudyYearsClaim(): bool
+    {
+        return is_array($this->getValueByKey($this->response, 'vtk:study_years'));
     }
 
     /**

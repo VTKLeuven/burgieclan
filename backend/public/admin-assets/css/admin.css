@@ -343,3 +343,137 @@
     height: 140px;
     object-fit: contain;
 }
+
+/* ---- Usage & Analytics dashboard (admin/usage_analytics.html.twig) ---- */
+
+.bc-stats-section {
+    margin-bottom: 24px;
+}
+
+.bc-stats-section-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.bc-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+}
+
+.bc-kpi-card {
+    background: var(--content-bg, #ffffff);
+    border: 1px solid var(--border-color, #e0e0e0);
+    border-radius: 8px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.bc-kpi-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+    color: var(--text-color-light, #6c757d);
+    margin-bottom: 6px;
+}
+
+.bc-kpi-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-color, #212529);
+}
+
+.bc-kpi-meta {
+    margin-top: 6px;
+    font-size: 0.8125rem;
+    color: var(--text-color-light, #6c757d);
+}
+
+.bc-stats-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 16px;
+}
+
+.bc-stats-table th {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-color-light, #6c757d);
+    font-weight: 600;
+    padding: 10px 12px;
+}
+
+.bc-stats-table td {
+    vertical-align: middle;
+    font-size: 0.875rem;
+    padding: 8px 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.bc-share-cell {
+    white-space: nowrap;
+    width: 140px;
+}
+
+.bc-share-pct {
+    display: inline-block;
+    min-width: 36px;
+    text-align: right;
+    margin-right: 6px;
+}
+
+.bc-trend-bar-col {
+    width: 140px;
+}
+
+.bc-stat-bar {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 80px;
+    height: 8px;
+    border: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    vertical-align: middle;
+    background: var(--gray-200, #e9ecef);
+}
+
+.bc-trend-bar-col .bc-stat-bar {
+    width: 120px;
+}
+
+.ea-dark-scheme .bc-stat-bar {
+    background: var(--gray-700, #334155);
+}
+
+.bc-stat-bar::-webkit-progress-bar {
+    background: transparent;
+}
+
+.bc-stat-bar-new::-webkit-progress-value {
+    background: #2563eb;
+    border-radius: 999px;
+}
+
+.bc-stat-bar-new::-moz-progress-bar {
+    background: #2563eb;
+    border-radius: 999px;
+}
+
+.bc-stat-bar-legacy::-webkit-progress-value {
+    background: #d97706;
+    border-radius: 999px;
+}
+
+.bc-stat-bar-legacy::-moz-progress-bar {
+    background: #d97706;
+    border-radius: 999px;
+}

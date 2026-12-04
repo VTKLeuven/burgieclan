@@ -13,9 +13,11 @@ use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AvatarField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\EmailField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
@@ -93,6 +95,12 @@ class UserCrudController extends AbstractCrudController
                 'Derived from the permissions VTK reports at login. Change these in the ' .
                 'VTK admin under Rollen, not here.'
             );
+        yield ArrayField::new('studyYears', 'Study years (VTK)')
+            ->hideOnForm();
+        yield ArrayField::new('studyProgrammes', 'Study programmes (VTK)')
+            ->hideOnForm();
+        yield DateTimeField::new('lastLoginAt', 'Last VTK login')
+            ->hideOnForm();
         yield AssociationField::new('favoritePrograms')
             ->setFormTypeOptions(['by_reference' => false])
             ->autocomplete()
