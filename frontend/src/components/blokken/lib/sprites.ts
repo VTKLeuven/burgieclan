@@ -8,8 +8,9 @@ import type { AppStudyVisitorKey } from './vtkContract';
  * with another block in between. `head` and `PLTE` are both a multiple of three bytes, so their base64
  * can simply be joined.
  *
- * Here `sprites.json` and `plans.json` live in `public/blokken/` (a few MB together) and are only fetched
- * when Blokken opens: `loadSprites()` for everything, `loadPlans()` only for an island. Copy them again
+ * Here `sprites.json` and `plans.json` live in `public/images/blokken/` (a few MB together) and are only
+ * fetched when Blokken opens. Under `images`, because `proxy.ts` leaves that folder alone: it would send
+ * `/blokken/sprites.json` to the Blokken page and answer 404. The loaders: `loadSprites()` for everything, `loadPlans()` only for an island. Copy them again
  * from vtk-app after every `maak.py` (`scripts/sync-blokken.sh`).
  */
 
@@ -76,7 +77,7 @@ export const plansReady = (): boolean => plans !== null;
 
 /** The drawings. Once loaded they stay; a failed attempt may be retried. */
 export function loadSprites(): Promise<void> {
-    spritesLoading ??= fetchJson<Data>('/blokken/sprites.json').then(
+    spritesLoading ??= fetchJson<Data>('/images/blokken/sprites.json').then(
         (value) => {
             data = value;
         },
@@ -90,7 +91,7 @@ export function loadSprites(): Promise<void> {
 
 /** The city plans, only needed for an island. */
 export function loadPlans(): Promise<void> {
-    plansLoading ??= fetchJson<(Plan & Raw)[]>('/blokken/plans.json').then(
+    plansLoading ??= fetchJson<(Plan & Raw)[]>('/images/blokken/plans.json').then(
         (value) => {
             plans = value;
         },

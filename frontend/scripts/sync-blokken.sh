@@ -3,9 +3,9 @@
 # with vtk.be come from the repo vtk-app, letter for letter:
 #
 #   vtk-app/src/api/contract.ts          -> src/components/blokken/lib/vtkContract.ts
-#   vtk-app/src/blokken/sprites.json     -> public/blokken/sprites.json
-#   vtk-app/src/blokken/plans.json       -> public/blokken/plans.json
-#   vtk-app/assets/blokken/*.png         -> public/blokken/
+#   vtk-app/src/blokken/sprites.json     -> public/images/blokken/sprites.json
+#   vtk-app/src/blokken/plans.json       -> public/images/blokken/plans.json
+#   vtk-app/assets/blokken/*.png         -> public/images/blokken/
 #
 # Usage: scripts/sync-blokken.sh [--check]. Clone vtk-app next to burgieclan, or set VTK_APP_DIR.
 # --check copies nothing and fails when something differs.
@@ -33,12 +33,12 @@ copy() {
     fi
 }
 
-mkdir -p "$here/public/blokken"
+mkdir -p "$here/public/images/blokken"
 copy "$app/src/api/contract.ts" "$here/src/components/blokken/lib/vtkContract.ts"
-copy "$app/src/blokken/sprites.json" "$here/public/blokken/sprites.json"
-copy "$app/src/blokken/plans.json" "$here/public/blokken/plans.json"
+copy "$app/src/blokken/sprites.json" "$here/public/images/blokken/sprites.json"
+copy "$app/src/blokken/plans.json" "$here/public/images/blokken/plans.json"
 for png in "$app"/assets/blokken/*.png; do
-    copy "$png" "$here/public/blokken/$(basename "$png")"
+    copy "$png" "$here/public/images/blokken/$(basename "$png")"
 done
 
 if [ "$check" = 1 ]; then
