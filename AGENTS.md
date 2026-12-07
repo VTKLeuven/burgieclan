@@ -121,6 +121,20 @@ Other subsystems:
   "Samen blokken" of the VTK app instead: `VtkStudy` asks `{VTK_URL}/api/burgieclan/v1/studeren` signed with
   `VTK_SERVICE_SECRET`, and the page sends a heartbeat every minute (`/api/vtk_study`). Shared signature vector:
   `VtkStudyTest::testSignatureMatchesTheVtkWebsite`.
+- **Blokken** (sidebar tab, `/blokken`, December 2026): all of "Samen blokken" of the VTK app in the browser:
+  timer, stopwatch and pomodoro, the buildings and landmarks, Mijn Leuven, groups with their leaderboard and
+  nudges, statistics (shortening or deleting a sitting), the collection and the shop. Burgieclan stores nothing:
+  `VtkBlokkenController` (`/api/vtk_blokken/{path}`) passes each call on to the app API of vtk.be
+  (`{VTK_URL}/api/app/v1/studeren{path}`) through `VtkBlokken`, signed like `VtkStudy` but over the path **with**
+  its query string; vtk.be accepts that signature there (`requireStudyMember` in `lib/burgieclan/member.ts`).
+  Only the paths in `VtkBlokken::PATH` pass. vtk.be's error code is copied into `reason`, because `ApiClient`
+  drops `error`; a 401 from vtk.be becomes 409 `NOT_AVAILABLE`, since a 401 here would log the member out.
+  The tab only shows for accounts with a `fluxusSub` (`/api/vtk_blokken/available`, `useBlokkenAvailable`).
+  A browser cannot lock other apps, so what vtk.be gives only for time with the lock (bricks, and the leaderboard
+  from `lockRequiredFrom`) is not earned here, and the pages say so. The frontend is a port of the app
+  (`frontend/src/components/blokken/`): its texts stay side by side as `t(nl, en)` like in the app, not in
+  `translations/*.json`, so the two can be compared line by line. The contract, the drawings and the avatars
+  are copies from vtk-app: `npm run blokken:sync` (or `blokken:check`) with vtk-app cloned next to burgieclan.
 - **VTK POC polls**: the polls student representatives run on vtk.be also show here, as a sidebar tab
   that only exists while one is open for the member (`useVtkPolls`, `components/polls/`). Burgieclan stores
   nothing: `VtkPolls` asks `{VTK_URL}/api/burgieclan/v1/polls` on the member's behalf, signed with the same

@@ -1,0 +1,684 @@
+'use client';
+
+import Link from '@/components/ui/Link';
+import { useToast } from '@/components/ui/Toast';
+import { cn } from '@/lib/utils';
+import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Pause, Play, SkipForward, Square, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { fetchStudyCity, fetchStudyCollection, messageFor, setStudySubjects, setStudyTasks, startStudySession, stopStudySession, updateStudySession, useBlokResource } from './api';
+import { BuildingImage, Card, CardTitle, Choices, Coins, Confirm, LandmarkImage, ProgressBar, Segments, Sheet } from './Art';
+import { useBlokken } from './BlokkenShell';
+import { currentGroup, getPref, liveLine, presentMembers, setPref } from './groups';
+import { Island } from './Island';
+import { canChooseLandmark, currentLandmark, LandmarkPicker, landmarkTitle } from './Landmark';
+import { AvatarStack } from './Members';
+import { SubjectPicker, SubjectsEditor, TaskList, useTimetable } from './Subjects';
+import { Door, ShowcaseTiles } from './Tiles';
+import { ACHIEVEMENT_TEXT, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
+import { liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
+import { isNight } from './lib/daylight';
+import { themeToday } from './lib/kerst';
+import { formatSpan, shortClock, t } from './lib/lang';
+import { plotsOf } from './lib/layout';
+import {
+    STUDY_BUILDINGS,
+    STUDY_POMODOROS,
+    type AppStudyMode,
+    type AppStudyOverview,
+    type AppStudySession,
+    type AppStudyStopResult,
+    type AppStudyTask,
+} from './lib/vtkContract';
+
+/**
+ * Blokken: you build a building of Leuven by studying. Choose what (`Start`), the site while you work
+ * (`Busy`), and what it gave (`Done`). Ported from `BlokkenView`, `BlokStart`, `BlokBezig` and
+ * `BlokKlaar` in vtk-app.
+ *
+ * Like the app, this page does one thing: begin. Your group and My Leuven are tiles underneath; the
+ * rest has its own page under the tabs above.
+ */
+export default function StartPage() {
+    const { overview, anchor, apply } = useBlokken();
+    const { showToast } = useToast();
+    const [busy, setBusy] = useState(false);
+    const [finished, setFinished] = useState<AppStudyStopResult | null>(null);
+    const session = overview.session;
+    const city = useBlokResource('stad:week:0', () => fetchStudyCity('week', 0));
+    const collection = useBlokResource('verzameling', fetchStudyCollection);
+    const timetable = useTimetable();
+
+    // The clock counts on locally from what vtk.be said; the shell sends the heartbeat.
+    const [now, setNow] = useState(() => Date.now());
+    const ticking = Boolean(session && !session.paused);
+    useEffect(() => {
+        if (!ticking) return;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setNow(Date.now());
+        const timer = window.setInterval(() => setNow(Date.now()), 1000);
+        return () => window.clearInterval(timer);
+    }, [ticking]);
+    const elapsed = ticking ? Math.max(0, Math.floor((now - anchor) / 1000)) : 0;
+
+    const call = async (action: () => Promise<AppStudyOverview>) => {
+        setBusy(true);
+        try {
+            apply(await action());
+        } catch (error) {
+            showToast(messageFor(error), 'error');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const stop = () =>
+        call(async () => {
+            const result = await stopStudySession();
+            if (result.build) {
+                setFinished(result);
+                void city.reload();
+                void collection.reload();
+            } else if (session?.build) {
+                showToast(t('Onder de vijf minuten blijft er niets staan. Je tijd telt wel.', 'Under five minutes nothing stays standing. Your time still counts.'), 'success');
+            }
+            return result.overview;
+        });
+
+    /** Ticked off at once; if saving fails, vtk.be puts it back on the next fetch. */
+    const saveTasks = (buildId: string, tasks: AppStudyTask[]) => {
+        if (overview.session?.build?.id === buildId) {
+            apply({ ...overview, session: { ...overview.session, build: { ...overview.session.build, tasks } } });
+        }
+        setStudyTasks(buildId, tasks).catch((error: unknown) => showToast(messageFor(error), 'error'));
+    };
+
+    const group = currentGroup(overview.groups);
+    const present = group ? presentMembers(group) : [];
+    const landmark = currentLandmark(overview);
+    const look = { theme: themeToday(overview.theme), night: false };
+
+    return (
+        <div className="grid gap-4">
+            {session ? (
+                <Busy
+                    overview={overview}
+                    session={session}
+                    elapsed={elapsed}
+                    busy={busy}
+                    onPause={() => void call(() => updateStudySession({ action: session.paused ? 'resume' : 'pause' }))}
+                    onSkipBreak={() => void call(() => updateStudySession({ action: 'skipBreak' }))}
+                    onStop={() => void stop()}
+                    onTasks={saveTasks}
+                />
+            ) : (
+                <Start
+                    overview={overview}
+                    timetable={timetable}
+                    busy={busy}
+                    onStart={(input) => void call(() => startStudySession(input))}
+                    onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
+                    onOverview={apply}
+                />
+            )}
+
+            <div className="flex gap-3">
+                <Door
+                    href={group ? `/blokken/groep/${encodeURIComponent(group.id)}` : '/blokken/groep/nieuw'}
+                    picture={group && present.length > 0 ? <AvatarStack members={present} /> : <Users className="size-7 text-page-title" aria-hidden="true" />}
+                    title={group?.name ?? t('Blok samen', 'Study together')}
+                    line={group ? liveLine(group) : t('Maak een groep', 'Create a group')}
+                />
+                <Door
+                    href="/blokken/leuven"
+                    picture={
+                        landmark ? (
+                            <LandmarkImage landmark={landmark} look={look} width={40} />
+                        ) : (
+                            <Island plots={plotsOf((city.data?.builds ?? []).slice(-12))} look={look} width={56} label="" />
+                        )
+                    }
+                    title={t('Mijn Leuven', 'My Leuven')}
+                    line={
+                        landmark
+                            ? `${buildingName(landmark.key)}, ${landmarkLine(landmark)}`
+                            : canChooseLandmark(overview)
+                              ? t('Kies een groot bouwwerk', 'Choose a landmark')
+                              : t(`${formatSpan(overview.weekSeconds)} deze week`, `${formatSpan(overview.weekSeconds)} this week`)
+                    }
+                />
+            </div>
+            <ShowcaseTiles overview={overview} collection={collection.data} />
+
+            {finished ? (
+                <Done result={finished} theme={themeToday(overview.theme)} onTasks={saveTasks} onClose={() => setFinished(null)} />
+            ) : null}
+        </div>
+    );
+}
+
+/** What a browser cannot do, said once: vtk.be counts bricks (and from a date the leaderboard) only with the lock. */
+function LockNote({ overview }: { overview: AppStudyOverview }) {
+    const required = Boolean(overview.lockRequiredFrom && overview.lockRequiredFrom <= overview.now);
+    return (
+        <p className="m-0 text-center text-small text-fg-muted">
+            {required
+                ? t(
+                      'In de ranglijst en voor bakstenen telt enkel tijd met je andere apps op slot, en dat kan enkel in de VTK-app. Hier bouw je wel aan je stad, je doelen en je reeks.',
+                      'Only time with your other apps locked counts on the leaderboard and for bricks, and only the VTK app can do that. Here you still build your city, your goals and your streak.',
+                  )
+                : t(
+                      'Bakstenen verdien je met je andere apps op slot, en dat kan enkel in de VTK-app. Hier bouw je wel aan je stad, je doelen en je reeks.',
+                      'You earn bricks with your other apps locked, and only the VTK app can do that. Here you still build your city, your goals and your streak.',
+                  )}
+        </p>
+    );
+}
+
+// ── Choosing ────────────────────────────────────────────────────────────────
+
+export type StartInput = { subject?: string; mode: AppStudyMode; building?: string; pomodoro?: number; tasks: AppStudyTask[] };
+
+function savedMode(): AppStudyMode {
+    const mode = getPref('mode');
+    return mode === 'stopwatch' || mode === 'pomodoro' ? mode : 'timer';
+}
+
+function savedBuilding(): string {
+    const key = getPref('building');
+    return key && STUDY_BUILDINGS.some((entry) => entry.key === key) ? key : 'cba';
+}
+
+const indexOf = (key: string) => Math.max(0, STUDY_BUILDINGS.findIndex((entry) => entry.key === key));
+
+type Open = 'subject' | 'subjects' | 'buildings' | 'landmark';
+
+/**
+ * One building, your course and the button. The building sets the time: a timer of 45 minutes is the
+ * CBA. With a stopwatch you choose nothing and get what your time is worth.
+ */
+function Start({
+    overview,
+    timetable,
+    busy,
+    onStart,
+    onSaveSubjects,
+    onOverview,
+}: {
+    overview: AppStudyOverview;
+    timetable: ReturnType<typeof useTimetable>;
+    busy: boolean;
+    onStart: (input: StartInput) => void;
+    onSaveSubjects: (subjects: string[]) => Promise<void>;
+    onOverview: (next: AppStudyOverview) => void;
+}) {
+    const [mode, setMode] = useState<AppStudyMode>('timer');
+    const [building, setBuilding] = useState('cba');
+    const [pomodoro, setPomodoro] = useState(0);
+    // What this browser remembers, read after the first render so the server and the page agree.
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setMode(savedMode());
+        setBuilding(savedBuilding());
+        setPomodoro(getPref('pomodoro') === '1' ? 1 : 0);
+    }, []);
+    const [subject, setSubject] = useState('');
+    const [tasks, setTasks] = useState<string[]>([]);
+    const [open, setOpen] = useState<Open | null>(null);
+    const landmark = currentLandmark(overview);
+
+    const minutes = minutesOf(building);
+    const cycle = STUDY_POMODOROS[pomodoro];
+    const taskCount = tasks.filter((text) => text.trim()).length;
+    const pick = (key: string) => {
+        setBuilding(key);
+        setPref('building', key);
+    };
+    const step = (by: number) => pick(STUDY_BUILDINGS[(indexOf(building) + by + STUDY_BUILDINGS.length) % STUDY_BUILDINGS.length].key);
+
+    const begin = () =>
+        onStart({
+            subject: subject.trim() || undefined,
+            mode,
+            ...(mode === 'stopwatch' ? {} : { building }),
+            ...(mode === 'pomodoro' ? { pomodoro } : {}),
+            tasks: tasks.map((text) => ({ text: text.trim(), done: false })).filter((task) => task.text),
+        });
+
+    const titles: Record<Open, string> = {
+        subject: t('Waaraan werk je?', 'What are you working on?'),
+        subjects: t('Vakken beheren', 'Manage courses'),
+        buildings: t('Wat bouw je?', 'What will you build?'),
+        landmark: landmarkTitle(),
+    };
+
+    return (
+        <Card className="grid gap-5 px-4 py-6 sm:px-8">
+            <Segments
+                label={t('Manier', 'Mode')}
+                value={mode}
+                options={[
+                    { value: 'timer', label: 'Timer' },
+                    { value: 'stopwatch', label: 'Stopwatch' },
+                    { value: 'pomodoro', label: 'Pomodoro' },
+                ]}
+                onChange={(next) => {
+                    setMode(next);
+                    setPref('mode', next);
+                }}
+                className="mx-auto w-full max-w-md"
+            />
+            {mode === 'pomodoro' ? (
+                <div className="flex justify-center">
+                    <Choices
+                        value={pomodoro}
+                        options={STUDY_POMODOROS.map((entry, index) => ({ value: index, label: `${entry.focus} / ${entry.rest} min` }))}
+                        onChange={(next) => {
+                            setPomodoro(next);
+                            setPref('pomodoro', String(next));
+                        }}
+                    />
+                </div>
+            ) : null}
+
+            {mode === 'stopwatch' ? (
+                <div className="flex justify-center" style={{ height: 210 }}>
+                    <div className="self-end">
+                        <BuildingImage building="bos" progress={0} width={190} />
+                    </div>
+                </div>
+            ) : (
+                <div className="flex items-end justify-center gap-2" style={{ height: 210 }}>
+                    <button type="button" className="vtk-icon-button mb-16" aria-label={t('Vorig gebouw', 'Previous building')} onClick={() => step(-1)}>
+                        <ChevronLeft className="size-5" />
+                    </button>
+                    <button
+                        type="button"
+                        className="hidden opacity-30 transition-opacity hover:opacity-60 sm:block"
+                        aria-hidden="true"
+                        tabIndex={-1}
+                        onClick={() => step(-1)}
+                    >
+                        <BuildingImage building={STUDY_BUILDINGS[(indexOf(building) - 1 + STUDY_BUILDINGS.length) % STUDY_BUILDINGS.length].key} width={110} />
+                    </button>
+                    <button
+                        type="button"
+                        aria-label={t(`${buildingName(building)}. Toont alle gebouwen`, `${buildingName(building)}. Shows all buildings`)}
+                        onClick={() => setOpen('buildings')}
+                    >
+                        <BuildingImage building={building} width={190} />
+                    </button>
+                    <button
+                        type="button"
+                        className="hidden opacity-30 transition-opacity hover:opacity-60 sm:block"
+                        aria-hidden="true"
+                        tabIndex={-1}
+                        onClick={() => step(1)}
+                    >
+                        <BuildingImage building={STUDY_BUILDINGS[(indexOf(building) + 1) % STUDY_BUILDINGS.length].key} width={110} />
+                    </button>
+                    <button type="button" className="vtk-icon-button mb-16" aria-label={t('Volgend gebouw', 'Next building')} onClick={() => step(1)}>
+                        <ChevronRight className="size-5" />
+                    </button>
+                </div>
+            )}
+
+            <div className="text-center">
+                <div className="text-[52px] leading-[58px] font-bold tracking-[-0.04em] tabular-nums text-page-title">
+                    {mode === 'stopwatch' ? '0:00' : mode === 'timer' ? formatSpan(minutes * 60) : `${Math.ceil(minutes / cycle.focus)} x ${cycle.focus} min`}
+                </div>
+                <div className="text-body text-fg-secondary">
+                    {mode === 'stopwatch' ? t('Je gebouw groeit mee met je tijd', 'Your building grows with your time') : buildingName(building)}
+                </div>
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={() => setOpen('subject')} className="flex h-10 max-w-full items-center gap-1.5 rounded-full bg-surface-muted pr-3 pl-4 hover:bg-surface-hover">
+                    <span className="truncate text-body font-semibold text-page-title">{subject.trim() || t('Vak kiezen', 'Choose a course')}</span>
+                    {taskCount > 0 ? <span className="text-small text-fg-muted">{`${taskCount} ${taskCount === 1 ? t('taak', 'task') : t('taken', 'tasks')}`}</span> : null}
+                    <ChevronDown className="size-4 text-fg-muted" aria-hidden="true" />
+                </button>
+                {mode !== 'stopwatch' ? (
+                    <button type="button" onClick={() => setOpen('buildings')} className="flex h-10 items-center gap-1.5 rounded-full bg-surface-muted px-4 hover:bg-surface-hover">
+                        <LayoutGrid className="size-4 text-fg-muted" aria-hidden="true" />
+                        <span className="text-body font-semibold text-page-title">{t('Alle gebouwen', 'All buildings')}</span>
+                    </button>
+                ) : null}
+            </div>
+
+            <button type="button" disabled={busy} onClick={begin} className="vtk-button vtk-button-primary mx-auto h-12! w-full max-w-sm rounded-full! text-title!">
+                {t('Beginnen', 'Start')}
+            </button>
+            <LockNote overview={overview} />
+
+            <Sheet open={open !== null} title={open ? titles[open] : ''} onClose={() => setOpen(null)} size={open === 'buildings' || open === 'landmark' ? 'xl' : 'md'}>
+                {open === 'subject' ? (
+                    <SubjectPicker
+                        value={subject}
+                        onChange={setSubject}
+                        subjects={overview.subjects}
+                        timetable={timetable}
+                        tasks={tasks}
+                        onTasks={setTasks}
+                        onManage={() => setOpen('subjects')}
+                        onDone={() => setOpen(null)}
+                    />
+                ) : open === 'subjects' ? (
+                    <SubjectsEditor
+                        subjects={overview.subjects}
+                        onSave={async (next) => {
+                            await onSaveSubjects(next);
+                            setOpen('subject');
+                        }}
+                    />
+                ) : open === 'landmark' ? (
+                    <LandmarkPicker overview={overview} onChange={onOverview} onDone={() => setOpen(null)} />
+                ) : open === 'buildings' ? (
+                    <>
+                        {landmark || canChooseLandmark(overview) ? (
+                            <button type="button" onClick={() => setOpen('landmark')} className="flex min-h-16 items-center gap-3 rounded-card bg-surface-muted px-3.5 py-2 text-left hover:bg-surface-hover">
+                                {landmark ? <LandmarkImage landmark={landmark} width={56} /> : null}
+                                <span className="min-w-0 flex-1">
+                                    <span className="block text-body font-semibold text-fg">{landmark ? buildingName(landmark.key) : landmarkTitle()}</span>
+                                    <span className="block text-small text-fg-muted">
+                                        {landmark
+                                            ? t(`${landmarkLine(landmark)}, groeit met elke sessie`, `${landmarkLine(landmark)}, grows with every session`)
+                                            : t('Kies er een om naartoe te studeren', 'Choose one to study towards')}
+                                    </span>
+                                </span>
+                                <ChevronRight className="size-4 text-fg-muted" aria-hidden="true" />
+                            </button>
+                        ) : null}
+                        <div role="radiogroup" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                            {STUDY_BUILDINGS.map(({ key, minutes: span }) => {
+                                const active = key === building;
+                                return (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={active}
+                                        aria-label={`${buildingName(key)}, ${formatSpan(span * 60)}`}
+                                        onClick={() => {
+                                            pick(key);
+                                            setOpen(null);
+                                        }}
+                                        className={cn(
+                                            'flex h-40 flex-col items-center justify-end gap-0.5 rounded-card border-[3px] bg-surface-muted px-1.5 pb-2 transition-colors',
+                                            active ? 'border-primary' : 'border-transparent hover:bg-surface-hover',
+                                        )}
+                                    >
+                                        <BuildingImage building={key} width={96} />
+                                        <span className="mt-1 w-full truncate text-caption font-semibold text-fg">{buildingName(key)}</span>
+                                        <span className="text-caption text-fg-muted">{formatSpan(span * 60)}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </>
+                ) : null}
+            </Sheet>
+        </Card>
+    );
+}
+
+// ── Building ────────────────────────────────────────────────────────────────
+
+/** The site: your building under construction, with the clock underneath. After sunset the plot goes dark. */
+function Busy({
+    overview,
+    session,
+    elapsed,
+    busy,
+    onPause,
+    onSkipBreak,
+    onStop,
+    onTasks,
+}: {
+    overview: AppStudyOverview;
+    session: AppStudySession;
+    elapsed: number;
+    busy: boolean;
+    onPause: () => void;
+    onSkipBreak: () => void;
+    onStop: () => void;
+    onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
+}) {
+    const [asking, setAsking] = useState(false);
+    const [showTasks, setShowTasks] = useState(true);
+    const tasks = session.build?.tasks ?? [];
+    const night = isNight();
+    const live = liveBuild(session, elapsed);
+    const resting = Boolean(live?.pomodoro?.resting) && !session.paused;
+    const { big, line } = clockText(session, live, elapsed);
+    const group = currentGroup(overview.groups);
+
+    const stop = () => {
+        const unfinished = live && session.build?.targetSeconds && !live.finished && live.seconds >= 300;
+        if (unfinished) setAsking(true);
+        else onStop();
+    };
+
+    return (
+        <Card className="overflow-hidden p-0!">
+            {live ? (
+                <div className={cn('flex justify-center px-4 pt-8 pb-6', night ? 'bg-vtk-navy' : 'bg-vtk-yellow/25')}>
+                    <BuildingImage
+                        building={live.building}
+                        progress={live.progress}
+                        look={{ theme: themeToday(overview.theme), night }}
+                        width={230}
+                        crane
+                        label={live.progress < 1 ? t(`${buildingName(live.building)} in aanbouw`, `${buildingName(live.building)} under construction`) : buildingName(live.building)}
+                    />
+                </div>
+            ) : null}
+            <div className="grid gap-4 p-4 sm:px-8">
+                <div className="text-center">
+                    <div role="timer" className="text-[68px] leading-[76px] font-bold tracking-[-0.04em] tabular-nums text-page-title">
+                        {big}
+                    </div>
+                    <div className="text-body text-fg-secondary">{line}</div>
+                </div>
+                <div className="mx-auto flex w-full max-w-md gap-3">
+                    {resting ? (
+                        <button type="button" className="vtk-button h-11! flex-1 rounded-full!" disabled={busy} onClick={onSkipBreak}>
+                            <SkipForward aria-hidden="true" />
+                            {t('Pauze overslaan', 'Skip break')}
+                        </button>
+                    ) : (
+                        <button type="button" className="vtk-button h-11! flex-1 rounded-full!" disabled={busy} onClick={onPause}>
+                            {session.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+                            {session.paused ? t('Hervatten', 'Resume') : t('Pauze', 'Pause')}
+                        </button>
+                    )}
+                    <button type="button" className="vtk-button vtk-button-primary h-11! flex-1 rounded-full!" disabled={busy} onClick={stop}>
+                        <Square aria-hidden="true" />
+                        {t('Stoppen', 'Stop')}
+                    </button>
+                </div>
+                <LockNote overview={overview} />
+                {tasks.length > 0 ? (
+                    <div className="vtk-list">
+                        <button type="button" aria-expanded={showTasks} onClick={() => setShowTasks((current) => !current)} className="vtk-list-row w-full text-left">
+                            <span className="flex-1 text-body font-semibold text-fg">{t('Taken', 'Tasks')}</span>
+                            <span className="text-small text-fg-muted">
+                                {t(`${tasks.filter((task) => task.done).length} van ${tasks.length}`, `${tasks.filter((task) => task.done).length} of ${tasks.length}`)}
+                            </span>
+                            <ChevronDown className={cn('size-4 text-fg-muted transition-transform', showTasks && 'rotate-180')} aria-hidden="true" />
+                        </button>
+                        {showTasks ? (
+                            <div className="px-4">
+                                <TaskList tasks={tasks} onChange={(next) => onTasks(session.build!.id, next)} />
+                            </div>
+                        ) : null}
+                    </div>
+                ) : null}
+                {group && group.memberCount > 1 ? (
+                    <p className="m-0 text-center text-small text-fg-muted">{`${group.name}: ${liveLine(group)}`}</p>
+                ) : null}
+            </div>
+            <Confirm
+                open={asking}
+                title={t('Stoppen?', 'Stop?')}
+                body={t(
+                    'Het gebouw is nog niet af. De werf blijft staan zoals ze nu is, en je tijd telt gewoon.',
+                    'The building is not finished. The site stays as it is now, and your time still counts.',
+                )}
+                cancel={t('Verder bouwen', 'Keep building')}
+                confirm={t('Stoppen', 'Stop')}
+                danger
+                onClose={() => setAsking(false)}
+                onConfirm={() => {
+                    setAsking(false);
+                    onStop();
+                }}
+            />
+        </Card>
+    );
+}
+
+function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: number): { big: string; line: string } {
+    const at = session.subject ? t(`, aan ${session.subject}`, `, on ${session.subject}`) : '';
+    if (!live || !session.build) {
+        return { big: shortClock(session.seconds + (session.paused ? 0 : elapsed)), line: session.subject ?? t('Bezig', 'Busy') };
+    }
+    const target = session.build.targetSeconds;
+    const paused = session.paused ? t('Gepauzeerd. ', 'Paused. ') : '';
+
+    if (target === null) {
+        const next = nextBuilding(live.seconds);
+        const left = next ? Math.ceil((next.minutes * 60 - live.seconds) / 60) : 0;
+        return {
+            big: shortClock(live.seconds),
+            line:
+                paused +
+                (next
+                    ? t(`Nog ${left} min tot je ${live.finished ? 'volgende' : 'eerste'} gebouw${at}`, `${left} min to your ${live.finished ? 'next' : 'first'} building${at}`)
+                    : t(`Groter wordt het niet${at}`, `It does not get bigger${at}`)),
+        };
+    }
+    if (live.finished) {
+        return { big: shortClock(live.seconds), line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt${at}`, `The building is finished. Your time counts until you stop${at}`) };
+    }
+    if (live.pomodoro) {
+        const { resting, secondsLeft, round, rounds } = live.pomodoro;
+        return {
+            big: shortClock(secondsLeft),
+            line: paused + (resting ? t(`Pauze, daarna ronde ${round + 1} van ${rounds}`, `Break, then round ${round + 1} of ${rounds}`) : t(`Ronde ${round} van ${rounds}${at}`, `Round ${round} of ${rounds}${at}`)),
+        };
+    }
+    return { big: shortClock(target - live.seconds), line: paused + t(`nog te gaan van ${formatSpan(target)}${at}`, `to go of ${formatSpan(target)}${at}`) };
+}
+
+// ── Finished ────────────────────────────────────────────────────────────────
+
+/** After stopping: what you built, the bricks line by line, and your tasks to tick off. */
+function Done({ result, theme, onTasks, onClose }: { result: AppStudyStopResult; theme: string; onTasks: (buildId: string, tasks: AppStudyTask[]) => void; onClose: () => void }) {
+    const [tasks, setTasks] = useState(result.tasks ?? []);
+    const build = result.build;
+    if (!build) return null;
+    const name = buildingName(build.building);
+    const reward = result.reward;
+    const landmark = result.landmark;
+    const rows: [string, number][] = reward
+        ? [
+              [t(`${formatSpan(build.seconds)} gebouwd met je apps op slot`, `${formatSpan(build.seconds)} built with your apps locked`), reward.time],
+              [t('Tot het einde gebleven', 'Stayed until the end'), reward.finished],
+              [t('Dagdoel gehaald op je reeks', 'Daily goal reached on your streak'), reward.streak],
+          ]
+        : [];
+    const fact = build.completed ? buildingFact(build.building) : null;
+
+    return (
+        <Sheet open title={build.completed ? t(`Klaar: ${name}`, `Finished: ${name}`) : t('De werf blijft staan', 'The site stays')} onClose={onClose} size="lg">
+            <p className="m-0 text-body text-fg-secondary">
+                {build.completed
+                    ? `${formatSpan(build.seconds)}${build.subject ? t(` aan ${build.subject}`, ` on ${build.subject}`) : ''}`
+                    : t(`${name}, ${formatSpan(build.seconds)} van ${formatSpan(minutesOf(build.building) * 60)}`, `${name}, ${formatSpan(build.seconds)} of ${formatSpan(minutesOf(build.building) * 60)}`)}
+            </p>
+            <div className="flex justify-center rounded-card bg-vtk-yellow/25 py-6">
+                <BuildingImage
+                    building={build.building}
+                    progress={build.completed ? 1 : build.seconds / (minutesOf(build.building) * 60)}
+                    look={{ theme, night: isNight() }}
+                    width={240}
+                    crane={!build.completed}
+                    label={name}
+                />
+            </div>
+            {fact ? <p className="m-0 text-center text-body font-semibold text-fg">{fact}</p> : null}
+            {reward && reward.total > 0 ? (
+                <div className="vtk-list">
+                    {rows
+                        .filter(([, amount]) => amount > 0)
+                        .map(([label, amount]) => (
+                            <div key={label} className="vtk-list-row">
+                                <span className="flex-1 text-body text-fg-secondary">{label}</span>
+                                <Coins amount={amount} prefix="+" />
+                            </div>
+                        ))}
+                </div>
+            ) : null}
+            {reward?.capped ? (
+                <p className="m-0 text-center text-small text-fg-muted">
+                    {t(
+                        'Na 8 uur op een dag en tussen 1 en 6 uur verdien je geen bakstenen. Ga slapen of eet iets. Je tijd telt wel.',
+                        'After 8 hours in a day and between 1 and 6 am you earn no bricks. Get some sleep or food. Your time still counts.',
+                    )}
+                </p>
+            ) : reward && reward.total === 0 ? (
+                <p className="m-0 text-center text-small text-fg-muted">
+                    {t('Bakstenen krijg je voor tijd met je andere apps op slot, in de VTK-app.', 'You earn bricks for time with your other apps locked, in the VTK app.')}
+                </p>
+            ) : null}
+            {landmark && landmark.added > 0 ? (
+                <div className={cn('vtk-panel flex gap-3 p-3', landmark.completed ? 'flex-col items-center' : 'items-center')}>
+                    <LandmarkImage landmark={landmark} look={{ theme, night: false }} width={landmark.completed ? 240 : 84} />
+                    <div className={cn('grid gap-1', landmark.completed ? 'text-center' : 'flex-1')}>
+                        <CardTitle>{landmark.completed ? t(`${buildingName(landmark.key)} is af`, `${buildingName(landmark.key)} is finished`) : buildingName(landmark.key)}</CardTitle>
+                        {landmark.completed ? (
+                            <p className="m-0 text-small text-fg-muted">{buildingFact(landmark.key)}</p>
+                        ) : (
+                            <>
+                                <p className="m-0 text-small text-fg-muted">{`+${formatSpan(landmark.added)}, ${landmarkLine(landmark)}`}</p>
+                                <ProgressBar share={landmarkProgress(landmark)} />
+                            </>
+                        )}
+                    </div>
+                </div>
+            ) : null}
+            {(result.achievements ?? []).map((key) => {
+                const text = ACHIEVEMENT_TEXT()[key];
+                return text ? (
+                    <div key={key} className="vtk-panel flex items-center gap-3 p-3">
+                        <BuildingImage building={text.building} width={64} />
+                        <div>
+                            <p className="m-0 text-small text-fg-muted">{t('Prestatie gehaald', 'Achievement unlocked')}</p>
+                            <CardTitle>{text.name}</CardTitle>
+                        </div>
+                    </div>
+                ) : null;
+            })}
+            {tasks.length > 0 ? (
+                <div className="vtk-panel p-3">
+                    <CardTitle>{t('Wat is er af?', 'What did you finish?')}</CardTitle>
+                    <TaskList
+                        tasks={tasks}
+                        onChange={(next) => {
+                            setTasks(next);
+                            onTasks(build.id, next);
+                        }}
+                    />
+                </div>
+            ) : null}
+            <div className="flex justify-end gap-2">
+                <button type="button" className="vtk-button" onClick={onClose}>
+                    {t('Sluiten', 'Close')}
+                </button>
+                <Link href="/blokken/leuven" className="vtk-button vtk-button-primary" onClick={onClose}>
+                    {t('Bekijk mijn Leuven', 'See my Leuven')}
+                </Link>
+            </div>
+        </Sheet>
+    );
+}

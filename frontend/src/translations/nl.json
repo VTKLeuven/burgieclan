@@ -833,6 +833,9 @@
         "show_sidebar": "Menu tonen",
         "resize_sidebar": "Breedte van het menu aanpassen"
     },
+    "blokken": {
+        "nav": "Blokken"
+    },
     "study_planner": {
         "nav": "Planner",
         "info": {

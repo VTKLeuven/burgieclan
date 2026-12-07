@@ -1,0 +1,260 @@
+'use client';
+
+import PageHeader, { type Crumb } from '@/components/layout/PageHeader';
+import LoadingPage from '@/components/loading/LoadingPage';
+import Link from '@/components/ui/Link';
+import { cn } from '@/lib/utils';
+import { Building2 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { fetchAvailable, fetchStudyOverview, messageFor, OVERVIEW_KEY, updateStudySession, useBlokResource } from './api';
+import { currentGroupId } from './groups';
+import { setBlokLanguage, t } from './lib/lang';
+import { loadSprites, spritesReady } from './lib/sprites';
+import type { AppStudyOverview } from './lib/vtkContract';
+
+/**
+ * Blokken: "Samen blokken" of the VTK app, in the browser (December 2026). The same city, groups,
+ * sessions, bricks and shop as in the app, all kept on vtk.be and passed on by Burgieclan's backend
+ * (VtkBlokken). What you start here runs on in the app, and the other way round.
+ *
+ * This shell is the layout of every page under /blokken: it waits for the drawings, holds the overview
+ * (your session, your numbers, your groups) for all of them, and keeps the session alive. **The clock
+ * counts here and the truth is on vtk.be**: while a session runs, a heartbeat goes out every minute,
+ * also from a tab in the background (reading a PDF in another tab is not a break). Without one, vtk.be
+ * counts the session up to the last heartbeat, as with the app. Without a session the overview is
+ * fetched again every 45 seconds, so the group lives: who is studying now, and for how long.
+ *
+ * What the app has and this does not: the lock on the other apps (a browser cannot lock anything, so
+ * what vtk.be gives for time with the lock, the bricks and the leaderboard from `lockRequiredFrom`,
+ * is not earned here; vtk.be decides that), the widgets, push messages and Santa on Christmas Day.
+ */
+
+const HEARTBEAT_MS = 60_000;
+const ROOM_REFRESH_MS = 45_000;
+
+type BlokkenContextValue = {
+    overview: AppStudyOverview;
+    /** `Date.now()` when the overview came in; the clock counts on from there. */
+    anchor: number;
+    apply: (next: AppStudyOverview) => void;
+    reload: () => Promise<void>;
+};
+
+const BlokkenContext = createContext<BlokkenContextValue | null>(null);
+
+export function useBlokken(): BlokkenContextValue {
+    const value = useContext(BlokkenContext);
+    if (!value) throw new Error('useBlokken outside BlokkenShell');
+    return value;
+}
+
+/** The pages of Blokken, for the trail and the tabs. */
+type Place = 'start' | 'leuven' | 'groep' | 'statistieken' | 'verzameling' | 'winkel';
+
+function placeOf(path: string): { place: Place; groupId: string | null; sub: string | null } {
+    const parts = path.replace(/^\/(?:en|nl)(?=\/|$)/, '').split('/').filter(Boolean).slice(1);
+    const [first, second, third] = parts;
+    if (first === 'groep') {
+        return { place: 'groep', groupId: second && second !== 'nieuw' ? decodeURIComponent(second) : null, sub: second === 'nieuw' ? 'nieuw' : (third ?? null) };
+    }
+    if (first === 'leuven' || first === 'statistieken' || first === 'verzameling' || first === 'winkel') return { place: first, groupId: null, sub: null };
+    return { place: 'start', groupId: null, sub: null };
+}
+
+export default function BlokkenShell({ children }: { children: ReactNode }) {
+    const { i18n } = useTranslation();
+    // Before anything below renders: every text of Blokken reads it (lib/lang.ts).
+    setBlokLanguage(i18n.language);
+    return <Gate key={i18n.language}>{children}</Gate>;
+}
+
+function Gate({ children }: { children: ReactNode }) {
+    const [available, setAvailable] = useState<boolean | null>(null);
+    const [drawings, setDrawings] = useState<'loading' | 'ready' | 'failed'>(spritesReady() ? 'ready' : 'loading');
+
+    useEffect(() => {
+        let live = true;
+        fetchAvailable().then((value) => live && setAvailable(value), () => live && setAvailable(false));
+        return () => {
+            live = false;
+        };
+    }, []);
+
+    const tryDrawings = useCallback(() => {
+        setDrawings('loading');
+        loadSprites().then(
+            () => setDrawings('ready'),
+            () => setDrawings('failed'),
+        );
+    }, []);
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        if (!spritesReady()) tryDrawings();
+    }, [tryDrawings]);
+
+    if (available === false) {
+        return (
+            <Frame>
+                <div className="vtk-panel vtk-empty grid gap-2">
+                    <p className="m-0 font-semibold text-fg">{t('Blokken hangt aan je VTK-account', 'Blokken is linked to your VTK account')}</p>
+                    <p className="m-0">
+                        {t(
+                            'Je studietijd, je stad en je groepen staan op vtk.be, zoals in de VTK-app. Log in op Burgieclan via VTK om ze hier te zien.',
+                            'Your study time, your city and your groups live on vtk.be, as in the VTK app. Sign in to Burgieclan through VTK to see them here.',
+                        )}
+                    </p>
+                </div>
+            </Frame>
+        );
+    }
+    if (drawings === 'failed') {
+        return (
+            <Frame>
+                <div className="vtk-panel vtk-empty grid justify-items-center gap-3">
+                    <p className="m-0">{t('De tekeningen konden niet laden.', 'The drawings could not be loaded.')}</p>
+                    <button type="button" className="vtk-button" onClick={tryDrawings}>
+                        {t('Opnieuw proberen', 'Try again')}
+                    </button>
+                </div>
+            </Frame>
+        );
+    }
+    if (available === null || drawings === 'loading') {
+        return (
+            <Frame>
+                <LoadingPage compact />
+            </Frame>
+        );
+    }
+    return <Live>{children}</Live>;
+}
+
+/** The overview for every page, and the heartbeat. */
+function Live({ children }: { children: ReactNode }) {
+    const resource = useBlokResource(OVERVIEW_KEY, fetchStudyOverview);
+    const { data: overview, at: anchor, set: apply, reload } = resource;
+
+    const session = overview?.session ?? null;
+    const running = Boolean(session);
+    useEffect(() => {
+        const timer = window.setInterval(
+            () => {
+                if (running) {
+                    updateStudySession({ action: 'heartbeat' }).then(apply, () => {});
+                } else if (document.visibilityState === 'visible') {
+                    void reload();
+                }
+            },
+            running ? HEARTBEAT_MS : ROOM_REFRESH_MS,
+        );
+        return () => window.clearInterval(timer);
+    }, [running, apply, reload]);
+
+    // Back on the tab: at once a heartbeat, so the clock matches what vtk.be counted meanwhile.
+    useEffect(() => {
+        const onVisible = () => {
+            if (document.visibilityState !== 'visible') return;
+            if (running) updateStudySession({ action: 'heartbeat' }).then(apply, () => {});
+            else void reload();
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => document.removeEventListener('visibilitychange', onVisible);
+    }, [running, apply, reload]);
+
+    if (!overview) {
+        return (
+            <Frame>
+                {resource.error ? (
+                    <div className="vtk-panel vtk-empty grid justify-items-center gap-3">
+                        <p className="m-0">{messageFor(resource.error)}</p>
+                        <button type="button" className="vtk-button" onClick={() => void reload()}>
+                            {t('Opnieuw proberen', 'Try again')}
+                        </button>
+                    </div>
+                ) : (
+                    <LoadingPage compact />
+                )}
+            </Frame>
+        );
+    }
+
+    return (
+        <BlokkenContext.Provider value={{ overview, anchor, apply, reload }}>
+            <Frame overview={overview}>{children}</Frame>
+        </BlokkenContext.Provider>
+    );
+}
+
+/** The bar on top with the trail, the tabs of Blokken, and the column the page sits in. */
+function Frame({ children, overview }: { children: ReactNode; overview?: AppStudyOverview }) {
+    const path = usePathname();
+    const { place, groupId, sub } = placeOf(path);
+    const groups = overview?.groups ?? [];
+    const group = groupId ? groups.find((entry) => entry.id === groupId) : null;
+    const groupHref = (() => {
+        const id = currentGroupId(groups);
+        return id ? `/blokken/groep/${encodeURIComponent(id)}` : '/blokken/groep/nieuw';
+    })();
+
+    const names: Record<Place, string> = {
+        start: 'Blokken',
+        leuven: t('Mijn Leuven', 'My Leuven'),
+        groep: t('Groep', 'Group'),
+        statistieken: t('Statistieken', 'Statistics'),
+        verzameling: t('Verzameling', 'Collection'),
+        winkel: t('Winkel', 'Shop'),
+    };
+    const crumbs: Crumb[] = [{ label: 'Blokken', icon: <Building2 />, href: place === 'start' ? undefined : '/blokken' }];
+    if (place === 'groep') {
+        if (sub === 'nieuw') crumbs.push({ label: t('Nieuwe groep', 'New group') });
+        else {
+            crumbs.push({ label: group?.name ?? names.groep, href: sub && groupId ? `/blokken/groep/${encodeURIComponent(groupId)}` : undefined });
+            if (sub === 'instellingen') crumbs.push({ label: t('Instellingen', 'Settings') });
+            if (sub === 'lid') crumbs.push({ label: t('Groepsgenoot', 'Group member') });
+        }
+    } else if (place !== 'start') {
+        crumbs.push({ label: names[place] });
+    }
+
+    const tabs: { place: Place; href: string }[] = [
+        { place: 'start', href: '/blokken' },
+        { place: 'leuven', href: '/blokken/leuven' },
+        { place: 'groep', href: groupHref },
+        { place: 'statistieken', href: '/blokken/statistieken' },
+        { place: 'verzameling', href: '/blokken/verzameling' },
+        { place: 'winkel', href: '/blokken/winkel' },
+    ];
+
+    return (
+        <>
+            <PageHeader crumbs={crumbs} />
+            <div className="vtk-shell vtk-shell-narrow">
+                {overview ? (
+                    <nav aria-label="Blokken" className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1">
+                        {tabs.map((tab) => {
+                            const active = tab.place === place;
+                            return (
+                                <Link
+                                    key={tab.place}
+                                    href={tab.href}
+                                    aria-current={active ? 'page' : undefined}
+                                    className={cn(
+                                        'shrink-0 rounded-full px-3.5 py-1.5 text-small font-semibold transition-colors',
+                                        active ? 'bg-nav-active text-on-nav-active' : 'bg-surface-muted text-fg-secondary hover:bg-surface-hover',
+                                    )}
+                                >
+                                    {names[tab.place]}
+                                </Link>
+                            );
+                        })}
+                    </nav>
+                ) : (
+                    <h1 className="vtk-page-title mb-6">Blokken</h1>
+                )}
+                {children}
+            </div>
+        </>
+    );
+}

@@ -1,0 +1,244 @@
+'use client';
+
+import { ApiClient } from '@/actions/api';
+import { isErrorResponse } from '@/hooks/useApi';
+import { captureException } from '@sentry/nextjs';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { blokLanguage, t } from './lib/lang';
+import type {
+    AppStudyCity,
+    AppStudyCityPeriod,
+    AppStudyCollection,
+    AppStudyGroupBoard,
+    AppStudyLandmarkKey,
+    AppStudyMemberStats,
+    AppStudyMode,
+    AppStudyNudgeKind,
+    AppStudyNudgeResult,
+    AppStudyOverview,
+    AppStudyShop,
+    AppStudySittingChange,
+    AppStudyStats,
+    AppStudyStopResult,
+    AppStudyTask,
+    AppStudyVisitorFind,
+    AppStudyVisitorKey,
+} from './lib/vtkContract';
+
+/**
+ * Samen blokken on vtk.be, through Burgieclan's backend (`/api/vtk_blokken/*`, VtkBlokkenController), which
+ * passes each call on to the VTK app's own route `/api/app/v1/studeren/*` for this member. The functions
+ * below mirror `src/api/endpoints.ts` in vtk-app one to one, so the two read alike.
+ */
+
+/** A refusal of vtk.be or of the proxy, with its code (`NOT_ENOUGH_COINS`, `TOO_SOON`, `NOT_AVAILABLE`, ...). */
+export class BlokError extends Error {
+    constructor(
+        readonly code: string | null,
+        readonly status: number,
+        message: string,
+    ) {
+        super(message);
+        this.name = 'BlokError';
+    }
+}
+
+type Query = Record<string, string | number | undefined>;
+
+async function call<T>(method: string, path: string, body?: unknown, query: Query = {}): Promise<T> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries({ ...query, locale: blokLanguage() })) {
+        if (value !== undefined) params.set(key, String(value));
+    }
+    const result: unknown = await ApiClient(method, `/api/vtk_blokken${path}?${params.toString()}`, body);
+    if (isErrorResponse(result)) {
+        const error = result.error as { reason?: string; status?: number; message?: string };
+        throw new BlokError(error.reason ?? null, error.status ?? 500, error.message ?? 'Unexpected error.');
+    }
+    if (result === null || result === undefined) throw new BlokError(null, 204, 'Empty answer.');
+    return result as T;
+}
+
+/** What to tell someone when a call failed and nothing more specific applies. */
+export function messageFor(error: unknown): string {
+    if (error instanceof BlokError) {
+        if (error.code === 'NOT_AVAILABLE') {
+            return t('Blokken werkt enkel voor wie via VTK inlogt.', 'Blokken only works for accounts that signed in through VTK.');
+        }
+        if (error.code === 'UNREACHABLE' || error.status >= 500) {
+            return t('De VTK-website antwoordt niet. Probeer het straks opnieuw.', 'The VTK website does not answer. Try again later.');
+        }
+        if (error.status === 429) return t('Even rustig aan. Probeer het over een minuut opnieuw.', 'Slow down a little. Try again in a minute.');
+    }
+    return t('Er ging iets mis. Probeer het straks opnieuw.', 'Something went wrong. Try again later.');
+}
+
+// ── Can this account use it at all ─────────────────────────────────────────
+
+export async function fetchAvailable(): Promise<boolean> {
+    const result: unknown = await ApiClient('GET', '/api/vtk_blokken/available');
+    return !isErrorResponse(result) && Boolean((result as { available?: boolean } | null)?.available);
+}
+
+// ── Samen blokken ──────────────────────────────────────────────────────────
+
+export const fetchStudyOverview = () => call<AppStudyOverview>('GET', '');
+
+export const startStudySession = (input: {
+    subject?: string;
+    mode?: AppStudyMode;
+    building?: string;
+    /** The index in `STUDY_POMODOROS`. */
+    pomodoro?: number;
+    tasks?: AppStudyTask[];
+}) => call<AppStudyOverview>('POST', '/sessie', input);
+
+/**
+ * Pause, resume, skip a break, or only say the page is still open. The heartbeat is measurement, not
+ * courtesy: without it vtk.be counts the session up to the last moment it knew it was running.
+ */
+export const updateStudySession = (input: { action: 'pause' | 'resume' | 'heartbeat' | 'skipBreak'; subject?: string }) =>
+    call<AppStudyOverview>('PATCH', '/sessie', input);
+
+export const stopStudySession = () => call<AppStudyStopResult>('DELETE', '/sessie');
+
+export const setStudyGoal = (input: { dailyGoalMinutes?: number; weeklyGoalMinutes?: number | null }) =>
+    call<AppStudyOverview>('PATCH', '/doel', input);
+
+export const setStudySubjects = (subjects: string[]) => call<AppStudyOverview>('PUT', '/vakken', { subjects });
+
+export const setStudyTasks = (buildId: string, tasks: AppStudyTask[]) => call<AppStudyOverview>('PUT', '/taken', { buildId, tasks });
+
+export const createStudyGroup = (name: string) => call<{ groupId: string; overview: AppStudyOverview }>('POST', '/groepen', { name });
+
+export const joinStudyGroup = (code: string) => call<{ groupId: string; overview: AppStudyOverview }>('POST', '/groepen/deelnemen', { code });
+
+export const updateStudyGroup = (groupId: string, changes: { name?: string; weeklyGoalMinutes?: number | null }) =>
+    call<AppStudyOverview>('PATCH', `/groepen/${encodeURIComponent(groupId)}`, changes);
+
+/** Leave yourself, or as the owner remove someone else. */
+export const leaveStudyGroup = (groupId: string, memberId?: string) =>
+    call<AppStudyOverview>('DELETE', `/groepen/${encodeURIComponent(groupId)}`, undefined, { lid: memberId });
+
+export const rejoinPraesidiumGroup = () => call<AppStudyOverview>('POST', '/groepen/praesidium', {});
+
+// ── The island, the shop and messages in the group ────────────────────────
+
+export const fetchStudyCity = (period: AppStudyCityPeriod, back: number) =>
+    call<AppStudyCity>('GET', '/stad', undefined, { periode: period, terug: back });
+
+export const fetchStudyStats = (period: AppStudyCityPeriod, back: number) =>
+    call<AppStudyStats>('GET', '/statistieken', undefined, { periode: period, terug: back });
+
+export const fetchStudyGroupBoard = (groupId: string, period: AppStudyGroupBoard['period'], back: number) =>
+    call<AppStudyGroupBoard>('GET', `/groepen/${encodeURIComponent(groupId)}/stand`, undefined, { periode: period, terug: back });
+
+export const fetchStudyMemberStats = (groupId: string, userId: string, period: AppStudyMemberStats['period'], back: number) =>
+    call<AppStudyMemberStats>('GET', `/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}`, undefined, {
+        periode: period,
+        terug: back,
+    });
+
+/** Make an earlier session shorter, never longer than it was. */
+export const shortenStudySitting = (id: string, seconds: number) =>
+    call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { seconds });
+
+export const deleteStudySitting = (id: string) => call<AppStudySittingChange>('DELETE', `/sessies/${encodeURIComponent(id)}`);
+
+export const fetchStudyCollection = () => call<AppStudyCollection>('GET', '/verzameling');
+
+export const fetchStudyShop = () => call<AppStudyShop>('GET', '/winkel');
+
+/** Buy something (`avatar:<key>`), wear an avatar (`null` = your photo) or choose a theme. */
+export const updateStudyShop = (input: { buy: string } | { avatar: string | null } | { theme: string }) =>
+    call<AppStudyShop>('POST', '/winkel', input);
+
+export const chooseStudyLandmark = (landmark: AppStudyLandmarkKey | null) => call<AppStudyOverview>('POST', '/bouwwerk', { landmark });
+
+export const findStudyVisitor = (key: AppStudyVisitorKey) => call<AppStudyVisitorFind>('POST', '/bezoeker', { key });
+
+/** Buy a day off (`yyyy-mm-dd`), so the streak holds. */
+export const buyStudyFreeDay = (date: string) => call<AppStudyOverview>('POST', '/vrije-dag', { date });
+
+export const sendStudyNudge = (groupId: string, input: { kind: 'pause' } | { kind: Exclude<AppStudyNudgeKind, 'pause'>; userId: string }) =>
+    call<AppStudyNudgeResult>('POST', `/groepen/${encodeURIComponent(groupId)}/bericht`, input);
+
+// ── Fetching for a page ───────────────────────────────────────────────────
+
+/** The last answer per key, with when it came, so moving between the pages of Blokken shows something at once. */
+type Kept = { data: unknown; at: number };
+const memory = new Map<string, Kept>();
+
+export type Resource<T> = {
+    data: T | null;
+    /** `Date.now()` when `data` came in: a clock counts on from there. */
+    at: number;
+    error: unknown;
+    loading: boolean;
+    /** Fetch again; the data on screen stays until the answer is there. */
+    reload: () => Promise<void>;
+    /** Put an answer in place that came from elsewhere (an action returning the overview). */
+    set: (next: T) => void;
+};
+
+type State<T> = { key: string; data: T | null; at: number; error: unknown; loading: boolean };
+
+function fromMemory<T>(key: string, loading: boolean): State<T> {
+    const kept = memory.get(key);
+    return { key, data: (kept?.data as T | undefined) ?? null, at: kept?.at ?? 0, error: null, loading };
+}
+
+/**
+ * Show what was fetched last under `key`, fetch, and keep the error apart: the pattern of
+ * `useResource` in vtk-app. `enabled` false fetches nothing.
+ */
+export function useBlokResource<T>(key: string, fetcher: () => Promise<T>, enabled = true): Resource<T> {
+    const [state, setState] = useState<State<T>>(() => fromMemory<T>(key, enabled));
+    // The newest fetcher, set before the effect below asks with it (effects run in order).
+    const fetcherRef = useRef(fetcher);
+    useEffect(() => {
+        fetcherRef.current = fetcher;
+    });
+
+    if (state.key !== key) setState(fromMemory<T>(key, enabled));
+
+    const reload = useCallback(async () => {
+        setState((current) => (current.key === key ? { ...current, loading: true } : current));
+        try {
+            const data = await fetcherRef.current();
+            const at = Date.now();
+            memory.set(key, { data, at });
+            setState((current) => (current.key === key ? { key, data, at, error: null, loading: false } : current));
+        } catch (error) {
+            if (!(error instanceof BlokError)) captureException(error);
+            setState((current) => (current.key === key ? { ...current, error, loading: false } : current));
+        }
+    }, [key]);
+
+    useEffect(() => {
+        if (enabled) void reload();
+    }, [enabled, reload]);
+
+    const set = useCallback(
+        (next: T) => {
+            const at = Date.now();
+            memory.set(key, { data: next, at });
+            setState({ key, data: next, at, error: null, loading: false });
+        },
+        [key],
+    );
+
+    const current = state.key === key ? state : fromMemory<T>(key, enabled);
+    return { data: current.data, at: current.at, error: current.error, loading: current.loading, reload, set };
+}
+
+/** Forget a cached answer, so the next page that shows it asks again first. */
+export function forget(key: string): void {
+    memory.delete(key);
+}
+
+/** The overview is shared by every page; an action that returns it, puts it here. */
+export const OVERVIEW_KEY = 'overview';
+export function rememberOverview(overview: AppStudyOverview): void {
+    memory.set(OVERVIEW_KEY, { data: overview, at: Date.now() });
+}

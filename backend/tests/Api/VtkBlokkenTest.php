@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Tests\Api;
+
+use App\Factory\UserFactory;
+use App\Service\VtkService\VtkBlokken;
+use App\Service\VtkService\VtkServiceSignature;
+use Psr\Log\NullLogger;
+use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+use Zenstruck\Browser\KernelBrowser;
+
+/**
+ * The /blokken page as "Samen blokken" on vtk.be (VtkBlokken). vtk.be is mocked; what it receives is checked
+ * as vtk.be checks it (lib/burgieclan/member.ts there).
+ */
+class VtkBlokkenTest extends ApiTestCase
+{
+    private const SECRET = 'a-secret-only-these-tests-know-000000000';
+
+    /** @var list<array{method: string, url: string, headers: array<string, string>, body: string}> */
+    private array $vtkRequests = [];
+
+    /** @var callable(string, string): MockResponse */
+    private $vtk;
+
+    private function browserWithVtk(): KernelBrowser
+    {
+        $browser = $this->browser();
+        $browser->client()->disableReboot();
+        $client = new MockHttpClient(
+            function (string $method, string $url, array $options): MockResponse {
+                $headers = [];
+                foreach ($options['headers'] ?? [] as $line) {
+                    [$name, $value] = explode(': ', $line, 2);
+                    $headers[strtolower($name)] = $value;
+                }
+                $body = (string) ($options['body'] ?? '');
+                $this->vtkRequests[] = ['method' => $method, 'url' => $url, 'headers' => $headers, 'body' => $body];
+
+                return ($this->vtk)($method, $url);
+            }
+        );
+        self::getContainer()->set(VtkBlokken::class, new VtkBlokken($client, new VtkServiceSignature(self::SECRET), new NullLogger(), 'http://vtk.test'));
+
+        return $browser;
+    }
+
+    private function token(?string $fluxusSub = 'vtk-user-1'): string
+    {
+        $user = UserFactory::createOne(['email' => 'r0123456@student.kuleuven.be', 'fullName' => 'Ada', 'plainPassword' => 'password', 'fluxusSub' => $fluxusSub]);
+
+        return $this->getToken($user->getUsername(), 'password');
+    }
+
+    /**
+     * @param array<string, mixed>|null $json
+     *
+     * @return array<string, mixed>
+     */
+    private function call(KernelBrowser $browser, string $token, string $method, string $path, ?array $json = null, int $status = 200): array
+    {
+        $options = ['headers' => ['Authorization' => 'Bearer ' . $token]];
+        if (null !== $json) {
+            $options['json'] = $json;
+        }
+        $browser->request($method, '/api/vtk_blokken' . $path, $options)->assertStatus($status);
+
+        return json_decode($browser->content(), true) ?? [];
+    }
+
+    public function testPassesARouteOnSignedWithItsQuery(): void
+    {
+        $token = $this->token();
+        $browser = $this->browserWithVtk();
+        $this->vtk = fn (): MockResponse => new MockResponse('{"period":"week","builds":[]}');
+
+        $answer = $this->call($browser, $token, 'GET', '/stad?terug=1&periode=week&evil=1');
+        $this->assertSame('week', $answer['period']);
+
+        $request = $this->vtkRequests[0];
+        $target = '/api/app/v1/studeren/stad?periode=week&terug=1';
+        $this->assertSame('http://vtk.test' . $target, $request['url']);
+        $this->assertSame(
+            (new VtkServiceSignature(self::SECRET))->sign('GET', $target, (int) $request['headers']['x-vtk-timestamp'], $request['headers']['x-vtk-user'], ''),
+            $request['headers']['x-vtk-signature']
+        );
+    }
+
+    public function testPassesTheBodyAndTheErrorCodesOfVtk(): void
+    {
+        $token = $this->token();
+        $browser = $this->browserWithVtk();
+        $this->vtk = fn (): MockResponse => new MockResponse('{"error":"NOT_ENOUGH_COINS"}', ['http_code' => 400]);
+
+        $answer = $this->call($browser, $token, 'POST', '/winkel', ['buy' => 'avatar:raket'], 400);
+        $this->assertSame('NOT_ENOUGH_COINS', $answer['error']);
+        // The frontend's ApiClient keeps only `reason`, so the code is copied there.
+        $this->assertSame('NOT_ENOUGH_COINS', $answer['reason']);
+        $this->assertSame('POST', $this->vtkRequests[0]['method']);
+        $this->assertSame('{"buy":"avatar:raket"}', $this->vtkRequests[0]['body']);
+    }
+
+    public function testOnlyTheRoutesOfSamenBlokken(): void
+    {
+        $token = $this->token();
+        $browser = $this->browserWithVtk();
+        $this->vtk = fn (): MockResponse => new MockResponse('{}');
+
+        $this->call($browser, $token, 'GET', '/../tickets', null, 404);
+        $this->call($browser, $token, 'GET', '/groepen/g1/leden', null, 404);
+        $this->call($browser, $token, 'GET', '/groepen/g1/leden/u2?periode=week');
+        $this->call($browser, $token, 'DELETE', '/groepen/g1?lid=u2');
+        $this->assertSame('http://vtk.test/api/app/v1/studeren/groepen/g1?lid=u2', $this->vtkRequests[1]['url']);
+        $this->assertCount(2, $this->vtkRequests);
+    }
+
+    public function testNotForAccountsWithoutTheVtkLogin(): void
+    {
+        $token = $this->token(null);
+        $browser = $this->browserWithVtk();
+        $this->vtk = fn (): MockResponse => new MockResponse('{}');
+
+        $this->assertSame(['available' => false], $this->call($browser, $token, 'GET', '/available'));
+        $this->assertSame('NOT_AVAILABLE', $this->call($browser, $token, 'GET', '', null, 409)['reason']);
+        $this->assertSame([], $this->vtkRequests);
+    }
+
+    public function testVtkRefusingOrUnreachable(): void
+    {
+        $token = $this->token();
+        $browser = $this->browserWithVtk();
+
+        $this->assertSame(['available' => true], $this->call($browser, $token, 'GET', '/available'));
+
+        $this->vtk = fn (): MockResponse => new MockResponse('{"error":"UNAUTHENTICATED"}', ['http_code' => 401]);
+        $this->assertSame('NOT_AVAILABLE', $this->call($browser, $token, 'GET', '', null, 409)['error']);
+
+        $this->vtk = fn (): MockResponse => throw new TransportException('down');
+        $this->call($browser, $token, 'GET', '', null, 502);
+    }
+}

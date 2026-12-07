@@ -19,12 +19,14 @@ import { useUser } from '@/components/UserContext';
 import { useFeature } from '@/components/FeaturesContext';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useVtkPolls } from '@/hooks/useVtkPolls';
+import { useBlokkenAvailable } from '@/components/blokken/useAvailable';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import { cn } from '@/lib/utils';
 import { courseTitle, sortCoursesByName } from '@/utils/courseName';
 import {
     ArrowUpRight,
     Bell,
+    Building2,
     CalendarDays,
     ChevronsUpDown,
     CircleHelp,
@@ -174,6 +176,7 @@ export default function Sidebar({ onNavigate, onCollapse }: {
     const { t, i18n } = useTranslation();
     const { user, isAdmin } = useUser();
     const exchangeOn = useFeature('exchange');
+    const blokkenOn = useBlokkenAvailable();
     const router = useRouter();
     const path = stripLocale(usePathname());
     const { course: currentCourse } = useCurriculumLocation();
@@ -292,6 +295,15 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                         label={t('study_planner.nav')}
                         active={shownActive('/planner', isActive('/planner'))}
                         onNavigate={follow('/planner')}
+                    />
+                )}
+                {user && blokkenOn && (
+                    <NavItem
+                        href="/blokken"
+                        icon={<Building2 />}
+                        label={t('blokken.nav')}
+                        active={shownActive('/blokken', isActive('/blokken'))}
+                        onNavigate={follow('/blokken')}
                     />
                 )}
                 {user && exchangeOn && (

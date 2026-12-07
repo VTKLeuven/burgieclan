@@ -833,6 +833,9 @@
         "show_sidebar": "Show sidebar",
         "resize_sidebar": "Resize sidebar"
     },
+    "blokken": {
+        "nav": "Blokken"
+    },
     "study_planner": {
         "nav": "Planner",
         "info": {
