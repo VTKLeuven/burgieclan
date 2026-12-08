@@ -1306,6 +1306,8 @@ export const APP_NOTIFICATION_TOPICS = [
   { topic: "study.pause", defaultOn: true },
   { topic: "study.cheer", defaultOn: true },
   { topic: "study.nudge", defaultOn: true },
+  // Iemand liet iets achter op je eiland (`lib/app-api/studyNotes.ts`).
+  { topic: "study.visit", defaultOn: true },
   // Of die drie ook uit de praesidiumgroep mogen komen: daar zit je vanzelf in, met
   // zestig man, dus enkel wie het zelf aanzet. Enkel het praesidium krijgt deze te zien.
   { topic: "study.praesidium", defaultOn: false },
@@ -1625,8 +1627,12 @@ export function studyLandmarkSeconds(key: string): number | null {
  * volstaat. Zijn er meer van dezelfde grootte, dan kiest `seed` (het id van het
  * gebouw) er altijd dezelfde uit, zodat de app en de server hetzelfde tekenen.
  */
-export function stopwatchBuilding(seconds: number, seed: string): AppStudyBuildingKey {
-  const reached = STUDY_BUILDINGS.filter((entry) => entry.minutes * 60 <= seconds);
+/**
+ * Het gebouw van een stopwatch na zoveel seconden: het grootste dat je haalde. Wat in
+ * `locked` staat, is voor jou nog dicht (`lockedBuildings`) en slaat de stopwatch over.
+ */
+export function stopwatchBuilding(seconds: number, seed: string, locked: readonly string[] = []): AppStudyBuildingKey {
+  const reached = STUDY_BUILDINGS.filter((entry) => entry.minutes * 60 <= seconds && !locked.includes(entry.key));
   if (reached.length === 0) return STUDY_BUILDINGS[0].key;
   const largest = reached[reached.length - 1].minutes;
   const same = reached.filter((entry) => entry.minutes === largest);
@@ -1696,6 +1702,12 @@ export const STUDY_AVATARS = [
   { key: "dna", shelf: "burgie", price: 120 },
   // Gevraagd door een student (december 2026): iets om lang voor te sparen.
   { key: "heftruck", shelf: "burgie", price: 240 },
+  // Meer dieren (december 2026): een echte wilde eend naast de badeend, als woerd en als vrouwtje.
+  { key: "bij", shelf: "dieren", price: 60 },
+  { key: "schildpad", shelf: "dieren", price: 90 },
+  { key: "woerd", shelf: "dieren", price: 120 },
+  { key: "eendvrouw", shelf: "dieren", price: 120 },
+  { key: "panda", shelf: "dieren", price: 150 },
 ] as const;
 
 /** Thema's voor je eiland: andere bomen, grond en kraan. `gewoon` heeft iedereen. In de volgorde van de winkel: de seizoenen na elkaar. */
@@ -1706,8 +1718,229 @@ export const STUDY_THEMES = [
   { key: "lente", price: 250 },
 ] as const;
 
+/**
+ * Avatars die je niet koopt maar verdient (december 2026). Elk groot bouwwerk dat je
+ * afwerkt, geeft er een; de vleermuis en de egel zijn verborgen en komen door hoe je
+ * studeert. Eens verdiend, blijf je ze houden.
+ */
+export const STUDY_EARNED_AVATARS = [
+  { key: "bibliothecaris", landmark: "bib" },
+  { key: "chipingenieur", landmark: "imec" },
+  { key: "arts", landmark: "gasthuis" },
+  { key: "cafebaas", landmark: "oudemarkt" },
+  { key: "kasteelheer", landmark: "kasteel" },
+  { key: "burgemeester", landmark: "stadhuis" },
+  /** Zoveel keer begonnen tussen middernacht en vier uur, telkens minstens een kwartier. */
+  { key: "vleermuis", hidden: true },
+  /** Op een zondag begonnen tussen vier uur en half negen, minstens een kwartier. */
+  { key: "egel", hidden: true },
+] as const;
+export const STUDY_BAT_SITTINGS = 5;
+export const STUDY_HEDGEHOG_BEFORE = 8 * 60 + 30;
+export type AppStudyEarnedAvatarKey = (typeof STUDY_EARNED_AVATARS)[number]["key"];
+
 export type AppStudyAvatarKey = (typeof STUDY_AVATARS)[number]["key"];
 export type AppStudyThemeKey = (typeof STUDY_THEMES)[number]["key"];
+
+// ── Je figuur: jezelf als blokjesfiguur, in de stijl van de stad ─────────────
+
+/** Wat een kledingstuk kost, per stuk in de volgorde van zijn vak: `[tot en met, prijs]`. */
+const STUDY_LOOK_CLOTHES = [
+  [8, 0],
+  [24, 30],
+  [36, 60],
+  [44, 100],
+  [48, 180],
+  [50, 300],
+] as const;
+/** Wat je om je nek draagt (de VTK-sjaal, een das, een medaille): minder stukken, dus kortere rijen. */
+const STUDY_LOOK_NECK = [
+  [6, 0],
+  [15, 30],
+  [21, 60],
+  [25, 120],
+] as const;
+/** Schmink: strepen in de kleuren van VTK op je wangen, en wat gekker is. */
+const STUDY_LOOK_PAINT = [
+  [6, 0],
+  [15, 20],
+  [21, 50],
+  [25, 100],
+] as const;
+/** Ogen, neus, lippen en oren: de gewone gratis, de vreemde voor een paar bakstenen. */
+const STUDY_LOOK_FACE = [
+  [12, 0],
+  [20, 20],
+  [25, 50],
+] as const;
+
+/**
+ * Je figuur: jezelf als blokjesfiguur. Het lichaam (`body`, `height`, `build`,
+ * `weight`) kies je vrij. Wat erop komt, zit in vakken, en elk vak heeft een vast
+ * aantal stukken met een sleutel `<vak>-<nn>`, vanaf 01 (`tshirt-07`). Hoe een stuk
+ * eruitziet, staat in de app (`src/avatar/`); wat er bestaat en wat het kost, staat
+ * hier. Een stuk dat erbij komt, komt achteraan in zijn vak, zodat geen sleutel
+ * verschuift.
+ *
+ * `prices` gaat per stuk in de volgorde van het vak: `[tot en met, prijs]`. Prijs 0
+ * heeft iedereen. Een huidskleur kost nooit iets. `optional`: het vak mag leeg zijn.
+ */
+export const STUDY_LOOK_SLOTS = {
+  skin: { count: 25, optional: false, prices: [[25, 0]] },
+  eyes: { count: 25, optional: false, prices: STUDY_LOOK_FACE },
+  eyeColor: {
+    count: 10,
+    optional: false,
+    prices: [
+      [7, 0],
+      [10, 40],
+    ],
+  },
+  nose: { count: 25, optional: false, prices: STUDY_LOOK_FACE },
+  lips: { count: 25, optional: false, prices: STUDY_LOOK_FACE },
+  ears: { count: 25, optional: false, prices: STUDY_LOOK_FACE },
+  /** Op de huid van je gezicht, nooit over je ogen, neus of lippen. */
+  facepaint: { count: 25, optional: true, prices: STUDY_LOOK_PAINT },
+  /** 01 tot 25 zijn getekend voor een man, 26 tot 50 voor een vrouw; iedereen mag alles dragen. */
+  hair: {
+    count: 50,
+    optional: false,
+    prices: [
+      [10, 0],
+      [18, 30],
+      [23, 60],
+      [25, 120],
+      [35, 0],
+      [43, 30],
+      [48, 60],
+      [50, 120],
+    ],
+  },
+  hairColor: {
+    count: 16,
+    optional: false,
+    prices: [
+      [10, 0],
+      [16, 50],
+    ],
+  },
+  beard: {
+    count: 15,
+    optional: true,
+    prices: [
+      [5, 0],
+      [12, 30],
+      [15, 60],
+    ],
+  },
+  tshirt: { count: 50, optional: false, prices: STUDY_LOOK_CLOTHES },
+  sweater: { count: 50, optional: true, prices: STUDY_LOOK_CLOTHES },
+  /** Over je trui of t-shirt, onder je baard en je haar. */
+  neck: { count: 25, optional: true, prices: STUDY_LOOK_NECK },
+  trousers: { count: 50, optional: false, prices: STUDY_LOOK_CLOTHES },
+  shoes: { count: 50, optional: false, prices: STUDY_LOOK_CLOTHES },
+  headwear: { count: 50, optional: true, prices: STUDY_LOOK_CLOTHES },
+  glasses: { count: 50, optional: true, prices: STUDY_LOOK_CLOTHES },
+} as const;
+
+export type AppStudyLookSlot = keyof typeof STUDY_LOOK_SLOTS;
+/** De vakken, in de volgorde waarin de app ze toont. */
+export const STUDY_LOOK_SLOT_KEYS = Object.keys(STUDY_LOOK_SLOTS) as AppStudyLookSlot[];
+
+export const STUDY_LOOK_BODIES = ["man", "vrouw"] as const;
+export type AppStudyLookBody = (typeof STUDY_LOOK_BODIES)[number];
+/** Lengte, gespierdheid en gewicht gaan van 0 tot en met dit getal; de helft is het midden. */
+export const STUDY_LOOK_SCALE = 4;
+
+export type AppStudyLook = {
+  body: AppStudyLookBody;
+  /** 0 is klein, 4 is groot. */
+  height: number;
+  /** Hoe gespierd: 0 is tenger, 4 is atletisch. */
+  build: number;
+  /** 0 is mager, 4 is zwaar. */
+  weight: number;
+  skin: string;
+  eyes: string;
+  eyeColor: string;
+  nose: string;
+  lips: string;
+  ears: string;
+  facepaint: string | null;
+  hair: string;
+  hairColor: string;
+  beard: string | null;
+  tshirt: string;
+  sweater: string | null;
+  neck: string | null;
+  trousers: string;
+  shoes: string;
+  headwear: string | null;
+  glasses: string | null;
+};
+
+/** Wie nog geen figuur bewaarde, begint hier. Alles erin is gratis. */
+export const STUDY_LOOK_DEFAULT: AppStudyLook = {
+  body: "man",
+  height: 2,
+  build: 2,
+  weight: 2,
+  skin: "skin-06",
+  eyes: "eyes-01",
+  eyeColor: "eyeColor-01",
+  nose: "nose-01",
+  lips: "lips-01",
+  ears: "ears-01",
+  facepaint: null,
+  hair: "hair-01",
+  hairColor: "hairColor-01",
+  beard: null,
+  tshirt: "tshirt-01",
+  sweater: null,
+  neck: null,
+  trousers: "trousers-01",
+  shoes: "shoes-01",
+  headwear: null,
+  glasses: null,
+};
+
+/**
+ * `avatar` met deze waarde: je figuur in plaats van je profielfoto. Een oudere app
+ * kent hem niet als avatar en toont dan gewoon je foto.
+ */
+export const STUDY_AVATAR_FIGURE = "figuur";
+
+/** `tshirt-07`: het zevende stuk van een vak, vanaf 1. */
+export function studyLookKey(slot: AppStudyLookSlot, index: number): string {
+  return `${slot}-${String(index).padStart(2, "0")}`;
+}
+
+/** Het vak en het nummer van een sleutel, of `null` voor iets dat niet bestaat. */
+export function parseStudyLookKey(key: string): { slot: AppStudyLookSlot; index: number } | null {
+  const match = /^([a-zA-Z]+)-(\d{2})$/.exec(key);
+  if (!match || !Object.prototype.hasOwnProperty.call(STUDY_LOOK_SLOTS, match[1])) return null;
+  const slot = match[1] as AppStudyLookSlot;
+  const index = Number(match[2]);
+  return index >= 1 && index <= STUDY_LOOK_SLOTS[slot].count ? { slot, index } : null;
+}
+
+/** Wat een stuk kost, of `null` wanneer het niet bestaat. */
+export function studyLookPrice(key: string): number | null {
+  const parsed = parseStudyLookKey(key);
+  if (!parsed) return null;
+  for (const [upTo, price] of STUDY_LOOK_SLOTS[parsed.slot].prices) if (parsed.index <= upTo) return price;
+  return null;
+}
+
+/** Elk stuk dat bestaat, met zijn prijs, vak per vak. */
+export function studyLookItems(): { key: string; slot: AppStudyLookSlot; index: number; price: number }[] {
+  return STUDY_LOOK_SLOT_KEYS.flatMap((slot) =>
+    Array.from({ length: STUDY_LOOK_SLOTS[slot].count }, (_, offset) => {
+      const key = studyLookKey(slot, offset + 1);
+      return { key, slot, index: offset + 1, price: studyLookPrice(key) ?? 0 };
+    }),
+  );
+}
 
 export type AppStudyMode = "timer" | "stopwatch" | "pomodoro";
 
@@ -1785,7 +2018,18 @@ export type AppStudyCity = {
   landmarks?: AppStudyLandmark[];
   /** Wie er vandaag rondloopt; enkel in de lopende periode. `found`: vandaag al gevonden. */
   visitors?: { key: AppStudyVisitorKey; found: boolean }[];
+  /** Wat groepsgenoten nu op je eiland achterlieten; enkel in de lopende periode. */
+  notes?: AppStudyNote[];
+  /**
+   * De parade (december 2026): een groot bouwwerk dat de laatste 24 uur af raakte, met je
+   * avatars en de bezoekers die je ooit vond, die tot `until` rond dat plein lopen. Enkel in
+   * de lopende periode; `null` of afwezig is geen parade.
+   */
+  parade?: { landmark: AppStudyLandmarkKey; until: string; avatars: string[]; visitors: AppStudyVisitorKey[] } | null;
 };
+
+/** Zolang loopt de parade na het afwerken van een groot bouwwerk. */
+export const STUDY_PARADE_HOURS = 24;
 
 /**
  * Wie er af en toe over je eiland wandelt. Elke dag lopen er een paar rond; wie je
@@ -1809,9 +2053,82 @@ export type AppStudyVisitorKey = (typeof STUDY_VISITORS)[number];
 export const STUDY_VISITORS_PER_DAY = 2;
 export const STUDY_VISITOR_COINS = { first: 5, again: 1 } as const;
 
+/**
+ * VTK-dagen op het eiland (december 2026): op de dag van een groot evenement staat het
+ * in ieders stad. Het bestuur duidt het evenement aan in de admin (`CalendarEvent.islandScene`);
+ * de app kent enkel de tekening. Een scène die een oudere app niet kent, slaat ze over.
+ */
+export const STUDY_ISLAND_SCENES = ["jobfair", "urenloop", "galabal"] as const;
+export type AppStudyIslandScene = (typeof STUDY_ISLAND_SCENES)[number];
+/**
+ * `GET /studeren/feest`, zonder login. `from` is middernacht in Brussel op de dag dat het
+ * begint, `until` het einde van het evenement: daartussen staat het op het eiland, en de
+ * app hoeft niet opnieuw te vragen om het weer weg te halen.
+ */
+export type AppStudyFestivity = {
+  scene: AppStudyIslandScene;
+  eventId: string;
+  slug: string;
+  title: string;
+  from: string;
+  until: string;
+};
+export type AppStudyFestivityResponse = { festivity: AppStudyFestivity | null };
+
 /** `POST /studeren/bezoeker` met `{ key }`. `coins` is 0 wanneer je deze vandaag al vond. */
 export type AppStudyVisitorFind = { key: AppStudyVisitorKey; coins: number; first: boolean; balance: number };
 export type AppStudyVisitorErrorCode = "NOT_HERE";
+
+/**
+ * Op bezoek (december 2026): een groepsgenoot laat iets achter op je eiland. Een bloem
+ * voor een gebouw, een tekening op een muur of een briefje aan de deur. Eén per dag van
+ * dezelfde persoon, en het blijft een paar dagen staan (`STUDY_NOTE_DAYS`). Wie het
+ * kreeg, kan het altijd weghalen.
+ */
+export const STUDY_NOTE_KINDS = ["bloem", "tekening", "briefje"] as const;
+export type AppStudyNoteKind = (typeof STUDY_NOTE_KINDS)[number];
+export const STUDY_NOTE_DAYS: Record<AppStudyNoteKind, number> = { bloem: 3, tekening: 7, briefje: 7 };
+/** Een briefje is één regel. */
+export const STUDY_NOTE_MAX_TEXT = 80;
+
+export type AppStudyNote = {
+  id: string;
+  kind: AppStudyNoteKind;
+  /** Enkel bij een briefje, en enkel voor wie het schreef en wie het kreeg. */
+  text: string | null;
+  from: { userId: string; name: string; avatar: string | null; avatarUrl: string | null };
+  /** Het gebouw waar het bij staat; `null` als dat er niet meer is. De app zet het dan bij het nieuwste. */
+  buildId: string | null;
+  createdAt: string;
+  expiresAt: string;
+  /** Het staat op jouw eiland: je kan het weghalen (`DELETE /studeren/bezoek/:id`). */
+  removable: boolean;
+};
+
+/**
+ * `GET /studeren/groepen/:id/leden/:userId/eiland`: het eiland van een groepsgenoot, zoals
+ * je het op bezoek ziet. Enkel de gebouwen van deze week, zonder vakken of tijden.
+ */
+export type AppStudyMemberIsland = {
+  userId: string;
+  name: string;
+  theme: string;
+  builds: { id: string; building: string; completed: boolean }[];
+  landmarks: AppStudyLandmark[];
+  /**
+   * Het grote bouwwerk waar die persoon nu naartoe studeert (december 2026), zodat je op
+   * bezoek ziet hoever het staat. `null` = geen gekozen, of het is af. Ontbreekt bij een
+   * oudere server.
+   */
+  landmark?: AppStudyLandmarkKey | null;
+  notes: AppStudyNote[];
+  /** Je liet vandaag al iets achter bij deze persoon. */
+  leftToday: boolean;
+};
+
+/** `POST /studeren/groepen/:id/leden/:userId/bezoek` met `{ kind, text? }`. */
+export const STUDY_NOTE_ERRORS = ["ALREADY_TODAY", "EMPTY_TEXT", "NOT_FOUND", "SELF"] as const;
+export type AppStudyNoteErrorCode = (typeof STUDY_NOTE_ERRORS)[number];
 
 /** `GET /studeren/statistieken?periode=&terug=`: je eigen cijfers, die niemand anders ziet. */
 export type AppStudyStats = {
@@ -1887,9 +2204,14 @@ export type AppStudySitting = {
 /**
  * `PATCH /studeren/sessies/:id` met `{ seconds }` kort een afgesloten keer in, `DELETE`
  * gooit ze weg. Langer maken kan niet. De muntjes die de tijd opleverde, gaan mee.
+ *
+ * Met `{ building }` kies je na een stopwatch zelf welk gebouw je tijd werd (december
+ * 2026): elk gebouw dat niet langer duurt dan je zat en dat niet dicht is (`NOT_REACHED`).
+ * Een stopwatch krijgt geen muntjes voor het uitzitten, dus de muntjes blijven gelijk.
+ * Bij een timer of pomodoro lag het gebouw vast (`NOT_STOPWATCH`).
  */
-export type AppStudySittingChange = { seconds: number; coinsLost: number; coins: number };
-export const STUDY_SITTING_ERRORS = ["NOT_FOUND", "RUNNING", "TOO_LONG"] as const;
+export type AppStudySittingChange = { seconds: number; coinsLost: number; coins: number; building?: string };
+export const STUDY_SITTING_ERRORS = ["NOT_FOUND", "RUNNING", "TOO_LONG", "NOT_STOPWATCH", "NOT_REACHED"] as const;
 export type AppStudySittingErrorCode = (typeof STUDY_SITTING_ERRORS)[number];
 
 /**
@@ -1939,8 +2261,16 @@ export type AppStudyGroupBoard = {
   posts: { slug: string; averageSeconds: number }[];
 };
 
-export const STUDY_ACHIEVEMENTS = ["first", "cba10", "week25", "early5", "streak14", "all"] as const;
+export const STUDY_ACHIEVEMENTS = ["first", "cba10", "week25", "early5", "streak14", "all", "hours", "visits"] as const;
 export type AppStudyAchievementKey = (typeof STUDY_ACHIEVEMENTS)[number];
+
+/**
+ * Elke prestatie in drie niveaus (december 2026). Brons is wat de prestatie altijd was;
+ * zilver en goud vragen meer van hetzelfde. `all` telt bij zilver en goud de gebouwen die
+ * je drie en vijf keer afwerkte.
+ */
+export const STUDY_TIERS = ["brons", "zilver", "goud"] as const;
+export type AppStudyTier = (typeof STUDY_TIERS)[number];
 
 /** `GET /studeren/verzameling`: welke gebouwen je al maakte, en je prestaties. */
 export type AppStudyCollection = {
@@ -1951,24 +2281,64 @@ export type AppStudyCollection = {
   visitors?: { key: AppStudyVisitorKey; count: number; firstAt: string | null }[];
   achievements: {
     key: AppStudyAchievementKey;
-    /** In de eenheid van het doel: aantallen, dagen of seconden (`week25`). */
+    /** In de eenheid van het doel: aantallen, dagen of seconden (`week25`, `hours`). Dit is brons. */
     progress: number;
     target: number;
     achievedAt: string | null;
+    /** Brons, zilver en goud, in die volgorde. Ontbreekt bij een oudere server. */
+    tiers?: { tier: AppStudyTier; progress: number; target: number; achievedAt: string | null }[];
   }[];
+  /** De avatars die je kan verdienen; een verborgen die je nog niet hebt, staat er niet in. */
+  earned?: { key: AppStudyEarnedAvatarKey; achievedAt: string | null }[];
 };
 
 /** `GET` en `POST /studeren/winkel`. */
 export type AppStudyShop = {
   coins: number;
-  /** `avatar:<sleutel>` en `theme:<sleutel>`, met wat iedereen heeft erbij. */
+  /**
+   * `avatar:<sleutel>`, `theme:<sleutel>` en `building:<sleutel>`, met wat iedereen heeft
+   * erbij, en de gekochte stukken van je figuur (`look:tshirt-12`). Een verdiende avatar
+   * staat hier zodra je hem hebt. Een stuk van je figuur dat 0 kost, heeft iedereen en
+   * staat er niet in.
+   */
   owned: string[];
-  /** `null`: je profielfoto. */
+  /**
+   * Gebouwen die je eerst ontgrendelt (Admin › Website › App › Gebouwen), met hun prijs.
+   * Kopen met `{ buy: "building:<sleutel>" }`. Ontbreekt bij een oudere server.
+   */
+  buildings?: { key: string; price: number }[];
+  /** `null`: je profielfoto. `figuur` (`STUDY_AVATAR_FIGURE`): je figuur. */
   avatar: string | null;
   theme: string;
+  /** Je figuur zoals je hem bewaarde; `null` = nog geen. Ontbreekt bij een oudere server, en dan is er geen figuur. */
+  look?: AppStudyLook | null;
 };
 
-export const STUDY_SHOP_ERRORS = ["UNKNOWN_ITEM", "NOT_ENOUGH_COINS", "NOT_OWNED", "DAY_NOT_ALLOWED", "ONE_PER_WEEK"] as const;
+/**
+ * `POST /studeren/winkel`, één ding per keer. `buy` met een lijst koopt alles of
+ * niets, voor de som. `look` bewaart je figuur: elk stuk erin moet van jou zijn.
+ * `{ avatar: "figuur" }` kan pas wanneer er een figuur bewaard is.
+ */
+export type AppStudyShopInput =
+  | { buy: string | string[] }
+  | { avatar: string | null }
+  | { theme: string }
+  | { look: AppStudyLook };
+
+/**
+ * `LOCKED`: een timer of pomodoro op een gebouw dat je nog niet ontgrendelde (`POST /studeren/sessie`).
+ * `BAD_LOOK`: een figuur met een waarde die niet kan. `NO_LOOK`: je figuur aandoen zonder er een te hebben.
+ */
+export const STUDY_SHOP_ERRORS = [
+  "UNKNOWN_ITEM",
+  "NOT_ENOUGH_COINS",
+  "NOT_OWNED",
+  "DAY_NOT_ALLOWED",
+  "ONE_PER_WEEK",
+  "LOCKED",
+  "BAD_LOOK",
+  "NO_LOOK",
+] as const;
 export type AppStudyShopErrorCode = (typeof STUDY_SHOP_ERRORS)[number];
 
 /**
@@ -1977,7 +2347,7 @@ export type AppStudyShopErrorCode = (typeof STUDY_SHOP_ERRORS)[number];
  * dat niet is.
  */
 export type AppStudyNudgeKind = "pause" | "cheer" | "nudge";
-export const STUDY_NUDGE_ERRORS = ["TOO_SOON", "NOT_STUDYING", "IS_STUDYING", "QUIET_HOURS", "NOT_FOUND"] as const;
+export const STUDY_NUDGE_ERRORS = ["TOO_SOON", "NOT_STUDYING", "IS_STUDYING", "QUIET_HOURS", "NOT_FOUND", "ENOUGH_TODAY"] as const;
 export type AppStudyNudgeErrorCode = (typeof STUDY_NUDGE_ERRORS)[number];
 /** `sent` is naar hoeveel mensen; `0` als niemand zulke berichten wil of de app heeft. */
 export type AppStudyNudgeResult = { sent: number };
@@ -2020,6 +2390,8 @@ export type AppStudyMemberState = {
   avatarUrl: string | null;
   /** De gekozen avatar in plaats van de profielfoto; `null` of afwezig is de foto. */
   avatar?: string | null;
+  /** De figuur van dit lid, enkel wanneer `avatar` `figuur` is. */
+  look?: AppStudyLook | null;
   /** Waar dit lid nu aan bouwt, of `null`. */
   building?: string | null;
   /** Nu echt bezig: de app meldde zich net nog en staat niet op pauze. */
@@ -2095,7 +2467,36 @@ export type AppStudyGroup = {
   members: AppStudyMemberState[];
   /** Enkel in de praesidiumgroep: de competitie per post, beste eerst deze week. */
   posts?: AppStudyPost[];
+  /**
+   * De haan en de uil (december 2026). Ontbreekt bij een oudere server en in een groep
+   * van één. Zie `AppStudyBirds`.
+   */
+  birds?: AppStudyBirds;
 };
+
+/**
+ * Een studiedag loopt van 4:00 tot 4:00 (`STUDY_BIRD_DAY_START`): wie om 2:00 nog
+ * begint, studeert nog op de avond ervoor, en zijn einde telt daar, ook als dat na
+ * 4:00 valt. `early` is wie vandaag als eerste begon, vanaf 6:00 (`STUDY_BIRD_EARLY_FROM`);
+ * `late` is wie gisteren als laatste stopte. Een keer zitten telt pas vanaf een
+ * kwartier (`STUDY_BIRD_MIN_SECONDS`), zodat een tik op de knop geen haan oplevert.
+ * `at` is het begin bij de haan en het einde bij de uil; `null` = nog niemand.
+ */
+export type AppStudyBird = { userId: string; at: string };
+export type AppStudyBirds = {
+  early: AppStudyBird | null;
+  late: AppStudyBird | null;
+  /**
+   * De specht (december 2026): wie vandaag het langst aan één stuk zat, met hoelang.
+   * `at` is het einde, of nu als die keer nog loopt. Ontbreekt bij een oudere server.
+   */
+  long?: (AppStudyBird & { seconds: number }) | null;
+  /** De zwaluw: wie vandaag als eerste zijn eigen dagdoel haalde. `at` is wanneer. */
+  goal?: AppStudyBird | null;
+};
+export const STUDY_BIRD_DAY_START = 4 * 60;
+export const STUDY_BIRD_EARLY_FROM = 6 * 60;
+export const STUDY_BIRD_MIN_SECONDS = 15 * 60;
 
 /** Eén dag in het weekstrookje. `date` is `yyyy-mm-dd` in Brusselse tijd. */
 export type AppStudyDay = {
@@ -2139,6 +2540,8 @@ export type AppStudyOverview = {
   /** Je avatar in plaats van je profielfoto, en het thema van je eiland. */
   avatar?: string | null;
   theme?: string;
+  /** Je figuur, ook wanneer je hem niet als avatar draagt; `null` = nog geen. */
+  look?: AppStudyLook | null;
   /** Je weekdoel in minuten; `null` = geen. */
   weeklyGoalMinutes?: number | null;
   /** Je vrije dagen vanaf de laatste zeven dagen (`yyyy-mm-dd`). */
@@ -2150,6 +2553,11 @@ export type AppStudyOverview = {
    */
   landmark?: AppStudyLandmarkKey | null;
   landmarks?: AppStudyLandmark[];
+  /**
+   * De gebouwen die voor jou nog dicht zijn, met wat ontgrendelen kost (december 2026).
+   * Leeg of afwezig: alles is open.
+   */
+  lockedBuildings?: { key: string; price: number }[];
 };
 
 /** Wat het stoppen van een sessie oplevert: de uitkomst plus het verse overzicht. */
@@ -2165,6 +2573,10 @@ export type AppStudyStopResult = {
   achievements?: AppStudyAchievementKey[];
   /** Het grote bouwwerk waar deze sessie voor telde, met wat ze eraan toevoegde. */
   landmark?: (AppStudyLandmark & { added: number }) | null;
+  /** Zilver of goud dat er net bijkwam, met het doel van dat niveau; brons staat in `achievements`. */
+  tiers?: { key: AppStudyAchievementKey; tier: AppStudyTier; target: number }[];
+  /** Avatars die je net verdiende. */
+  earned?: AppStudyEarnedAvatarKey[];
 };
 
 /**

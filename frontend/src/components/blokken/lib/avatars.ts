@@ -50,6 +50,21 @@ export const AVATARS = perLanguage((): Record<string, { name: string; image: str
     werktuigkunde: { name: t('Werktuigkunde', 'Mechanical engineering'), image: '/images/blokken/avatar-werktuigkunde.png' },
     dna: { name: 'DNA', image: '/images/blokken/avatar-dna.png' },
     heftruck: { name: t('Heftruck', 'Forklift'), image: '/images/blokken/avatar-heftruck.png' },
+    // Meer dieren (december 2026), getekend door `scripts/blokken/dieren.py`.
+    bij: { name: t('Bij', 'Bee'), image: '/images/blokken/avatar-bij.png' },
+    schildpad: { name: t('Schildpad', 'Turtle'), image: '/images/blokken/avatar-schildpad.png' },
+    woerd: { name: t('Wilde eend (man)', 'Mallard (male)'), image: '/images/blokken/avatar-woerd.png' },
+    eendvrouw: { name: t('Wilde eend (vrouw)', 'Mallard (female)'), image: '/images/blokken/avatar-eendvrouw.png' },
+    panda: { name: 'Panda', image: '/images/blokken/avatar-panda.png' },
+    // Verdiend en niet te koop (een groot bouwwerk af, een gewoonte); hier enkel om ze bij een groepsgenoot te tekenen.
+    bibliothecaris: { name: t('Bibliothecaris', 'Librarian'), image: '/images/blokken/avatar-bibliothecaris.png' },
+    chipingenieur: { name: t('Chipingenieur', 'Chip engineer'), image: '/images/blokken/avatar-chipingenieur.png' },
+    arts: { name: t('Arts', 'Doctor'), image: '/images/blokken/avatar-arts.png' },
+    cafebaas: { name: t('Cafébaas', 'Landlord'), image: '/images/blokken/avatar-cafebaas.png' },
+    kasteelheer: { name: t('Kasteelheer', 'Lord of the castle'), image: '/images/blokken/avatar-kasteelheer.png' },
+    burgemeester: { name: t('Burgemeester', 'Mayor'), image: '/images/blokken/avatar-burgemeester.png' },
+    vleermuis: { name: t('Vleermuis', 'Bat'), image: '/images/blokken/avatar-vleermuis.png' },
+    egel: { name: t('Egel', 'Hedgehog'), image: '/images/blokken/avatar-egel.png' },
 }));
 
 export const COIN = '/images/blokken/munt.png';
