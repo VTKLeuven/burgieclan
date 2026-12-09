@@ -117,7 +117,8 @@ const TagFilter: React.FC<TagFilterProps> = ({
     if (e.key === 'Enter' && tagInput.trim()) {
       e.preventDefault();
       addCustomTagQuery(tagInput);
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' && showSuggestions) {
+      e.stopPropagation();
       setShowSuggestions(false);
     }
   };

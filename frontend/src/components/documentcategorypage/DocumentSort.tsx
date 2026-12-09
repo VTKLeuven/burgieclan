@@ -1,6 +1,7 @@
-import React, { useRef, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from 'lucide-react';
+import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 export type SortOption = {
     field: string;
@@ -19,22 +20,6 @@ interface DocumentSortProps {
 
 const DocumentSort: React.FC<DocumentSortProps> = ({ currentSort, onSortChange }) => {
     const { t } = useTranslation();
-    const [isOpen, setIsOpen] = React.useState(false);
-    const dropdownRef = useRef<HTMLDivElement>(null);
-
-    // Handle clicks outside the dropdown
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-                setIsOpen(false);
-            }
-        };
-
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, []);
 
     const sortableFields: SortableField[] = [
         { value: 'name', label: t('document.name') },
@@ -56,7 +41,6 @@ const DocumentSort: React.FC<DocumentSortProps> = ({ currentSort, onSortChange }
             field,
             direction: currentSort.direction
         });
-        setIsOpen(false);
     };
 
     const currentFieldLabel = sortableFields.find(f => f.value === currentSort.field)?.label || t('document.sort-by');
@@ -66,40 +50,40 @@ const DocumentSort: React.FC<DocumentSortProps> = ({ currentSort, onSortChange }
 
     return (
         <div className="relative">
-            <div className="flex items-center" ref={dropdownRef}>
-                <div className="relative">
-                    <button
-                        onClick={() => setIsOpen(!isOpen)}
+            <div className="flex items-center">
+                <Menu as="div" className="relative">
+                    <MenuButton
                         className={`${buttonStyle} rounded-l-control`}
-                        aria-haspopup="true"
-                        aria-expanded={isOpen}
                     >
                         <ArrowUpDown size={16} className="text-icon" aria-hidden="true" />
                         <span className="text-fg-muted">{t('document.sort-by')}</span>
                         <span className="font-medium">{currentFieldLabel}</span>
                         <ChevronDown size={14} className="text-icon" aria-hidden="true" />
-                    </button>
+                    </MenuButton>
 
-                    {isOpen && (
-                        <div className="absolute left-0 z-30 mt-1.5 w-52 overflow-hidden rounded-card border border-border bg-surface p-1 shadow-popover">
-                            <div>
-                                {sortableFields.map((field) => (
-                                    <button
-                                        key={field.value}
-                                        onClick={() => handleFieldChange(field.value)}
-                                        className={`block h-8 w-full rounded-[8px] px-2 text-left text-body hover:bg-neutral-150 ${
-                                            currentSort.field === field.value ? 'font-medium text-fg' : 'text-fg-secondary'
-                                        }`}
-                                    >
-                                        {field.label}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </div>
+                    <MenuItems
+                        anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
+                        transition
+                        className="z-50 w-52 overflow-hidden rounded-card border border-border bg-surface p-1 shadow-popover transition duration-100 ease-out focus:outline-hidden data-closed:-translate-y-1 data-closed:opacity-0"
+                    >
+                        {sortableFields.map((field) => (
+                            <MenuItem key={field.value}>
+                                <button
+                                    type="button"
+                                    onClick={() => handleFieldChange(field.value)}
+                                    className={`block h-8 w-full rounded-[8px] px-2 text-left text-body data-focus:bg-neutral-150 ${
+                                        currentSort.field === field.value ? 'font-medium text-fg' : 'text-fg-secondary'
+                                    }`}
+                                >
+                                    {field.label}
+                                </button>
+                            </MenuItem>
+                        ))}
+                    </MenuItems>
+                </Menu>
 
                 <button
+                    type="button"
                     onClick={toggleDirection}
                     className={`${buttonStyle} -ml-px rounded-r-control px-2 text-icon`}
                     title={currentSort.direction === 'asc' ? t('document.sort-ascending') : t('document.sort-descending')}
