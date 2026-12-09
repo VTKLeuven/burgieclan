@@ -93,8 +93,16 @@ class DocumentOutdatedFlagTest extends ApiTestCase
 
     public function testOutdatedFromTheThresholdOnWithoutNamingAnyone(): void
     {
-        $document = DocumentFactory::createOne(['under_review' => false]);
-        $other = DocumentFactory::createOne(['under_review' => false, 'course' => $document->getCourse()]);
+        // Explicit unique names: DocumentFactory::word() can generate a 1-letter word ("a"),
+        // which DocumentRepository::extractSearchTerms() ignores, making /api/search return [].
+        $document = DocumentFactory::createOne(['under_review' => false, 'name' => 'OutdatedFlagTargetDocument']);
+        $other = DocumentFactory::createOne(
+            [
+            'under_review' => false,
+            'course' => $document->getCourse(),
+            'name' => 'OutdatedFlagSiblingDocument',
+            ]
+        );
         DocumentOutdatedFlagFactory::createMany(2, ['document' => $document, 'reason' => OutdatedReason::PROFESSOR]);
         DocumentOutdatedFlagFactory::createOne(['document' => $document, 'reason' => OutdatedReason::CONTENT]);
         DocumentOutdatedFlagFactory::createOne(
