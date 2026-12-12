@@ -1,4 +1,4 @@
-import { STUDY_LOOK_ITEMS, STUDY_LOOK_SAME, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from '../vtkContract';
+import { STUDY_LOOK_ITEMS, STUDY_LOOK_SAME, type AppStudyLook, type AppStudyLookPart, type AppStudyLookPrice, type AppStudyShop } from '../vtkContract';
 import { perLanguage, t } from '../lang';
 
 /**
@@ -195,6 +195,9 @@ return {
     robotje: { name: t('Robotje', 'Little robot'), hint: RICHTING.werktuigkunde },
     panda: { name: t('Knuffelpanda', 'Plush panda') },
     lint: { name: t('Praesidiumlint', 'Praesidium sash') },
+    lint_farmaceutica: { name: t('Lint van Farmaceutica', 'Farmaceutica sash') },
+    lint_lbk: { name: t('Lint van LBK', 'LBK sash') },
+    lint_industria: { name: t('Lint van Industria', 'Industria sash') },
   },
 };
 });
@@ -227,9 +230,18 @@ export const EXTRA_PLACE: Record<string, string> = {
   robotje: 'schouder',
   oorringen: 'oren',
   lint: 'lint',
+  lint_farmaceutica: 'lint',
+  lint_lbk: 'lint',
+  lint_industria: 'lint',
 };
 
-export type LookPrice = number | 'praesidium';
+export type LookPrice = AppStudyLookPrice;
+
+/** Of je een stuk hebt dat niet te koop is: van het praesidium, of van je kring. */
+function granted(shop: AppStudyShop | null, part: AppStudyLookPart, name: string, price: LookPrice): boolean {
+  if (price === 'praesidium') return Boolean(shop?.praesidium);
+  return Boolean(shop?.granted?.includes(`${part}.${name}`));
+}
 
 /** Wat een stuk kost, of `undefined` voor iets dat de server niet (meer) kent. */
 export function priceOf(part: AppStudyLookPart, name: string): LookPrice | undefined {
@@ -242,19 +254,20 @@ export function choicesOf(part: AppStudyLookPart, shop: AppStudyShop | null): st
   const items = STUDY_LOOK_ITEMS[part] as Record<string, LookPrice>;
   return Object.keys(items).filter((name) => {
     if (!LABELS()[part][name]) return false;
-    // Regel 11: wat je niet mag, zie je niet. Het praesidium ziet wat van hen is.
-    if (items[name] === 'praesidium') return Boolean(shop?.praesidium);
+    // Regel 11: wat je niet mag, zie je niet. Het praesidium ziet wat van hen is, een
+    // praeses van een andere kring het lint van zijn kring.
+    if (typeof items[name] === 'string') return granted(shop, part, name, items[name]);
     return true;
   });
 }
 
 export const lookItem = (part: AppStudyLookPart, name: string) => `look:${part}.${name}`;
 
-/** Of je dit stuk hebt: gratis, gekocht, de pet achterstevoren, of van het praesidium. */
+/** Of je dit stuk hebt: gratis, gekocht, de pet achterstevoren, of van het praesidium of je kring. */
 export function owns(shop: AppStudyShop | null, part: AppStudyLookPart, name: string): boolean {
   const price = priceOf(part, name);
   if (price === undefined) return false;
-  if (price === 'praesidium') return Boolean(shop?.praesidium);
+  if (typeof price === 'string') return granted(shop, part, name, price);
   if (price === 0) return true;
   const owned = shop?.owned ?? [];
   const same = STUDY_LOOK_SAME[`${part}.${name}`];

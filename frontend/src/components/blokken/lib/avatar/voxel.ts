@@ -173,6 +173,8 @@ type Top = {
   deco?: string;
   /** Hoort er een broek bij (een overall, een kostuum), dan is dat deze kleur. */
   broek?: Fn;
+  /** Valt los over de taille, zoals een fleece of een hoodie: geen taille bij een vrouw. */
+  los?: boolean;
 };
 const solid =
   (c: string): Fn =>
@@ -187,10 +189,10 @@ const TOPS: Record<string, Top> = {
   hemd_blauw: { mouw: 'lang', c: tex('#BFD3EE', '#B3C8E6'), deco: 'hemd' },
   blouse: { mouw: 'lang', c: tex('#F7F4EE', '#EDE8DF'), deco: 'blouse' },
   tshirt_vtk: { mouw: 'kort', c: tex('#22305A', '#283766'), deco: 'vtkgeel' },
-  hoodie: { mouw: 'lang', c: tex('#9AA1B0', '#9097A7', 4), deco: 'hoodie' },
-  hoodie_navy: { mouw: 'lang', c: tex(K.navy, K.navy2, 4), deco: 'hoodievtk' },
-  hoodie_geel: { mouw: 'lang', c: tex('#F2C533', '#E8B92A', 4), deco: 'hoodie' },
-  fleece_groen: { mouw: 'lang', c: tex('#2C4A3A', '#30513F', 3), deco: 'fleece' },
+  hoodie: { mouw: 'lang', c: tex('#9AA1B0', '#9097A7', 4), deco: 'hoodie' , los: true },
+  hoodie_navy: { mouw: 'lang', c: tex(K.navy, K.navy2, 4), deco: 'hoodievtk' , los: true },
+  hoodie_geel: { mouw: 'lang', c: tex('#F2C533', '#E8B92A', 4), deco: 'hoodie' , los: true },
+  fleece_groen: { mouw: 'lang', c: tex('#2C4A3A', '#30513F', 3), deco: 'fleece' , los: true },
   flanel: {
     mouw: 'lang',
     c: (x, y, z) => {
@@ -213,7 +215,7 @@ const TOPS: Record<string, Top> = {
   kostuum: { mouw: 'lang', c: tex(K.navy, K.navy2), deco: 'kostuum', broek: tex(K.navy, K.navy2, 4) },
   pak: { mouw: 'lang', c: tex('#1F2230', '#252938'), deco: 'pak', broek: tex('#1F2230', '#252938', 4) },
   praesidiumshirt: { mouw: 'kort', c: tex(K.navy, K.navy2), deco: 'prshirt' },
-  praesidiumtrui: { mouw: 'lang', c: tex(K.fleece, K.fleece2, 3), deco: 'praesidium' },
+  praesidiumtrui: { mouw: 'lang', c: tex(K.fleece, K.fleece2, 3), deco: 'praesidium' , los: true },
 };
 type Bottom = { c: Fn; naad?: string; kort?: boolean; rok?: boolean; streep?: string; boord?: boolean; wijd?: boolean };
 const BOTTOMS: Record<string, Bottom> = {
@@ -383,7 +385,8 @@ export function buildFigure(look: AppStudyLook, grond = false): Grid {
   const taille = build >= 3 ? 1 : 2;
   const tEind = torH - 8;
   const rand = (t: number) => {
-    if (!vrouw) return look.body === 'neutraal' && t >= 4 && t <= tEind ? -1 : 0;
+    if (!vrouw) return look.body === 'neutraal' && t >= 4 && t <= tEind && !top.los ? -1 : 0;
+    if (top.los) return 0;
     if (t <= 1) return 1;
     if (t === 2) return 0;
     if (t >= 3 && t <= tEind) return t === 3 || t === tEind ? -taille + 1 : -taille;
@@ -611,17 +614,13 @@ function gezicht(v: Grid, look: AppStudyLook, H: Head, skin: string, hair: strin
     }
     if (!vrouw && dik === 2) brow(i === 0 ? b[1] : b[0] - 1, ez + 3);
   });
-  // Neus.
+  // Neus: in pixelart een schaduw en geen blok. Eén blokje vooruit in de huidskleur, voor
+  // wie schuin kijkt, en rechts onder de punt een donkerder pixel: het licht komt van links.
   const n = clampStep(look.nose, 2);
-  v.box(cx - 1, f + 1, z0 + 4, cx + 1, f + 2, z0 + (n === 0 ? 5 : 6), shade(skin, 1.02));
-  if (n === 2) {
-    v.box(cx - 2, f + 1, z0 + 4, cx + 2, f + 2, z0 + 5, skin);
-    v.box(cx - 1, f + 1, z0 + 6, cx + 1, f + 2, z0 + 7, skin);
-  }
-  v.p(cx - 2, f, z0 + 4, schaduw);
-  v.p(cx + 1, f, z0 + 4, schaduw);
-  v.p(cx - 1, f + 1, z0 + 4, shade(skin, 0.9));
-  v.p(cx, f + 1, z0 + 4, shade(skin, 0.9));
+  v.box(cx - 1, f + 1, z0 + 5, cx, f + 2, z0 + (n === 2 ? 7 : 6), skin);
+  v.p(cx, f, z0 + 4, shade(skin, 0.8));
+  if (n >= 1) v.p(cx, f, z0 + 5, shade(skin, 0.9));
+  if (n === 2) v.p(cx - 1, f, z0 + 4, shade(skin, 0.9));
   // Mond.
   const m = clampStep(look.mouth, 2);
   if (lip2) {
@@ -749,20 +748,6 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
   const kortgeknipt: HairPaint = (x, y, z) => (h3(x, y, z) % 2 ? mix(c, skin, 0.3) : mix(c, skin, 0.55));
   const kort = (fy: number) => (fy >= 11 ? 11 : fy >= 9 ? 7 : fy >= 4 ? 9 : 4);
   const vast = (n: number) => () => n;
-  const lokken = (eind: number, golf: boolean, bob: boolean) => {
-    for (let x = hx0 - 2; x < hx1 + 2; x++)
-      for (let y = hy0 - 2; y < hy1 - 1; y++)
-        for (let z = eind; z < hz0 + 2; z++) {
-          const buiten = x < hx0 || x >= hx1;
-          const rugkant = y < hy0;
-          if (!buiten && !rugkant) continue;
-          if (buiten && y > hy0 + (bob ? 11 : 6) && z < hz0 - 1) continue;
-          if (buiten && !bob && z < zT1 + 1 && y > hy0 + 2) continue;
-          if (golf && (x === hx0 - 2 || x === hx1 + 1) && (z + Math.floor(y / 2)) % 4 === 0) continue;
-          if (z === eind && h3(x, y, z) % 2) continue;
-          v.p(x, y, z, golf ? krul(x, y, z, 1, 'zij') : kleur(x, y, z, 1, 'zij'));
-        }
-  };
   switch (stijl) {
     case 'buzz':
       schil(v, H, { top: 0, zij: 0, rug: 0, pony: vast(12), slaap: kort, nek: vast(3) }, (x, y, z) =>
@@ -870,38 +855,98 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
     }
     case 'lang':
     case 'golvend':
-    case 'bob':
     case 'halflang':
-    case 'pony': {
-      const bob = stijl === 'bob';
+    case 'pony':
+    case 'bob': {
       const golf = stijl === 'golvend';
       const pony = stijl === 'pony';
-      const eind = bob ? hz0 + 1 : stijl === 'halflang' ? zT1 - 3 : zT1 - 9;
+      const bob = stijl === 'bob';
+      const eind = bob ? hz0 + 1 : stijl === 'halflang' ? zT1 - 2 : zT1 - 9;
+      const licht = shade(c, 1.28);
+      // Strengen in plaats van ruis: korte, verticale streepjes, bij golvend schuin.
+      const streng: HairPaint = (x, y, z, _d, reg) => {
+        // Bovenop zou een streepje per kolom een raster van stippen worden: daar enkel wat glans.
+        if (reg === 'top' || z >= hz1 - 1) return h3(x, y, z) % 7 === 0 ? c3 : h3(x, y, z) % 13 === 0 ? c2 : c;
+        const k = golf ? (x + Math.floor(z / 2) + (y & 1)) % 4 : (x * 5 + Math.floor((z + (x & 1)) / 3)) % 6;
+        return k === 0 ? c2 : c;
+      };
+      const ponyRand = (fx: number) => {
+        const a = Math.abs(fx);
+        if (pony) return a > 5.5 ? 3 : 9;
+        if (bob) return fx < -2 ? (a > 5.5 ? 3 : 11) : a > 5.5 ? 3 : 12 - Math.round((fx + 2) / 2.2);
+        return a < 1 ? 13 : a < 3 ? 12 : a < 5 ? 11 : a < 6 ? 9 : 3;
+      };
       schil(
         v,
         H,
         {
-          top: 2,
-          zij: 2,
-          rug: 2,
-          voor: (x) => (bob || pony || Math.abs(x - cx + 0.5) > 4 ? 1 : 0),
+          top: 1,
+          zij: 1,
+          rug: bob ? 1 : 2,
+          voor: (x, _y, z) => (z >= hz0 + 9 && (pony || bob || Math.abs(x - cx + 0.5) > 3) ? 1 : 0),
           onder: true,
-          pony: bob
-            ? (fx) => (Math.abs(fx) > 5.5 ? 1 : 9)
-            : pony
-              ? (fx) => (Math.abs(fx) > 5.5 ? 2 : 10)
-              : (fx) => {
-                  const a = Math.abs(fx);
-                  return a < 2 ? 12 : a < 4 ? 11 : a < 5.5 ? 9 : 2;
-                },
+          pony: ponyRand,
           slaap: vast(bob ? 1 : 0),
-          nek: vast(bob ? 0 : -2),
+          nek: vast(bob ? 1 : -2),
         },
-        golf ? krul : kleur,
+        streng,
       );
-      lokken(eind, golf, bob);
-      // Een pony knipt recht: de onderste rij een tikje donkerder.
-      if (pony) for (let x = cx - 6; x < cx + 6; x++) v.voor(x, hz0 + 10, H.hy0, H.hy1 + 3, c2);
+      // Langs het gezicht naar beneden: smal aan de slaap, breder naar de schouder, en
+      // onder de schouder enkel achter de rug, zodat de trui vooraan zichtbaar blijft.
+      const ybody = H.cy - 3;
+      for (const s of [-1, 1]) {
+        const at = (k: number) => (s < 0 ? hx0 - 1 - k : hx1 + k);
+        for (let z = eind; z < hz0 + 7; z++) {
+          const wave = golf ? (Math.floor(z / 2) % 2 === 0 ? 1 : 0) : 0;
+          const breed = bob ? (z < hz0 + 2 ? 1 : 2) : z >= hz0 + 3 ? 1 : z >= zT1 ? 2 : 3;
+          for (let k = 0; k < breed + wave; k++) {
+            const x = at(k);
+            const voorrand = z >= zT1 ? hy1 - 2 - k : ybody;
+            for (let y = hy0 - 1; y < voorrand; y++) {
+              if (z === eind && h3(x, y, z) % 2) continue;
+              v.p(x, y, z, streng(x, y, z, 1, 'zij'));
+            }
+          }
+        }
+      }
+      // De rug: een lap die in een zachte punt eindigt.
+      if (!bob)
+        for (let x = hx0 - 1; x < hx1 + 1; x++)
+          for (let y = hy0 - 2; y < hy0 + 1; y++)
+            for (let z = eind + Math.round(Math.abs(cx - 0.5 - x) / 3); z < hz0 + 2; z++) v.p(x, y, z, streng(x, y, z, 1, 'rug'));
+      // Rond bovenaan in plaats van een doos: de hoeken van de schil eraf.
+      for (let x = hx0 - 3; x < hx1 + 3; x++)
+        for (let y = hy0 - 3; y < hy1 + 3; y++)
+          for (let z = hz1 - 1; z < hz1 + 2; z++) {
+            const a = Math.abs(x - cx + 0.5);
+            if (H.isHoofd(x, y, z)) continue;
+            if ((z >= hz1 && a >= 5.5) || (z === hz1 - 1 && a >= 6.5)) v.p(x, y, z, null);
+          }
+      // De scheiding in het midden, en een pony die recht geknipt is.
+      if (!pony && !bob)
+        for (let y = hy0; y < hy1 + 2; y++) for (let z = hz1 - 2; z < hz1 + 2; z++) for (const x of [cx - 1, cx]) if (v.g(x, y, z) && !H.isHoofd(x, y, z)) v.p(x, y, z, shade(c, 0.72));
+      if (pony) for (let x = cx - 6; x < cx + 6; x++) v.voor(x, hz0 + 9, hy0, hy1 + 3, c2);
+      // Een glans bovenaan, links en rechts van de scheiding, en een schaduw onder de pony.
+      const huid = skin;
+      for (let x = hx0; x < hx1; x++) {
+        const fx = x - cx + 0.5;
+        const a = Math.abs(fx);
+        const zg = hz1 - (a > 4 ? 2 : 1);
+        if (a >= 1.5 && a <= 5) {
+          const y = v.voor(x, zg, hy0, hy1 + 3, () => null);
+          if (y >= 0) v.p(x, y, zg, golf && a > 3.5 ? c : licht);
+        }
+        const r = Math.ceil(ponyRand(fx));
+        if (r > 2 && r < 14) {
+          const zs = hz0 + r - 1;
+          for (let y = hy1 + 2; y >= hy0; y--) {
+            const col = v.g(x, y, zs);
+            if (!col) continue;
+            if (col === huid) v.p(x, y, zs, shade(huid, 0.9));
+            break;
+          }
+        }
+      }
       return;
     }
     case 'staart':
@@ -1288,15 +1333,19 @@ function deco(v: Grid, d: string | undefined, R: Body, H: Head, topc: Fn) {
             v.p(x, y, z, h3(x, y, z) % 3 ? k1 : k2);
           }
       for (let x = cx - 4; x < cx + 4; x++) if (v.g(x, cy + 3, zT1 + 2)) v.p(x, cy + 3, zT1 + 2, shade(k1, 1.25));
-      rits(K.rits, 9);
-      F(cx - 1, zT1 - 10, K.steel);
-      F(cx - 1, zT1 - 11, K.steel);
+      // Een halve rits tot op de borst, met het trekkertje eronder.
+      rits(K.rits, d === 'praesidium' ? 5 : 9);
+      F(cx - 1, zT1 - (d === 'praesidium' ? 6 : 10), K.steel);
+      if (d !== 'praesidium') F(cx - 1, zT1 - 11, K.steel);
       if (d === 'praesidium') {
-        const naam = [1, 1, 0, 1, 1, 1];
-        naam.forEach((on, i) => {
-          if (on && cx + 1 + i < x1 - 1) F(cx + 1 + i, zT1 - 6, K.wit);
+        // De naam op de linkerborst (rechts in beeld), klein, en het logo laag op de buik.
+        for (let i = 0; i < 4; i++) F(cx + 2 + i, zT1 - 5, i === 2 ? K.wit2 : K.wit);
+        const rijen = ['x.xxx.x.', 'xxxxxxxx', 'xx..xx.x'];
+        const w = rijen[0].length;
+        const lx = cx - Math.ceil(w / 2);
+        rijen.forEach((rij, i) => {
+          for (let k = 0; k < w; k++) if (rij[k] === 'x') F(lx + k, zT0 + 7 - i, K.wit);
         });
-        logo(F, cx, zT0 + 4, K.wit, false);
       }
       break;
     }

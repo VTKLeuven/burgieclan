@@ -8,7 +8,7 @@ import { fetchStudyShop, messageFor, updateStudyShop, useBlokResource } from './
 import { Card, Coins, Hint, Pixel, Segments } from './Art';
 import { useBlokken } from './BlokkenShell';
 import { shopErrorText } from './groups';
-import { LABELS, choicesOf, cleanLook, owns, priceOf, toBuy, toggleExtra } from './lib/avatar/catalog';
+import { LABELS, choicesOf, cleanLook, owns, priceOf, toBuy, toggleExtra, type LookPrice } from './lib/avatar/catalog';
 import { lookKey, useFigureImage } from './lib/avatar/render';
 import { EYES, HAIR, SKINS, type FigurePart } from './lib/avatar/voxel';
 import { t } from './lib/lang';
@@ -402,7 +402,7 @@ function Tile({
     name: string | null;
     label: string;
     hint?: string;
-    price?: number | 'praesidium';
+    price?: LookPrice;
     on: boolean;
     onClick: () => void;
 }) {

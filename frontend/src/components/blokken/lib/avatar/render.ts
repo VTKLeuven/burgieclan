@@ -142,7 +142,7 @@ function frontOf(look: AppStudyLook): Picture {
 
 /** Hoever twee mensen naast elkaar staan, en hoeveel hoger een rij erachter staat. */
 const STEP = 22;
-const ROW_UP = 13;
+const ROW_UP = 21;
 const MAX_PER_ROW = 9;
 /**
  * Vanaf zoveel mensen wordt de foto een panorama (het praesidium is met tachtig): hoogstens
@@ -369,7 +369,20 @@ export function composeGroupPhoto(members: Member[], scale: number): GroupPhoto 
   const pictures = members.map((member) => frontOf(member.look));
   const wide = members.length >= WIDE_FROM;
   const rowUp = wide ? WIDE_ROW_UP : ROW_UP;
-  const spots = arrange(members.length, wide);
+  // Zoals een fotograaf: de kleinsten vooraan, de grootsten achteraan.
+  // Wie in welke rij staat, volgt de lengte; binnen een rij blijft de volgorde van de groep.
+  const placed = arrange(members.length, wide);
+  const byHeight = members.map((_, i) => i).sort((a, b) => pictures[a].h - pictures[b].h || a - b);
+  const rowOf: number[] = [];
+  byHeight.forEach((member, k) => (rowOf[member] = placed[k].row));
+  const spots: typeof placed = [];
+  const inRow = new Map<number, number>();
+  members.forEach((_, i) => {
+    const row = rowOf[i];
+    const col = inRow.get(row) ?? 0;
+    inRow.set(row, col + 1);
+    spots[i] = { row, col, perRow: placed.filter((spot) => spot.row === row).length };
+  });
   const rows = spots.reduce((max, spot) => Math.max(max, spot.row + 1), 1);
   const widest = spots.reduce((max, spot) => Math.max(max, spot.perRow), 1);
   const tallest = pictures.reduce((max, picture) => Math.max(max, picture.h), 60);

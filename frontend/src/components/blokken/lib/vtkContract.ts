@@ -1759,7 +1759,9 @@ export type AppStudyThemeKey = (typeof STUDY_THEMES)[number]["key"];
  * kosten nooit iets. Wat je draagt, staat hier per deel met zijn prijs: 0 heeft
  * iedereen, een getal koop je met bakstenen (`look:<deel>.<naam>`, zoals
  * `look:top.labojas`), en `"praesidium"` is van wie op een post van het praesidium
- * staat of stond, en is niet te koop. Hoe een stuk eruitziet, staat in de app
+ * staat of stond, en is niet te koop. `"kring"` is evenmin te koop: dat kreeg één
+ * persoon van een andere kring (het lint van zijn kring, december 2026); wie, staat
+ * enkel op de site, en de winkel zegt het in `granted`. Hoe een stuk eruitziet, staat in de app
  * (`src/avatar/`); wat er bestaat en wat het kost, staat hier. Een naam verandert
  * nooit, want hij staat in bewaarde figuren.
  */
@@ -1894,8 +1896,15 @@ export const STUDY_LOOK_ITEMS = {
     robotje: 150,
     panda: 150,
     lint: "praesidium",
+    // Een easter egg: het lint van een andere kring, voor haar praeses.
+    lint_farmaceutica: "kring",
+    lint_lbk: "kring",
+    lint_industria: "kring",
   },
-} as const satisfies Record<string, Record<string, number | "praesidium">>;
+} as const satisfies Record<string, Record<string, AppStudyLookPrice>>;
+
+/** Een getal in bakstenen, of een stuk dat niet te koop is (zie `STUDY_LOOK_ITEMS`). */
+export type AppStudyLookPrice = number | "praesidium" | "kring";
 
 export type AppStudyLookPart = keyof typeof STUDY_LOOK_ITEMS;
 export const STUDY_LOOK_PARTS = Object.keys(STUDY_LOOK_ITEMS) as AppStudyLookPart[];
@@ -2036,15 +2045,15 @@ export function parseStudyLookKey(key: string): { part: AppStudyLookPart; name: 
   const part = key.slice(0, dot);
   const name = key.slice(dot + 1);
   if (!Object.prototype.hasOwnProperty.call(STUDY_LOOK_ITEMS, part)) return null;
-  const items = STUDY_LOOK_ITEMS[part as AppStudyLookPart] as Record<string, number | "praesidium">;
+  const items = STUDY_LOOK_ITEMS[part as AppStudyLookPart] as Record<string, AppStudyLookPrice>;
   return Object.prototype.hasOwnProperty.call(items, name) ? { part: part as AppStudyLookPart, name } : null;
 }
 
-/** Wat een stuk kost, `"praesidium"` als het niet te koop is, of `null` wanneer het niet bestaat. */
-export function studyLookPrice(key: string): number | "praesidium" | null {
+/** Wat een stuk kost, `"praesidium"` of `"kring"` als het niet te koop is, of `null` wanneer het niet bestaat. */
+export function studyLookPrice(key: string): AppStudyLookPrice | null {
   const parsed = parseStudyLookKey(key);
   if (!parsed) return null;
-  return (STUDY_LOOK_ITEMS[parsed.part] as Record<string, number | "praesidium">)[parsed.name];
+  return (STUDY_LOOK_ITEMS[parsed.part] as Record<string, AppStudyLookPrice>)[parsed.name];
 }
 
 /** De stukken van een figuur die iets kosten of exclusief zijn, als sleutel (`top.labojas`). */
@@ -2452,6 +2461,11 @@ export type AppStudyShop = {
   look?: AppStudyLook | null;
   /** Je staat of stond op een post van het praesidium: de stukken met `"praesidium"` zijn van jou. */
   praesidium?: boolean;
+  /**
+   * De stukken met `"kring"` die van jou zijn, als sleutel (`extras.lint_lbk`). Ontbreekt
+   * bij een oudere server, en voor bijna iedereen is het leeg.
+   */
+  granted?: string[];
   /**
    * Je tekeningen (`STUDY_DRAWING_PALETTE`), altijd `STUDY_DRAWING_SLOTS` lang; `null` =
    * een lege plaats. Bewaren kan altijd; dragen pas wanneer `avatar:tekening` in `owned`
