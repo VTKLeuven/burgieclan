@@ -120,7 +120,9 @@ class VtkBlokkenTest extends ApiTestCase
         $this->call($browser, $token, 'GET', '/groepen/g1/leden/u2/huis', null, 404);
         $this->call($browser, $token, 'GET', '/bezoek', null, 404);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/groepen/g1?lid=u2', $this->vtkRequests[1]['url']);
-        $this->assertCount(2, $this->vtkRequests);
+        $this->assertSame('http://vtk.test/api/app/v1/studeren/bezoek/n1', $this->vtkRequests[4]['url']);
+        // Only the six calls that may pass reached vtk.be.
+        $this->assertCount(6, $this->vtkRequests);
     }
 
     public function testNotForAccountsWithoutTheVtkLogin(): void

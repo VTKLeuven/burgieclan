@@ -106,18 +106,21 @@ class UsageAnalyticsControllerTest extends WebTestCase
             ]
         );
 
-        $now = new DateTimeImmutable('2026-12-04 12:00:00+00:00');
+        // Relative to the real time: the rendered page below counts back from now, so fixed dates
+        // fell out of its 7-day window a week after they were written.
+        $now = new DateTimeImmutable();
+        $at = static fn (string $shift): DateTimeImmutable => $now->modify($shift);
         $doc = DocumentFactory::createOne(['creator' => $bachelor]);
 
         /** @var EntityManagerInterface $em */
         $em = self::getContainer()->get(EntityManagerInterface::class);
-        $em->persist(new UserDocumentView($bachelor, $doc, new \DateTime('2026-12-03 10:00:00+00:00')));
+        $em->persist(new UserDocumentView($bachelor, $doc, \DateTime::createFromImmutable($at('-26 hours'))));
         $em->flush();
 
         /** @var LegacySiteClickRepository $clickRepo */
         $clickRepo = self::getContainer()->get(LegacySiteClickRepository::class);
-        $clickRepo->recordClick($masterSidebarAndBackup, new DateTimeImmutable('2026-12-03 14:00:00+00:00'));
-        $clickRepo->recordClick($masterSidebarAndBackup, new DateTimeImmutable('2026-12-03 15:00:00+00:00'));
+        $clickRepo->recordClick($masterSidebarAndBackup, $at('-22 hours'));
+        $clickRepo->recordClick($masterSidebarAndBackup, $at('-21 hours'));
 
         /** @var LegacyBackupVisitRepository $backupRepo */
         $backupRepo = self::getContainer()->get(LegacyBackupVisitRepository::class);
@@ -125,20 +128,20 @@ class UsageAnalyticsControllerTest extends WebTestCase
             [
                 [
                     'identifier' => 'master2@student.kuleuven.be',
-                    'firstSeenAt' => new DateTimeImmutable('2026-11-20 10:00:00+00:00'),
-                    'lastSeenAt' => new DateTimeImmutable('2026-12-03 16:00:00+00:00'),
+                    'firstSeenAt' => $at('-14 days -2 hours'),
+                    'lastSeenAt' => $at('-20 hours'),
                     'loginCount' => 5,
                 ],
                 [
                     'identifier' => 'master.direct@student.kuleuven.be',
-                    'firstSeenAt' => new DateTimeImmutable('2026-11-25 10:00:00+00:00'),
-                    'lastSeenAt' => new DateTimeImmutable('2026-12-03 17:00:00+00:00'),
+                    'firstSeenAt' => $at('-9 days -2 hours'),
+                    'lastSeenAt' => $at('-19 hours'),
                     'loginCount' => 3,
                 ],
                 [
                     'identifier' => 'r0799999@student.kuleuven.be',
-                    'firstSeenAt' => new DateTimeImmutable('2026-12-01 10:00:00+00:00'),
-                    'lastSeenAt' => new DateTimeImmutable('2026-12-03 18:00:00+00:00'),
+                    'firstSeenAt' => $at('-3 days -2 hours'),
+                    'lastSeenAt' => $at('-18 hours'),
                     'loginCount' => 7,
                 ],
             ],
