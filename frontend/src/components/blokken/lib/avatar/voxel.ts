@@ -533,7 +533,7 @@ export function buildFigure(look: AppStudyLook, grond = false): Grid {
   if (extras.has('das')) das(v, R);
   if (extras.has('stethoscoop')) stethoscoop(v, R);
   if (extras.has('slinger')) slinger(v, R);
-  if (extras.has('lint')) lint(v, R);
+  for (const key of Object.keys(LINTEN)) if (extras.has(key)) lint(v, R, LINTEN[key]);
   for (const [key, draw] of Object.entries(HAND)) if (extras.has(key)) draw(v, R);
   if (extras.has('robotje')) robotje(v, R);
   if (extras.has('oorringen')) oorringen(v, H);
@@ -1425,15 +1425,61 @@ function slinger(v: Grid, R: Body) {
   }
   for (let x = cx - 2; x < cx + 2; x++) v.p(x, yf + 1, zT1 - 10, kleuren[(x + 2) % kleuren.length]);
 }
-function lint(v: Grid, R: Body) {
-  // Van de rechterschouder naar de linkerheup, voor en achter: blauw, wit, blauw, met een
-  // schild, een paar pins, en op de heup de knoop met de uiteinden en gouden franje.
+type Lint = {
+  /** De zes pixels over de breedte, van de ene rand naar de andere. */
+  strook: string[];
+  /** De knoop op de heup. */
+  knoop: string;
+  /** De twee uiteinden onder de knoop, drie pixels breed. */
+  einde: string[];
+  /** Het schild, drie breed en vier hoog, van boven naar onder; een spatie is de strook. */
+  schild: string[];
+  kleur: Record<string, string>;
+};
+/**
+ * Het lint van het praesidium (blauw, wit, blauw), en als easter egg dat van drie andere
+ * kringen voor hun praeses (`"kring"` in het contract): Farmaceutica wit en groen,
+ * LBK groen, geel, groen, en Industria blauw, rood, blauw.
+ */
+const LINTEN: Record<string, Lint> = {
+  lint: {
+    strook: [K.lint2, K.lint, K.wit, K.wit, K.lint, K.lint2],
+    knoop: K.lint,
+    einde: [K.lint, K.wit, K.lint],
+    schild: ['ggg', 'ggr', 'gzg', ' gg'],
+    kleur: { g: K.goud, r: K.rood, z: '#1B1F2A' },
+  },
+  lint_farmaceutica: {
+    strook: [K.wit2, K.wit, K.wit, '#5FB574', '#5FB574', '#4C9E61'],
+    knoop: '#5FB574',
+    einde: [K.wit, '#5FB574', '#5FB574'],
+    schild: ['wgw', 'ggg', 'wgw', ' ww'],
+    kleur: { w: K.wit, g: '#2F7A45' },
+  },
+  lint_lbk: {
+    strook: ['#3E9A3A', '#55B748', '#F2C230', '#F2C230', '#55B748', '#3E9A3A'],
+    knoop: '#55B748',
+    einde: ['#55B748', '#F2C230', '#55B748'],
+    schild: ['rgg', 'gzg', 'nzg', ' gg'],
+    kleur: { g: '#E9B826', z: '#1B1F2A', r: K.rood, n: '#2E6B34' },
+  },
+  lint_industria: {
+    strook: ['#22388F', '#2C46A8', '#D0333A', '#D0333A', '#2C46A8', '#22388F'],
+    knoop: '#2C46A8',
+    einde: ['#2C46A8', '#D0333A', '#2C46A8'],
+    schild: ['www', 'wgw', 'wrw', ' ww'],
+    kleur: { w: K.wit, g: K.goud, r: '#2C46A8' },
+  },
+};
+function lint(v: Grid, R: Body, L: Lint) {
+  // Van de rechterschouder naar de linkerheup, voor en achter, met een schild, een paar
+  // pins, en op de heup de knoop met de uiteinden en gouden franje.
   const top = R.zT1 - 1;
   const bot = R.zT0 + 2;
   const span = top - bot;
   const xa = R.x0 + 1;
   const xb = R.x1 - 2;
-  const strook = [K.lint2, K.lint, K.wit, K.wit, K.lint, K.lint2];
+  const strook = L.strook;
   const xc = (z: number) => Math.round(xa + ((top - z) / span) * (xb - xa));
   for (let z = top; z >= bot; z--) {
     for (let k = 0; k < 6; k++) {
@@ -1450,11 +1496,11 @@ function lint(v: Grid, R: Body) {
     }
   const zs = top - 5;
   const xs = xc(zs);
-  const schild: [number, number, string][] = [
-    [0, 0, K.goud], [1, 0, K.goud], [-1, 1, K.goud], [0, 1, '#1B1F2A'], [1, 1, K.goud], [-1, 2, K.goud],
-    [0, 2, K.goud], [1, 2, K.rood], [-1, 3, K.goud], [0, 3, K.goud], [1, 3, K.goud],
-  ];
-  for (const [dx, dz, c] of schild) v.voor(xs + dx, zs + dz, R.yb, R.yf + 3, c);
+  L.schild.forEach((rij, i) =>
+    [...rij].forEach((teken, j) => {
+      if (teken !== ' ') v.voor(xs + j - 1, zs + 3 - i, R.yb, R.yf + 3, L.kleur[teken]);
+    }),
+  );
   const zp = top - 1;
   const xp = xc(zp);
   v.voor(xp - 1, zp, R.yb, R.yf + 3, K.rood);
@@ -1462,16 +1508,14 @@ function lint(v: Grid, R: Body) {
   v.voor(xp, zp - 9, R.yb, R.yf + 3, K.wit);
   const hx = R.x1 - 2;
   const yv = R.yf + 1;
-  v.box(hx - 1, yv - 1, bot - 1, hx + 2, yv + 1, bot + 2, K.lint);
+  v.box(hx - 1, yv - 1, bot - 1, hx + 2, yv + 1, bot + 2, L.knoop);
   v.p(hx, yv, bot, K.goud);
   [
     [hx - 3, 0],
     [hx + 1, 1],
   ].forEach(([ex, n]) => {
     for (let z = R.zT0 - 9 + n * 2; z < bot; z++) {
-      v.p(ex, yv, z, K.lint);
-      v.p(ex + 1, yv, z, K.wit);
-      v.p(ex + 2, yv, z, K.lint);
+      for (let k = 0; k < 3; k++) v.p(ex + k, yv, z, L.einde[k]);
     }
     const zf = R.zT0 - 9 + n * 2;
     for (let xq = ex; xq < ex + 3; xq++) {
