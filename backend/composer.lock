@@ -12930,16 +12930,16 @@
         },
         {
             "name": "phpstan/phpstan-doctrine",
-            "version": "2.1.4",
+            "version": "2.1.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phpstan/phpstan-doctrine.git",
-                "reference": "c4c6c9eacb515af241ada0552fc564428bded5ea"
+                "reference": "38a169d224186d9184f3275c8b76972efe69357b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan-doctrine/zipball/c4c6c9eacb515af241ada0552fc564428bded5ea",
-                "reference": "c4c6c9eacb515af241ada0552fc564428bded5ea",
+                "url": "https://api.github.com/repos/phpstan/phpstan-doctrine/zipball/38a169d224186d9184f3275c8b76972efe69357b",
+                "reference": "38a169d224186d9184f3275c8b76972efe69357b",
                 "shasum": ""
             },
             "require": {
@@ -13001,9 +13001,10 @@
             ],
             "support": {
                 "issues": "https://github.com/phpstan/phpstan-doctrine/issues",
-                "source": "https://github.com/phpstan/phpstan-doctrine/tree/2.1.4"
+                "source": "https://github.com/phpstan/phpstan-doctrine/tree/2.1.7"
             },
-            "time": "2026-12-03T17:06:01+00:00"
+            "time": "2026-12-08T10:09:00+00:00",
+            "published-time": "2026-12-08T10:22:06+00:00"
         },
         {
             "name": "phpstan/phpstan-symfony",
@@ -15773,5 +15774,5 @@
         "ext-zip": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
