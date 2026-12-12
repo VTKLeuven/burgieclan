@@ -33,7 +33,7 @@ class VtkBlokken
         . '|/sessie|/doel|/vakken|/taken|/stad|/statistieken|/verzameling|/winkel|/bouwwerk|/bezoeker|/vrije-dag|/feest'
         . '|/groepen|/groepen/deelnemen|/groepen/praesidium'
         . '|/groepen/[A-Za-z0-9_-]{1,64}(?:/bericht|/stand|/leden/[A-Za-z0-9_-]{1,64}(?:/eiland|/bezoek)?)?'
-        . '|/sessies/[A-Za-z0-9_-]{1,64}|/bezoek/[A-Za-z0-9_-]{1,64}'
+        . '|/sessies/[A-Za-z0-9_-]{1,64}|/bezoek/[A-Za-z0-9_-]{1,64}|/ruines/[A-Za-z0-9_-]{1,64}'
         . ')$~';
 
     /** The query keys the app's routes read; the rest is dropped. In this order, as signed. */

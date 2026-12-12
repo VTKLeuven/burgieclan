@@ -128,7 +128,8 @@ Other subsystems:
   earned avatars, visits (a flower, a drawing or a note on a groupmate's island), the rooster and the owl, your
   block figure (`/blokken/figuur`) and the group photo, drawing your own avatar (`/blokken/tekenen`), the podium
   per post in the praesidium group, the VTK days on the island (`/feest`), Santa on Christmas Day, and the island
-  in full screen. The island is DOM plus a canvas for lasers, confetti and the sleigh (`Island.tsx`, `Feest.tsx`,
+  in full screen. A site that never got finished stands on the island as a ruin, and on Mijn Leuven you clear it
+  for `STUDY_RUIN_CLEAR_PRICE` bricks (`DELETE /ruines/{id}`, December 2026). The island is DOM plus a canvas for lasers, confetti and the sleigh (`Island.tsx`, `Feest.tsx`,
   `Kerstman.tsx`), on one clock per island. Burgieclan stores nothing:
   `VtkBlokkenController` (`/api/vtk_blokken/{path}`) passes each call on to the app API of vtk.be
   (`{VTK_URL}/api/app/v1/studeren{path}`) through `VtkBlokken`, signed like `VtkStudy` but over the path **with**

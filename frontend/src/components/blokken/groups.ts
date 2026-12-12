@@ -88,6 +88,8 @@ export function groupErrorText(error: unknown): string {
 /** What went wrong in the shop or with a day off. */
 export function shopErrorText(error: unknown): string {
     switch (codeOf(error)) {
+        case 'NOT_A_RUIN':
+            return t('Die ruïne is er niet meer.', 'That ruin is no longer there.');
         case 'NOT_ENOUGH_COINS':
             return t('Je hebt niet genoeg bakstenen.', 'You do not have enough bricks.');
         case 'ONE_PER_WEEK':

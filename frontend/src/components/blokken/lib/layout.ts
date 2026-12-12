@@ -1,6 +1,6 @@
 import type { AppStudyBuild, AppStudyLandmark } from './vtkContract';
 import { landmarkProgress, minutesOf } from './buildings';
-import { buildingSprite, cityPlan, groundSprite, landmarkSprite, roofOf, type Look, type Plan, type Sprite } from './sprites';
+import { buildingSprite, cityPlan, groundSprite, landmarkSprite, roofOf, ruinRoofOf, ruinSprite, type Look, type Plan, type Sprite } from './sprites';
 
 /**
  * Waar elk gebouw op het eiland staat, zonder React. Het eiland in de app
@@ -12,8 +12,11 @@ import { buildingSprite, cityPlan, groundSprite, landmarkSprite, roofOf, type Lo
 export const PLOT = { w: 60, d: 36 };
 export const BIG = { w: 120, d: 72 };
 
-/** Hoever een gebouw staat, van 0 tot 1. */
-export type Plot = { key: string; building: string; progress: number };
+/**
+ * Hoever een gebouw staat, van 0 tot 1. `ruin`: een werf die niet af raakte; die maak je
+ * nooit meer af, dus ze staat er als ruïne. De werf die nu gebouwd wordt, is er geen.
+ */
+export type Plot = { key: string; building: string; progress: number; ruin?: boolean };
 
 /** Hoever een bewaard gebouw staat: af, of de werf waar je stopte. */
 export function buildProgress(build: AppStudyBuild): number {
@@ -21,7 +24,7 @@ export function buildProgress(build: AppStudyBuild): number {
 }
 
 export function plotsOf(builds: AppStudyBuild[]): Plot[] {
-  return builds.map((build) => ({ key: build.id, building: build.building, progress: buildProgress(build) }));
+  return builds.map((build) => ({ key: build.id, building: build.building, progress: buildProgress(build), ruin: !build.completed }));
 }
 
 /**
@@ -65,8 +68,8 @@ export function islandLayout(plots: Plot[], landmarks: AppStudyLandmark[], look:
     ...big.slice(0, plan.big).map((entry, index) => ({ ...entry, roof: null, slot: plan.slots[index] })),
     ...plots.slice(-plan.plots).map((plot, index) => ({
       key: plot.key,
-      sprite: buildingSprite(plot.building, plot.progress, look),
-      roof: roofOf(plot.building, plot.progress),
+      sprite: plot.ruin ? ruinSprite(plot.building, plot.progress, look) : buildingSprite(plot.building, plot.progress, look),
+      roof: plot.ruin ? ruinRoofOf(plot.building, plot.progress) : roofOf(plot.building, plot.progress),
       ...PLOT,
       slot: plan.slots[plan.big + index],
     })),

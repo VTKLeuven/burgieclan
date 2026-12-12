@@ -19,6 +19,7 @@ import type {
     AppStudyNoteKind,
     AppStudyNudgeResult,
     AppStudyOverview,
+    AppStudyRuinCleared,
     AppStudyShop,
     AppStudyShopInput,
     AppStudySittingChange,
@@ -166,6 +167,9 @@ export const updateStudyShop = (input: AppStudyShopInput) => call<AppStudyShop>(
 export const chooseStudyLandmark = (landmark: AppStudyLandmarkKey | null) => call<AppStudyOverview>('POST', '/bouwwerk', { landmark });
 
 export const findStudyVisitor = (key: AppStudyVisitorKey) => call<AppStudyVisitorFind>('POST', '/bezoeker', { key });
+
+/** Clear a ruin from your island, for `STUDY_RUIN_CLEAR_PRICE` bricks. */
+export const clearStudyRuin = (id: string) => call<AppStudyRuinCleared>('DELETE', `/ruines/${encodeURIComponent(id)}`);
 
 /** Buy a day off (`yyyy-mm-dd`), so the streak holds. */
 export const buyStudyFreeDay = (date: string) => call<AppStudyOverview>('POST', '/vrije-dag', { date });

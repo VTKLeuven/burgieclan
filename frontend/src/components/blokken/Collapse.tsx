@@ -7,9 +7,13 @@ import { PIXEL } from './lib/pixel';
 /**
  * The site collapses: whoever stops a timer before the building is finished sees the site shake and the
  * top pieces fall down, with some dust and a heap of rubble. Only a picture: your time and your bricks
- * stay what vtk.be says, and what stood stays in your city. Fixed, so it falls the same way every time;
- * with reduced motion the rubble lies there at once. Ported from `BlokInstorting.tsx` in vtk-app.
+ * stay what vtk.be says. Then the site turns into the ruin that lands on your island (`after`), since it
+ * can never be finished. Fixed, so it falls the same way every time; with reduced motion the ruin is there
+ * at once. Ported from `BlokInstorting.tsx` in vtk-app.
  */
+
+/** When the pieces lie still and the site turns into the ruin, in milliseconds. */
+const SETTLED = 1900;
 
 /** The colours of the blocks: brick, stone, slate and wood, like the buildings in `vox.py`. */
 const RUBBLE = [PIXEL.brick, PIXEL.brick2, PIXEL.stone, PIXEL.cream, PIXEL.slate, PIXEL.wood, PIXEL.orange];
@@ -43,12 +47,25 @@ function piecesFor(width: number, height: number, progress: number): Piece[] {
     });
 }
 
-/** `children` is the site (`BuildingImage` with the crane), as wide as `width`. */
-export function Collapse({ width, progress, children }: { width: number; progress: number; children: ReactNode }) {
+/**
+ * `children` is the site (`BuildingImage` with the crane), as wide as `width`. `after`, the ruin, takes its
+ * place once the pieces lie still; at the bottom, like every building on its plot.
+ */
+export function Collapse({ width, progress, children, after }: { width: number; progress: number; children: ReactNode; after?: ReactNode }) {
     const still = useReducedMotion();
     const site = useRef<HTMLDivElement>(null);
     const layer = useRef<HTMLDivElement>(null);
+    const ruin = useRef<HTMLDivElement>(null);
     const [height, setHeight] = useState(0);
+    const ruined = Boolean(after);
+
+    useEffect(() => {
+        if (!ruined) return;
+        const fade = (element: HTMLElement | null, from: number, to: number) =>
+            element?.animate([{ opacity: from }, { opacity: to }], { duration: still ? 0 : 600, delay: still ? 0 : SETTLED, easing: 'ease-in-out', fill: 'both' });
+        const animations = [fade(site.current, 1, 0), fade(layer.current, 1, 0), fade(ruin.current, 0, 1)];
+        return () => animations.forEach((animation) => animation?.cancel());
+    }, [ruined, still, height]);
 
     useEffect(() => {
         const element = site.current;
@@ -114,6 +131,11 @@ export function Collapse({ width, progress, children }: { width: number; progres
     return (
         <div className="relative" style={{ width }}>
             <div ref={site}>{children}</div>
+            {after ? (
+                <div ref={ruin} className="pointer-events-none absolute inset-x-0 bottom-0 opacity-0">
+                    {after}
+                </div>
+            ) : null}
             {height > 0 ? (
                 <div ref={layer} className="pointer-events-none absolute inset-0" aria-hidden="true">
                     {Array.from({ length: DUST }, (_, index) => {

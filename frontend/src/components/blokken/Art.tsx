@@ -7,7 +7,7 @@ import { DrawingImage, FigurePortrait } from './Figure';
 import { AVATARS, COIN } from './lib/avatars';
 import { landmarkProgress } from './lib/buildings';
 import { t } from './lib/lang';
-import { buildingSprite, craneSprite, landmarkSprite, visitorSprite, type Look, type Sprite } from './lib/sprites';
+import { buildingSprite, craneSprite, landmarkSprite, ruinSprite, visitorSprite, type Look, type Sprite } from './lib/sprites';
 import { VISITORS } from './lib/visitors';
 import { STUDY_AVATAR_DRAWN, STUDY_AVATAR_FIGURE, type AppStudyLandmark, type AppStudyMemberState, type AppStudyVisitorKey } from './lib/vtkContract';
 
@@ -37,7 +37,7 @@ function Picture({ sprite, under, progress, width, label }: { sprite: Sprite; un
 
 /**
  * A building, or its construction site while `progress` is under 1. `crane` adds a crane and keeps the
- * picture equally high, so nothing jumps while you build.
+ * picture equally high, so nothing jumps while you build. `ruin`: a site that never got finished, as a ruin.
  */
 export function BuildingImage({
     building,
@@ -45,6 +45,7 @@ export function BuildingImage({
     look = DAY_LOOK,
     width,
     crane = false,
+    ruin = false,
     label,
 }: {
     building: string;
@@ -52,8 +53,10 @@ export function BuildingImage({
     look?: Look;
     width: number;
     crane?: boolean;
+    ruin?: boolean;
     label?: string;
 }) {
+    if (ruin) return <Picture sprite={ruinSprite(building, progress, look)} under={null} progress={progress} width={width} label={label} />;
     return <Picture sprite={buildingSprite(building, progress, look)} under={crane ? craneSprite(look) : null} progress={progress} width={width} label={label} />;
 }
 

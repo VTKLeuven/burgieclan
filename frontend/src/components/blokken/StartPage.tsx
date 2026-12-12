@@ -38,6 +38,7 @@ import { plotsOf } from './lib/layout';
 import {
     STUDY_BUILDINGS,
     STUDY_POMODOROS,
+    STUDY_RUIN_CLEAR_PRICE,
     type AppStudyMode,
     type AppStudyOverview,
     type AppStudySession,
@@ -602,8 +603,8 @@ function Busy({
                 open={asking}
                 title={t('Stoppen?', 'Stop?')}
                 body={t(
-                    'Het gebouw is nog niet af. De werf blijft staan zoals ze nu is, en je tijd telt gewoon.',
-                    'The building is not finished. The site stays as it is now, and your time still counts.',
+                    'Het gebouw is nog niet af, en afmaken kan daarna niet meer: de werf stort in. Je tijd telt gewoon.',
+                    'The building is not finished, and you cannot finish it afterwards: the site collapses. Your time still counts.',
                 )}
                 cancel={t('Verder bouwen', 'Keep building')}
                 confirm={t('Stoppen', 'Stop')}
@@ -721,8 +722,13 @@ function Done({
                 {build.completed ? (
                     <BuildingImage building={build.building} progress={1} look={{ theme, night: isNight() }} width={240} label={name} />
                 ) : (
-                    // Stopped too early: the site shakes and the top pieces fall off.
-                    <Collapse width={240} progress={share}>
+                    // Stopped too early: the site shakes, the top pieces fall off and what is left is the ruin
+                    // that lands on your island.
+                    <Collapse
+                        width={240}
+                        progress={share}
+                        after={<BuildingImage building={build.building} progress={share} look={{ theme, night: isNight() }} width={240} ruin />}
+                    >
                         <BuildingImage
                             building={build.building}
                             progress={share}
@@ -737,8 +743,8 @@ function Done({
             {build.completed ? null : (
                 <p className="m-0 text-center text-small text-fg-muted">
                     {t(
-                        'Je stopte voor het einde. Wat er stond, blijft in je stad, en je tijd telt. Werk een gebouw af voor het hele gebouw en de bakstenen voor het einde.',
-                        'You stopped before the end. What was standing stays in your city, and your time counts. Finish a building for the whole building and the bricks for finishing.',
+                        `Je stopte voor het einde. Afmaken kan niet meer: wat er stond, ligt nu als ruïne op je eiland, en je tijd telt gewoon. Op Mijn Leuven ruim je ze voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen. Werk een gebouw af voor het hele gebouw en de bakstenen voor het einde.`,
+                        `You stopped before the end. It can no longer be finished: what was standing is now a ruin on your island, and your time still counts. Clear it on My Leuven for ${STUDY_RUIN_CLEAR_PRICE} bricks. Finish a building for the whole building and the bricks for finishing.`,
                     )}
                 </p>
             )}

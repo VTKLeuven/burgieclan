@@ -19,7 +19,7 @@ import { t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
 import { STUDY_NOTE_FLOWERS, STUDY_NOTE_KINDS, STUDY_NOTE_MAX_TEXT, type AppStudyNoteKind } from './lib/vtkContract';
 
-/** A site shows as a building past the half; how far exactly, you do not see on a visit. */
+/** How high a ruin stood before it collapsed, you do not see on a visit: it shows as that of a site past the half. */
 const WERF = 0.6;
 
 /**
@@ -76,7 +76,7 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
     const renderIsland = (islandWidth: number) =>
         island ? (
             <Island
-                plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : WERF }))}
+                plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : WERF, ruin: !build.completed }))}
                 landmarks={island.landmarks}
                 look={{ theme: themeToday(island.theme), night }}
                 size={6}

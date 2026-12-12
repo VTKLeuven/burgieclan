@@ -45,6 +45,12 @@ type Data = {
     };
     /** Per building and per image (the four sites and then finished): where a bird stands on the roof. */
     roofs: Record<string, number[][]>;
+    /** At what height of the site each ruin collapsed (`RUINE_STAGES` in `ruine.py`). */
+    ruinStages: number[];
+    /** A site that never got finished, as a ruin: per building one per height in `ruinStages`. */
+    ruins: Record<string, Raw[]>;
+    /** Where a bird stands on that ruin, like `roofs`. */
+    ruinRoofs: Record<string, number[][]>;
 };
 
 /** What can stand on the island of a group or of a friend. */
@@ -197,6 +203,36 @@ export function roofOf(key: string, progress: number): { x: number; y: number } 
     const known = roofs[key];
     const stage = known || progress < 1 ? stageAt(progress, stages) : 0;
     const [x, y] = (known ?? roofs.bos)[stage];
+    return { x, y };
+}
+
+/** Which ruin belongs to a site at this progress: the one whose height lies closest. */
+function ruinAt(progress: number): number {
+    const { ruinStages } = loaded();
+    let best = 0;
+    ruinStages.forEach((stage, index) => {
+        if (Math.abs(stage - progress) < Math.abs(ruinStages[best] - progress)) best = index;
+    });
+    return best;
+}
+
+/**
+ * A site that never got finished and never will (December 2026): it collapsed (`scripts/blokken/ruine.py`
+ * in vtk-app). The higher it stood, the more wall is left. A key this page does not know stays the site
+ * `buildingSprite` makes of it.
+ */
+export function ruinSprite(key: string, progress: number, look: Look): Sprite {
+    const images = loaded().ruins[key];
+    if (!images) return buildingSprite(key, Math.min(progress, 0.99), look);
+    const stage = ruinAt(progress);
+    return paint(`ruine:${key}:${stage}`, images[stage], look);
+}
+
+/** Where a bird stands on a ruin, like `roofOf`. */
+export function ruinRoofOf(key: string, progress: number): { x: number; y: number } {
+    const known = loaded().ruinRoofs[key];
+    if (!known) return roofOf(key, Math.min(progress, 0.99));
+    const [x, y] = known[ruinAt(progress)];
     return { x, y };
 }
 

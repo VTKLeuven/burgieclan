@@ -5,7 +5,7 @@ import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { ChevronRight, Maximize2, X } from 'lucide-react';
 import { useState } from 'react';
-import { BlokError, buyStudyFreeDay, fetchStudyCity, fetchStudyCollection, findStudyVisitor, messageFor, removeStudyNote, setStudyGoal, useBlokResource } from './api';
+import { BlokError, buyStudyFreeDay, clearStudyRuin, fetchStudyCity, fetchStudyCollection, findStudyVisitor, messageFor, removeStudyNote, setStudyGoal, useBlokResource } from './api';
 import { BuildingImage, Card, CardTitle, Choices, Coins, Confirm, Fact, Hint, LandmarkImage, ProgressBar, SectionHeading, Segments, Sheet, VisitorImage } from './Art';
 import { MyBirdsCard, myBirds } from './Birds';
 import { useBlokken } from './BlokkenShell';
@@ -27,6 +27,7 @@ import { VISITORS } from './lib/visitors';
 import { PIXEL } from './lib/pixel';
 import {
     STUDY_FREE_DAY_PRICE,
+    STUDY_RUIN_CLEAR_PRICE,
     STUDY_VISITORS,
     type AppStudyBuild,
     type AppStudyCity,
@@ -107,6 +108,10 @@ export default function LeuvenPage() {
             />
         ) : null;
     const pickedBuild = city?.builds.find((build) => build.id === picked) ?? null;
+    const ruins = city ? city.builds.slice(-MAX_PLOTS).filter((build) => !build.completed).length : 0;
+    // The ruin you are about to clear; clearing costs bricks, so it asks first. Keeping it costs nothing.
+    const [clearing, setClearing] = useState<AppStudyBuild | null>(null);
+    const [busy, setBusy] = useState(false);
     const pickedLandmark = city?.landmarks?.find((landmark) => landmark.key === picked) ?? null;
 
     return (
@@ -168,6 +173,19 @@ export default function LeuvenPage() {
                         <Hint>{t(`Je laatste ${MAX_PLOTS} gebouwen staan erop.`, `Your last ${MAX_PLOTS} buildings are shown.`)}</Hint>
                     ) : (city.visitors?.length ?? 0) > 0 && back === 0 ? (
                         <Hint>{t('Er wandelt vandaag iemand bijzonders rond. Klik erop.', 'Someone special is walking around today. Click them.')}</Hint>
+                    ) : null}
+                    {ruins > 0 ? (
+                        <Hint>
+                            {ruins === 1
+                                ? t(
+                                      'Een werf die niet af raakte, is ingestort. Klik op je eiland en dan op de ruïne om ze te ruimen.',
+                                      'A site that was never finished has collapsed. Click your island, then the ruin, to clear it.',
+                                  )
+                                : t(
+                                      `${ruins} werven die niet af raakten, zijn ingestort. Klik op je eiland en dan op een ruïne om ze te ruimen.`,
+                                      `${ruins} sites that were never finished have collapsed. Click your island, then a ruin, to clear it.`,
+                                  )}
+                        </Hint>
                     ) : null}
                     {back === 0 ? <MyBirdsCard overview={overview} /> : null}
                     {city.notes && city.notes.length > 0 ? (
@@ -235,13 +253,52 @@ export default function LeuvenPage() {
                     );
                 }}
             />
+            <Confirm
+                open={clearing !== null}
+                title={clearing ? t(`${buildingName(clearing.building)} ruimen?`, `Clear ${buildingName(clearing.building)}?`) : ''}
+                body={t(
+                    `De ruïne verdwijnt van je eiland voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen. Je tijd blijft meetellen.`,
+                    `The ruin disappears from your island for ${STUDY_RUIN_CLEAR_PRICE} bricks. Your time still counts.`,
+                )}
+                confirm={t('Ruimen', 'Clear')}
+                cancel={t('Laten staan', 'Keep it')}
+                busy={busy}
+                onClose={() => setClearing(null)}
+                onConfirm={() => {
+                    const build = clearing;
+                    if (!build) return;
+                    setBusy(true);
+                    clearStudyRuin(build.id)
+                        .then(
+                            () => {
+                                setClearing(null);
+                                setPicked(null);
+                                void resource.reload();
+                                void reloadOverview();
+                            },
+                            (error: unknown) => {
+                                setClearing(null);
+                                showToast(shopErrorText(error), 'error');
+                            },
+                        )
+                        .finally(() => setBusy(false));
+                }}
+            />
             {zoomed && city ? (
                 <IslandViewer
                     title={t('Mijn Leuven', 'My Leuven')}
                     night={night}
                     island={(islandWidth) => renderIsland(islandWidth, setPicked)}
                     footer={
-                        pickedBuild || pickedLandmark ? <PlotCard build={pickedBuild} landmark={pickedLandmark} theme={look.theme} onClose={() => setPicked(null)} /> : null
+                        pickedBuild || pickedLandmark ? (
+                            <PlotCard
+                                build={pickedBuild}
+                                landmark={pickedLandmark}
+                                theme={look.theme}
+                                onClose={() => setPicked(null)}
+                                onClear={() => setClearing(pickedBuild)}
+                            />
+                        ) : null
                     }
                     onClose={() => {
                         setZoomed(false);
@@ -270,11 +327,24 @@ function islandFigures(city: AppStudyCity, overview: AppStudyOverview | null): I
 }
 
 /** What you clicked on your island: when you built it, for which course and how long that time took. */
-function PlotCard({ build, landmark, theme, onClose }: { build: AppStudyBuild | null; landmark: AppStudyLandmark | null; theme: string; onClose: () => void }) {
+function PlotCard({
+    build,
+    landmark,
+    theme,
+    onClose,
+    onClear,
+}: {
+    build: AppStudyBuild | null;
+    landmark: AppStudyLandmark | null;
+    theme: string;
+    onClose: () => void;
+    /** A ruin: clear it for `STUDY_RUIN_CLEAR_PRICE` bricks. */
+    onClear: () => void;
+}) {
     return (
         <div className="vtk-panel mx-auto flex w-full max-w-md items-center gap-3 p-4 shadow-dialog">
             {build ? (
-                <BuildingImage building={build.building} progress={buildProgress(build)} look={{ theme, night: false }} width={64} />
+                <BuildingImage building={build.building} progress={buildProgress(build)} ruin={!build.completed} look={{ theme, night: false }} width={64} />
             ) : landmark ? (
                 <LandmarkImage landmark={landmark} look={{ theme, night: false }} width={64} />
             ) : null}
@@ -283,13 +353,18 @@ function PlotCard({ build, landmark, theme, onClose }: { build: AppStudyBuild | 
                     <>
                         <span className="text-body font-semibold text-fg">
                             {buildingName(build.building)}
-                            {build.completed ? '' : t(', werf', ', site')}
+                            {build.completed ? '' : t(', ingestort', ', collapsed')}
                         </span>
                         <span className="text-small text-fg-muted">{WHEN().format(new Date(build.startedAt))}</span>
                         <span className="text-body text-fg-secondary">
                             {build.subject ? t(`${formatSpan(build.seconds)} aan ${build.subject}`, `${formatSpan(build.seconds)} on ${build.subject}`) : formatSpan(build.seconds)}
                         </span>
                         {build.coins > 0 ? <Coins amount={build.coins} prefix="+" size={20} /> : null}
+                        {build.completed ? null : (
+                            <button type="button" className="vtk-button vtk-button-primary mt-2 justify-self-start" onClick={onClear}>
+                                {t(`Puin ruimen voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen`, `Clear the rubble for ${STUDY_RUIN_CLEAR_PRICE} bricks`)}
+                            </button>
+                        )}
                     </>
                 ) : landmark ? (
                     <>
@@ -473,11 +548,11 @@ function Builds({ city, theme, all, onToggle }: { city: AppStudyCity; theme: str
                 .slice(0, all ? MAX_BUILDS : FEW_BUILDS)
                 .map((build) => (
                     <div key={build.id} className="vtk-list-row">
-                        <BuildingImage building={build.building} progress={buildProgress(build)} look={{ theme, night: false }} width={56} />
+                        <BuildingImage building={build.building} progress={buildProgress(build)} ruin={!build.completed} look={{ theme, night: false }} width={56} />
                         <div className="min-w-0 flex-1">
                             <div className="truncate text-body font-semibold text-fg">
                                 {buildingName(build.building)}
-                                {build.completed ? '' : t(', werf', ', site')}
+                                {build.completed ? '' : t(', ingestort', ', collapsed')}
                             </div>
                             <div className="truncate text-small text-fg-muted">
                                 {when.format(new Date(build.startedAt))}
