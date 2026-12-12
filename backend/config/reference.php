@@ -2286,6 +2286,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     mcp?: bool|array{
  *         enabled?: bool|Param, // Resolved at compile time // Default: true
  *         format?: scalar|Param|null, // The serialization format used for MCP tool input/output. Must be a format registered in api_platform.formats (e.g. "jsonld", "json", "jsonapi"). // Default: "jsonld"
+ *         servers?: list<scalar|Param|null>,
  *     },
  *     exception_to_status?: array<string, int|Param>,
  *     formats?: array<string, array{ // Default: {"jsonld":{"mime_types":["application/ld+json"]}}
@@ -2484,9 +2485,10 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     signed_cookie?: array{
  *         names?: list<scalar|Param|null>,
  *         secret?: scalar|Param|null, // Default: "%kernel.secret%"
- *         hash_algo?: scalar|Param|null,
+ *         hash_algo?: scalar|Param|null, // Default: "sha256"
  *         legacy_hash_algo?: scalar|Param|null, // Fallback algorithm to allow for frictionless hash algorithm upgrades. Use with caution and as a temporary measure as it allows for downgrade attacks. // Default: null
  *         separator?: scalar|Param|null, // Default: "."
+ *         accept_legacy_signatures?: bool|Param, // Still accept the cookies signed before signatures were bound to the cookie name and computed with a derived key. Use as a temporary measure: such a signed value is accepted for any signed cookie. // Default: false
  *     },
  *     clickjacking?: array{
  *         hosts?: list<scalar|Param|null>,
