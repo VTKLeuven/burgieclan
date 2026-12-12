@@ -15,7 +15,18 @@ import { PENCIL, isBlank } from './lib/avatar/drawing';
 import { AVATARS, EARNED_HOW } from './lib/avatars';
 import { THEME_NAMES, buildingName, minutesOf } from './lib/buildings';
 import { formatSpan, t } from './lib/lang';
-import { STUDY_AVATAR_DRAWN, STUDY_AVATARS, STUDY_COIN_MINUTES, STUDY_DRAWING_PRICE, STUDY_EARNED_AVATARS, STUDY_THEMES, type AppStudyShop, type AppStudyShopInput } from './lib/vtkContract';
+import {
+    STUDY_AVATAR_DRAWN,
+    STUDY_AVATARS,
+    STUDY_COIN_MINUTES,
+    STUDY_DRAWING_PRICE,
+    STUDY_EARNED_AVATARS,
+    STUDY_THEMES,
+    studyAvatarBase,
+    studyAvatarVariants,
+    type AppStudyShop,
+    type AppStudyShopInput,
+} from './lib/vtkContract';
 
 type Tab = 'burgie' | 'dieren' | 'verdiend' | 'themas';
 
@@ -57,6 +68,7 @@ export default function ShopPage() {
     const { showToast } = useToast();
     const [tab, setTab] = useState<Tab>('burgie');
     const [picked, setPicked] = useState<string | null>(null);
+    const [pickedVariant, setPickedVariant] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const resource = useBlokResource('winkel', fetchStudyShop);
     const shop = resource.data;
@@ -96,11 +108,15 @@ export default function ShopPage() {
     const themes = THEME_NAMES();
     const earnedHow = EARNED_HOW();
     const all = shelfOf(shop);
-    const avatar = picked ?? shop.avatar ?? STUDY_AVATARS[0].key;
+    // What you wear can be another drawing of an avatar (`panda.bamboe`); the tile is that of the avatar itself.
+    const wornBase = shop.avatar ? studyAvatarBase(shop.avatar) : null;
+    const avatar = picked ?? wornBase ?? STUDY_AVATARS[0].key;
     const item = all.find((entry) => entry.key === avatar) ?? all[0];
+    const variants = studyAvatarVariants(item.key);
+    const shown = pickedVariant && variants.includes(pickedVariant) ? pickedVariant : wornBase === item.key && shop.avatar ? shop.avatar : item.key;
     const owned = shop.owned.includes(`avatar:${item.key}`);
     const drawnOwned = shop.owned.includes(`avatar:${STUDY_AVATAR_DRAWN}`);
-    const wearing = shop.avatar === item.key;
+    const wearing = shop.avatar === shown;
 
     return (
         <div className="grid gap-4">
@@ -201,17 +217,43 @@ export default function ShopPage() {
                 <>
                     <Card className="grid gap-3">
                         <div className="flex items-center gap-4">
-                            <AvatarImage avatar={item.key} size={72} />
+                            <AvatarImage avatar={shown} size={72} />
                             <div className="min-w-0 flex-1">
-                                <CardTitle>{names[item.key]?.name ?? item.key}</CardTitle>
-                                <Hint>{t('Komt in je groep in de plaats van je profielfoto.', 'Replaces your profile photo in your group.')}</Hint>
+                                <CardTitle>{names[shown]?.name ?? shown}</CardTitle>
+                                <Hint>
+                                    {variants.length > 1
+                                        ? t(`${variants.length} tekeningen in één: je kiest zelf welke je draagt.`, `${variants.length} drawings in one: you choose which one you wear.`)
+                                        : t('Komt in je groep in de plaats van je profielfoto.', 'Replaces your profile photo in your group.')}
+                                </Hint>
                             </div>
                         </div>
+                        {variants.length > 1 ? (
+                            <div role="radiogroup" className="grid grid-cols-3 gap-2.5">
+                                {variants.map((variant) => (
+                                    <button
+                                        key={variant}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={variant === shown}
+                                        aria-label={names[variant]?.name ?? variant}
+                                        title={names[variant]?.name}
+                                        onClick={() => setPickedVariant(variant)}
+                                        className={cn(
+                                            'flex flex-col items-center gap-1 rounded-card border-2 bg-surface p-2 transition-colors',
+                                            variant === shown ? 'border-vtk-yellow' : 'border-border hover:border-border-strong',
+                                        )}
+                                    >
+                                        <AvatarImage avatar={variant} size={52} />
+                                        {shop.avatar === variant ? <span className="text-caption font-semibold text-fg-secondary">{t('Aan', 'In use')}</span> : null}
+                                    </button>
+                                ))}
+                            </div>
+                        ) : null}
                         <button
                             type="button"
                             className={cn('vtk-button', !wearing && (owned || !item.earned) && 'vtk-button-primary')}
                             disabled={busy || (item.earned ? !owned : !owned && shop.coins < item.price)}
-                            onClick={() => void run(wearing ? [{ avatar: null }] : owned ? [{ avatar: item.key }] : [{ buy: `avatar:${item.key}` }, { avatar: item.key }])}
+                            onClick={() => void run(wearing ? [{ avatar: null }] : owned ? [{ avatar: shown }] : [{ buy: `avatar:${item.key}` }, { avatar: shown }])}
                         >
                             {item.earned && !owned
                                 ? (earnedHow[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
@@ -239,10 +281,10 @@ export default function ShopPage() {
                                     )}
                                 >
                                     <span className={cn('block', entry.earned && !has && 'opacity-35 grayscale')}>
-                                        <AvatarImage avatar={entry.key} size={56} />
+                                        <AvatarImage avatar={wornBase === entry.key && shop.avatar ? shop.avatar : entry.key} size={56} />
                                     </span>
                                     {has ? (
-                                        <span className="text-caption font-semibold text-fg-secondary">{shop.avatar === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</span>
+                                        <span className="text-caption font-semibold text-fg-secondary">{wornBase === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</span>
                                     ) : entry.earned ? (
                                         <span className="text-caption font-semibold text-fg-secondary">{t('Verdienen', 'Earn it')}</span>
                                     ) : (

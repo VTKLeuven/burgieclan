@@ -58,6 +58,9 @@ export const AVATARS = perLanguage((): Record<string, { name: string; image: str
     woerd: { name: t('Wilde eend (man)', 'Mallard (male)'), image: '/images/blokken/avatar-woerd.png' },
     eendvrouw: { name: t('Wilde eend (vrouw)', 'Mallard (female)'), image: '/images/blokken/avatar-eendvrouw.png' },
     panda: { name: 'Panda', image: '/images/blokken/avatar-panda.png' },
+    // Wie de panda heeft, kiest welke tekening (12 december 2026, `STUDY_AVATAR_VARIANTS`).
+    'panda.bamboe': { name: t('Panda met bamboe', 'Panda with bamboo'), image: '/images/blokken/avatar-panda-bamboe.png' },
+    'panda.gluurt': { name: t('Gluurende panda', 'Peeking panda'), image: '/images/blokken/avatar-panda-gluurt.png' },
     // Verdiend en niet te koop (een groot bouwwerk af, een gewoonte), getekend door `scripts/blokken/verdiend.py`.
     bibliothecaris: { name: t('Bibliothecaris', 'Librarian'), image: '/images/blokken/avatar-bibliothecaris.png' },
     chipingenieur: { name: t('Chipingenieur', 'Chip engineer'), image: '/images/blokken/avatar-chipingenieur.png' },

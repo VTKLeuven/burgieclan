@@ -1725,6 +1725,32 @@ export const STUDY_AVATARS = [
   { key: "panda", shelf: "dieren", price: 150 },
 ] as const;
 
+/**
+ * Avatars die je in meer dan één tekening draagt (december 2026). Wie de panda kocht, kiest
+ * welke: de kop, met bamboe of over de rand. Je draagt er een als `avatar: "panda.bamboe"`;
+ * de gewone blijft `panda`. Kopen doe je enkel de gewone (`avatar:panda`), de rest hoort
+ * erbij. Een oudere app kent zo'n sleutel niet als avatar en toont dan gewoon je foto.
+ */
+export const STUDY_AVATAR_VARIANTS: Readonly<Record<string, readonly string[]>> = {
+  panda: ["bamboe", "gluurt"],
+};
+
+/**
+ * De avatar die je moet hebben om `key` te dragen: `panda` voor `panda.bamboe`, de sleutel
+ * zelf voor de rest. Een variant die niet bestaat, geeft `null`.
+ */
+export function studyAvatarBase(key: string): string | null {
+  const dot = key.indexOf(".");
+  if (dot < 0) return key;
+  const base = key.slice(0, dot);
+  return STUDY_AVATAR_VARIANTS[base]?.includes(key.slice(dot + 1)) ? base : null;
+}
+
+/** Elke tekening van een avatar, de gewone eerst: `["panda", "panda.bamboe", "panda.gluurt"]`. */
+export function studyAvatarVariants(base: string): string[] {
+  return [base, ...(STUDY_AVATAR_VARIANTS[base] ?? []).map((variant) => `${base}.${variant}`)];
+}
+
 /** Thema's voor je eiland: andere bomen, grond en kraan. `gewoon` heeft iedereen. In de volgorde van de winkel: de seizoenen na elkaar. */
 export const STUDY_THEMES = [
   { key: "gewoon", price: 0 },
