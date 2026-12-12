@@ -1,0 +1,40 @@
+/**
+ * The colours of the drawings themselves, as `PIXEL` and `FEEST` in `src/theme/tokens.ts` of vtk-app. They
+ * belong to the pixel art, not to Burgieclan's theme: a laser is equally blue in the dark, and the pastel
+ * tiles keep a drawing readable on a dark page.
+ */
+export const PIXEL = {
+    navy: '#0E1A36',
+    slate: '#46506A',
+    yellow: '#FFD23F',
+    gold: '#EDBD22',
+    white: '#F4F5F7',
+    white2: '#D9DDE6',
+    steel: '#AEB7C6',
+    brick: '#B5533A',
+    brick2: '#A0452F',
+    orange: '#C9653C',
+    cream: '#F0E6CC',
+    stone: '#E3D3AE',
+    wood: '#7A5236',
+    copper: '#C77B3B',
+    tiles: {
+        yellow: '#FBE6A2',
+        mint: '#D4EBD9',
+        lilac: '#E6DDF5',
+        sky: '#CFE3F3',
+        peach: '#F8D8C4',
+        rose: '#F1D2CF',
+        periwinkle: '#C9D4F0',
+    },
+} as const;
+
+/** The light by a hall on a VTK day (`Feest.tsx`), as `r,g,b`: it is drawn with an opacity of its own. */
+export const FEEST = {
+    lamp: '255,214,120',
+    slinger: '255,230,150',
+    spot: '255,150,70',
+    ring: '255,220,150',
+    lasers: ['61,139,255', '168,85,247', '255,45,85'],
+    confetti: ['#F2C94C', '#FFF1C2'],
+} as const;

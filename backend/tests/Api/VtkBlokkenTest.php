@@ -112,6 +112,13 @@ class VtkBlokkenTest extends ApiTestCase
         $this->call($browser, $token, 'GET', '/groepen/g1/leden', null, 404);
         $this->call($browser, $token, 'GET', '/groepen/g1/leden/u2?periode=week');
         $this->call($browser, $token, 'DELETE', '/groepen/g1?lid=u2');
+        // On a visit: the island of a group member, leaving something there, and taking it away again.
+        $this->call($browser, $token, 'GET', '/groepen/g1/leden/u2/eiland');
+        $this->call($browser, $token, 'POST', '/groepen/g1/leden/u2/bezoek', ['kind' => 'bloem', 'flower' => 3]);
+        $this->call($browser, $token, 'DELETE', '/bezoek/n1');
+        $this->call($browser, $token, 'GET', '/feest');
+        $this->call($browser, $token, 'GET', '/groepen/g1/leden/u2/huis', null, 404);
+        $this->call($browser, $token, 'GET', '/bezoek', null, 404);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/groepen/g1?lid=u2', $this->vtkRequests[1]['url']);
         $this->assertCount(2, $this->vtkRequests);
     }

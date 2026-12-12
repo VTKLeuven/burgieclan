@@ -1,6 +1,6 @@
 import type { AppStudyBuild, AppStudyLandmark } from './vtkContract';
 import { landmarkProgress, minutesOf } from './buildings';
-import { buildingSprite, cityPlan, groundSprite, landmarkSprite, type Look, type Plan, type Sprite } from './sprites';
+import { buildingSprite, cityPlan, groundSprite, landmarkSprite, roofOf, type Look, type Plan, type Sprite } from './sprites';
 
 /**
  * Waar elk gebouw op het eiland staat, zonder React. Het eiland in de app
@@ -24,8 +24,24 @@ export function plotsOf(builds: AppStudyBuild[]): Plot[] {
   return builds.map((build) => ({ key: build.id, building: build.building, progress: buildProgress(build) }));
 }
 
-/** Een gebouw op zijn perceel: `left` en `top` in blokjes vanaf de bovenkant van de bodem. */
-export type Placed = { key: string; sprite: Sprite; order: number; left: number; top: number };
+/**
+ * Een gebouw op zijn perceel: `left` en `top` in blokjes vanaf de bovenkant van de bodem.
+ * `roof` is waar een vogel op het dak staat, in de blokjes van het beeld; `null` bij een groot bouwwerk.
+ */
+export type Placed = {
+  key: string;
+  sprite: Sprite;
+  order: number;
+  left: number;
+  top: number;
+  roof: { x: number; y: number } | null;
+  /** Het perceel in blokjes (`PLOT` of `BIG`), om een tik op het gebouw te herkennen. */
+  w: number;
+  d: number;
+  /** De achterste hoek van het perceel op de bodem, in blokjes (voor de parade rond een groot bouwwerk). */
+  x: number;
+  y: number;
+};
 
 export type IslandLayout = {
   plan: Plan;
@@ -46,21 +62,47 @@ export function islandLayout(plots: Plot[], landmarks: AppStudyLandmark[], look:
   const ground = groundSprite(plan, look);
 
   const buildings = [
-    ...big.slice(0, plan.big).map((entry, index) => ({ ...entry, slot: plan.slots[index] })),
+    ...big.slice(0, plan.big).map((entry, index) => ({ ...entry, roof: null, slot: plan.slots[index] })),
     ...plots.slice(-plan.plots).map((plot, index) => ({
       key: plot.key,
       sprite: buildingSprite(plot.building, plot.progress, look),
+      roof: roofOf(plot.building, plot.progress),
       ...PLOT,
       slot: plan.slots[plan.big + index],
     })),
-  ].map(({ key, sprite, w, d, slot: [x, y, order] }) => ({
+  ].map(({ key, sprite, roof, w, d, slot: [x, y, order] }) => ({
     key,
     sprite,
+    roof,
     order,
+    w,
+    d,
+    x,
+    y,
     left: x - y - d + plan.left,
     top: plan.top - 1 + (x + y + w + d) / 2 - sprite.h,
   }));
   // De torens achteraan steken boven de bodem uit, en wie daar wandelt ook een beetje.
   const headroom = Math.max(14, ...buildings.map(({ top }) => -top));
   return { plan, ground, buildings, headroom };
+}
+
+/**
+ * Welk gebouw ligt onder een punt (in blokjes, vanaf de bovenkant van de bodem), het
+ * voorste eerst. Een gebouw is zijn beeld min de twee driehoeken onder zijn perceel, waar
+ * je de straat of het gebouw ervoor ziet: van de linkse hoek van het perceel (`w` / 2 boven
+ * de onderkant) naar de voorste (onderaan, `w` naar rechts) en terug op naar de rechtse.
+ */
+export function placedAt(buildings: Placed[], x: number, y: number): Placed | null {
+  const front = [...buildings].sort((a, b) => b.order - a.order);
+  for (const building of front) {
+    const px = x - building.left;
+    const py = y - building.top;
+    const { w: width, h: height } = building.sprite;
+    if (px < 0 || py < 0 || px > width || py > height) continue;
+    const bottom = height - 2;
+    const edge = px <= building.w ? bottom - building.w / 2 + px / 2 : bottom - (px - building.w) / 2;
+    if (py <= edge + 1) return building;
+  }
+  return null;
 }

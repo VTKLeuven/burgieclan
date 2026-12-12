@@ -3,20 +3,26 @@
 import { useToast } from '@/components/ui/Toast';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
-import { ChevronDown, ChevronRight, Coffee, Copy, LockKeyhole, LogOut, Settings2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Coffee, Copy, LockKeyhole, LogOut, Maximize2, Settings2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createStudyGroup, fetchStudyMemberStats, joinStudyGroup, leaveStudyGroup, messageFor, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
 import { Card, CardTitle, Confirm, Fact, Hint, MemberAvatar, SectionHeading, Segments } from './Art';
+import { BirdsCard, birdsOf } from './Birds';
 import { useBlokken } from './BlokkenShell';
+import { useFestivity } from './Feest';
+import { GroupPhotoCard } from './Figure';
 import { BarCard, RowsCard } from './Charts';
 import { groupErrorText, rememberGroup } from './groups';
-import { Island, useWidth } from './Island';
+import { Island, useWidth, type IslandFigure } from './Island';
+import { IslandViewer } from './IslandViewer';
 import { askForBreak, GroupBoard, GroupPicker } from './Members';
 import { useGo } from './nav';
 import { PeriodStepper, rangeText } from './Period';
 import { Timeline } from './Sittings';
+import { buildingName } from './lib/buildings';
 import { isNight } from './lib/daylight';
 import { isChristmas, themeToday } from './lib/kerst';
+import { PIXEL } from './lib/pixel';
 import { brussels, clockText, count, formatSpan, formatTime, intlLocale, isEnglish, shortDay, t } from './lib/lang';
 import type { AppStudyGroup, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
 
@@ -77,6 +83,10 @@ export function GroupPage({ id }: { id: string }) {
     const [removing, setRemoving] = useState<AppStudyMemberState | null>(null);
     const [checked, setChecked] = useState(false);
     const [frame, width] = useWidth<HTMLDivElement>(320);
+    const [photoFrame, photoWidth] = useWidth<HTMLDivElement>(480);
+    const [zoomed, setZoomed] = useState(false);
+    const [picked, setPicked] = useState<string | null>(null);
+    const festivity = useFestivity();
     const group = overview.groups.find((item) => item.id === id) ?? null;
 
     // The overview can be older than a group made just now: only after a fetch do we know it is gone.
@@ -92,6 +102,23 @@ export function GroupPage({ id }: { id: string }) {
     const night = isNight();
     const goal = (group.weeklyGoalMinutes ?? 0) * 60;
     const praesidium = group.kind === 'praesidium';
+    const builders = group.members.filter((member) => member.building).slice(0, MAX_PLOTS);
+    const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) => (
+        <Island
+            plots={builders.map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 }))}
+            look={{ theme: themeToday(overview.theme), night }}
+            size={Math.min(group.memberCount, 6)}
+            width={islandWidth}
+            alive
+            festivity={festivity}
+            figures={islandBirds(group)}
+            onPlot={onPlot}
+            label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
+        />
+    );
+    const pickedMember = builders.find((member) => member.userId === picked) ?? null;
+    const openMember = (member: AppStudyMemberState) =>
+        go(member.isYou ? '/blokken/statistieken' : `/blokken/groep/${encodeURIComponent(group.id)}/lid/${encodeURIComponent(member.userId)}`);
 
     const remove = async (member: AppStudyMemberState) => {
         try {
@@ -120,7 +147,7 @@ export function GroupPage({ id }: { id: string }) {
                 group={group}
                 period={overview.period ?? null}
                 onRemove={group.isOwner && !praesidium ? setRemoving : undefined}
-                onOpen={(member) => go(member.isYou ? '/blokken/statistieken' : `/blokken/groep/${encodeURIComponent(group.id)}/lid/${encodeURIComponent(member.userId)}`)}
+                onOpen={openMember}
             />
             {lockRequired(overview) ? (
                 <Hint>
@@ -131,7 +158,10 @@ export function GroupPage({ id }: { id: string }) {
                 </Hint>
             ) : null}
 
-            {group.memberCount > 1 && overview.session && !overview.session.paused ? (
+            <BirdsCard group={group} />
+
+            {/* Asking sixty people who did not sign up for a break is not possible in the praesidium group (nor on vtk.be). */}
+            {!praesidium && group.memberCount > 1 && overview.session && !overview.session.paused ? (
                 <button
                     type="button"
                     className="vtk-button h-11! rounded-full!"
@@ -149,20 +179,34 @@ export function GroupPage({ id }: { id: string }) {
             ) : null}
 
             <SectionHeading>{t('Wat jullie nu bouwen', 'What you are building now')}</SectionHeading>
-            <div className={cn('flex justify-center rounded-panel p-3', night ? 'bg-vtk-navy' : isChristmas() ? 'bg-sky-100' : 'bg-surface-muted')}>
+            <div
+                className={cn('relative flex justify-center rounded-panel p-3', night ? 'bg-vtk-navy' : 'bg-surface-muted')}
+                style={!night && isChristmas() ? { background: PIXEL.tiles.sky } : undefined}
+            >
                 <div ref={frame} className="w-full max-w-[360px]">
-                    <Island
-                        plots={group.members
-                            .filter((member) => member.building)
-                            .slice(0, MAX_PLOTS)
-                            .map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 }))}
-                        look={{ theme: themeToday(overview.theme), night }}
-                        size={Math.min(group.memberCount, 6)}
-                        width={width}
-                        alive
-                        label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
-                    />
+                    {renderIsland(width)}
                 </div>
+                {/* Over the whole window, to zoom in and click who builds what. */}
+                <button
+                    type="button"
+                    aria-label={t('Het eiland over het hele scherm', 'The island full screen')}
+                    title={t('Over het hele scherm', 'Full screen')}
+                    onClick={() => setZoomed(true)}
+                    className="absolute top-2 right-2 z-[100002] flex size-8 items-center justify-center rounded-full bg-surface hover:bg-surface-hover"
+                >
+                    <Maximize2 className="size-4 text-page-title" aria-hidden="true" />
+                </button>
+            </div>
+
+            <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
+            <div ref={photoFrame}>
+                <GroupPhotoCard
+                    title={group.name}
+                    members={group.members}
+                    total={group.members.length}
+                    width={Math.max(0, photoWidth - 32)}
+                    onMake={group.members.some((member) => member.isYou && !member.look) ? () => go('/blokken/figuur') : undefined}
+                />
             </div>
 
             {praesidium && !group.isOwner ? null : (
@@ -206,6 +250,31 @@ export function GroupPage({ id }: { id: string }) {
                 }
                 onClose={() => setPicking(false)}
             />
+            {zoomed ? (
+                <IslandViewer
+                    title={group.name}
+                    night={night}
+                    island={(islandWidth) => renderIsland(islandWidth, setPicked)}
+                    footer={
+                        pickedMember?.building ? (
+                            <div className="vtk-panel mx-auto flex w-full max-w-md items-center gap-3 p-3 shadow-dialog">
+                                <MemberAvatar member={pickedMember} size={44} ring={false} />
+                                <button type="button" className="grid min-w-0 flex-1 text-left" onClick={() => openMember(pickedMember)}>
+                                    <span className="truncate text-body font-semibold text-fg">{pickedMember.isYou ? t('Jij', 'You') : pickedMember.name}</span>
+                                    <span className="text-small text-fg-muted">{buildingName(pickedMember.building)}</span>
+                                </button>
+                                <button type="button" aria-label={t('Sluiten', 'Close')} onClick={() => setPicked(null)} className="flex size-8 items-center justify-center rounded-full text-fg-muted hover:bg-surface-hover">
+                                    <X className="size-5" />
+                                </button>
+                            </div>
+                        ) : null
+                    }
+                    onClose={() => {
+                        setZoomed(false);
+                        setPicked(null);
+                    }}
+                />
+            ) : null}
             <Confirm
                 open={removing !== null}
                 title={t(`${removing?.name ?? ''} verwijderen`, `Remove ${removing?.name ?? ''}`)}
@@ -228,6 +297,13 @@ export function GroupPage({ id }: { id: string }) {
                 }}
             />
         </div>
+    );
+}
+
+/** The birds on the roof of whoever carries them, when they build now; whoever has more gets them side by side. */
+function islandBirds(group: AppStudyGroup): IslandFigure[] {
+    return group.members.flatMap((member) =>
+        birdsOf(group, member.userId).map((bird, slot) => ({ key: `${bird}-${member.userId}`, plot: member.userId, figure: bird, spot: 'roof' as const, slot })),
     );
 }
 
@@ -525,6 +601,11 @@ export function MemberPage({ groupId, userId }: { groupId: string; userId: strin
                                   : (member.post ?? t('Nu niet bezig', 'Not studying now'))}
                         </p>
                     </div>
+                    {member.isYou ? null : (
+                        <Link href={`/blokken/groep/${encodeURIComponent(groupId)}/lid/${encodeURIComponent(userId)}/bezoek`} className="vtk-button shrink-0">
+                            {t('Op bezoek', 'Visit')}
+                        </Link>
+                    )}
                 </div>
             ) : null}
 

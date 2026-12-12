@@ -1,4 +1,4 @@
-import { studyBuildingMinutes, studyLandmarkSeconds, type AppStudyAchievementKey, type AppStudyLandmark, type AppStudyThemeKey } from './vtkContract';
+import { studyBuildingMinutes, studyLandmarkSeconds, type AppStudyAchievementKey, type AppStudyLandmark, type AppStudyThemeKey, type AppStudyTier } from './vtkContract';
 import { formatSpan, perLanguage, t } from './lang';
 
 /**
@@ -235,27 +235,78 @@ export function landmarkLine(landmark: AppStudyLandmark): string {
   return t(`${done} van ${goal}`, `${done} of ${goal}`);
 }
 
-export const ACHIEVEMENT_TEXT = perLanguage((): Record<AppStudyAchievementKey, { name: string; hint: string; building: string }> => ({
-  first: { name: t('Eerste gebouw', 'First building'), hint: t('Werk een gebouw af', 'Finish a building'), building: 'kot' },
-  cba10: { name: t('10 keer de CBA', 'The CBA 10 times'), hint: t('45 minuten per keer', '45 minutes each time'), building: 'cba' },
-  week25: { name: t('25 uur in een week', '25 hours in a week'), hint: t('Van maandag tot zondag', 'Monday to Sunday'), building: 'kasteel' },
+type AchievementText = {
+  /** De naam van brons, zoals de prestatie altijd heette. */
+  name: string;
+  hint: string;
+  building: string;
+  /** De naam bij een niveau, met het doel in uren voor tijd en anders als aantal. */
+  named: (target: number, tier: AppStudyTier) => string;
+};
+
+export const ACHIEVEMENT_TEXT = perLanguage((): Record<AppStudyAchievementKey, AchievementText> => ({
+  first: {
+    name: t('Eerste gebouw', 'First building'),
+    hint: t('Werk een gebouw af', 'Finish a building'),
+    building: 'kot',
+    named: (n) => (n === 1 ? t('Eerste gebouw', 'First building') : t(`${n} gebouwen af`, `${n} buildings finished`)),
+  },
+  cba10: {
+    name: t('10 keer de CBA', 'The CBA 10 times'),
+    hint: t('45 minuten per keer', '45 minutes each time'),
+    building: 'cba',
+    named: (n) => t(`${n} keer de CBA`, `The CBA ${n} times`),
+  },
+  week25: {
+    name: t('25 uur in een week', '25 hours in a week'),
+    hint: t('Van maandag tot zondag', 'Monday to Sunday'),
+    building: 'kasteel',
+    named: (n) => t(`${n} uur in een week`, `${n} hours in a week`),
+  },
   early5: {
     name: t('5 keer begonnen voor 8 uur', 'Started before 8 am 5 times'),
     hint: t('Telt vanaf 25 minuten', 'Counts from 25 minutes'),
     building: 'station',
+    named: (n) => t(`${n} keer begonnen voor 8 uur`, `Started before 8 am ${n} times`),
   },
   streak14: {
     name: t('14 dagen op rij', '14 days in a row'),
     hint: t('Een vrije dag breekt de reeks niet', 'A day off does not break the streak'),
     building: 'stadhuis',
+    named: (n) => t(`${n} dagen op rij`, `${n} days in a row`),
   },
-  all: { name: t('Alle gebouwen een keer', 'Every building once'), hint: t('Kijk bij Gebouwen wat je nog mist', 'See what you miss under Buildings'), building: 'imec' },
-  hours: { name: t('25 uur gestudeerd', '25 hours studied'), hint: t('Alles samen, sinds je begon', 'All together, since you started'), building: 'pieter' },
+  all: {
+    name: t('Alle gebouwen een keer', 'Every building once'),
+    hint: t('Kijk bij Gebouwen wat je nog mist', 'See what you miss under Buildings'),
+    building: 'imec',
+    named: (_n, tier) =>
+      tier === 'goud'
+        ? t('Alle gebouwen vijf keer', 'Every building five times')
+        : tier === 'zilver'
+          ? t('Alle gebouwen drie keer', 'Every building three times')
+          : t('Alle gebouwen een keer', 'Every building once'),
+  },
+  hours: {
+    name: t('25 uur gestudeerd', '25 hours studied'),
+    hint: t('Alles samen, sinds je begon', 'All together, since you started'),
+    building: 'pieter',
+    named: (n) => t(`${n} uur gestudeerd`, `${n} hours studied`),
+  },
   visits: {
     name: t('5 keer op bezoek', '5 visits'),
     hint: t('Laat iets achter bij een groepsgenoot', 'Leave something for a group member'),
     building: 'begijnhof',
+    named: (n) => t(`${n} keer op bezoek`, `${n} visits`),
   },
+}));
+
+/** Een prestatie die in seconden telt; die toont de app in uren. */
+export const ACHIEVEMENT_IN_TIME: ReadonlySet<AppStudyAchievementKey> = new Set(['week25', 'hours']);
+
+export const TIER_NAMES = perLanguage((): Record<AppStudyTier, string> => ({
+  brons: t('Brons', 'Bronze'),
+  zilver: t('Zilver', 'Silver'),
+  goud: t('Goud', 'Gold'),
 }));
 
 export const THEME_NAMES = perLanguage((): Record<AppStudyThemeKey, string> => ({

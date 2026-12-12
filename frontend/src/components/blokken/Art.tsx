@@ -3,12 +3,13 @@
 import { Dialog, DialogTitle } from '@/components/ui/Dialog';
 import { cn } from '@/lib/utils';
 import type { CSSProperties, ReactNode } from 'react';
+import { DrawingImage, FigurePortrait } from './Figure';
 import { AVATARS, COIN } from './lib/avatars';
 import { landmarkProgress } from './lib/buildings';
 import { t } from './lib/lang';
 import { buildingSprite, craneSprite, landmarkSprite, visitorSprite, type Look, type Sprite } from './lib/sprites';
 import { VISITORS } from './lib/visitors';
-import type { AppStudyLandmark, AppStudyMemberState, AppStudyVisitorKey } from './lib/vtkContract';
+import { STUDY_AVATAR_DRAWN, STUDY_AVATAR_FIGURE, type AppStudyLandmark, type AppStudyMemberState, type AppStudyVisitorKey } from './lib/vtkContract';
 
 /** The pictures and small building blocks the pages of Blokken share. */
 
@@ -108,10 +109,24 @@ function initials(name: string): string {
     return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?';
 }
 
-/** A member's chosen avatar, otherwise their profile photo, otherwise their initials. `ring`: a yellow edge on whoever studies. */
+/** A member's figure, drawing or chosen avatar, otherwise their profile photo, otherwise their initials. `ring`: a yellow edge on whoever studies. */
 export function MemberAvatar({ member, size = 36, ring = true }: { member: AppStudyMemberState; size?: number; ring?: boolean }) {
     const live = ring && member.studying ? 'ring-2 ring-vtk-yellow' : '';
     const round = { width: size, height: size, borderRadius: size * 0.28 };
+    if (member.avatar === STUDY_AVATAR_FIGURE && member.look) {
+        return (
+            <span className={cn('inline-block shrink-0', live)} style={{ borderRadius: size * 0.3 }}>
+                <FigurePortrait look={member.look} size={size} label={member.name} />
+            </span>
+        );
+    }
+    if (member.avatar === STUDY_AVATAR_DRAWN && member.drawing) {
+        return (
+            <span className={cn('inline-block shrink-0', live)} style={{ borderRadius: size * 0.3 }}>
+                <DrawingImage drawing={member.drawing} size={size} label={member.name} />
+            </span>
+        );
+    }
     if (member.avatar && AVATARS()[member.avatar]) {
         return (
             <span className={cn('inline-block shrink-0', live)} style={{ borderRadius: size * 0.3 }}>

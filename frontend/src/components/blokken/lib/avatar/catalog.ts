@@ -1,0 +1,304 @@
+import { STUDY_LOOK_ITEMS, STUDY_LOOK_SAME, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from '../vtkContract';
+import { perLanguage, t } from '../lang';
+
+/**
+ * Ported from `src/avatar/catalog.ts` in vtk-app (comments as there).
+ *
+ * Wat er in de kiezer van je figuur staat, met de namen in twee talen (december 2026).
+ * Wat bestaat en wat het kost, komt uit het contract (`STUDY_LOOK_ITEMS`); een stuk dat de
+ * server kent en deze app nog niet, staat er niet, en een stuk dat de app kent en de
+ * server niet meer, ook niet.
+ *
+ * `hint` zegt bij een stuk voor een studierichting welke, zoals de avatars per richting
+ * in de winkel.
+ */
+type Label = { name: string; hint?: string };
+
+/** Built once per language (`perLanguage`), since Burgieclan switches language without a reload. */
+export const LABELS = perLanguage((): Record<AppStudyLookPart, Record<string, Label>> => {
+const RICHTING = {
+  architectuur: t('Architectuur', 'Architecture'),
+  biomedisch: t('Biomedisch', 'Biomedical'),
+  bouwkunde: t('Bouwkunde', 'Civil'),
+  chemie: t('Chemie', 'Chemical'),
+  computer: t('Computerwetenschappen', 'Computer science'),
+  elektro: t('Elektrotechniek', 'Electrical'),
+  energie: t('Energie', 'Energy'),
+  ai: 'AI',
+  materialen: t('Materiaalkunde', 'Materials'),
+  mobiliteit: 'Mobility',
+  nano: t('Nanowetenschappen', 'Nanoscience'),
+  urbanisme: 'Urbanism',
+  wiskunde: t('Wiskundige ingenieurstechnieken', 'Mathematical eng.'),
+  werktuigkunde: t('Werktuigkunde', 'Mechanical'),
+};
+
+return {
+  hair: {
+    kort: { name: t('Kort', 'Short') },
+    buzz: { name: t('Opgeschoren', 'Buzz cut') },
+    fade: { name: 'Fade' },
+    scheiding: { name: t('Zijscheiding', 'Side part') },
+    midden: { name: t('Middenscheiding', 'Middle part') },
+    kuif: { name: t('Kuif', 'Quiff') },
+    krullen: { name: t('Krullen', 'Curls') },
+    krullenlang: { name: t('Lange krullen', 'Long curls') },
+    lang: { name: t('Lang', 'Long') },
+    pony: { name: t('Lang met pony', 'Long with bangs') },
+    halflang: { name: t('Halflang', 'Shoulder length') },
+    golvend: { name: t('Golvend', 'Wavy') },
+    bob: { name: 'Bob' },
+    pixie: { name: 'Pixie' },
+    staart: { name: t('Paardenstaart', 'Ponytail') },
+    knot: { name: t('Knot', 'Bun') },
+    afro: { name: 'Afro' },
+    lokken: { name: 'Dreadlocks' },
+    vlechten: { name: t('Vlechten', 'Braids') },
+    kaal: { name: t('Kaal', 'Bald') },
+    matje: { name: t('Matje', 'Mullet') },
+    hanenkam: { name: t('Hanenkam', 'Mohawk') },
+  },
+  hairColor: {
+    zwart: { name: t('Zwart', 'Black') },
+    donkerbruin: { name: t('Donkerbruin', 'Dark brown') },
+    bruin: { name: t('Bruin', 'Brown') },
+    lichtbruin: { name: t('Lichtbruin', 'Light brown') },
+    kastanje: { name: t('Kastanje', 'Chestnut') },
+    ros: { name: t('Ros', 'Ginger') },
+    rossig: { name: t('Rossig blond', 'Strawberry blond') },
+    blond: { name: 'Blond' },
+    lichtblond: { name: t('Lichtblond', 'Light blond') },
+    asblond: { name: t('Asblond', 'Ash blond') },
+    grijs: { name: t('Grijs', 'Grey') },
+    wit: { name: t('Wit', 'White') },
+    vtkgeel: { name: t('VTK-geel', 'VTK yellow') },
+    vtkblauw: { name: t('Blauw', 'Blue') },
+    roze: { name: t('Roze', 'Pink') },
+    groen: { name: t('Groen', 'Green') },
+    paars: { name: t('Paars', 'Purple') },
+  },
+  eyes: {
+    bruin: { name: t('Bruin', 'Brown') },
+    donker: { name: t('Donkerbruin', 'Dark brown') },
+    hazel: { name: 'Hazel' },
+    groen: { name: t('Groen', 'Green') },
+    blauw: { name: t('Blauw', 'Blue') },
+    grijs: { name: t('Grijs', 'Grey') },
+  },
+  beard: {
+    stoppels: { name: t('Stoppels', 'Stubble') },
+    snor: { name: t('Snor', 'Moustache') },
+    sik: { name: t('Sik', 'Goatee') },
+    kort: { name: t('Korte baard', 'Short beard') },
+    vol: { name: t('Volle baard', 'Full beard') },
+  },
+  glasses: {
+    rond: { name: t('Rond', 'Round') },
+    recht: { name: t('Recht', 'Square') },
+    dik: { name: t('Dik montuur', 'Thick frame') },
+    veiligheid: { name: t('Veiligheidsbril', 'Safety goggles'), hint: RICHTING.chemie },
+    zon: { name: t('Zonnebril', 'Sunglasses') },
+    hartjes: { name: t('Hartjesbril', 'Heart glasses') },
+    vr: { name: t('VR-bril', 'VR headset'), hint: RICHTING.ai },
+  },
+  top: {
+    tshirt_wit: { name: t('Wit T-shirt', 'White T-shirt') },
+    tshirt_navy: { name: t('Navy T-shirt', 'Navy T-shirt') },
+    tshirt_grijs: { name: t('Grijs T-shirt', 'Grey T-shirt') },
+    tshirt_zwart: { name: t('Zwart T-shirt', 'Black T-shirt') },
+    hemd_wit: { name: t('Wit hemd', 'White shirt') },
+    hemd_blauw: { name: t('Lichtblauw hemd', 'Light blue shirt') },
+    blouse: { name: 'Blouse' },
+    tshirt_vtk: { name: t('VTK-shirt', 'VTK shirt') },
+    hoodie: { name: t('Grijze hoodie', 'Grey hoodie') },
+    hoodie_navy: { name: t('VTK-hoodie', 'VTK hoodie') },
+    hoodie_geel: { name: t('Gele hoodie', 'Yellow hoodie') },
+    fleece_groen: { name: t('Groene fleece', 'Green fleece') },
+    flanel: { name: t('Flanellen hemd', 'Flannel shirt') },
+    ruches: { name: t('Blouse met ruches', 'Ruffled blouse') },
+    coltrui: { name: t('Zwarte coltrui', 'Black turtleneck'), hint: RICHTING.architectuur },
+    hacker: { name: 'Hacker-hoodie', hint: RICHTING.computer },
+    hesje: { name: t('Fluohesje', 'High-vis vest'), hint: RICHTING.bouwkunde },
+    loopshirt: { name: t('24 urenloop', '24-hour run') },
+    tapshirt: { name: t('Tappershemd', 'Bar shirt') },
+    overall: { name: 'Overall', hint: RICHTING.werktuigkunde },
+    labojas: { name: t('Labojas', 'Lab coat'), hint: RICHTING.chemie },
+    kersttrui: { name: t('Kersttrui', 'Christmas jumper') },
+    blazer: { name: 'Blazer' },
+    kostuum: { name: t('Kostuum met das', 'Suit and tie') },
+    pak: { name: t('Galapak', 'Gala suit') },
+    praesidiumshirt: { name: t('Praesidiumshirt', 'Praesidium shirt') },
+    praesidiumtrui: { name: t('Praesidiumtrui', 'Praesidium fleece') },
+  },
+  bottom: {
+    jeans: { name: 'Jeans' },
+    lichtejeans: { name: t('Lichte jeans', 'Light jeans') },
+    zwart: { name: t('Zwarte broek', 'Black trousers') },
+    navy: { name: t('Navy broek', 'Navy trousers') },
+    chino: { name: 'Chino' },
+    beige: { name: t('Beige broek', 'Beige trousers') },
+    wijdlicht: { name: t('Wijde lichte jeans', 'Wide light jeans') },
+    wijddonker: { name: t('Wijde donkere jeans', 'Wide dark jeans') },
+    wijdbeige: { name: t('Wijde beige broek', 'Wide beige trousers') },
+    groen: { name: t('Groene broek', 'Green trousers') },
+    wit: { name: t('Witte broek', 'White trousers') },
+    short: { name: 'Short' },
+    rok: { name: t('Rok', 'Skirt') },
+    jogging: { name: 'Jogging' },
+  },
+  shoes: {
+    wit: { name: t('Witte sneakers', 'White sneakers') },
+    zwart: { name: t('Zwarte schoenen', 'Black shoes') },
+    bruin: { name: t('Bruine schoenen', 'Brown shoes') },
+    groen: { name: t('Groene sneakers', 'Green sneakers') },
+    rood: { name: t('Rode sneakers', 'Red sneakers') },
+    geel: { name: t('Gele sneakers', 'Yellow sneakers') },
+    canvas: { name: t('Zwarte canvas', 'Black canvas') },
+    streep: { name: t('Met strepen', 'Striped') },
+    botten: { name: t('Botten', 'Boots') },
+  },
+  head: {
+    pet: { name: t('VTK-pet', 'VTK cap') },
+    petachter: { name: t('Pet achterstevoren', 'Cap backwards') },
+    muts: { name: t('Muts', 'Beanie') },
+    zonnebrilop: { name: t('Zonnebril in het haar', 'Sunglasses on head') },
+    koptelefoon: { name: t('Koptelefoon', 'Headphones') },
+    kerstmuts: { name: t('Kerstmuts', 'Santa hat') },
+    helm: { name: t('Werfhelm', 'Hard hat'), hint: RICHTING.bouwkunde },
+    lashelm: { name: t('Lashelm', 'Welding helmet'), hint: RICHTING.materialen },
+    studentenpet: { name: t('Studentenpet', 'Student cap') },
+    haai: { name: t('Knuffelhaai', 'Plush shark') },
+    afstudeerhoed: { name: t('Afstudeerhoed', 'Graduation cap') },
+    kroon: { name: t('Kroon', 'Crown') },
+  },
+  extras: {
+    koffie: { name: t('Koffie', 'Coffee') },
+    geodriehoek: { name: t('Geodriehoek', 'Set square'), hint: RICHTING.wiskunde },
+    pakje: { name: t('Pakje', 'Parcel'), hint: RICHTING.mobiliteit },
+    plattegrond: { name: t('Plattegrond', 'City map'), hint: RICHTING.urbanisme },
+    oorringen: { name: t('Oorringen', 'Hoop earrings') },
+    das: { name: t('VTK-das', 'VTK tie') },
+    cursus: { name: t('Cursus', 'Course notes') },
+    erlenmeyer: { name: 'Erlenmeyer', hint: RICHTING.chemie },
+    soldeerbout: { name: t('Soldeerbout', 'Soldering iron'), hint: RICHTING.elektro },
+    dnamodel: { name: t('DNA-model', 'DNA model'), hint: RICHTING.biomedisch },
+    windmolen: { name: t('Windturbine', 'Wind turbine'), hint: RICHTING.energie },
+    champagne: { name: t('Fles bubbels', 'Bottle of bubbly') },
+    slinger: { name: t('Bloemenslinger', 'Flower lei') },
+    rugzak: { name: t('Rugzak', 'Backpack') },
+    rekenmachine: { name: t('Rekenmachine', 'Calculator') },
+    laptop: { name: 'Laptop', hint: RICHTING.computer },
+    wafer: { name: 'Wafer', hint: RICHTING.nano },
+    koker: { name: t('Plannenkoker', 'Drawing tube'), hint: RICHTING.architectuur },
+    sjaal: { name: t('VTK-sjaal', 'VTK scarf') },
+    stethoscoop: { name: t('Stethoscoop', 'Stethoscope'), hint: RICHTING.biomedisch },
+    robotje: { name: t('Robotje', 'Little robot'), hint: RICHTING.werktuigkunde },
+    panda: { name: t('Knuffelpanda', 'Plush panda') },
+    lint: { name: t('Praesidiumlint', 'Praesidium sash') },
+  },
+};
+});
+
+/**
+ * Waar een extra zit. Twee dingen op dezelfde plaats kan niet (één ding per hand), dus
+ * wie een tweede kiest, legt het eerste weg.
+ */
+export const EXTRA_PLACE: Record<string, string> = {
+  koffie: 'rechts',
+  erlenmeyer: 'rechts',
+  soldeerbout: 'rechts',
+  windmolen: 'rechts',
+  plattegrond: 'rechts',
+  champagne: 'rechts',
+  geodriehoek: 'links',
+  laptop: 'links',
+  dnamodel: 'links',
+  wafer: 'links',
+  pakje: 'links',
+  cursus: 'links',
+  rekenmachine: 'links',
+  panda: 'links',
+  rugzak: 'rug',
+  koker: 'rug',
+  sjaal: 'hals',
+  stethoscoop: 'hals',
+  slinger: 'hals',
+  das: 'hals',
+  robotje: 'schouder',
+  oorringen: 'oren',
+  lint: 'lint',
+};
+
+export type LookPrice = number | 'praesidium';
+
+/** Wat een stuk kost, of `undefined` voor iets dat de server niet (meer) kent. */
+export function priceOf(part: AppStudyLookPart, name: string): LookPrice | undefined {
+  const items = STUDY_LOOK_ITEMS[part] as Record<string, LookPrice>;
+  return Object.prototype.hasOwnProperty.call(items, name) ? items[name] : undefined;
+}
+
+/** De stukken van een deel die de app kan tekenen en de server kent, gratis eerst. */
+export function choicesOf(part: AppStudyLookPart, shop: AppStudyShop | null): string[] {
+  const items = STUDY_LOOK_ITEMS[part] as Record<string, LookPrice>;
+  return Object.keys(items).filter((name) => {
+    if (!LABELS()[part][name]) return false;
+    // Regel 11: wat je niet mag, zie je niet. Het praesidium ziet wat van hen is.
+    if (items[name] === 'praesidium') return Boolean(shop?.praesidium);
+    return true;
+  });
+}
+
+export const lookItem = (part: AppStudyLookPart, name: string) => `look:${part}.${name}`;
+
+/** Of je dit stuk hebt: gratis, gekocht, de pet achterstevoren, of van het praesidium. */
+export function owns(shop: AppStudyShop | null, part: AppStudyLookPart, name: string): boolean {
+  const price = priceOf(part, name);
+  if (price === undefined) return false;
+  if (price === 'praesidium') return Boolean(shop?.praesidium);
+  if (price === 0) return true;
+  const owned = shop?.owned ?? [];
+  const same = STUDY_LOOK_SAME[`${part}.${name}`];
+  return owned.includes(lookItem(part, name)) || Boolean(same && owned.includes(`look:${same}`));
+}
+
+/** Wat je voor deze figuur nog moet kopen, met de som. */
+export function toBuy(shop: AppStudyShop | null, look: AppStudyLook): { items: string[]; total: number } {
+  const wearing: [AppStudyLookPart, string | null][] = [
+    ['hair', look.hair],
+    ['hairColor', look.hairColor],
+    ['eyes', look.eyes],
+    ['beard', look.beard],
+    ['glasses', look.glasses],
+    ['top', look.top],
+    ['bottom', look.bottom],
+    ['shoes', look.shoes],
+    ['head', look.head],
+    ...look.extras.map((extra): [AppStudyLookPart, string] => ['extras', extra]),
+  ];
+  const items: string[] = [];
+  let total = 0;
+  for (const [part, name] of wearing) {
+    if (!name || owns(shop, part, name)) continue;
+    const price = priceOf(part, name);
+    if (typeof price !== 'number') continue;
+    // De pet en de pet achterstevoren zijn dezelfde: koop dan de gewone.
+    const same = STUDY_LOOK_SAME[`${part}.${name}`];
+    const item = same ? `look:${same}` : lookItem(part, name);
+    if (items.includes(item)) continue;
+    items.push(item);
+    total += same ? (priceOf(same.split('.')[0] as AppStudyLookPart, same.split('.')[1]) as number) : price;
+  }
+  return { items, total };
+}
+
+/** Een extra erbij of eraf; wat op dezelfde plaats zat, gaat weg. */
+export function toggleExtra(extras: string[], extra: string): string[] {
+  if (extras.includes(extra)) return extras.filter((item) => item !== extra);
+  const place = EXTRA_PLACE[extra];
+  return [...extras.filter((item) => EXTRA_PLACE[item] !== place), extra];
+}
+
+/** Een figuur waar enkel in staat wat deze app en de server allebei kennen. */
+export function cleanLook(look: AppStudyLook): AppStudyLook {
+  return { ...look, extras: (look.extras ?? []).filter((extra) => LABELS().extras[extra] && priceOf('extras', extra) !== undefined) };
+}

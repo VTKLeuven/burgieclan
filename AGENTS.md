@@ -123,7 +123,13 @@ Other subsystems:
   `VtkStudyTest::testSignatureMatchesTheVtkWebsite`.
 - **Blokken** (sidebar tab, `/blokken`, December 2026): all of "Samen blokken" of the VTK app in the browser:
   timer, stopwatch and pomodoro, the buildings and landmarks, Mijn Leuven, groups with their leaderboard and
-  nudges, statistics (shortening or deleting a sitting), the collection and the shop. Burgieclan stores nothing:
+  nudges, statistics (shortening or deleting a sitting), the collection and the shop; since 12 December 2026 also
+  the rest: choosing the building after a stopwatch, the collapsing site, locked buildings, achievement tiers and
+  earned avatars, visits (a flower, a drawing or a note on a groupmate's island), the rooster and the owl, your
+  block figure (`/blokken/figuur`) and the group photo, drawing your own avatar (`/blokken/tekenen`), the podium
+  per post in the praesidium group, the VTK days on the island (`/feest`), Santa on Christmas Day, and the island
+  in full screen. The island is DOM plus a canvas for lasers, confetti and the sleigh (`Island.tsx`, `Feest.tsx`,
+  `Kerstman.tsx`), on one clock per island. Burgieclan stores nothing:
   `VtkBlokkenController` (`/api/vtk_blokken/{path}`) passes each call on to the app API of vtk.be
   (`{VTK_URL}/api/app/v1/studeren{path}`) through `VtkBlokken`, signed like `VtkStudy` but over the path **with**
   its query string; vtk.be accepts that signature there (`requireStudyMember` in `lib/burgieclan/member.ts`).
@@ -135,6 +141,9 @@ Other subsystems:
   (`frontend/src/components/blokken/`): its texts stay side by side as `t(nl, en)` like in the app, not in
   `translations/*.json`, so the two can be compared line by line. The contract, the drawings and the avatars
   are copies from vtk-app: `npm run blokken:sync` (or `blokken:check`) with vtk-app cloned next to burgieclan.
+  The sync also copies `feest.json` and `podium.json` (loaded only when needed, `lib/loading.ts`) and the
+  figure code (`lib/avatar/voxel.ts`, `png.ts`, `render.ts`, `drawing.ts`), which runs unchanged in the browser;
+  `lib/avatar/catalog.ts` is ported by hand, because its names sit behind `perLanguage`.
 - **VTK POC polls**: the polls student representatives run on vtk.be also show here, as a sidebar tab
   that only exists while one is open for the member (`useVtkPolls`, `components/polls/`). Burgieclan stores
   nothing: `VtkPolls` asks `{VTK_URL}/api/burgieclan/v1/polls` on the member's behalf, signed with the same

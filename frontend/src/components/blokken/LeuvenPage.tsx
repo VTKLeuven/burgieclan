@@ -3,23 +3,40 @@
 import { useToast } from '@/components/ui/Toast';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Maximize2, X } from 'lucide-react';
 import { useState } from 'react';
-import { BlokError, buyStudyFreeDay, fetchStudyCity, fetchStudyCollection, findStudyVisitor, messageFor, setStudyGoal, useBlokResource } from './api';
-import { BuildingImage, Card, CardTitle, Choices, Coins, Fact, Hint, ProgressBar, SectionHeading, Segments, Sheet, VisitorImage } from './Art';
+import { BlokError, buyStudyFreeDay, fetchStudyCity, fetchStudyCollection, findStudyVisitor, messageFor, removeStudyNote, setStudyGoal, useBlokResource } from './api';
+import { BuildingImage, Card, CardTitle, Choices, Coins, Confirm, Fact, Hint, LandmarkImage, ProgressBar, SectionHeading, Segments, Sheet, VisitorImage } from './Art';
+import { MyBirdsCard, myBirds } from './Birds';
 import { useBlokken } from './BlokkenShell';
+import { useFestivity } from './Feest';
 import { shopErrorText } from './groups';
-import { Island, useWidth } from './Island';
+import { Island, useWidth, type IslandFigure } from './Island';
+import { IslandViewer } from './IslandViewer';
+import { useGo } from './nav';
+import { NoteRow, noteFigures, sharedGroupId } from './Visit';
 import { LandmarkCard } from './Landmark';
 import { PeriodStepper, periods, rangeText } from './Period';
 import { ShowcaseTiles } from './Tiles';
-import { buildingName } from './lib/buildings';
+import { buildingName, landmarkLine, landmarkProgress } from './lib/buildings';
 import { isNight } from './lib/daylight';
 import { isChristmas, themeToday } from './lib/kerst';
 import { addDays, formatSpan, intlLocale, shortDay, t, todayInLeuven } from './lib/lang';
 import { buildProgress, plotsOf } from './lib/layout';
 import { VISITORS } from './lib/visitors';
-import { STUDY_FREE_DAY_PRICE, STUDY_VISITORS, type AppStudyCity, type AppStudyCityPeriod, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from './lib/vtkContract';
+import { PIXEL } from './lib/pixel';
+import {
+    STUDY_FREE_DAY_PRICE,
+    STUDY_VISITORS,
+    type AppStudyBuild,
+    type AppStudyCity,
+    type AppStudyCityPeriod,
+    type AppStudyLandmark,
+    type AppStudyNote,
+    type AppStudyOverview,
+    type AppStudyVisitorFind,
+    type AppStudyVisitorKey,
+} from './lib/vtkContract';
 
 /** More plots get too small to see anything; then the newest are shown. */
 const MAX_PLOTS = 120;
@@ -31,7 +48,9 @@ const MAX_BUILDS = 20;
 /**
  * My Leuven: everything about you. Your island per day, week, month or academic year, the collection and
  * the shop, your last seven days with your streak and your goals, your time per course, and what you
- * built. After sunset the island is dark. Ported from `leuven.tsx` in vtk-app.
+ * built. After sunset the island is dark. What group members left and the birds you are stand on it, and
+ * a click opens it over the whole window, where a click on a building says when you built it. Ported
+ * from `leuven.tsx` in vtk-app.
  */
 export default function LeuvenPage() {
     const { overview, apply, reload: reloadOverview } = useBlokken();
@@ -40,6 +59,11 @@ export default function LeuvenPage() {
     const [back, setBack] = useState(0);
     const [allBuilds, setAllBuilds] = useState(false);
     const [find, setFind] = useState<AppStudyVisitorFind | null>(null);
+    const [zoomed, setZoomed] = useState(false);
+    const [picked, setPicked] = useState<string | null>(null);
+    const [removing, setRemoving] = useState<AppStudyNote | null>(null);
+    const festivity = useFestivity();
+    const go = useGo();
     const collection = useBlokResource('verzameling', fetchStudyCollection);
     const resource = useBlokResource(`stad:${period}:${back}`, () => fetchStudyCity(period, back));
     const [frame, width] = useWidth<HTMLDivElement>(480);
@@ -62,6 +86,28 @@ export default function LeuvenPage() {
             },
         );
     };
+
+    /** The island, on My Leuven and over the whole window; there you also click a building. */
+    const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) =>
+        city ? (
+            <Island
+                plots={plotsOf(city.builds.slice(-MAX_PLOTS))}
+                landmarks={city.landmarks}
+                look={look}
+                size={period === 'dag' ? 4 : 6}
+                width={islandWidth}
+                alive
+                festivity={festivity}
+                parade={city.parade}
+                visitors={(city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key))}
+                onVisitor={meet}
+                figures={islandFigures(city, back === 0 ? overview : null)}
+                onPlot={onPlot}
+                label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
+            />
+        ) : null;
+    const pickedBuild = city?.builds.find((build) => build.id === picked) ?? null;
+    const pickedLandmark = city?.landmarks?.find((landmark) => landmark.key === picked) ?? null;
 
     return (
         <div className="grid gap-4">
@@ -99,21 +145,22 @@ export default function LeuvenPage() {
                         onBack={setBack}
                     />
                     <div
-                        className={cn('flex justify-center rounded-panel p-3', night ? 'bg-vtk-navy' : isChristmas() ? 'bg-sky-100' : 'bg-surface-muted')}
+                        className={cn('relative flex justify-center rounded-panel p-3', night ? 'bg-vtk-navy' : 'bg-surface-muted')}
+                        style={!night && isChristmas() ? { background: PIXEL.tiles.sky } : undefined}
                     >
                         <div ref={frame} className="w-full max-w-[560px]">
-                            <Island
-                                plots={plotsOf(city.builds.slice(-MAX_PLOTS))}
-                                landmarks={city.landmarks}
-                                look={look}
-                                size={period === 'dag' ? 4 : 6}
-                                width={width}
-                                alive
-                                visitors={(city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key))}
-                                onVisitor={meet}
-                                label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
-                            />
+                            {renderIsland(width)}
                         </div>
+                        {/* Over the whole window, to zoom in and click the buildings. */}
+                        <button
+                            type="button"
+                            aria-label={t('Je eiland over het hele scherm', 'Your island full screen')}
+                            title={t('Over het hele scherm', 'Full screen')}
+                            onClick={() => setZoomed(true)}
+                            className="absolute top-2 right-2 z-[100002] flex size-8 items-center justify-center rounded-full bg-surface hover:bg-surface-hover"
+                        >
+                            <Maximize2 className="size-4 text-page-title" aria-hidden="true" />
+                        </button>
                     </div>
                     {city.builds.length === 0 && !city.landmarks?.length ? (
                         <Hint>{t('Hier staat nog niets. Werk in Blokken een gebouw af.', 'Nothing here yet. Finish a building under Blokken.')}</Hint>
@@ -121,6 +168,31 @@ export default function LeuvenPage() {
                         <Hint>{t(`Je laatste ${MAX_PLOTS} gebouwen staan erop.`, `Your last ${MAX_PLOTS} buildings are shown.`)}</Hint>
                     ) : (city.visitors?.length ?? 0) > 0 && back === 0 ? (
                         <Hint>{t('Er wandelt vandaag iemand bijzonders rond. Klik erop.', 'Someone special is walking around today. Click them.')}</Hint>
+                    ) : null}
+                    {back === 0 ? <MyBirdsCard overview={overview} /> : null}
+                    {city.notes && city.notes.length > 0 ? (
+                        <>
+                            <SectionHeading>{t('Op bezoek geweest', 'Visitors')}</SectionHeading>
+                            <ul className="vtk-list">
+                                {city.notes.map((note) => {
+                                    const groupId = sharedGroupId(overview, note.from.userId);
+                                    const built = city.builds.find((build) => build.id === note.buildId);
+                                    return (
+                                        <NoteRow
+                                            key={note.id}
+                                            note={note}
+                                            building={built ? buildingName(built.building) : null}
+                                            onVisit={
+                                                groupId
+                                                    ? () => go(`/blokken/groep/${encodeURIComponent(groupId)}/lid/${encodeURIComponent(note.from.userId)}/bezoek`)
+                                                    : undefined
+                                            }
+                                            onRemove={note.removable ? () => setRemoving(note) : undefined}
+                                        />
+                                    );
+                                })}
+                            </ul>
+                        </>
                     ) : null}
                 </>
             )}
@@ -145,6 +217,91 @@ export default function LeuvenPage() {
             ) : null}
 
             {find ? <VisitorSheet find={find} onClose={() => setFind(null)} /> : null}
+            <Confirm
+                open={removing !== null}
+                title={t('Weghalen', 'Remove')}
+                body={removing ? t(`${removing.from.name} ziet niet dat je het weghaalde.`, `${removing.from.name} won't see that you removed it.`) : undefined}
+                confirm={t('Weghalen', 'Remove')}
+                cancel={t('Laten staan', 'Keep')}
+                danger
+                onClose={() => setRemoving(null)}
+                onConfirm={() => {
+                    const note = removing;
+                    setRemoving(null);
+                    if (!note) return;
+                    removeStudyNote(note.id).then(
+                        () => void resource.reload(),
+                        (error: unknown) => showToast(messageFor(error), 'error'),
+                    );
+                }}
+            />
+            {zoomed && city ? (
+                <IslandViewer
+                    title={t('Mijn Leuven', 'My Leuven')}
+                    night={night}
+                    island={(islandWidth) => renderIsland(islandWidth, setPicked)}
+                    footer={
+                        pickedBuild || pickedLandmark ? <PlotCard build={pickedBuild} landmark={pickedLandmark} theme={look.theme} onClose={() => setPicked(null)} /> : null
+                    }
+                    onClose={() => {
+                        setZoomed(false);
+                        setPicked(null);
+                    }}
+                />
+            ) : null}
+        </div>
+    );
+}
+
+/**
+ * What stands by your buildings: what group members left, and the birds on your newest buildings when you
+ * are one in a group. Only in the current period.
+ */
+function islandFigures(city: AppStudyCity, overview: AppStudyOverview | null): IslandFigure[] {
+    const keys = plotsOf(city.builds.slice(-MAX_PLOTS)).map((plot) => plot.key);
+    // Every bird on a roof of its own, from your newest building backwards. More birds than roofs: the last falls away.
+    const birds: IslandFigure[] = overview
+        ? myBirds(overview).flatMap(({ bird }, index) => {
+              const plot = keys[keys.length - 1 - index];
+              return plot ? [{ key: bird, plot, figure: bird, spot: 'roof' as const }] : [];
+          })
+        : [];
+    return [...noteFigures(city.notes ?? [], keys), ...birds];
+}
+
+/** What you clicked on your island: when you built it, for which course and how long that time took. */
+function PlotCard({ build, landmark, theme, onClose }: { build: AppStudyBuild | null; landmark: AppStudyLandmark | null; theme: string; onClose: () => void }) {
+    return (
+        <div className="vtk-panel mx-auto flex w-full max-w-md items-center gap-3 p-4 shadow-dialog">
+            {build ? (
+                <BuildingImage building={build.building} progress={buildProgress(build)} look={{ theme, night: false }} width={64} />
+            ) : landmark ? (
+                <LandmarkImage landmark={landmark} look={{ theme, night: false }} width={64} />
+            ) : null}
+            <div className="grid min-w-0 flex-1 gap-0.5">
+                {build ? (
+                    <>
+                        <span className="text-body font-semibold text-fg">
+                            {buildingName(build.building)}
+                            {build.completed ? '' : t(', werf', ', site')}
+                        </span>
+                        <span className="text-small text-fg-muted">{WHEN().format(new Date(build.startedAt))}</span>
+                        <span className="text-body text-fg-secondary">
+                            {build.subject ? t(`${formatSpan(build.seconds)} aan ${build.subject}`, `${formatSpan(build.seconds)} on ${build.subject}`) : formatSpan(build.seconds)}
+                        </span>
+                        {build.coins > 0 ? <Coins amount={build.coins} prefix="+" size={20} /> : null}
+                    </>
+                ) : landmark ? (
+                    <>
+                        <span className="text-body font-semibold text-fg">{buildingName(landmark.key)}</span>
+                        <span className="text-small text-fg-muted">{landmark.completed ? t('Af', 'Finished') : landmarkLine(landmark)}</span>
+                        {landmark.completed ? null : <ProgressBar share={landmarkProgress(landmark)} />}
+                    </>
+                ) : null}
+            </div>
+            <button type="button" aria-label={t('Sluiten', 'Close')} onClick={onClose} className="flex size-8 items-center justify-center rounded-full text-fg-muted hover:bg-surface-hover">
+                <X className="size-5" />
+            </button>
         </div>
     );
 }

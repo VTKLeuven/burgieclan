@@ -3,18 +3,33 @@
 import Link from '@/components/ui/Link';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
-import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Pause, Play, SkipForward, Square, Users } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Lock, Pause, Play, SkipForward, Square, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { fetchStudyCity, fetchStudyCollection, messageFor, setStudySubjects, setStudyTasks, startStudySession, stopStudySession, updateStudySession, useBlokResource } from './api';
-import { BuildingImage, Card, CardTitle, Choices, Coins, Confirm, LandmarkImage, ProgressBar, Segments, Sheet } from './Art';
+import {
+    chooseStopwatchBuilding,
+    fetchStudyCity,
+    fetchStudyCollection,
+    fetchStudyOverview,
+    messageFor,
+    setStudySubjects,
+    setStudyTasks,
+    startStudySession,
+    stopStudySession,
+    updateStudySession,
+    updateStudyShop,
+    useBlokResource,
+} from './api';
+import { AvatarImage, BuildingImage, Card, CardTitle, Choices, Coins, Confirm, LandmarkImage, ProgressBar, Segments, Sheet } from './Art';
+import { Collapse } from './Collapse';
 import { useBlokken } from './BlokkenShell';
-import { currentGroup, getPref, liveLine, presentMembers, setPref } from './groups';
+import { currentGroup, getPref, liveLine, presentMembers, setPref, shopErrorText } from './groups';
 import { Island } from './Island';
 import { canChooseLandmark, currentLandmark, LandmarkPicker, landmarkTitle } from './Landmark';
 import { AvatarStack } from './Members';
 import { SubjectPicker, SubjectsEditor, TaskList, useTimetable } from './Subjects';
 import { Door, ShowcaseTiles } from './Tiles';
-import { ACHIEVEMENT_TEXT, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
+import { AVATARS, EARNED_HOW } from './lib/avatars';
+import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
 import { liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
 import { isNight } from './lib/daylight';
 import { themeToday } from './lib/kerst';
@@ -42,7 +57,8 @@ export default function StartPage() {
     const { overview, anchor, apply } = useBlokken();
     const { showToast } = useToast();
     const [busy, setBusy] = useState(false);
-    const [finished, setFinished] = useState<AppStudyStopResult | null>(null);
+    const [finished, setFinished] = useState<{ result: AppStudyStopResult; stopwatch: boolean } | null>(null);
+    const [landmarkOpen, setLandmarkOpen] = useState(false);
     const session = overview.session;
     const city = useBlokResource('stad:week:0', () => fetchStudyCity('week', 0));
     const collection = useBlokResource('verzameling', fetchStudyCollection);
@@ -73,9 +89,10 @@ export default function StartPage() {
 
     const stop = () =>
         call(async () => {
+            const stopwatch = session?.build?.mode === 'stopwatch';
             const result = await stopStudySession();
             if (result.build) {
-                setFinished(result);
+                setFinished({ result, stopwatch });
                 void city.reload();
                 void collection.reload();
             } else if (session?.build) {
@@ -148,9 +165,21 @@ export default function StartPage() {
                 />
             </div>
             <ShowcaseTiles overview={overview} collection={collection.data} />
+            {/* Whoever builds a landmark sees it here, under the tiles; without one the question is above, in `Start`. */}
+            {!session && landmark ? <LandmarkPill landmark={landmark} onClick={() => setLandmarkOpen(true)} /> : null}
+            <Sheet open={landmarkOpen} title={landmarkTitle()} onClose={() => setLandmarkOpen(false)} size="xl">
+                <LandmarkPicker overview={overview} onChange={apply} onDone={() => setLandmarkOpen(false)} />
+            </Sheet>
 
             {finished ? (
-                <Done result={finished} theme={themeToday(overview.theme)} onTasks={saveTasks} onClose={() => setFinished(null)} />
+                <Done
+                    result={finished.result}
+                    stopwatch={finished.stopwatch}
+                    locked={(overview.lockedBuildings ?? []).map((entry) => entry.key)}
+                    theme={themeToday(overview.theme)}
+                    onTasks={saveTasks}
+                    onClose={() => setFinished(null)}
+                />
             ) : null}
         </div>
     );
@@ -228,6 +257,12 @@ function Start({
 
     const minutes = minutesOf(building);
     const cycle = STUDY_POMODOROS[pomodoro];
+    // A building the board locked (Admin › Website › App › Gebouwen), with its price.
+    const lockedBuildings = new Map((overview.lockedBuildings ?? []).map((entry) => [entry.key, entry.price]));
+    const price = mode === 'stopwatch' ? undefined : lockedBuildings.get(building);
+    const [unlocking, setUnlocking] = useState(false);
+    const [unlockBusy, setUnlockBusy] = useState(false);
+    const { showToast } = useToast();
     const taskCount = tasks.filter((text) => text.trim()).length;
     const pick = (key: string) => {
         setBuilding(key);
@@ -236,7 +271,9 @@ function Start({
     const step = (by: number) => pick(STUDY_BUILDINGS[(indexOf(building) + by + STUDY_BUILDINGS.length) % STUDY_BUILDINGS.length].key);
 
     const begin = () =>
-        onStart({
+        price !== undefined
+            ? setUnlocking(true)
+            : onStart({
             subject: subject.trim() || undefined,
             mode,
             ...(mode === 'stopwatch' ? {} : { building }),
@@ -304,8 +341,12 @@ function Start({
                         type="button"
                         aria-label={t(`${buildingName(building)}. Toont alle gebouwen`, `${buildingName(building)}. Shows all buildings`)}
                         onClick={() => setOpen('buildings')}
+                        className="relative"
                     >
-                        <BuildingImage building={building} width={190} />
+                        <span className={cn('block', lockedBuildings.has(building) && 'opacity-40')}>
+                            <BuildingImage building={building} width={190} />
+                        </span>
+                        {lockedBuildings.has(building) ? <LockBadge price={lockedBuildings.get(building) ?? 0} /> : null}
                     </button>
                     <button
                         type="button"
@@ -346,9 +387,44 @@ function Start({
             </div>
 
             <button type="button" disabled={busy} onClick={begin} className="vtk-button vtk-button-primary mx-auto h-12! w-full max-w-sm rounded-full! text-title!">
-                {t('Beginnen', 'Start')}
+                {price !== undefined ? <Lock aria-hidden="true" /> : null}
+                {price !== undefined ? t('Ontgrendelen', 'Unlock') : t('Beginnen', 'Start')}
             </button>
+            {/* No landmark yet: here, so you see it is possible. Whoever builds one sees it under the tiles. */}
+            {!landmark && canChooseLandmark(overview) ? <LandmarkPill landmark={null} onClick={() => setOpen('landmark')} /> : null}
             <LockNote overview={overview} />
+            {price !== undefined ? (
+                <Confirm
+                    open={unlocking}
+                    title={t(`${buildingName(building)} is nog dicht`, `${buildingName(building)} is still locked`)}
+                    body={
+                        overview.coins !== undefined && overview.coins < price
+                            ? t(
+                                  `Ontgrendelen kost ${price} bakstenen, en je hebt er ${overview.coins}. Kies intussen een ander gebouw.`,
+                                  `Unlocking costs ${price} bricks, and you have ${overview.coins}. Choose another building in the meantime.`,
+                              )
+                            : t(`Ontgrendelen kost ${price} bakstenen. Daarna bouw je het zo vaak je wil.`, `Unlocking costs ${price} bricks. After that, build it as often as you like.`)
+                    }
+                    confirm={overview.coins !== undefined && overview.coins < price ? t('Oké', 'OK') : t(`Ontgrendelen voor ${price}`, `Unlock for ${price}`)}
+                    busy={unlockBusy}
+                    onClose={() => setUnlocking(false)}
+                    onConfirm={() => {
+                        if (overview.coins !== undefined && overview.coins < price) {
+                            setUnlocking(false);
+                            return;
+                        }
+                        setUnlockBusy(true);
+                        updateStudyShop({ buy: `building:${building}` })
+                            .then(() => fetchStudyOverview())
+                            .then(onOverview)
+                            .then(
+                                () => setUnlocking(false),
+                                (error: unknown) => showToast(shopErrorText(error), 'error'),
+                            )
+                            .finally(() => setUnlockBusy(false));
+                    }}
+                />
+            ) : null}
 
             <Sheet open={open !== null} title={open ? titles[open] : ''} onClose={() => setOpen(null)} size={open === 'buildings' || open === 'landmark' ? 'xl' : 'md'}>
                 {open === 'subject' ? (
@@ -397,17 +473,22 @@ function Start({
                                         type="button"
                                         role="radio"
                                         aria-checked={active}
-                                        aria-label={`${buildingName(key)}, ${formatSpan(span * 60)}`}
+                                        aria-label={`${buildingName(key)}, ${formatSpan(span * 60)}${
+                                            lockedBuildings.has(key) ? t(`, dicht, ${lockedBuildings.get(key)} bakstenen`, `, locked, ${lockedBuildings.get(key)} bricks`) : ''
+                                        }`}
                                         onClick={() => {
                                             pick(key);
                                             setOpen(null);
                                         }}
                                         className={cn(
-                                            'flex h-40 flex-col items-center justify-end gap-0.5 rounded-card border-[3px] bg-surface-muted px-1.5 pb-2 transition-colors',
+                                            'relative flex h-40 flex-col items-center justify-end gap-0.5 rounded-card border-[3px] bg-surface-muted px-1.5 pb-2 transition-colors',
                                             active ? 'border-primary' : 'border-transparent hover:bg-surface-hover',
                                         )}
                                     >
-                                        <BuildingImage building={key} width={96} />
+                                        <span className={cn('block', lockedBuildings.has(key) && 'opacity-40')}>
+                                            <BuildingImage building={key} width={96} />
+                                        </span>
+                                        {lockedBuildings.has(key) ? <LockBadge price={lockedBuildings.get(key) ?? 0} /> : null}
                                         <span className="mt-1 w-full truncate text-caption font-semibold text-fg">{buildingName(key)}</span>
                                         <span className="text-caption text-fg-muted">{formatSpan(span * 60)}</span>
                                     </button>
@@ -573,10 +654,47 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
 // ── Finished ────────────────────────────────────────────────────────────────
 
 /** After stopping: what you built, the bricks line by line, and your tasks to tick off. */
-function Done({ result, theme, onTasks, onClose }: { result: AppStudyStopResult; theme: string; onTasks: (buildId: string, tasks: AppStudyTask[]) => void; onClose: () => void }) {
+function Done({
+    result,
+    stopwatch,
+    locked,
+    theme,
+    onTasks,
+    onClose,
+}: {
+    result: AppStudyStopResult;
+    /** After a stopwatch you choose yourself which building your time became. */
+    stopwatch: boolean;
+    /** Buildings the board locked: you cannot choose those here either. */
+    locked: string[];
+    theme: string;
+    onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
+    onClose: () => void;
+}) {
+    const { showToast } = useToast();
     const [tasks, setTasks] = useState(result.tasks ?? []);
-    const build = result.build;
-    if (!build) return null;
+    const [chosen, setChosen] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    if (!result.build) return null;
+    const build = chosen ? { ...result.build, building: chosen, completed: true } : result.build;
+    // After a stopwatch: everything that takes no longer than you sat, the biggest first.
+    const reachable = stopwatch
+        ? STUDY_BUILDINGS.filter((entry) => entry.minutes * 60 <= build.seconds + 10 && !locked.includes(entry.key))
+              .map((entry) => entry.key)
+              .reverse()
+        : [];
+    const choose = (key: string) => {
+        if (key === build.building || saving) return;
+        const previous = chosen;
+        setChosen(key);
+        setSaving(true);
+        chooseStopwatchBuilding(build.id, key)
+            .catch((error: unknown) => {
+                setChosen(previous);
+                showToast(messageFor(error), 'error');
+            })
+            .finally(() => setSaving(false));
+    };
     const name = buildingName(build.building);
     const reward = result.reward;
     const landmark = result.landmark;
@@ -588,24 +706,77 @@ function Done({ result, theme, onTasks, onClose }: { result: AppStudyStopResult;
           ]
         : [];
     const fact = build.completed ? buildingFact(build.building) : null;
+    const share = build.seconds / (minutesOf(build.building) * 60);
+    const achievements = ACHIEVEMENT_TEXT();
+    const avatars = AVATARS();
 
     return (
-        <Sheet open title={build.completed ? t(`Klaar: ${name}`, `Finished: ${name}`) : t('De werf blijft staan', 'The site stays')} onClose={onClose} size="lg">
+        <Sheet open title={build.completed ? t(`Klaar: ${name}`, `Finished: ${name}`) : t('De werf stort in', 'The site collapses')} onClose={onClose} size="lg">
             <p className="m-0 text-body text-fg-secondary">
                 {build.completed
                     ? `${formatSpan(build.seconds)}${build.subject ? t(` aan ${build.subject}`, ` on ${build.subject}`) : ''}`
                     : t(`${name}, ${formatSpan(build.seconds)} van ${formatSpan(minutesOf(build.building) * 60)}`, `${name}, ${formatSpan(build.seconds)} of ${formatSpan(minutesOf(build.building) * 60)}`)}
             </p>
             <div className="flex justify-center rounded-card bg-vtk-yellow/25 py-6">
-                <BuildingImage
-                    building={build.building}
-                    progress={build.completed ? 1 : build.seconds / (minutesOf(build.building) * 60)}
-                    look={{ theme, night: isNight() }}
-                    width={240}
-                    crane={!build.completed}
-                    label={name}
-                />
+                {build.completed ? (
+                    <BuildingImage building={build.building} progress={1} look={{ theme, night: isNight() }} width={240} label={name} />
+                ) : (
+                    // Stopped too early: the site shakes and the top pieces fall off.
+                    <Collapse width={240} progress={share}>
+                        <BuildingImage
+                            building={build.building}
+                            progress={share}
+                            look={{ theme, night: isNight() }}
+                            width={240}
+                            crane
+                            label={t(`De werf van ${name} stort in`, `The site of ${name} collapses`)}
+                        />
+                    </Collapse>
+                )}
             </div>
+            {build.completed ? null : (
+                <p className="m-0 text-center text-small text-fg-muted">
+                    {t(
+                        'Je stopte voor het einde. Wat er stond, blijft in je stad, en je tijd telt. Werk een gebouw af voor het hele gebouw en de bakstenen voor het einde.',
+                        'You stopped before the end. What was standing stays in your city, and your time counts. Finish a building for the whole building and the bricks for finishing.',
+                    )}
+                </p>
+            )}
+            {reachable.length > 1 ? (
+                <div className="grid gap-2">
+                    <CardTitle className="text-center">{t('Kies je gebouw', 'Choose your building')}</CardTitle>
+                    <p className="m-0 text-center text-small text-fg-muted">
+                        {t(
+                            `Met een stopwatch kies je zelf wat ${formatSpan(build.seconds)} wordt: alles wat niet langer duurt. Je bakstenen blijven gelijk.`,
+                            `With a stopwatch you choose what ${formatSpan(build.seconds)} becomes: anything that takes no longer. Your bricks stay the same.`,
+                        )}
+                    </p>
+                    <div role="radiogroup" className="flex gap-2 overflow-x-auto pb-1">
+                        {reachable.map((key) => {
+                            const active = key === build.building;
+                            return (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={active}
+                                    aria-label={`${buildingName(key)}, ${formatSpan(minutesOf(key) * 60)}`}
+                                    disabled={saving}
+                                    onClick={() => choose(key)}
+                                    className={cn(
+                                        'flex w-26 shrink-0 flex-col items-center gap-0.5 rounded-card border-2 bg-surface-muted p-2',
+                                        active ? 'border-page-title' : 'border-transparent hover:bg-surface-hover',
+                                    )}
+                                >
+                                    <BuildingImage building={key} width={72} look={{ theme, night: false }} />
+                                    <span className="w-full truncate text-center text-small font-semibold text-fg">{buildingName(key)}</span>
+                                    <span className="text-caption text-fg-muted">{formatSpan(minutesOf(key) * 60)}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            ) : null}
             {fact ? <p className="m-0 text-center text-body font-semibold text-fg">{fact}</p> : null}
             {reward && reward.total > 0 ? (
                 <div className="vtk-list">
@@ -648,17 +819,43 @@ function Done({ result, theme, onTasks, onClose }: { result: AppStudyStopResult;
                 </div>
             ) : null}
             {(result.achievements ?? []).map((key) => {
-                const text = ACHIEVEMENT_TEXT()[key];
+                const text = achievements[key];
                 return text ? (
                     <div key={key} className="vtk-panel flex items-center gap-3 p-3">
                         <BuildingImage building={text.building} width={64} />
                         <div>
-                            <p className="m-0 text-small text-fg-muted">{t('Prestatie gehaald', 'Achievement unlocked')}</p>
+                            <p className="m-0 text-small text-fg-muted">{t('Prestatie gehaald, brons', 'Achievement unlocked, bronze')}</p>
                             <CardTitle>{text.name}</CardTitle>
                         </div>
                     </div>
                 ) : null;
             })}
+            {(result.tiers ?? []).map(({ key, tier, target }) => {
+                const text = achievements[key];
+                return text ? (
+                    <div key={`${key}:${tier}`} className="vtk-panel flex items-center gap-3 p-3">
+                        <BuildingImage building={text.building} width={64} />
+                        <div>
+                            <p className="m-0 text-small text-fg-muted">
+                                {t(`Prestatie gehaald, ${TIER_NAMES()[tier].toLowerCase()}`, `Achievement unlocked, ${TIER_NAMES()[tier].toLowerCase()}`)}
+                            </p>
+                            <CardTitle>{text.named(ACHIEVEMENT_IN_TIME.has(key) ? Math.round(target / 3600) : target, tier)}</CardTitle>
+                        </div>
+                    </div>
+                ) : null;
+            })}
+            {(result.earned ?? []).map((key) =>
+                avatars[key] ? (
+                    <div key={`avatar:${key}`} className="vtk-panel flex items-center gap-3 p-3">
+                        <AvatarImage avatar={key} size={64} />
+                        <div>
+                            <p className="m-0 text-small text-fg-muted">{t('Nieuwe avatar verdiend', 'New avatar earned')}</p>
+                            <CardTitle>{avatars[key].name}</CardTitle>
+                            <p className="m-0 text-small text-fg-muted">{EARNED_HOW()[key] ?? ''}</p>
+                        </div>
+                    </div>
+                ) : null,
+            )}
             {tasks.length > 0 ? (
                 <div className="vtk-panel p-3">
                     <CardTitle>{t('Wat is er af?', 'What did you finish?')}</CardTitle>
@@ -680,5 +877,37 @@ function Done({ result, theme, onTasks, onClose }: { result: AppStudyStopResult;
                 </Link>
             </div>
         </Sheet>
+    );
+}
+
+/** On a building that is still locked: a little lock and what unlocking costs. */
+function LockBadge({ price }: { price: number }) {
+    return (
+        <span className="pointer-events-none absolute top-1 right-1 flex items-center gap-1 rounded-full bg-surface px-2 py-0.5">
+            <Lock className="size-3.5 text-page-title" aria-hidden="true" />
+            <Coins amount={price} size={18} />
+        </span>
+    );
+}
+
+/** The landmark as a pill: what you build and how far, or the question to choose one. */
+function LandmarkPill({ landmark, onClick }: { landmark: ReturnType<typeof currentLandmark>; onClick: () => void }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-label={
+                landmark
+                    ? t(`Groot bouwwerk: ${buildingName(landmark.key)}, ${landmarkLine(landmark)}. Klik om te wijzigen`, `Landmark: ${buildingName(landmark.key)}, ${landmarkLine(landmark)}. Click to change`)
+                    : t('Kies een groot bouwwerk', 'Choose a landmark')
+            }
+            className="mx-auto flex h-11 max-w-full items-center gap-2 rounded-full bg-surface-muted px-4 hover:bg-surface-hover"
+        >
+            {landmark ? <LandmarkImage landmark={landmark} width={30} /> : null}
+            <span className="truncate text-small font-semibold text-fg">
+                {landmark ? `${buildingName(landmark.key)}, ${landmarkLine(landmark)}` : t('Kies een groot bouwwerk om naartoe te studeren', 'Choose a landmark to study towards')}
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+        </button>
     );
 }

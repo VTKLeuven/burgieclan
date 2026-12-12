@@ -50,13 +50,15 @@ export const AVATARS = perLanguage((): Record<string, { name: string; image: str
     werktuigkunde: { name: t('Werktuigkunde', 'Mechanical engineering'), image: '/images/blokken/avatar-werktuigkunde.png' },
     dna: { name: 'DNA', image: '/images/blokken/avatar-dna.png' },
     heftruck: { name: t('Heftruck', 'Forklift'), image: '/images/blokken/avatar-heftruck.png' },
+    kernenergie: { name: t('Kernenergie', 'Nuclear energy'), image: '/images/blokken/avatar-kernenergie.png' },
+    fusie: { name: t('Kernfusie', 'Nuclear fusion'), image: '/images/blokken/avatar-fusie.png' },
     // Meer dieren (december 2026), getekend door `scripts/blokken/dieren.py`.
     bij: { name: t('Bij', 'Bee'), image: '/images/blokken/avatar-bij.png' },
     schildpad: { name: t('Schildpad', 'Turtle'), image: '/images/blokken/avatar-schildpad.png' },
     woerd: { name: t('Wilde eend (man)', 'Mallard (male)'), image: '/images/blokken/avatar-woerd.png' },
     eendvrouw: { name: t('Wilde eend (vrouw)', 'Mallard (female)'), image: '/images/blokken/avatar-eendvrouw.png' },
     panda: { name: 'Panda', image: '/images/blokken/avatar-panda.png' },
-    // Verdiend en niet te koop (een groot bouwwerk af, een gewoonte); hier enkel om ze bij een groepsgenoot te tekenen.
+    // Verdiend en niet te koop (een groot bouwwerk af, een gewoonte), getekend door `scripts/blokken/verdiend.py`.
     bibliothecaris: { name: t('Bibliothecaris', 'Librarian'), image: '/images/blokken/avatar-bibliothecaris.png' },
     chipingenieur: { name: t('Chipingenieur', 'Chip engineer'), image: '/images/blokken/avatar-chipingenieur.png' },
     arts: { name: t('Arts', 'Doctor'), image: '/images/blokken/avatar-arts.png' },
@@ -65,6 +67,18 @@ export const AVATARS = perLanguage((): Record<string, { name: string; image: str
     burgemeester: { name: t('Burgemeester', 'Mayor'), image: '/images/blokken/avatar-burgemeester.png' },
     vleermuis: { name: t('Vleermuis', 'Bat'), image: '/images/blokken/avatar-vleermuis.png' },
     egel: { name: t('Egel', 'Hedgehog'), image: '/images/blokken/avatar-egel.png' },
+}));
+
+/** How you get an earned avatar; a hidden one only shows once you have it. */
+export const EARNED_HOW = perLanguage((): Record<string, string> => ({
+    bibliothecaris: t('Werk de Universiteitsbibliotheek af', 'Finish the University Library'),
+    chipingenieur: t('Werk imec af', 'Finish imec'),
+    arts: t('Werk Gasthuisberg af', 'Finish Gasthuisberg'),
+    cafebaas: t('Werk de Oude Markt af', 'Finish the Oude Markt'),
+    kasteelheer: t('Werk het Kasteel van Arenberg af', 'Finish Arenberg Castle'),
+    burgemeester: t('Werk het Stadhuis af', 'Finish the Town Hall'),
+    vleermuis: t('Vijf keer begonnen na middernacht', 'Started after midnight five times'),
+    egel: t('Op een zondag begonnen voor half negen', 'Started on a Sunday before 8:30'),
 }));
 
 export const COIN = '/images/blokken/munt.png';

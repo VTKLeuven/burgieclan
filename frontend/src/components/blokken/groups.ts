@@ -94,9 +94,19 @@ export function shopErrorText(error: unknown): string {
             return t('Je hebt die week al een vrije dag.', 'You already have a day off that week.');
         case 'DAY_NOT_ALLOWED':
             return t('Die dag kan niet meer, of is nog te ver weg.', 'That day is no longer possible, or still too far away.');
+        case 'LOCKED':
+            return t('Dat gebouw moet je eerst ontgrendelen in de winkel.', 'You have to unlock that building in the shop first.');
         case 'NOT_OWNED':
         case 'UNKNOWN_ITEM':
             return t('Dat kan je hier niet kiezen.', 'You cannot choose that here.');
+        case 'BAD_LOOK':
+            return t('Iets aan je figuur kent vtk.be niet. Herlaad de pagina.', 'vtk.be does not know part of your figure. Reload the page.');
+        case 'NO_LOOK':
+            return t('Bewaar eerst je figuur.', 'Save your figure first.');
+        case 'BAD_DRAWING':
+            return t('Die tekening kent vtk.be niet. Herlaad de pagina.', 'vtk.be does not accept that drawing. Reload the page.');
+        case 'NO_DRAWING':
+            return t('Bewaar eerst je tekening.', 'Save your drawing first.');
         default:
             return messageFor(error);
     }

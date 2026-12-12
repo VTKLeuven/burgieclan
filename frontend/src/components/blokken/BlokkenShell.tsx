@@ -26,9 +26,11 @@ import type { AppStudyOverview } from './lib/vtkContract';
  * counts the session up to the last heartbeat, as with the app. Without a session the overview is
  * fetched again every 45 seconds, so the group lives: who is studying now, and for how long.
  *
- * What the app has and this does not: the lock on the other apps (a browser cannot lock anything, so
- * what vtk.be gives for time with the lock, the bricks and the leaderboard from `lockRequiredFrom`,
- * is not earned here; vtk.be decides that), the widgets, push messages and Santa on Christmas Day.
+ * Everything else of the app is here too: visits and the birds, your figure and the group photo, a drawn
+ * avatar, the VTK days and Santa on the island. What the app has and this does not: the lock on the other
+ * apps (a browser cannot lock anything, so what vtk.be gives for time with the lock, the bricks and the
+ * leaderboard from `lockRequiredFrom`, is not earned here; vtk.be decides that), the widgets and push
+ * messages.
  */
 
 const HEARTBEAT_MS = 60_000;
@@ -51,16 +53,23 @@ export function useBlokken(): BlokkenContextValue {
 }
 
 /** The pages of Blokken, for the trail and the tabs. */
-type Place = 'start' | 'leuven' | 'groep' | 'statistieken' | 'verzameling' | 'winkel';
+type Place = 'start' | 'leuven' | 'groep' | 'statistieken' | 'verzameling' | 'winkel' | 'figuur' | 'tekenen';
 
-function placeOf(path: string): { place: Place; groupId: string | null; sub: string | null } {
+function placeOf(path: string): { place: Place; groupId: string | null; sub: string | null; member: string | null } {
     const parts = path.replace(/^\/(?:en|nl)(?=\/|$)/, '').split('/').filter(Boolean).slice(1);
-    const [first, second, third] = parts;
+    const [first, second, third, fourth, fifth] = parts;
     if (first === 'groep') {
-        return { place: 'groep', groupId: second && second !== 'nieuw' ? decodeURIComponent(second) : null, sub: second === 'nieuw' ? 'nieuw' : (third ?? null) };
+        return {
+            place: 'groep',
+            groupId: second && second !== 'nieuw' ? decodeURIComponent(second) : null,
+            sub: second === 'nieuw' ? 'nieuw' : third === 'lid' && fifth === 'bezoek' ? 'bezoek' : (third ?? null),
+            member: third === 'lid' && fourth ? decodeURIComponent(fourth) : null,
+        };
     }
-    if (first === 'leuven' || first === 'statistieken' || first === 'verzameling' || first === 'winkel') return { place: first, groupId: null, sub: null };
-    return { place: 'start', groupId: null, sub: null };
+    if (first === 'leuven' || first === 'statistieken' || first === 'verzameling' || first === 'winkel' || first === 'figuur' || first === 'tekenen') {
+        return { place: first, groupId: null, sub: null, member: null };
+    }
+    return { place: 'start', groupId: null, sub: null, member: null };
 }
 
 export default function BlokkenShell({ children }: { children: ReactNode }) {
@@ -190,7 +199,7 @@ function Live({ children }: { children: ReactNode }) {
 /** The bar on top with the trail, the tabs of Blokken, and the column the page sits in. */
 function Frame({ children, overview }: { children: ReactNode; overview?: AppStudyOverview }) {
     const path = usePathname();
-    const { place, groupId, sub } = placeOf(path);
+    const { place, groupId, sub, member } = placeOf(path);
     const groups = overview?.groups ?? [];
     const group = groupId ? groups.find((entry) => entry.id === groupId) : null;
     const groupHref = (() => {
@@ -205,6 +214,8 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
         statistieken: t('Statistieken', 'Statistics'),
         verzameling: t('Verzameling', 'Collection'),
         winkel: t('Winkel', 'Shop'),
+        figuur: t('Je figuur', 'Your figure'),
+        tekenen: t('Je avatar tekenen', 'Draw your avatar'),
     };
     const crumbs: Crumb[] = [{ label: 'Blokken', icon: <Building2 />, href: place === 'start' ? undefined : '/blokken' }];
     if (place === 'groep') {
@@ -213,11 +224,19 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
             crumbs.push({ label: group?.name ?? names.groep, href: sub && groupId ? `/blokken/groep/${encodeURIComponent(groupId)}` : undefined });
             if (sub === 'instellingen') crumbs.push({ label: t('Instellingen', 'Settings') });
             if (sub === 'lid') crumbs.push({ label: t('Groepsgenoot', 'Group member') });
+            if (sub === 'bezoek' && groupId && member) {
+                crumbs.push({ label: t('Groepsgenoot', 'Group member'), href: `/blokken/groep/${encodeURIComponent(groupId)}/lid/${encodeURIComponent(member)}` });
+                crumbs.push({ label: t('Op bezoek', 'Visit') });
+            }
         }
+    } else if (place === 'figuur' || place === 'tekenen') {
+        crumbs.push({ label: names.winkel, href: '/blokken/winkel' }, { label: names[place] });
     } else if (place !== 'start') {
         crumbs.push({ label: names[place] });
     }
 
+    // Your figure and your drawing belong to the shop.
+    const tab = place === 'figuur' || place === 'tekenen' ? 'winkel' : place;
     const tabs: { place: Place; href: string }[] = [
         { place: 'start', href: '/blokken' },
         { place: 'leuven', href: '/blokken/leuven' },
@@ -233,19 +252,19 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
             <div className="vtk-shell vtk-shell-narrow">
                 {overview ? (
                     <nav aria-label="Blokken" className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1">
-                        {tabs.map((tab) => {
-                            const active = tab.place === place;
+                        {tabs.map((item) => {
+                            const active = item.place === tab;
                             return (
                                 <Link
-                                    key={tab.place}
-                                    href={tab.href}
+                                    key={item.place}
+                                    href={item.href}
                                     aria-current={active ? 'page' : undefined}
                                     className={cn(
                                         'shrink-0 rounded-full px-3.5 py-1.5 text-small font-semibold transition-colors',
                                         active ? 'bg-nav-active text-on-nav-active' : 'bg-surface-muted text-fg-secondary hover:bg-surface-hover',
                                     )}
                                 >
-                                    {names[tab.place]}
+                                    {names[item.place]}
                                 </Link>
                             );
                         })}

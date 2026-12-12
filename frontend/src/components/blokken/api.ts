@@ -9,14 +9,18 @@ import type {
     AppStudyCity,
     AppStudyCityPeriod,
     AppStudyCollection,
+    AppStudyFestivityResponse,
     AppStudyGroupBoard,
     AppStudyLandmarkKey,
+    AppStudyMemberIsland,
     AppStudyMemberStats,
     AppStudyMode,
     AppStudyNudgeKind,
+    AppStudyNoteKind,
     AppStudyNudgeResult,
     AppStudyOverview,
     AppStudyShop,
+    AppStudyShopInput,
     AppStudySittingChange,
     AppStudyStats,
     AppStudyStopResult,
@@ -143,15 +147,21 @@ export const fetchStudyMemberStats = (groupId: string, userId: string, period: A
 export const shortenStudySitting = (id: string, seconds: number) =>
     call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { seconds });
 
+/** After a stopwatch, choose the building yourself, out of what takes no longer than you sat. */
+export const chooseStopwatchBuilding = (id: string, building: string) =>
+    call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { building });
+
 export const deleteStudySitting = (id: string) => call<AppStudySittingChange>('DELETE', `/sessies/${encodeURIComponent(id)}`);
 
 export const fetchStudyCollection = () => call<AppStudyCollection>('GET', '/verzameling');
 
 export const fetchStudyShop = () => call<AppStudyShop>('GET', '/winkel');
 
-/** Buy something (`avatar:<key>`), wear an avatar (`null` = your photo) or choose a theme. */
-export const updateStudyShop = (input: { buy: string } | { avatar: string | null } | { theme: string }) =>
-    call<AppStudyShop>('POST', '/winkel', input);
+/**
+ * Buy something (`avatar:<key>`, or a list of pieces of your figure), wear an avatar (`null` = your photo,
+ * `figuur` = your figure, `tekening` with its slot), choose a theme, save your figure or a drawing.
+ */
+export const updateStudyShop = (input: AppStudyShopInput) => call<AppStudyShop>('POST', '/winkel', input);
 
 export const chooseStudyLandmark = (landmark: AppStudyLandmarkKey | null) => call<AppStudyOverview>('POST', '/bouwwerk', { landmark });
 
@@ -162,6 +172,20 @@ export const buyStudyFreeDay = (date: string) => call<AppStudyOverview>('POST', 
 
 export const sendStudyNudge = (groupId: string, input: { kind: 'pause' } | { kind: Exclude<AppStudyNudgeKind, 'pause'>; userId: string }) =>
     call<AppStudyNudgeResult>('POST', `/groepen/${encodeURIComponent(groupId)}/bericht`, input);
+
+/** The island of a group member, as you see it on a visit. */
+export const fetchStudyMemberIsland = (groupId: string, userId: string) =>
+    call<AppStudyMemberIsland>('GET', `/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}/eiland`);
+
+/** Leave a flower, a drawing or a note; one a day per person. */
+export const leaveStudyNote = (groupId: string, userId: string, input: { kind: AppStudyNoteKind; text?: string; drawing?: string; flower?: number }) =>
+    call<{ id: string }>('POST', `/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}/bezoek`, input);
+
+/** Take away something someone else left on your island. */
+export const removeStudyNote = (id: string) => call<{ ok: true }>('DELETE', `/bezoek/${encodeURIComponent(id)}`);
+
+/** What stands on the island today: the job fair, the 24 hour run or the gala. */
+export const fetchFestivity = () => call<AppStudyFestivityResponse>('GET', '/feest');
 
 // ── Fetching for a page ───────────────────────────────────────────────────
 

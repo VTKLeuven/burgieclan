@@ -1,26 +1,56 @@
 'use client';
 
+import Link from '@/components/ui/Link';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
+import { ChevronRight, Pencil, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { fetchStudyShop, messageFor, updateStudyShop, useBlokResource } from './api';
-import { AvatarImage, Card, CardTitle, Coins, Hint, Segments } from './Art';
+import { AvatarImage, BuildingImage, Card, CardTitle, Coins, Hint, SectionHeading, Segments } from './Art';
 import { useBlokken } from './BlokkenShell';
+import { DrawingImage, FigurePortrait } from './Figure';
 import { shopErrorText } from './groups';
 import { Island } from './Island';
-import { AVATARS } from './lib/avatars';
-import { THEME_NAMES } from './lib/buildings';
-import { t } from './lib/lang';
-import { STUDY_AVATARS, STUDY_COIN_MINUTES, STUDY_THEMES } from './lib/vtkContract';
+import { PENCIL, isBlank } from './lib/avatar/drawing';
+import { AVATARS, EARNED_HOW } from './lib/avatars';
+import { THEME_NAMES, buildingName, minutesOf } from './lib/buildings';
+import { formatSpan, t } from './lib/lang';
+import { STUDY_AVATAR_DRAWN, STUDY_AVATARS, STUDY_COIN_MINUTES, STUDY_DRAWING_PRICE, STUDY_EARNED_AVATARS, STUDY_THEMES, type AppStudyShop, type AppStudyShopInput } from './lib/vtkContract';
 
-type Tab = 'burgie' | 'dieren' | 'themas';
+type Tab = 'burgie' | 'dieren' | 'verdiend' | 'themas';
+
+/** Every avatar in the shop: what you buy, and what you earn. An earned one you do not buy; a hidden one only shows once you have it. */
+type ShopAvatar = { key: string; shelf: string; price: number; earned: boolean };
+const BOUGHT: ShopAvatar[] = STUDY_AVATARS.map((entry) => ({ ...entry, earned: false }));
+function shelfOf(shop: AppStudyShop): ShopAvatar[] {
+    const earned = STUDY_EARNED_AVATARS.filter((entry) => !('hidden' in entry) || shop.owned.includes(`avatar:${entry.key}`)).map((entry) => ({
+        key: entry.key,
+        shelf: 'verdiend',
+        price: 0,
+        earned: true,
+    }));
+    return [...BOUGHT, ...earned];
+}
 
 /** What a theme card shows: a piece of island in that theme. */
 const PREVIEW = ['park', 'kasteel', 'bos', 'alma3'].map((building) => ({ key: building, building, progress: 1 }));
 
+/** On the tile of the drawing board: the drawing you wear, otherwise your first with something on it, otherwise a pencil. */
+export function shownDrawing(shop: AppStudyShop): string {
+    const drawings = (shop.drawings ?? []).map((drawing) => (drawing && !isBlank(drawing) ? drawing : null));
+    if (shop.avatar === STUDY_AVATAR_DRAWN && drawings[shop.drawingSlot ?? 0]) return drawings[shop.drawingSlot ?? 0]!;
+    return drawings.find((drawing) => drawing) ?? PENCIL;
+}
+
+/** From cheap to expensive; what costs the same stays in the order of the contract. */
+function byPrice<T extends { price: number }>(items: readonly T[]): T[] {
+    return [...items].sort((a, b) => a.price - b.price);
+}
+
 /**
- * The shop of Samen blokken: avatars for your group, and themes for your island. You pay only with
- * bricks, and you earn those only by studying (with the lock, in the app). Ported from `blok-winkel.tsx`.
+ * The shop of Samen blokken: your figure, avatars for your group (bought, earned or drawn yourself), and
+ * buildings and themes for your island. You pay only with bricks, and you earn those only by studying
+ * (with the lock, in the app). Ported from `blok-winkel.tsx`.
  */
 export default function ShopPage() {
     const { reload: reloadOverview } = useBlokken();
@@ -49,7 +79,7 @@ export default function ShopPage() {
     }
 
     /** Buy and put it on at once. */
-    const run = async (steps: Parameters<typeof updateStudyShop>[0][]) => {
+    const run = async (steps: AppStudyShopInput[]) => {
         setBusy(true);
         try {
             for (const step of steps) resource.set(await updateStudyShop(step));
@@ -64,9 +94,12 @@ export default function ShopPage() {
 
     const names = AVATARS();
     const themes = THEME_NAMES();
+    const earnedHow = EARNED_HOW();
+    const all = shelfOf(shop);
     const avatar = picked ?? shop.avatar ?? STUDY_AVATARS[0].key;
-    const item = STUDY_AVATARS.find((entry) => entry.key === avatar) ?? STUDY_AVATARS[0];
+    const item = all.find((entry) => entry.key === avatar) ?? all[0];
     const owned = shop.owned.includes(`avatar:${item.key}`);
+    const drawnOwned = shop.owned.includes(`avatar:${STUDY_AVATAR_DRAWN}`);
     const wearing = shop.avatar === item.key;
 
     return (
@@ -80,38 +113,90 @@ export default function ShopPage() {
                     )}
                 </Hint>
             </div>
+            <Link href="/blokken/figuur" className="vtk-list-row vtk-list-row-hover vtk-panel">
+                {shop.look ? (
+                    <FigurePortrait look={shop.look} size={56} />
+                ) : (
+                    <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-surface-muted">
+                        <UserRound className="size-6 text-page-title" aria-hidden="true" />
+                    </span>
+                )}
+                <span className="grid min-w-0 flex-1">
+                    <span className="text-body font-semibold text-fg">{t('Je figuur', 'Your figure')}</span>
+                    <span className="text-small text-fg-muted">
+                        {shop.look
+                            ? t('Kapsel, kleren en wat bij je richting hoort.', 'Hair, clothes and what fits your programme.')
+                            : t('Maak jezelf als blokjesfiguur, voor je groep en de groepsfoto.', 'Make yourself as a block figure, for your group and the group photo.')}
+                    </span>
+                </span>
+                <ChevronRight className="size-5 text-fg-muted" aria-hidden="true" />
+            </Link>
             <Segments
                 label={t('Winkel', 'Shop')}
                 value={tab}
                 options={[
                     { value: 'burgie', label: 'Burgie' },
-                    { value: 'dieren', label: t('Dieren en co', 'Animals & co') },
-                    { value: 'themas', label: t("Thema's", 'Themes') },
+                    { value: 'dieren', label: t('Dieren', 'Animals') },
+                    { value: 'verdiend', label: t('Verdiend', 'Earned') },
+                    { value: 'themas', label: t('Eiland', 'Island') },
                 ]}
                 onChange={setTab}
             />
 
             {tab === 'themas' ? (
-                STUDY_THEMES.map((theme) => {
-                    const has = shop.owned.includes(`theme:${theme.key}`);
-                    const active = shop.theme === theme.key;
-                    return (
-                        <Card key={theme.key} className="flex items-center gap-4">
-                            <Island plots={PREVIEW} look={{ theme: theme.key, night: false }} width={132} label={t(`Voorbeeld van ${themes[theme.key]}`, `Preview of ${themes[theme.key]}`)} />
-                            <div className="grid flex-1 justify-items-start gap-2">
-                                <CardTitle>{themes[theme.key]}</CardTitle>
-                                <button
-                                    type="button"
-                                    className={cn('vtk-button', !has && 'vtk-button-primary')}
-                                    disabled={busy || active || (!has && shop.coins < theme.price)}
-                                    onClick={() => void run(has ? [{ theme: theme.key }] : [{ buy: `theme:${theme.key}` }, { theme: theme.key }])}
-                                >
-                                    {buyLabel(shop.coins, theme.price, has, active, t('Kiezen', 'Choose'), t('Gekozen', 'Chosen'))}
-                                </button>
-                            </div>
-                        </Card>
-                    );
-                })
+                <>
+                    {(shop.buildings ?? []).length > 0 ? (
+                        <>
+                            <SectionHeading>{t('Gebouwen', 'Buildings')}</SectionHeading>
+                            <Hint>{t('Deze gebouwen ontgrendel je eerst; daarna bouw je ze zo vaak je wil.', 'Unlock these buildings first; after that, build them as often as you like.')}</Hint>
+                            {byPrice(shop.buildings ?? []).map((building) => {
+                                const has = shop.owned.includes(`building:${building.key}`);
+                                return (
+                                    <Card key={building.key} className="flex items-center gap-4">
+                                        <BuildingImage building={building.key} width={96} />
+                                        <div className="grid flex-1 justify-items-start gap-1">
+                                            <CardTitle>{buildingName(building.key)}</CardTitle>
+                                            <Hint>{formatSpan(minutesOf(building.key) * 60)}</Hint>
+                                            <button
+                                                type="button"
+                                                className={cn('vtk-button mt-1', !has && 'vtk-button-primary')}
+                                                disabled={busy || has || shop.coins < building.price}
+                                                onClick={() => void run([{ buy: `building:${building.key}` }])}
+                                            >
+                                                {has
+                                                    ? t('Ontgrendeld', 'Unlocked')
+                                                    : shop.coins < building.price
+                                                      ? t(`Nog ${building.price - shop.coins} bakstenen te gaan`, `${building.price - shop.coins} bricks to go`)
+                                                      : t(`Ontgrendelen voor ${building.price} bakstenen`, `Unlock for ${building.price} bricks`)}
+                                            </button>
+                                        </div>
+                                    </Card>
+                                );
+                            })}
+                            <SectionHeading>{t("Thema's", 'Themes')}</SectionHeading>
+                        </>
+                    ) : null}
+                    {byPrice(STUDY_THEMES).map((theme) => {
+                        const has = shop.owned.includes(`theme:${theme.key}`);
+                        const active = shop.theme === theme.key;
+                        return (
+                            <Card key={theme.key} className="flex items-center gap-4">
+                                <Island plots={PREVIEW} look={{ theme: theme.key, night: false }} width={132} label={t(`Voorbeeld van ${themes[theme.key]}`, `Preview of ${themes[theme.key]}`)} />
+                                <div className="grid flex-1 justify-items-start gap-2">
+                                    <CardTitle>{themes[theme.key]}</CardTitle>
+                                    <button
+                                        type="button"
+                                        className={cn('vtk-button', !has && 'vtk-button-primary')}
+                                        disabled={busy || active || (!has && shop.coins < theme.price)}
+                                        onClick={() => void run(has ? [{ theme: theme.key }] : [{ buy: `theme:${theme.key}` }, { theme: theme.key }])}
+                                    >
+                                        {buyLabel(shop.coins, theme.price, has, active, t('Kiezen', 'Choose'), t('Gekozen', 'Chosen'))}
+                                    </button>
+                                </div>
+                            </Card>
+                        );
+                    })}
+                </>
             ) : (
                 <>
                     <Card className="grid gap-3">
@@ -124,15 +209,17 @@ export default function ShopPage() {
                         </div>
                         <button
                             type="button"
-                            className={cn('vtk-button', !wearing && 'vtk-button-primary')}
-                            disabled={busy || (!owned && shop.coins < item.price)}
+                            className={cn('vtk-button', !wearing && (owned || !item.earned) && 'vtk-button-primary')}
+                            disabled={busy || (item.earned ? !owned : !owned && shop.coins < item.price)}
                             onClick={() => void run(wearing ? [{ avatar: null }] : owned ? [{ avatar: item.key }] : [{ buy: `avatar:${item.key}` }, { avatar: item.key }])}
                         >
-                            {buyLabel(shop.coins, item.price, owned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))}
+                            {item.earned && !owned
+                                ? (earnedHow[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
+                                : buyLabel(shop.coins, item.price, owned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))}
                         </button>
                     </Card>
                     <div role="radiogroup" className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
-                        {STUDY_AVATARS.filter((entry) => entry.shelf === tab).map((entry) => {
+                        {byPrice(all.filter((entry) => entry.shelf === tab)).map((entry) => {
                             const has = shop.owned.includes(`avatar:${entry.key}`);
                             const active = entry.key === item.key;
                             return (
@@ -141,7 +228,9 @@ export default function ShopPage() {
                                     type="button"
                                     role="radio"
                                     aria-checked={active}
-                                    aria-label={`${names[entry.key]?.name ?? entry.key}, ${has ? t('van jou', 'yours') : t(`${entry.price} bakstenen`, `${entry.price} bricks`)}`}
+                                    aria-label={`${names[entry.key]?.name ?? entry.key}, ${
+                                        has ? t('van jou', 'yours') : entry.earned ? t('nog niet verdiend', 'not earned yet') : t(`${entry.price} bakstenen`, `${entry.price} bricks`)
+                                    }`}
                                     title={names[entry.key]?.name}
                                     onClick={() => setPicked(entry.key)}
                                     className={cn(
@@ -149,15 +238,39 @@ export default function ShopPage() {
                                         active ? 'border-vtk-yellow' : 'border-border hover:border-border-strong',
                                     )}
                                 >
-                                    <AvatarImage avatar={entry.key} size={56} />
+                                    <span className={cn('block', entry.earned && !has && 'opacity-35 grayscale')}>
+                                        <AvatarImage avatar={entry.key} size={56} />
+                                    </span>
                                     {has ? (
                                         <span className="text-caption font-semibold text-fg-secondary">{shop.avatar === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</span>
+                                    ) : entry.earned ? (
+                                        <span className="text-caption font-semibold text-fg-secondary">{t('Verdienen', 'Earn it')}</span>
                                     ) : (
                                         <Coins amount={entry.price} size={20} />
                                     )}
                                 </button>
                             );
                         })}
+                        {tab === 'burgie' ? (
+                            // Your own drawing, as the most expensive of the row; drawing opens the board at once.
+                            <Link
+                                href="/blokken/tekenen"
+                                aria-label={`${t('Teken je avatar', 'Draw your avatar')}, ${drawnOwned ? t('van jou', 'yours') : t(`${STUDY_DRAWING_PRICE} bakstenen`, `${STUDY_DRAWING_PRICE} bricks`)}`}
+                                className="flex flex-col items-center gap-1.5 rounded-card border-2 border-border bg-surface p-2 transition-colors hover:border-border-strong"
+                            >
+                                <span className="relative block">
+                                    <DrawingImage drawing={shownDrawing(shop)} size={56} label={t('Zelf tekenen', 'Draw it yourself')} />
+                                    <span className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-on-primary">
+                                        <Pencil className="size-3" strokeWidth={2.5} aria-hidden="true" />
+                                    </span>
+                                </span>
+                                {drawnOwned ? (
+                                    <span className="text-caption font-semibold text-fg-secondary">{shop.avatar === STUDY_AVATAR_DRAWN ? t('Aan', 'In use') : t('Van jou', 'Yours')}</span>
+                                ) : (
+                                    <Coins amount={STUDY_DRAWING_PRICE} size={20} />
+                                )}
+                            </Link>
+                        ) : null}
                     </div>
                 </>
             )}

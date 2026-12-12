@@ -6,6 +6,13 @@ import { Check, LockKeyhole, MessageCircle, MoreHorizontal, ThumbsUp } from 'luc
 import { useEffect, useState } from 'react';
 import { fetchStudyGroupBoard, messageFor, sendStudyNudge, useBlokResource } from './api';
 import { Card, Confirm, Hint, MemberAvatar, ProgressBar, Segments, Sheet } from './Art';
+import { BirdImage, birdLabel, birdOf } from './Birds';
+import { GroupPhotoCard } from './Figure';
+import { PostEmblem, PostPodium, type PostStanding } from './Podium';
+import { loadPodium, podiumReady } from './lib/podium';
+import { useLoaded } from './lib/loading';
+import { PIXEL } from './lib/pixel';
+import type { FigureKey } from './lib/sprites';
 import { getPref, liveLine, nudgeErrorText, presentMembers, setPref, shortNames } from './groups';
 import { PeriodStepper, rangeText } from './Period';
 import { buildingName } from './lib/buildings';
@@ -184,7 +191,11 @@ const SMALL_GROUP = 8;
 /** This many people the grid shows first (four rows), and yourself; the rest behind "Show all". */
 const GRID_PREVIEW = 16;
 
-type Row = { key: string; name: string; sub: string | null; mine: boolean; seconds: number; member?: AppStudyMemberState };
+type Row = { key: string; name: string; sub: string | null; mine: boolean; seconds: number; member?: AppStudyMemberState; memberCount?: number };
+/** Per post: the top three on the podium, places 4 and 5 and yours under it. */
+const POST_PREVIEW = 5;
+/** A post in the sheet, with the times of the period you clicked in. */
+type PickedPost = { standing: PostStanding; seconds: Map<string, number>; now: boolean };
 type Scope = 'dag' | 'week' | 'maand' | 'period';
 
 /**
@@ -209,8 +220,10 @@ export function GroupBoard({
     const [by, setBy] = useState<'person' | 'post'>('person');
     const [all, setAll] = useState(false);
     const [menu, setMenu] = useState<AppStudyMemberState | null>(null);
+    const [picked, setPicked] = useState<PickedPost | null>(null);
     const nudges = useNudges(group);
     const posts = group.posts ?? [];
+    const podium = useLoaded(podiumReady, loadPodium, posts.length > 0);
     const asked = scope === 'period' ? 'week' : scope;
     const resource = useBlokResource(`stand:${group.id}:${asked}:${back}`, () => fetchStudyGroupBoard(group.id, asked, back), scope !== 'period');
     const board = resource.data;
@@ -234,12 +247,15 @@ export function GroupBoard({
         return theirs.length === 0 ? 0 : Math.round(theirs.reduce((sum, member) => sum + member.todaySeconds, 0) / theirs.length);
     };
     const short = shortNames(group.members);
+    const memberSeconds = (member: AppStudyMemberState) =>
+        today ? member.todaySeconds : live ? member.weekSeconds : scope === 'period' ? (member.periodSeconds ?? 0) : (secondsOf.get(member.userId) ?? 0);
     const rows: Row[] = perPost
         ? posts.map((post) => ({
               key: post.slug,
               name: post.name,
               sub: `${post.memberCount} ${post.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`,
               mine: myPosts.has(post.name),
+              memberCount: post.memberCount,
               seconds: today ? todayOf(post) : live ? post.weekAverageSeconds : scope === 'period' ? post.periodAverageSeconds : (averageOf.get(post.slug) ?? 0),
           }))
         : group.members.map((member) => ({
@@ -247,12 +263,28 @@ export function GroupBoard({
               name: member.isYou ? t('Jij', 'You') : (short.get(member.userId) ?? member.name),
               sub: member.post ?? null,
               mine: member.isYou,
-              seconds: today ? member.todaySeconds : live ? member.weekSeconds : scope === 'period' ? (member.periodSeconds ?? 0) : (secondsOf.get(member.userId) ?? 0),
+              seconds: memberSeconds(member),
               member,
           }));
     const ranked = rows.sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name, 'nl')).map((row, index) => ({ ...row, place: index + 1 }));
-    const long = ranked.length > (perPost ? SMALL_GROUP : GRID_PREVIEW);
-    const shown = long && !all ? ranked.filter((row) => (perPost ? row.place <= 3 : row.place <= GRID_PREVIEW) || row.mine) : ranked;
+    const long = ranked.length > (perPost ? POST_PREVIEW : GRID_PREVIEW);
+    const shown = long && !all ? ranked.filter((row) => (perPost ? row.place <= POST_PREVIEW : row.place <= GRID_PREVIEW) || row.mine) : ranked;
+    const toStanding = (row: (typeof ranked)[number]): PostStanding => ({
+        key: row.key,
+        name: row.name,
+        memberCount: row.memberCount ?? 0,
+        mine: row.mine,
+        seconds: row.seconds,
+        place: row.place,
+    });
+    const pick = (standing: PostStanding): PickedPost => ({
+        standing,
+        seconds: new Map(group.members.map((member) => [member.userId, memberSeconds(member)])),
+        now: back === 0,
+    });
+    const podiumTop = perPost && podium ? ranked.slice(0, 3).map(toStanding) : [];
+    const listed = perPost && podium ? shown.filter((row) => row.place > 3) : shown;
+    const inPost = (member: AppStudyMemberState, name: string) => (member.post ?? '').split(' · ').includes(name);
     const total = today
         ? group.members.reduce((sum, member) => sum + member.todaySeconds, 0)
         : live
@@ -348,6 +380,7 @@ export function GroupBoard({
                                     place={row.place}
                                     seconds={row.seconds}
                                     now={back === 0}
+                                    bird={back === 0 ? birdOf(group, row.member.userId) : null}
                                     onOpen={() => onOpen(row.member!)}
                                     onMenu={hasActions(row.member) ? () => setMenu(row.member!) : undefined}
                                     nudged={nudges.sent.includes(row.member.userId)}
@@ -363,17 +396,23 @@ export function GroupBoard({
                 </Card>
             ) : (
                 <div className="vtk-list">
-                    {shown.map((row) => (
-                        <div key={row.key} className="vtk-list-row">
+                    {podiumTop.length > 0 ? (
+                        <div className="p-2">
+                            <PostPodium top={podiumTop} onOpen={(standing) => setPicked(pick(standing))} />
+                        </div>
+                    ) : null}
+                    {listed.map((row) => (
+                        <button key={row.key} type="button" onClick={() => setPicked(pick(toStanding(row)))} className="vtk-list-row vtk-list-row-hover w-full text-left">
                             <span className="w-6 text-center text-body font-bold tabular-nums text-fg-muted">{row.place}</span>
+                            {podium ? <PostEmblem slug={row.key} size={34} /> : null}
                             <span className="min-w-0 flex-1">
                                 <span className={cn('block truncate text-body font-semibold', row.mine ? 'text-page-title underline decoration-vtk-yellow decoration-2 underline-offset-4' : 'text-fg')}>
                                     {row.name}
                                 </span>
-                                {row.sub ? <span className="block truncate text-small text-fg-muted">{row.sub}</span> : null}
+                                {row.sub ? <span className="block truncate text-small text-fg-muted">{row.mine ? `${row.sub}, ${t('jouw post', 'your post')}` : row.sub}</span> : null}
                             </span>
                             <span className="text-body font-semibold tabular-nums text-fg-secondary">{formatSpan(row.seconds)}</span>
-                        </div>
+                        </button>
                     ))}
                     {long ? (
                         <button type="button" className="vtk-list-row w-full justify-center text-body font-semibold text-page-title" onClick={() => setAll((current) => !current)}>
@@ -423,6 +462,54 @@ export function GroupBoard({
                     </button>
                 ) : null}
             </Sheet>
+            <Sheet open={picked !== null} title={picked?.standing.name ?? ''} onClose={() => setPicked(null)} size="lg">
+                {picked ? (
+                    <>
+                        <div className="flex items-center gap-3">
+                            {podium ? <PostEmblem slug={picked.standing.key} size={42} /> : null}
+                            <div className="min-w-0 flex-1">
+                                <div className="text-body font-semibold text-fg">
+                                    {t(
+                                        `Plaats ${picked.standing.place}, gemiddeld ${formatSpan(picked.standing.seconds)}`,
+                                        `Place ${picked.standing.place}, average ${formatSpan(picked.standing.seconds)}`,
+                                    )}
+                                </div>
+                                <div className="text-small text-fg-muted">{`${picked.standing.memberCount} ${picked.standing.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`}</div>
+                            </div>
+                        </div>
+                        <GroupPhotoCard
+                            title={picked.standing.name}
+                            members={group.members.filter((member) => inPost(member, picked.standing.name))}
+                            total={picked.standing.memberCount}
+                            width={440}
+                        />
+                        <ul className="vtk-list">
+                            {group.members
+                                .filter((member) => inPost(member, picked.standing.name))
+                                .sort((a, b) => (picked.seconds.get(b.userId) ?? 0) - (picked.seconds.get(a.userId) ?? 0) || a.name.localeCompare(b.name, 'nl'))
+                                .map((member) => (
+                                    <li key={member.userId}>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setPicked(null);
+                                                onOpen(member);
+                                            }}
+                                            className="vtk-list-row vtk-list-row-hover w-full text-left"
+                                        >
+                                            <MemberAvatar member={member} size={40} ring={false} />
+                                            <span className="grid min-w-0 flex-1">
+                                                <span className={cn('truncate text-body font-semibold', member.isYou ? 'text-page-title' : 'text-fg')}>{member.isYou ? t('Jij', 'You') : member.name}</span>
+                                                {picked.now ? <Status member={member} timed /> : null}
+                                            </span>
+                                            <span className="text-body font-semibold tabular-nums text-fg-secondary">{formatSpan(picked.seconds.get(member.userId) ?? 0)}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                        </ul>
+                    </>
+                ) : null}
+            </Sheet>
             {nudges.dialog}
         </>
     );
@@ -438,6 +525,7 @@ function MemberTile({
     place,
     seconds,
     now,
+    bird,
     onOpen,
     onMenu,
     nudged,
@@ -447,6 +535,8 @@ function MemberTile({
     place: number;
     seconds: number;
     now: boolean;
+    /** The bird this person carries today, as a badge. */
+    bird: FigureKey | null;
     onOpen: () => void;
     onMenu?: () => void;
     nudged: boolean;
@@ -454,12 +544,13 @@ function MemberTile({
     const live = now && member.studying;
     const paused = now && member.paused;
     const state = live ? t('nu bezig', 'studying now') : paused ? t('pauze', 'on a break') : null;
+    const birdName = birdLabel(bird);
     return (
         <div className="group relative flex flex-col items-center">
             <button
                 type="button"
                 onClick={onOpen}
-                aria-label={[`${place}. ${member.isYou ? t('Jij', 'You') : member.name}`, formatSpan(seconds), state, live && member.locked ? t('apps op slot', 'apps locked') : null]
+                aria-label={[`${place}. ${member.isYou ? t('Jij', 'You') : member.name}`, formatSpan(seconds), state, live && member.locked ? t('apps op slot', 'apps locked') : null, birdName]
                     .filter(Boolean)
                     .join(', ')}
                 className="flex w-full flex-col items-center gap-1 rounded-card p-1.5 transition-colors hover:bg-surface-hover"
@@ -469,6 +560,11 @@ function MemberTile({
                     {place <= 3 ? (
                         <span className="absolute -top-1.5 -left-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-surface bg-primary px-1 text-micro font-bold text-on-primary">
                             {place}
+                        </span>
+                    ) : null}
+                    {bird ? (
+                        <span className="absolute -top-2 -right-2 flex size-[26px] items-center justify-center rounded-full" style={{ background: PIXEL.tiles.yellow }} title={birdName ?? undefined}>
+                            <BirdImage bird={bird} size={16} />
                         </span>
                     ) : null}
                     {live && member.locked ? (

@@ -3,11 +3,13 @@
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { fetchStudyCollection, messageFor, useBlokResource } from './api';
-import { BuildingImage, Card, CardTitle, Hint, LandmarkImage, ProgressBar, SectionHeading, Segments, VisitorImage } from './Art';
-import { ACHIEVEMENT_TEXT, buildingFact, buildingName, landmarkLine, minutesOf } from './lib/buildings';
+import { AvatarImage, BuildingImage, Card, CardTitle, Hint, LandmarkImage, ProgressBar, SectionHeading, Segments, VisitorImage } from './Art';
+import { AVATARS, EARNED_HOW } from './lib/avatars';
+import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, minutesOf } from './lib/buildings';
+import { PIXEL } from './lib/pixel';
 import { formatDate, formatSpan, t } from './lib/lang';
 import { VISITORS } from './lib/visitors';
-import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, type AppStudyCollection } from './lib/vtkContract';
+import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, type AppStudyCollection, type AppStudyTier } from './lib/vtkContract';
 
 type Tab = 'gebouwen' | 'figuren' | 'prestaties';
 
@@ -134,33 +136,95 @@ function Characters({ data }: { data: AppStudyCollection }) {
                     </div>
                 ))}
             </div>
+            <Earned data={data} />
         </>
     );
 }
 
-function Achievements({ data }: { data: AppStudyCollection }) {
-    const done = data.achievements.filter((entry) => entry.achievedAt).length;
-    const texts = ACHIEVEMENT_TEXT();
+/** The avatars you do not buy but earn. A hidden one only shows once you have it. */
+function Earned({ data }: { data: AppStudyCollection }) {
+    const names = AVATARS();
+    const how = EARNED_HOW();
+    const earned = (data.earned ?? []).filter((entry) => names[entry.key]);
+    if (earned.length === 0) return null;
     return (
         <>
-            <p className="m-0 text-title font-semibold text-page-title">{t(`${done} van de ${data.achievements.length} gehaald`, `${done} of ${data.achievements.length} unlocked`)}</p>
-            {data.achievements.map((entry) => {
+            <SectionHeading>{t('Verdiende avatars', 'Earned avatars')}</SectionHeading>
+            <Hint>
+                {t(
+                    'Die koop je niet: je krijgt ze voor een groot bouwwerk, en een paar voor hoe je studeert. Je draagt ze via de winkel.',
+                    'You can not buy these: you get them for a landmark, and a few for how you study. Wear them from the shop.',
+                )}
+            </Hint>
+            <div className={grid}>
+                {earned.map((entry) => (
+                    <div key={entry.key} className={tile}>
+                        <span className={cn('block', !entry.achievedAt && 'opacity-30 grayscale')}>
+                            <AvatarImage avatar={entry.key} size={84} />
+                        </span>
+                        <CardTitle>{names[entry.key].name}</CardTitle>
+                        <Hint>{entry.achievedAt ? t(`Verdiend op ${formatDate(entry.achievedAt)}`, `Earned on ${formatDate(entry.achievedAt)}`) : (how[entry.key] ?? '')}</Hint>
+                    </div>
+                ))}
+            </div>
+        </>
+    );
+}
+
+const MEDAL: Record<AppStudyTier, string> = { brons: PIXEL.copper, zilver: PIXEL.steel, goud: PIXEL.gold };
+
+/**
+ * Your achievements, each in three levels: bronze, silver and gold. The card shows the next level you did
+ * not reach yet, or gold when everything is in.
+ */
+function Achievements({ data }: { data: AppStudyCollection }) {
+    const texts = ACHIEVEMENT_TEXT();
+    const tierNames = TIER_NAMES();
+    // An achievement this page does not know yet stays out.
+    const known = data.achievements.filter((entry) => texts[entry.key]);
+    const tiersOf = (entry: AppStudyCollection['achievements'][number]) =>
+        entry.tiers ?? [{ tier: 'brons' as const, progress: entry.progress, target: entry.target, achievedAt: entry.achievedAt }];
+    const total = known.reduce((sum, entry) => sum + tiersOf(entry).length, 0);
+    const done = known.reduce((sum, entry) => sum + tiersOf(entry).filter((tier) => tier.achievedAt).length, 0);
+    return (
+        <>
+            <p className="m-0 text-title font-semibold text-page-title">{t(`${done} van de ${total} gehaald`, `${done} of ${total} unlocked`)}</p>
+            {known.map((entry) => {
                 const text = texts[entry.key];
-                // An achievement this page does not know yet.
-                if (!text) return null;
-                const amount = (value: number) => (entry.key === 'week25' ? formatSpan(value) : String(value));
+                const tiers = tiersOf(entry);
+                const next = tiers.find((tier) => !tier.achievedAt) ?? null;
+                const last = [...tiers].reverse().find((tier) => tier.achievedAt) ?? null;
+                const shown = next ?? tiers[tiers.length - 1];
+                const time = ACHIEVEMENT_IN_TIME.has(entry.key);
+                const amount = (value: number) => (time ? formatSpan(value) : String(value));
                 return (
                     <Card key={entry.key} className="flex items-center gap-4">
                         <BuildingImage building={text.building} width={72} />
-                        <div className="grid min-w-0 flex-1 gap-1">
-                            <CardTitle>{text.name}</CardTitle>
-                            <Hint>{entry.achievedAt ? t(`Gehaald op ${formatDate(entry.achievedAt)}`, `Unlocked on ${formatDate(entry.achievedAt)}`) : text.hint}</Hint>
-                            {entry.achievedAt ? null : (
+                        <div className="grid min-w-0 flex-1 gap-1.5">
+                            <CardTitle>{text.named(time ? Math.round(shown.target / 3600) : shown.target, shown.tier)}</CardTitle>
+                            <div className="flex gap-1.5" role="img" aria-label={tiers.map((tier) => `${tierNames[tier.tier]}${tier.achievedAt ? t(', gehaald', ', unlocked') : ''}`).join('. ')}>
+                                {tiers.map((tier) => (
+                                    <span
+                                        key={tier.tier}
+                                        className={cn('rounded-full px-2 py-0.5 text-small font-semibold', tier.achievedAt ? '' : 'border border-border text-fg-muted')}
+                                        style={tier.achievedAt ? { background: MEDAL[tier.tier], color: PIXEL.navy } : undefined}
+                                    >
+                                        {tierNames[tier.tier]}
+                                    </span>
+                                ))}
+                            </div>
+                            <Hint>{last ? t(`${tierNames[last.tier]} op ${formatDate(last.achievedAt as string)}`, `${tierNames[last.tier]} on ${formatDate(last.achievedAt as string)}`) : text.hint}</Hint>
+                            {next ? (
                                 <>
-                                    <ProgressBar share={entry.progress / entry.target} />
-                                    <Hint>{t(`${amount(entry.progress)} van ${amount(entry.target)}`, `${amount(entry.progress)} of ${amount(entry.target)}`)}</Hint>
+                                    <ProgressBar share={Math.min(1, next.progress / next.target)} />
+                                    <Hint>
+                                        {t(
+                                            `${amount(Math.min(next.progress, next.target))} van ${amount(next.target)} voor ${tierNames[next.tier].toLowerCase()}`,
+                                            `${amount(Math.min(next.progress, next.target))} of ${amount(next.target)} for ${tierNames[next.tier].toLowerCase()}`,
+                                        )}
+                                    </Hint>
                                 </>
-                            )}
+                            ) : null}
                         </div>
                     </Card>
                 );

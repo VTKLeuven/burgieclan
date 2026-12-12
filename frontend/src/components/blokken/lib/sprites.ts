@@ -14,9 +14,9 @@ import type { AppStudyVisitorKey } from './vtkContract';
  * from vtk-app after every `maak.py` (`scripts/sync-blokken.sh`).
  */
 
-type Raw = { w: number; h: number; head: string; colors: number[]; tail: string };
+export type Raw = { w: number; h: number; head: string; colors: number[]; tail: string };
 /** A street image, with its size in blocks: `x` towards the bottom right, `y` towards the bottom left. */
-type StreetRaw = Raw & { x: number; y: number };
+export type StreetRaw = Raw & { x: number; y: number };
 /** Where something faces. Whatever drives can also face diagonally. */
 export type Heading = 'x+' | 'x-' | 'y+' | 'y-';
 export type CarHeading = Heading | 'x+y+' | 'x-y+' | 'x-y-' | 'x+y-';
@@ -34,8 +34,21 @@ type Data = {
         visitors: Record<AppStudyVisitorKey, StreetRaw>;
         /** Angela, the van of VTK. */
         van: Record<CarHeading, StreetRaw>;
+        /** Santa in his sleigh: four frames (the reindeer gallop, he waves), each in four directions. */
+        slee: Record<Heading, StreetRaw>[];
+        /** The presents he drops. */
+        cadeaus: StreetRaw[];
+        /** The birds (rooster, owl, woodpecker, swallow), and what a group member leaves (`scripts/blokken/bezoek.py`). */
+        bezoek: Record<FigureKey, StreetRaw>;
+        /** The sixteen flowers to leave on a visit (`BLOEMEN` in `bezoek.py`); the first is `bloem`. */
+        bloemen: StreetRaw[];
     };
+    /** Per building and per image (the four sites and then finished): where a bird stands on the roof. */
+    roofs: Record<string, number[][]>;
 };
+
+/** What can stand on the island of a group or of a friend. */
+export type FigureKey = 'haan' | 'uil' | 'specht' | 'zwaluw' | 'bloem' | 'briefje' | 'tekening';
 
 /** An image in blocks: `w` by `h`; the front corner of the plot is always at the bottom. */
 export type Sprite = { uri: string; w: number; h: number };
@@ -126,12 +139,18 @@ const cache = new Map<string, Sprite>();
 
 function paint(id: string, raw: Raw, look: Look): Sprite {
     const night = look.night ? 'nacht' : 'dag';
-    const key = `${id}:${look.theme}:${night}`;
+    const { palettes } = loaded();
+    return paintWith(id, raw, palettes[`${look.theme}-${night}`] ?? palettes[`gewoon-${night}`], `${look.theme}:${night}`);
+}
+
+/**
+ * An image with a colour table of its own, like `feest.json` (`feest.ts`). `variant` is part of the key of
+ * the cache: the same image in another palette is another image.
+ */
+export function paintWith(id: string, raw: Raw, palette: string, variant: string): Sprite {
+    const key = `${id}:${variant}`;
     const known = cache.get(key);
     if (known) return known;
-
-    const { palettes } = loaded();
-    const palette = palettes[`${look.theme}-${night}`] ?? palettes[`gewoon-${night}`];
     // Colour 0 is transparent; then the colours of this image, in their own order.
     const body = [0x50, 0x4c, 0x54, 0x45, 0, 0, 0];
     for (const color of raw.colors) {
@@ -167,6 +186,18 @@ export function buildingSprite(key: string, progress: number, look: Look): Sprit
     const images = known ?? buildings.bos;
     const stage = known || progress < 1 ? stageAt(progress, stages) : 0;
     return paint(`${key}:${stage}`, images[stage], look);
+}
+
+/**
+ * Where a bird stands on this building, in the blocks of its image (`dak` in `maak.py`): the middle of the
+ * highest flat piece of roof, of the image `buildingSprite` picks.
+ */
+export function roofOf(key: string, progress: number): { x: number; y: number } {
+    const { roofs, stages } = loaded();
+    const known = roofs[key];
+    const stage = known || progress < 1 ? stageAt(progress, stages) : 0;
+    const [x, y] = (known ?? roofs.bos)[stage];
+    return { x, y };
 }
 
 /** A landmark, on two by two plots. `null` for a key this page does not know. */
@@ -205,6 +236,41 @@ export function carSprite(pick: number, heading: CarHeading, look: Look): Street
 /** Angela, the van of VTK. Apart from the cars, so they stay on their lane as they were. */
 export function vanSprite(heading: CarHeading, look: Look): StreetSprite {
     return onStreet(`angela:${heading}`, loaded().street.van[heading], look);
+}
+
+/** Santa in his sleigh, frame `frame` from 0 to 3. Only on Christmas Day (`kerst.ts`). */
+export function sleighSprite(frame: number, heading: Heading, look: Look): StreetSprite {
+    const { slee } = loaded().street;
+    return onStreet(`slee:${frame}:${heading}`, slee[frame % slee.length][heading], look);
+}
+
+/** How big the sleigh is, equally wide in every direction; for the sky it needs. */
+export function sleighSize(): { w: number; h: number; depth: number } {
+    const { slee } = loaded().street;
+    return {
+        w: slee[0]['x+'].w,
+        h: Math.max(...slee.flatMap((frame) => Object.values(frame).map((raw) => raw.h))),
+        depth: slee[0]['x+'].x + slee[0]['x+'].y,
+    };
+}
+
+/** A present that falls out of the sleigh. */
+export function presentSprite(index: number, look: Look): StreetSprite {
+    const { cadeaus } = loaded().street;
+    const at = index % cadeaus.length;
+    return onStreet(`cadeau:${at}`, cadeaus[at], look);
+}
+
+/** The rooster, the owl, a flower, a note or a drawing; faces `x+`. */
+export function figureSprite(key: FigureKey, look: Look): StreetSprite {
+    return onStreet(`figuur:${key}`, loaded().street.bezoek[key], look);
+}
+
+/** One of the sixteen flowers (`STUDY_NOTE_FLOWERS`); one this page does not know becomes the first. */
+export function flowerSprite(index: number, look: Look): StreetSprite {
+    const { bloemen } = loaded().street;
+    const at = Number.isInteger(index) && index >= 0 && index < bloemen.length ? index : 0;
+    return onStreet(`bloem:${at}`, bloemen[at], look);
 }
 
 /** A visitor; always facing `x+`. */

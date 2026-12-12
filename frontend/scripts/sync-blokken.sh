@@ -5,7 +5,12 @@
 #   vtk-app/src/api/contract.ts          -> src/components/blokken/lib/vtkContract.ts
 #   vtk-app/src/blokken/sprites.json     -> public/images/blokken/sprites.json
 #   vtk-app/src/blokken/plans.json       -> public/images/blokken/plans.json
+#   vtk-app/src/blokken/feest.json       -> public/images/blokken/feest.json   (VTK days on the island)
+#   vtk-app/src/blokken/podium.json      -> public/images/blokken/podium.json  (the podium of the posts)
 #   vtk-app/assets/blokken/*.png         -> public/images/blokken/
+#   vtk-app/src/avatar/{voxel,png,render,drawing}.ts -> src/components/blokken/lib/avatar/
+#                                           (your figure and your drawing; only the import of the
+#                                           contract is rewritten, to ../vtkContract)
 #
 # Usage: scripts/sync-blokken.sh [--check]. Clone vtk-app next to burgieclan, or set VTK_APP_DIR.
 # --check copies nothing and fails when something differs.
@@ -22,6 +27,15 @@ check=0
 [ "${1:-}" = "--check" ] && check=1
 differs=0
 
+# A source file of the app, with its import of the contract pointing at the copy here.
+copy_ts() {
+    local rewritten
+    rewritten="$(mktemp)"
+    sed "s#'\.\./api/contract'#'../vtkContract'#" "$1" > "$rewritten"
+    copy "$rewritten" "$2"
+    rm -f "$rewritten"
+}
+
 copy() {
     if [ "$check" = 1 ]; then
         if ! cmp -s "$1" "$2"; then
@@ -37,6 +51,12 @@ mkdir -p "$here/public/images/blokken"
 copy "$app/src/api/contract.ts" "$here/src/components/blokken/lib/vtkContract.ts"
 copy "$app/src/blokken/sprites.json" "$here/public/images/blokken/sprites.json"
 copy "$app/src/blokken/plans.json" "$here/public/images/blokken/plans.json"
+copy "$app/src/blokken/feest.json" "$here/public/images/blokken/feest.json"
+copy "$app/src/blokken/podium.json" "$here/public/images/blokken/podium.json"
+mkdir -p "$here/src/components/blokken/lib/avatar"
+for ts in voxel png render drawing; do
+    copy_ts "$app/src/avatar/$ts.ts" "$here/src/components/blokken/lib/avatar/$ts.ts"
+done
 for png in "$app"/assets/blokken/*.png; do
     copy "$png" "$here/public/images/blokken/$(basename "$png")"
 done

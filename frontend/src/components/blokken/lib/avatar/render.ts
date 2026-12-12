@@ -1,0 +1,448 @@
+import { useEffect, useState } from 'react';
+
+import type { AppStudyLook } from '../vtkContract';
+import { pngUri } from './png';
+import { blank, buildFigure, crop, fillRect, front, noise, paste, renderFigure, type FigurePart, type Picture } from './voxel';
+
+/**
+ * Figuren tekenen zonder dat de app hapert (december 2026).
+ *
+ * Eén figuur tekenen kost op een telefoon enkele tientallen milliseconden, en een groep
+ * van tachtig is dan seconden werk. Daarom gaat alles door één wachtrij die per beeld
+ * werkt en tussendoor de app laat ademen, en wordt elk beeld bewaard: een figuur die je
+ * één keer zag, staat er de volgende keer meteen.
+ */
+
+export type FigureImage = { uri: string; w: number; h: number };
+
+/** Een vaste sleutel voor een figuur, onafhankelijk van de volgorde van de velden. */
+export function lookKey(look: AppStudyLook): string {
+  return [
+    look.body,
+    look.height,
+    look.build,
+    look.muscles,
+    look.skin,
+    look.brows,
+    look.nose,
+    look.mouth,
+    look.jaw,
+    look.freckles,
+    look.eyes,
+    look.hair,
+    look.hairColor,
+    look.beard ?? '',
+    look.glasses ?? '',
+    look.top,
+    look.bottom,
+    look.shoes,
+    look.head ?? '',
+    [...(look.extras ?? [])].sort().join('+'),
+  ].join('|');
+}
+
+const images = new Map<string, FigureImage>();
+const fronts = new Map<string, Picture>();
+const MAX_IMAGES = 400;
+
+function remember(key: string, image: FigureImage) {
+  if (images.size >= MAX_IMAGES) images.delete(images.keys().next().value as string);
+  images.set(key, image);
+}
+
+type Job = { key: string; run: () => void; waiting: (() => void)[] };
+const queue: Job[] = [];
+const byKey = new Map<string, Job>();
+let pumping = false;
+
+/** Werkt de wachtrij af, telkens zo'n twaalf milliseconden en dan even niet. */
+function pump() {
+  const start = Date.now();
+  while (queue.length > 0 && Date.now() - start < 12) {
+    const job = queue.shift()!;
+    byKey.delete(job.key);
+    try {
+      job.run();
+    } catch {
+      // Een figuur die niet lukt, blijft leeg; de rest van de rij gaat door.
+    }
+    for (const done of job.waiting) done();
+  }
+  if (queue.length > 0) setTimeout(pump, 0);
+  else pumping = false;
+}
+
+function schedule(key: string, run: () => void, done: () => void, urgent = false) {
+  const known = byKey.get(key);
+  if (known) {
+    known.waiting.push(done);
+    return;
+  }
+  const job = { key, run, waiting: [done] };
+  byKey.set(key, job);
+  if (urgent) queue.unshift(job);
+  else queue.push(job);
+  if (!pumping) {
+    pumping = true;
+    setTimeout(pump, 0);
+  }
+}
+
+const imageKey = (look: AppStudyLook, part: FigurePart, scale: number, turns: number) => `${part}:${scale}:${turns}:${lookKey(look)}`;
+
+/** Een figuur of een stuk ervan als beeld, al getekend of `null`. */
+export function figureImageNow(look: AppStudyLook, part: FigurePart, scale: number, turns = 0): FigureImage | null {
+  return images.get(imageKey(look, part, scale, turns)) ?? null;
+}
+
+/**
+ * Een figuur als beeld, zodra het getekend is. `urgent` gaat voor in de rij: de figuur
+ * die je nu aanpast, wacht niet op de tegels eronder.
+ */
+export function useFigureImage(look: AppStudyLook | null, part: FigurePart = 'portret', scale = 4, turns = 0, urgent = false): FigureImage | null {
+  const key = look ? imageKey(look, part, scale, turns) : '';
+  const [, setTick] = useState(0);
+  const ready = key ? (images.get(key) ?? null) : null;
+  useEffect(() => {
+    if (!look || !key || images.has(key)) return;
+    let alive = true;
+    schedule(
+      key,
+      () => {
+        if (images.has(key)) return;
+        const picture = renderFigure(look, part, turns);
+        remember(key, { uri: pngUri(picture, scale), w: picture.w, h: picture.h });
+      },
+      () => {
+        if (alive) setTick((n) => n + 1);
+      },
+      urgent,
+    );
+    return () => {
+      alive = false;
+    };
+    // `key` zegt alles over `look`, `part`, `scale` en `turns`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, urgent]);
+  return ready;
+}
+
+// ── De groepsfoto ─────────────────────────────────────────────────────────
+
+/** Iedereen recht van voren, bijgesneden: hetzelfde beeld als het portret, maar helemaal. */
+function frontOf(look: AppStudyLook): Picture {
+  const key = lookKey(look);
+  const known = fronts.get(key);
+  if (known) return known;
+  const picture = crop(front(buildFigure(look)), 0);
+  if (fronts.size >= MAX_IMAGES) fronts.delete(fronts.keys().next().value as string);
+  fronts.set(key, picture);
+  return picture;
+}
+
+/** Hoever twee mensen naast elkaar staan, en hoeveel hoger een rij erachter staat. */
+const STEP = 22;
+const ROW_UP = 13;
+const MAX_PER_ROW = 9;
+/**
+ * Vanaf zoveel mensen wordt de foto een panorama (het praesidium is met tachtig): hoogstens
+ * `WIDE_PER_ROW` naast elkaar en de rijen verder uit elkaar, zodat elk gezicht boven de
+ * rij ervoor uitkomt. In de app veeg je erdoor op een vaste grootte, in plaats van
+ * iedereen te verkleinen tot hij in de kaart past.
+ */
+export const WIDE_FROM = 19;
+const WIDE_PER_ROW = 26;
+const WIDE_ROW_UP = 22;
+
+export type GroupPhoto = FigureImage & {
+  /** Een panorama voor een grote groep (`WIDE_FROM`): de app toont ze om door te vegen. */
+  wide: boolean;
+  /** Waar elk lid staat, in pixels van het beeld (voor een tik op iemand). */
+  people: { id: string; x: number; y: number; w: number; h: number }[];
+};
+
+type Member = { id: string; look: AppStudyLook };
+
+/** Hoe de groep staat: vooraan de eerste, en per rij erachter wat hoger en een halve stap opzij. */
+function arrange(count: number, wide: boolean): { row: number; col: number; perRow: number }[] {
+  const rows = wide ? Math.max(2, Math.ceil(count / WIDE_PER_ROW)) : Math.max(1, Math.ceil(count / MAX_PER_ROW));
+  const perRow = Math.ceil(count / rows);
+  return Array.from({ length: count }, (_, index) => {
+    const row = Math.floor(index / perRow);
+    const inRow = row === rows - 1 ? count - row * perRow : perRow;
+    return { row, col: index - row * perRow, perRow: inRow };
+  });
+}
+
+/**
+ * Het kasteel van Arenberg achter de groep, zoals op elke groepsfoto van het praesidium:
+ * rozige baksteen met witte banden en hoekstenen, een steil leien dak vol witte
+ * dakkapellen en een halfrond raam, links de trapgevel met de gotische erker en zijn
+ * spits, op de nok het klokkentorentje, de poort, en de twee hoektorens met een
+ * piramidedak, een uivormige bol en een gouden windvaan.
+ */
+function castle(im: Picture, cx: number, ground: number, width: number, wallH: number) {
+  const brick = (x: number, y: number) => {
+    const n = noise(x, y, 3) % 9;
+    return n === 0 ? '#A8695A' : n === 1 ? '#C99280' : (y + (Math.floor(y / 2) % 2 ? 0 : 2) + x) % 4 === 0 ? '#B47562' : '#BD7F6B';
+  };
+  const slate = (x: number, y: number) => (noise(x, y, 4) % 6 === 0 ? '#3E4455' : x % 3 === 0 ? '#4A5163' : '#525A6D');
+  const stone = (x: number, y: number) => (noise(x, y, 7) % 7 === 0 ? '#D3CBBB' : '#ECE6D8');
+  const greyStone = (x: number, y: number) => (noise(x, y, 8) % 5 === 0 ? '#8F95A0' : '#A3A8B1');
+  const glass = '#3A4459';
+  const gold = '#E2B43A';
+  const px = (x: number, y: number, color: string | ((x: number, y: number) => string)) => fillRect(im, x, y, 1, 1, color);
+
+  /** Een kruisraam: wit kader, donker glas, een witte stijl en dorpel. */
+  const crossWindow = (x: number, y: number, w = 5, h = 8) => {
+    fillRect(im, x, y, w, h, stone);
+    fillRect(im, x + 1, y + 1, w - 2, h - 2, glass);
+    fillRect(im, x + Math.floor(w / 2), y + 1, 1, h - 2, stone);
+    fillRect(im, x + 1, y + Math.floor(h / 3), w - 2, 1, stone);
+  };
+  /** Een spitsboograam, zoals op de benedenverdieping rechts. */
+  const pointedWindow = (x: number, y: number, h = 9) => {
+    fillRect(im, x, y + 1, 5, h - 1, stone);
+    fillRect(im, x + 1, y, 3, 1, stone);
+    fillRect(im, x + 1, y + 2, 3, h - 3, glass);
+    fillRect(im, x + 2, y + 1, 1, 1, glass);
+    fillRect(im, x + 2, y + 2, 1, h - 3, stone);
+  };
+
+  const x0 = Math.round(cx - width / 2);
+  const x1 = x0 + Math.round(width);
+  const top = ground - wallH;
+  const tw = 22;
+  const bx0 = x0 + tw;
+  const bx1 = x1 - tw;
+  const bw = bx1 - bx0;
+  const floor = 12;
+
+  // Het dak van het hoofdgebouw: steil, met een vlakke nok.
+  const roofH = 17;
+  const ridge = top - roofH;
+  for (let k = 0; k < roofH; k++) {
+    const inset = Math.floor(k * 0.45);
+    fillRect(im, bx0 - 2 + inset, top - 1 - k, bw + 4 - inset * 2, 1, slate);
+  }
+  fillRect(im, bx0 + 6, ridge, bw - 12, 1, '#3A4050');
+
+  // Het klokkentorentje op de nok, wat links van het midden.
+  const clockX = Math.round(bx0 + bw * 0.2 + 34);
+  fillRect(im, clockX - 3, ridge - 9, 7, 9, stone);
+  fillRect(im, clockX - 1, ridge - 7, 3, 3, '#FFFFFF');
+  px(clockX, ridge - 6, glass);
+  for (let k = 0; k < 8; k++) fillRect(im, clockX - 3 + Math.floor(k / 2), ridge - 10 - k, 7 - Math.floor(k / 2) * 2, 1, slate);
+  fillRect(im, clockX, ridge - 20, 1, 3, '#3A4050');
+  px(clockX, ridge - 21, gold);
+
+  // De muur, met witte banden per verdieping en een witte plint.
+  fillRect(im, bx0, top, bw, wallH, brick);
+  for (let y = ground - floor; y > top; y -= floor) fillRect(im, bx0, y, bw, 1, stone);
+  fillRect(im, bx0, ground - 3, bw, 3, stone);
+  fillRect(im, bx0, top, bw, 1, stone);
+
+  // De trapgevel met de erker ervoor, links, en de poort rechts van het midden.
+  const gw = 26;
+  const gx = Math.round(bx0 + bw * 0.2);
+  const gateX = Math.round(bx0 + bw * 0.6);
+  const busy = (x: number) => (x > gx - 3 && x < gx + gw + 2) || (x > gateX - 4 && x < gateX + 14);
+
+  // Ramen in de muur: kruisramen boven, spitsbogen beneden rechts.
+  for (let x = bx0 + 4; x < bx1 - 6; x += 9) {
+    if (busy(x)) continue;
+    for (let y = ground - floor; y > top + 4; y -= floor) {
+      const low = y === ground - floor;
+      if (low && x > bx0 + bw * 0.45) pointedWindow(x, y - 9);
+      else crossWindow(x, y - 9);
+    }
+  }
+
+  // Witte dakkapellen met een getrapte top, en in het midden rechts een halfrond raam.
+  const halfX = Math.round(bx0 + bw * 0.62);
+  for (let x = bx0 + 6; x < bx1 - 8; x += 13) {
+    if ((x > gx - 6 && x < gx + gw + 2) || Math.abs(x + 3 - halfX) < 10) continue;
+    const y = top - 8;
+    fillRect(im, x, y, 7, 8, stone);
+    fillRect(im, x + 2, y + 2, 3, 5, glass);
+    fillRect(im, x + 1, y - 1, 5, 1, stone);
+    fillRect(im, x + 2, y - 2, 3, 1, stone);
+    px(x + 3, y - 3, stone);
+    px(x + 3, y - 4, '#B8B0A0');
+  }
+  for (let dy = 0; dy <= 6; dy++) {
+    const half = Math.round(Math.sqrt(36 - dy * dy));
+    fillRect(im, halfX - half, top - 2 - dy, half * 2 + 1, 1, stone);
+    if (dy < 5) {
+      const inner = Math.round(Math.sqrt(Math.max(0, 25 - dy * dy)));
+      fillRect(im, halfX - inner + 1, top - 2 - dy, Math.max(0, inner * 2 - 1), 1, glass);
+    }
+  }
+  fillRect(im, halfX, top - 6, 1, 5, stone);
+  fillRect(im, halfX - 3, top - 4, 1, 3, stone);
+  fillRect(im, halfX + 3, top - 4, 1, 3, stone);
+
+  // De trapgevel: baksteen met witte treden, hoger dan de nok.
+  const gTop = ridge - 6;
+  fillRect(im, gx, gTop + 12, gw, ground - gTop - 12, brick);
+  for (let step = 0; step < 6; step++) {
+    const inset = step * 2;
+    const y = gTop + 12 - step * 2;
+    fillRect(im, gx + inset, y - 2, gw - inset * 2, 2, brick);
+    fillRect(im, gx + inset - 1, y - 2, 2, 1, stone);
+    fillRect(im, gx + gw - inset - 1, y - 2, 2, 1, stone);
+  }
+  fillRect(im, gx + 12, gTop - 2, 2, 2, stone);
+  for (let y = ground - floor; y > gTop + 8; y -= floor) fillRect(im, gx, y, gw, 1, stone);
+  crossWindow(gx + 4, gTop + 6, 4, 6);
+  crossWindow(gx + gw - 8, gTop + 6, 4, 6);
+
+  // De gotische erker voor de gevel, in grijze steen, met een hoge spits en pinakels.
+  const ox = gx + gw / 2;
+  const oTop = top + 2;
+  const ow = 12;
+  const oLeft = Math.round(ox - ow / 2);
+  fillRect(im, oLeft, oTop, ow, ground - oTop - 5, greyStone);
+  for (let x = oLeft + 2; x < oLeft + ow - 1; x += 3) fillRect(im, x, oTop + 4, 1, ground - oTop - 14, glass);
+  for (let y = oTop + 3; y < ground - 8; y += 9) fillRect(im, oLeft, y, ow, 1, '#C7CBD2');
+  // De voet versmalt naar onder, zoals een erker.
+  for (let k = 0; k < 5; k++) fillRect(im, oLeft + 1 + k, ground - 5 + k, ow - 2 - k * 2, 1, greyStone);
+  const spireH = 20;
+  for (let k = 0; k < spireH; k++) {
+    const half = Math.max(0, Math.round(((spireH - k) / spireH) * (ow / 2 + 1)));
+    fillRect(im, Math.round(ox - half), oTop - 1 - k, half * 2, 1, (xx, yy) => (noise(xx, yy, 9) % 4 === 0 ? '#7E8591' : '#8C929D'));
+  }
+  for (const pin of [oLeft - 1, oLeft + ow]) fillRect(im, pin, oTop - 6, 1, 6, greyStone);
+
+  // De poort: een stenen omlijsting met een boog en een houten deur, een balkon erboven.
+  fillRect(im, gateX, ground - 15, 11, 15, stone);
+  fillRect(im, gateX + 2, ground - 12, 7, 12, '#7A5236');
+  fillRect(im, gateX + 3, ground - 13, 5, 1, '#7A5236');
+  fillRect(im, gateX + 5, ground - 12, 1, 12, '#6A4630');
+  fillRect(im, gateX - 2, ground - floor - 3, 15, 1, '#3A4050');
+  crossWindow(gateX + 3, ground - floor * 2 + 3, 5, 8);
+
+  // De hoektorens: hoger, met witte hoekstenen, een piramidedak, een bol en een windvaan.
+  for (const tx of [x0, x1 - tw]) {
+    const tTop = top - 14;
+    fillRect(im, tx, tTop, tw, ground - tTop, brick);
+    for (let y = tTop; y < ground; y += 3) {
+      const wide = Math.floor((y - tTop) / 3) % 2 === 0;
+      fillRect(im, tx, y, wide ? 3 : 2, 2, stone);
+      fillRect(im, tx + tw - (wide ? 3 : 2), y, wide ? 3 : 2, 2, stone);
+    }
+    for (let y = ground - floor; y > tTop; y -= floor) fillRect(im, tx + 2, y, tw - 4, 1, stone);
+    fillRect(im, tx, ground - 3, tw, 3, stone);
+    for (let y = ground - floor; y > tTop + 6; y -= floor) {
+      crossWindow(tx + 5, y - 9, 5, 8);
+      crossWindow(tx + tw - 10, y - 9, 5, 8);
+    }
+    // Het piramidedak, met een dakkapel onderaan.
+    const ph = 19;
+    for (let k = 0; k < ph; k++) {
+      const half = Math.max(1, Math.round((tw / 2 + 2) * (1 - k / ph)));
+      fillRect(im, Math.round(tx + tw / 2 - half), tTop - 1 - k, half * 2, 1, slate);
+    }
+    fillRect(im, tx + tw / 2 - 3, tTop - 7, 6, 7, stone);
+    fillRect(im, tx + tw / 2 - 1, tTop - 5, 2, 4, glass);
+    px(tx + tw / 2 - 1, tTop - 8, stone);
+    px(tx + tw / 2, tTop - 8, stone);
+    // De bol, een smalle hals, de pijl en de gouden vaan.
+    const by = tTop - ph - 5;
+    for (let dy = -5; dy <= 4; dy++) {
+      const r = dy < 0 ? Math.round(Math.sqrt(25 - dy * dy) * (1 + dy / 12)) : Math.round(Math.sqrt(Math.max(0, 20 - dy * dy)));
+      if (r > 0) fillRect(im, Math.round(tx + tw / 2 - r), by + dy, r * 2, 1, slate);
+    }
+    fillRect(im, Math.round(tx + tw / 2 - 2), by - 3, 2, 2, '#6B7386');
+    fillRect(im, Math.round(tx + tw / 2) - 1, by - 9, 2, 4, '#3A4050');
+    fillRect(im, Math.round(tx + tw / 2) - 1, by - 12, 2, 3, gold);
+    px(Math.round(tx + tw / 2) + 1, by - 11, gold);
+  }
+}
+
+/**
+ * De groepsfoto: iedereen met een figuur, recht van voren, in rijen op het gras voor het
+ * kasteel van Arenberg. Wie achteraan staat, staat hoger en een halve stap opzij, zodat
+ * elk hoofd te zien is.
+ */
+export function composeGroupPhoto(members: Member[], scale: number): GroupPhoto {
+  const pictures = members.map((member) => frontOf(member.look));
+  const wide = members.length >= WIDE_FROM;
+  const rowUp = wide ? WIDE_ROW_UP : ROW_UP;
+  const spots = arrange(members.length, wide);
+  const rows = spots.reduce((max, spot) => Math.max(max, spot.row + 1), 1);
+  const widest = spots.reduce((max, spot) => Math.max(max, spot.perRow), 1);
+  const tallest = pictures.reduce((max, picture) => Math.max(max, picture.h), 60);
+  const margin = 12;
+  const w = Math.max(230, (widest - 1) * STEP + 40 + margin * 2 + STEP / 2);
+  // Van boven: de spitsen van het kasteel, de hoofden van de achterste rij, en de voeten vooraan.
+  const heads = margin + 52;
+  const ground = heads + (rows - 1) * rowUp + tallest;
+  const h = ground + 10;
+  const grass = Math.round(ground - tallest * 0.45);
+  const im = blank(w, h, '#DDE8F1');
+  // Bomen achter het kasteel, het kasteel, en het gras.
+  for (let x = 0; x < w; x++) {
+    const crown = Math.round(Math.sin(x / 7) * 3 + Math.sin(x / 3.3) * 2);
+    const from = heads + 4 + crown;
+    fillRect(im, x, from, 1, grass - from, (xx, yy) => (noise(xx, yy, 5) % 4 === 0 ? '#4E8A3E' : '#5C9A48'));
+  }
+  castle(im, w / 2, grass, w - 36, grass - (heads - 4));
+  fillRect(im, 0, grass, w, h - grass, (x, y) => (noise(x, y, 6) % 7 === 0 ? '#6FA44E' : '#7DB35A'));
+
+  const people: GroupPhoto['people'] = [];
+  // Achteraan eerst, zodat wie vooraan staat ervoor komt.
+  const order = spots.map((spot, index) => ({ spot, index })).sort((a, b) => b.spot.row - a.spot.row || a.spot.col - b.spot.col);
+  for (const { spot, index } of order) {
+    const picture = pictures[index];
+    const rowWidth = (spot.perRow - 1) * STEP;
+    const cx = w / 2 - rowWidth / 2 + spot.col * STEP + (spot.row % 2 ? STEP / 2 : 0);
+    const feet = ground - spot.row * rowUp;
+    const x = Math.round(cx - picture.w / 2);
+    const y = feet - picture.h;
+    paste(im, picture, x, y);
+    people.push({ id: members[index].id, x, y, w: picture.w, h: picture.h });
+  }
+  return { uri: pngUri(im, scale), w, h, wide, people };
+}
+
+const photos = new Map<string, GroupPhoto>();
+
+/** De groepsfoto, zodra ze klaar is. Elke figuur is een eigen stap in de wachtrij. */
+export function useGroupPhoto(members: Member[], scale: number): GroupPhoto | null {
+  const key = `${scale}:${members.map((member) => `${member.id}=${lookKey(member.look)}`).join(',')}`;
+  const [, setTick] = useState(0);
+  const ready = members.length > 0 ? (photos.get(key) ?? null) : null;
+  useEffect(() => {
+    if (members.length === 0 || photos.has(key)) return;
+    let alive = true;
+    let left = members.length;
+    const compose = () =>
+      schedule(
+        `foto:${key}`,
+        () => {
+          if (photos.size > 20) photos.delete(photos.keys().next().value as string);
+          photos.set(key, composeGroupPhoto(members, scale));
+        },
+        () => {
+          if (alive) setTick((n) => n + 1);
+        },
+      );
+    for (const member of members) {
+      schedule(
+        `front:${lookKey(member.look)}`,
+        () => void frontOf(member.look),
+        () => {
+          left -= 1;
+          if (left === 0) compose();
+        },
+      );
+    }
+    return () => {
+      alive = false;
+    };
+    // `key` zegt alles over de leden en hun figuur.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return ready;
+}
