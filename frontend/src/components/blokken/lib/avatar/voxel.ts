@@ -524,6 +524,7 @@ export function buildFigure(look: AppStudyLook, grond = false): Grid {
       }
   gezicht(v, look, H, skin, hair, vrouw);
   haar(v, look.hair, hair, skin, H, zT1, zb);
+  afronden(v, H, look.hair);
   baard(v, look.beard, hair, skin, H);
 
   const R: Body = { x0, x1, yb, yf, zT0, zT1, zb, cx, cy, tw, armen, zA0, zA1, ay0, ay1, se, ly0, ly1, legs };
@@ -735,11 +736,13 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
   }
   const c2 = shade(c, 0.8);
   const c3 = shade(c, 1.14);
+  // Korte strengen langs de zijkant en de pony, bovenop enkel wat glans: willekeurige
+  // ruis leest op deze schaal als vuil.
   const kleur: HairPaint = (x, y, z, _d, reg) => {
-    const h = h3(x, y, z) % 11;
-    if (h === 0 || h === 5) return c2;
-    if (reg === 'top' && h === 3) return c3;
-    return c;
+    const h = h3(x, y, z);
+    if (reg === 'top' || z >= hz1 - 1) return h % 7 === 0 ? c3 : h % 13 === 0 ? c2 : c;
+    if ((x * 5 + Math.floor((z + (x & 1)) / 2)) % 6 === 0) return c2;
+    return h % 9 === 0 ? c3 : c;
   };
   const krul: HairPaint = (x, y, z) => {
     const h = h3(x, y, z) % 5;
@@ -758,7 +761,13 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
       schil(v, H, { top: 0, zij: 0, rug: 0, pony: vast(12), slaap: (fy) => (fy >= 4 ? 9 : 4), nek: vast(4) }, (x, y, z) =>
         mix(c, skin, (h3(x, y, z) % 2 ? 0.35 : 0.55) * (z < hz0 + 10 ? 1 : 0.4)),
       );
-      schil(v, H, { top: 3, zij: 0, rug: 0, voor: 1, pony: vast(12), slaap: vast(13), nek: vast(13) }, kleur);
+      // Bovenop langer, maar niet breder dan het hoofd: anders wordt het een pet.
+      schil(
+        v,
+        H,
+        { top: 2, zij: 0, rug: 0, voor: (_x, _y, z) => (z >= hz1 - 2 ? 1 : 0), pony: vast(12), slaap: vast(13), nek: vast(13), boven: (fx) => Math.abs(fx) < 5.5 },
+        kleur,
+      );
       return;
     case 'scheiding':
     case 'pixie': {
@@ -809,13 +818,20 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
         v,
         H,
         {
-          top: (_x, y) => 2 + Math.round(((y - hy0) / 11) * 3),
+          // Achteraan plat, naar voren opgezet, en enkel bovenop: de zijkanten blijven kort.
+          top: (x, y) => {
+            // Een heuvel: in het midden en vooraan het hoogst, en wat naar links opgezet.
+            const fx = x - cx + 0.5;
+            const hoog = 1 + ((y - hy0) / 11) * 3 + (fx > -4 && fx < 1 ? 0.6 : 0);
+            return Math.max(1, Math.round(hoog * (1 - (fx / 6.5) ** 2 * 0.65)));
+          },
           zij: 0,
           rug: 0,
           voor: (_x, _y, z) => (z >= hz1 - 1 ? 2 : 0),
           pony: vast(12),
           slaap: vast(13),
           nek: vast(13),
+          boven: (fx) => Math.abs(fx) < 6,
         },
         kleur,
       );
@@ -1028,18 +1044,59 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
       schil(v, H, { top: 0, zij: 0, rug: 0, pony: vast(12), slaap: (fy) => (fy >= 4 ? 8 : 4), nek: vast(4) }, (x, y, z) =>
         h3(x, y, z) % 2 ? mix(c, skin, 0.55) : mix(c, skin, 0.7),
       );
-      for (let y = hy0; y < hy1; y++) {
-        const hh = 3 + ((y - hy0) % 3 === 0 ? 2 : 1) + (y > hy1 - 4 ? 1 : 0);
-        v.box(cx - 1, y, hz1 - 1, cx + 1, y + 1, hz1 - 1 + hh, (_x, yy, z) => (z > hz1 + 2 && (z + yy) % 3 === 0 ? c2 : c));
+      // Een kam van vier breed aan de wortel, die naar boven smaller wordt, met punten.
+      for (let y = hy0 - 1; y < hy1 + 1; y++) {
+        const boog = Math.round(3 * Math.sin((Math.PI * (y - hy0 + 1.5)) / (hy1 - hy0 + 3)));
+        const hh = 3 + boog + ((y - hy0) % 3 === 0 ? 1 : 0);
+        for (let k = 0; k < hh; k++) {
+          const half = k < 3 ? 2 : 1;
+          v.box(cx - half, y, hz1 - 1 + k, cx + half, y + 1, hz1 + k, (x, yy, z) => (Math.abs(x - cx + 0.5) > 1 ? c2 : (z + yy) % 3 === 0 ? c3 : c));
+        }
       }
-      v.box(cx - 1, hy1, hz1 + 1, cx + 1, hy1 + 2, hz1 + 4, c);
       return;
     default:
       // `kort`, en alles wat deze app nog niet kent.
-      schil(v, H, { top: 2, zij: 1, rug: 1, pony: vast(11), slaap: kort, nek: vast(4) }, kleur);
-      for (let x = hx0 + 1; x < hx1 - 1; x++) if (h3(x, 1, 1) % 3 === 0) v.p(x, hy1, hz1 - 2, c);
+      // Een pony die niet als een liniaal geknipt is: hier en daar valt een lok lager.
+      schil(
+        v,
+        H,
+        { top: 2, zij: 1, rug: 1, voor: (_x, _y, z) => (z >= hz1 - 2 ? 1 : 0), pony: (fx) => ((Math.round(fx * 2) + 21) % 5 === 0 ? 10 : 11), slaap: kort, nek: vast(4) },
+        kleur,
+      );
   }
   void zb;
+}
+
+/**
+ * Hoe dik een kapsel buiten het hoofd reikt en hoe rond het is: de schil volgt een doos met
+ * afgeronde hoeken, en zonder dit wordt elk kapsel een helm of een pet. Een hogere exponent
+ * is hoekiger. Lang haar rondt zichzelf af; een kam, lokken of een knot steken bewust uit.
+ */
+const ROND: Record<string, [number, number]> = {
+  kort: [2.5, 3],
+  buzz: [1, 3],
+  fade: [2.5, 3],
+  scheiding: [3.5, 3],
+  pixie: [3.5, 3],
+  midden: [2.5, 3],
+  krullen: [3.5, 2.5],
+  krullenlang: [3.5, 2.5],
+  afro: [5.5, 2.2],
+  matje: [2.5, 3],
+};
+
+function afronden(v: Grid, H: Head, stijl: string) {
+  const [t, p] = ROND[stijl] ?? [0, 0];
+  if (!t) return;
+  for (let x = H.hx0 - 7; x < H.hx1 + 7; x++)
+    for (let y = H.hy0 - 7; y < H.hy1 + 7; y++)
+      for (let z = H.hz0 + 9; z < H.hz1 + 8; z++) {
+        if (!v.g(x, y, z) || H.isHoofd(x, y, z)) continue;
+        const ax = Math.abs(x + 0.5 - H.mx) / (7 + t);
+        const ay = Math.abs(y + 0.5 - H.my) / (6 + t);
+        const az = Math.abs(z + 0.5 - H.mz) / (7 + t);
+        if (ax ** p + ay ** p + az ** p > 1) v.p(x, y, z, null);
+      }
 }
 
 function baard(v: Grid, stijl: string | null, c: string, skin: string, H: Head) {
