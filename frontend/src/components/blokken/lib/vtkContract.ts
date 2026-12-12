@@ -4054,14 +4054,25 @@ export type AppQuizSummary = {
   board: AppBoardRow[];
 };
 
-/** Eén minispel in het overzicht: je beste score en de beste van je vrienden deze week. */
+/**
+ * De periode van een ranglijst van de spelletjes: een beurt van de rotatie
+ * (Admin › Website › App › Spelletjes), of zonder rotatie een week, van maandag
+ * tot en met zondag. Beide `yyyy-mm-dd` in Brussel, `until` inbegrepen.
+ */
+export type AppGamePeriod = { from: string; until: string };
+
+/**
+ * Eén minispel in het overzicht: je beste score en de beste van je vrienden in
+ * deze periode. De velden heten nog `week*` van toen de periode altijd een week
+ * was; een oudere app leest ze zo.
+ */
 export type AppGameSummary = {
   game: AppGameKey;
   /** Je beste ooit, of `null`. */
   best: number | null;
-  /** Je beste deze week (vanaf maandag, Brussel). */
+  /** Je beste in deze periode (`AppGamePeriod`). */
   weekBest: number | null;
-  /** De vriend die deze week het best deed, of `null`. */
+  /** De vriend die in deze periode het best deed, of `null`. */
   leader: AppBoardRow | null;
 };
 
@@ -4152,16 +4163,35 @@ export type AppQuizAnswerResult = AppQuizAnswer & { index: number; quiz: AppQuiz
 export type AppGameBoard = {
   game: AppGameKey;
   best: number | null;
+  /** Je beste in deze periode. */
   weekBest: number | null;
-  /** Jij en je vrienden, deze week, beste eerst. */
+  /** Jij en je vrienden, in deze periode, beste eerst. */
   board: AppBoardRow[];
+  /** Sinds december 2026; een oudere server stuurt het niet. */
+  period?: AppGamePeriod;
 };
 
 export type AppGameScoreResult = AppGameBoard & {
   /** Dit is je beste ooit. */
   record: boolean;
-  /** Ook je beste van de week, en dus wat in de ranglijst staat. */
+  /** Ook je beste van de periode, en dus wat in de ranglijst staat. */
   weekRecord: boolean;
+};
+
+/**
+ * `POST /spel/scores/:spel/start`: een nieuwe poging (december 2026). Iedereen
+ * speelt in een periode dezelfde reeks: je eerste poging is voor iedereen dezelfde
+ * puzzel (`seed`), je tweede ook, enzovoort. Zo vergelijkt de ranglijst dezelfde
+ * opgaven. Een poging die je niet afmaakt, is toch op: opnieuw beginnen geeft de
+ * volgende, zodat niemand eerst kan kijken.
+ */
+export type AppGameAttempt = {
+  game: AppGameKey;
+  /** De hoeveelste in deze periode, vanaf 1. */
+  attempt: number;
+  /** Het zaadje van deze poging (0 tot 2^31). */
+  seed: number;
+  period: AppGamePeriod;
 };
 
 export const APP_SPEL_ERRORS = [
