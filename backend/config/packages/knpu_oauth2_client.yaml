@@ -3,20 +3,6 @@ knpu_oauth2_client:
     # configure your clients as described here: https://github.com/knpuniversity/oauth2-client-bundle#configuration
     # VTK is the authorization server for all VTK applications; see docs/sso.md in
     # the vtk-website-new repository. All three endpoints hang off one issuer.
-    fluxus_backend:
-      type: generic
-      provider_class: App\OauthProvider\FluxusProvider
-      provider_options:
-        issuer: "%env(FLUXUS_SSO_ISSUER)%"
-      client_id: "%env(FLUXUS_SSO_CLIENT_ID)%"
-      client_secret: "%env(FLUXUS_SSO_CLIENT_SECRET)%"
-      redirect_route: login_fluxus
-      # "stateless" here only means KnpU does not park the state in the session. The
-      # `state` parameter is still sent (the league provider always adds it); this
-      # client verifies it through the session-backed PKCE flow in FluxusAuthenticator.
-      use_state: false
-
-    # client for API/frontend login
     fluxus_api:
       type: generic
       provider_class: App\OauthProvider\FluxusProvider

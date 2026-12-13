@@ -85,8 +85,12 @@ Two constant classes drive output shape, and reading them first saves a lot of g
 Other subsystems:
 
 - **Admin**: EasyAdmin 5 at `/admin`, `src/Controller/Admin/*CrudController.php`
-- **Auth**: JWT (Lexik) plus refresh tokens on the `^/api` firewall; VTK "Fluxus" OAuth SSO through
-  `src/Security/FluxusAuthenticator` and `src/OauthProvider/`. `FluxusRoleSynchronizer` maps SSO roles onto users.
+- **Auth**: JWT (Lexik) plus refresh tokens on the `^/api` firewall; `/admin` shares the same HTTP-only
+  `BUR_jwt` / `BUR_refresh_token` cookies via `src/Security/AdminJwtCookieAuthenticator` (rotating expired
+  JWTs transparently and redirecting unauthenticated visitors to the frontend `/login` page) with synchronized
+  logout in `src/EventListener/AdminAuthListener`. VTK "Fluxus" OAuth SSO goes through
+  `FluxusOAuthInitiateController` / `FluxusOAuthCallbackController` and `src/OauthProvider/`.
+  `FluxusRoleSynchronizer` maps SSO roles onto users.
   JWTs carry stored roles, not hierarchy-expanded ones — `ROLE_ADMIN` does not imply `ROLE_MODERATOR` in a token.
 - **KU Leuven course import**: `src/Service/Onderwijsaanbod/`, driven by `ImportOnderwijsaanbodCommand` or the
   admin `OnderwijsaanbodImportController`

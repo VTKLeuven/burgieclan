@@ -7,6 +7,7 @@ import Input from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { useUser } from "@/components/UserContext";
 import { useApi } from "@/hooks/useApi";
+import { buildBackendUrl, getSafePostLoginRedirect, navigateAfterLogin } from "@/utils/authRedirect";
 import { ChevronDown, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import Link from '@/components/ui/Link';
 import { useRouter, useSearchParams } from "next/navigation";
@@ -33,28 +34,7 @@ export default function LoginForm() {
     const { showToast } = useToast();
     const { request, loading, error: apiError } = useApi<LoginResponse>();
 
-    const getSafeRedirect = (raw: string | null): string => {
-        if (!raw) return '/';
-        let path = decodeURIComponent(raw);
-        if (path.startsWith('http://') || path.startsWith('https://')) {
-            try {
-                const url = new URL(path);
-                path = url.pathname + url.search + url.hash;
-            } catch {
-                return '/';
-            }
-        }
-        if (!path.startsWith('/')) {
-            path = '/' + path;
-        }
-        const cleanPathname = path.split('?')[0].split('#')[0];
-        if (cleanPathname.endsWith('/login') || cleanPathname.includes('/auth/callback')) {
-            return '/';
-        }
-        return path;
-    };
-
-    const redirectTo = getSafeRedirect(searchParams.get('redirectTo'));
+    const redirectTo = getSafePostLoginRedirect(searchParams.get('redirectTo'));
 
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -69,12 +49,9 @@ export default function LoginForm() {
 
     const handleOAuthLogin = () => {
         // Redirect to backend OAuth initiation endpoint
-        const backendBaseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
-        if (!backendBaseUrl) {
-            throw new Error(`Missing environment variable for backend base URL`)
-        }
-
-        window.location.href = `${backendBaseUrl}/api/auth/oauth/initiate?redirect_to=${encodeURIComponent(redirectTo)}`;
+        window.location.assign(
+            buildBackendUrl(`/api/auth/oauth/initiate?redirect_to=${encodeURIComponent(redirectTo)}`)
+        );
     };
 
     const handleCredentialsLogin = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
@@ -103,7 +80,7 @@ export default function LoginForm() {
             refreshExpiration
         );
         showToast(t('login_success'), 'success');
-        router.push(redirectTo);
+        navigateAfterLogin(redirectTo, router);
     };
 
     useEffect(() => {
@@ -118,9 +95,11 @@ export default function LoginForm() {
     }, [apiError, t]);
 
     const { user } = useUser();
-    if (user) {
-        router.push(redirectTo);
-    }
+    useEffect(() => {
+        if (user) {
+            navigateAfterLogin(redirectTo, router);
+        }
+    }, [user, redirectTo, router]);
 
     return (
         // Dopl's sign-in: one centred white card on the grey canvas, the mark and name small on top.

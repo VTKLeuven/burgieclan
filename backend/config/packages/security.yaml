@@ -59,51 +59,22 @@ security:
             # this firewall does not have a 'pattern' option because it applies to all URLs
             lazy: true
             provider: database_users
-            login_throttling:
-                max_attempts: 5
-                interval: '1 minute'
 
+            # /admin shares the frontend's HTTP-only JWT and refresh-token cookies and redirects
+            # unauthenticated visitors straight to the normal frontend /login page.
             custom_authenticators:
-                - App\Security\FluxusAuthenticator
-
-            # This allows the user to login by submitting a username and password
-            # Reference: https://symfony.com/doc/current/security/form_login_setup.html
-            form_login:
-                # The route name that the login form submits to
-                check_path: security_login
-                # The name of the route where the login form lives
-                # When the user tries to access a protected page, they are redirected here
-                login_path: security_login
-                # Secure the login form against CSRF
-                # Reference: https://symfony.com/doc/current/security/csrf.html
-                enable_csrf: true
-                # The page users are redirect to when there is no previous page stored in the
-                # session (for example when the users access directly to the login page).
-                default_target_path: admin
-
-            # This option allows users to choose to stay logged in for longer than
-            # the session lasts using a cookie. Reference: https://symfony.com/doc/current/security/remember_me.html
-            remember_me:
-                secret:   '%kernel.secret%' # required
-                lifetime: 604800 # 1 week in seconds
-                name: BUR_REMEMBERME # Custom remember me cookie name with BUR prefix
-                # by default, the feature is enabled by checking a checkbox in the
-                # login form , uncomment the following line to always enable it.
-                #always_remember_me: true
+                - App\Security\AdminJwtCookieAuthenticator
 
             logout:
-                # The route name the user can go to in order to logout
+                # Intercepted by Symfony's LogoutListener (linked from EasyAdmin's user menu).
+                # AdminAuthListener revokes the refresh token, clears the shared cookies and
+                # redirects to the frontend /login page; Lexik's BlockJWTListener blocklists the JWT.
                 path: security_logout
-                # The name of the route to redirect to after logging out
                 target: admin
                 # Secure the logout against CSRF
                 enable_csrf: true
 
-            # needed because in tests we redefine the 'main' firewall to use
-            # HTTP Basic instead of the login form, so this firewall has
-            # multiple authenticators
-            # See https://symfony.com/doc/current/security/experimental_authenticators.html#configuring-the-authentication-entry-point
-            entry_point: 'form_login'
+            entry_point: App\Security\AdminJwtCookieAuthenticator
 
     # Easy way to control access for large sections of your site
     # Note: Only the *first* access control that matches will be used
@@ -150,15 +121,3 @@ when@test:
                 login_throttling:
                     max_attempts: 1000
                     interval: '1 minute'
-            main:
-                http_basic: ~
-                login_throttling:
-                    max_attempts: 1000
-                    interval: '1 minute'
-
-when@dev:
-    security:
-        firewalls:
-            main:
-                remember_me:
-                    name: BUR_DEV_REMEMBERME

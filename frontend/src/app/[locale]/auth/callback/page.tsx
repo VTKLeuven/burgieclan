@@ -3,26 +3,11 @@
 import { storeTokensInCookies } from '@/actions/auth';
 import LoadingPage from '@/components/loading/LoadingPage';
 import { useToast } from '@/components/ui/Toast';
+import { getSafePostLoginRedirect, navigateAfterLogin } from '@/utils/authRedirect';
 import { captureException } from '@sentry/nextjs';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-
-function getSafeRedirectTarget(rawRedirect: string | null): string {
-    if (!rawRedirect) return '/';
-
-    if (!rawRedirect.startsWith('/') || rawRedirect.startsWith('//') || rawRedirect.includes('\\')) {
-        return '/';
-    }
-
-    // Do not redirect back to login or callback routes after login!
-    const cleanPathname = rawRedirect.split('?')[0].split('#')[0];
-    if (cleanPathname.endsWith('/login') || cleanPathname.includes('/auth/callback')) {
-        return '/';
-    }
-
-    return rawRedirect;
-}
 
 export default function AuthCallbackPage() {
     const searchParams = useSearchParams();
@@ -36,7 +21,7 @@ export default function AuthCallbackPage() {
             const refreshToken = searchParams.get('refresh_token');
             const refreshTokenExpiration = searchParams.get('refresh_token_expiration');
             const error = searchParams.get('error');
-            const targetPath = getSafeRedirectTarget(searchParams.get('redirect_to'));
+            const targetPath = getSafePostLoginRedirect(searchParams.get('redirect_to'));
 
             if (error) {
                 captureException(
@@ -58,8 +43,7 @@ export default function AuthCallbackPage() {
                     await storeTokensInCookies(token, refreshToken || undefined, expiration);
 
                     showToast(t('login_success'), 'success');
-                    router.refresh();
-                    router.push(targetPath);
+                    navigateAfterLogin(targetPath, router);
                 } catch (err) {
                     captureException(
                         err instanceof Error ? err : new Error(String(err)),
