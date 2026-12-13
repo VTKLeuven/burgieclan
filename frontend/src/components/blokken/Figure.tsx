@@ -55,11 +55,11 @@ const zoomScale = (count: number) => (count > 30 ? 4 : 6);
 const WIDE_FACTOR = 1.75;
 
 /**
- * A couple in the group photo (an easter egg from the admin, December 2026): every five seconds a
+ * A couple in the group photo (an easter egg from the admin, December 2026): every twenty seconds a
  * pixel heart rises from their hands and fades after three. Each couple at its own moment, so they do
  * not go together. Whoever asks for less motion sees nothing. Ported from `RisingHearts` in `Figuur.tsx`.
  */
-const HEART_EVERY = 5000;
+const HEART_EVERY = 20000;
 const HEART_RISE = 3200;
 const HEART_UP = 26;
 
