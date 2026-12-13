@@ -7,6 +7,7 @@
 #   vtk-app/src/blokken/plans.json       -> public/images/blokken/plans.json
 #   vtk-app/src/blokken/feest.json       -> public/images/blokken/feest.json   (VTK days on the island)
 #   vtk-app/src/blokken/podium.json      -> public/images/blokken/podium.json  (the podium of the posts)
+#   vtk-app/src/blokken/status.json      -> public/images/blokken/status.json  (the status round an avatar)
 #   vtk-app/assets/blokken/*.png         -> public/images/blokken/
 #   vtk-app/src/avatar/{voxel,png,render,drawing}.ts -> src/components/blokken/lib/avatar/
 #                                           (your figure and your drawing; only the import of the
@@ -53,6 +54,7 @@ copy "$app/src/blokken/sprites.json" "$here/public/images/blokken/sprites.json"
 copy "$app/src/blokken/plans.json" "$here/public/images/blokken/plans.json"
 copy "$app/src/blokken/feest.json" "$here/public/images/blokken/feest.json"
 copy "$app/src/blokken/podium.json" "$here/public/images/blokken/podium.json"
+copy "$app/src/blokken/status.json" "$here/public/images/blokken/status.json"
 mkdir -p "$here/src/components/blokken/lib/avatar"
 for ts in voxel png render drawing; do
     copy_ts "$app/src/avatar/$ts.ts" "$here/src/components/blokken/lib/avatar/$ts.ts"

@@ -17,6 +17,7 @@ import { getPref, liveLine, nudgeErrorText, presentMembers, setPref, shortNames 
 import { PeriodStepper, rangeText } from './Period';
 import { buildingName } from './lib/buildings';
 import { formatSpan, t } from './lib/lang';
+import { studyTier } from './lib/status';
 import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from './lib/vtkContract';
 
 /** The building blocks of a study group: the tile on Blokken and the group page. Ported from `BlokGroep.tsx`. */
@@ -171,13 +172,22 @@ export function useNudges(group: AppStudyGroup) {
     return { sent, busy, press, dialog };
 }
 
-/** "Lotte suggests a break", to the group. */
+/**
+ * "Lotte suggests a break", to the group. Whoever got it can say "I'm coming!"; who, shows the card on top
+ * of the group and the page of the break (`Pause.tsx`, December 2026).
+ */
 export async function askForBreak(group: AppStudyGroup): Promise<{ ok: boolean; text: string }> {
     try {
         const { sent } = await sendStudyNudge(group.id, { kind: 'pause' });
         return {
             ok: sent > 0,
-            text: sent > 0 ? t(`${sent} ${sent === 1 ? 'persoon kreeg' : 'mensen kregen'} het bericht.`, `${sent} ${sent === 1 ? 'person' : 'people'} received the message.`) : nobody(),
+            text:
+                sent > 0
+                    ? t(
+                          `${sent} ${sent === 1 ? 'persoon kreeg' : 'mensen kregen'} het bericht. Wie eraan komt, zie je bovenaan de groep.`,
+                          `${sent} ${sent === 1 ? 'person' : 'people'} received the message. Who is coming, you see at the top of the group.`,
+                      )
+                    : nobody(),
         };
     } catch (error) {
         return { ok: false, text: nudgeErrorText(error) };
@@ -425,8 +435,8 @@ export function GroupBoard({
             {ready && others && !perPost ? (
                 <Hint>
                     {t(
-                        'Gele rand: nu bezig. Slotje: andere apps op slot. Klik op iemand voor de cijfers; met de knop ernaast moedig je aan wie bezig is, of por je wie dat niet is. Een keer per dag per persoon.',
-                        'Yellow ring: studying now. Lock: other apps locked. Click someone for their statistics; the button next to them cheers on whoever is studying, or nudges everyone else. Once a day per person.',
+                        'Gele rand: nu bezig. Vanaf 2 uur vandaag krijg je een gele pixelrand, en om de 2 uur meer: lijnen, vonken, navy en op 12 uur vuur. Het beweegt zolang je bezig bent. Slotje: andere apps op slot. Klik op iemand voor de cijfers; met de knop ernaast moedig je aan wie bezig is, of por je wie dat niet is. Een keer per dag per persoon.',
+                        'Yellow ring: studying now. From 2 hours today you get a yellow pixel border, and more every 2 hours: lines, sparks, navy and fire at 12 hours. It moves while you are studying. Lock: other apps locked. Click someone for their statistics; the button next to them cheers on whoever is studying, or nudges everyone else. Once a day per person.',
                     )}
                 </Hint>
             ) : null}
@@ -517,7 +527,8 @@ export function GroupBoard({
 
 /**
  * One person in the grid: the avatar with a yellow ring on whoever studies now, a lock on whoever has
- * their other apps locked, the place for the top three, and the time.
+ * their other apps locked, the place for the top three, and the time. From 2 hours today the status of
+ * `StudyStatus` goes round the avatar instead of the ring.
  */
 function MemberTile({
     member,
@@ -544,19 +555,34 @@ function MemberTile({
     const live = now && member.studying;
     const paused = now && member.paused;
     const state = live ? t('nu bezig', 'studying now') : paused ? t('pauze', 'on a break') : null;
+    // How long today, round the avatar: only in the running period, as it is about today. Whoever has a
+    // tier wears it instead of the ring.
+    const tier = now ? studyTier(member.todaySeconds) : 0;
     const birdName = birdLabel(bird);
     return (
         <div className="group relative flex flex-col items-center">
             <button
                 type="button"
                 onClick={onOpen}
-                aria-label={[`${place}. ${member.isYou ? t('Jij', 'You') : member.name}`, formatSpan(seconds), state, live && member.locked ? t('apps op slot', 'apps locked') : null, birdName]
+                aria-label={[
+                    `${place}. ${member.isYou ? t('Jij', 'You') : member.name}`,
+                    formatSpan(seconds),
+                    state,
+                    live && member.locked ? t('apps op slot', 'apps locked') : null,
+                    tier > 0 ? t(`vandaag al meer dan ${tier} uur`, `over ${tier} hours today`) : null,
+                    birdName,
+                ]
                     .filter(Boolean)
                     .join(', ')}
                 className="flex w-full flex-col items-center gap-1 rounded-card p-1.5 transition-colors hover:bg-surface-hover"
             >
-                <span className={cn('relative rounded-[30%] p-0.5', live ? 'ring-[3px] ring-vtk-yellow' : paused ? 'ring-[3px] ring-border-strong' : '')}>
-                    <MemberAvatar member={member} size={52} ring={false} />
+                <span
+                    className={cn(
+                        'relative rounded-[30%] p-0.5',
+                        tier > 0 ? paused && 'opacity-60' : live ? 'ring-[3px] ring-vtk-yellow' : paused ? 'ring-[3px] ring-border-strong' : '',
+                    )}
+                >
+                    <MemberAvatar member={member} size={52} ring={false} status={{ tier, live }} />
                     {place <= 3 ? (
                         <span className="absolute -top-1.5 -left-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-surface bg-primary px-1 text-micro font-bold text-on-primary">
                             {place}

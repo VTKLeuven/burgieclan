@@ -7,8 +7,10 @@ import { DrawingImage, FigurePortrait } from './Figure';
 import { AVATARS, COIN } from './lib/avatars';
 import { landmarkProgress } from './lib/buildings';
 import { t } from './lib/lang';
+import type { StudyTier } from './lib/status';
 import { buildingSprite, craneSprite, landmarkSprite, ruinSprite, visitorSprite, type Look, type Sprite } from './lib/sprites';
 import { VISITORS } from './lib/visitors';
+import { StudyStatus } from './StudyStatus';
 import { STUDY_AVATAR_DRAWN, STUDY_AVATAR_FIGURE, type AppStudyLandmark, type AppStudyMemberState, type AppStudyVisitorKey } from './lib/vtkContract';
 
 /** The pictures and small building blocks the pages of Blokken share. */
@@ -113,7 +115,25 @@ function initials(name: string): string {
 }
 
 /** A member's figure, drawing or chosen avatar, otherwise their profile photo, otherwise their initials. `ring`: a yellow edge on whoever studies. */
-export function MemberAvatar({ member, size = 36, ring = true }: { member: AppStudyMemberState; size?: number; ring?: boolean }) {
+export function MemberAvatar({
+    member,
+    size = 36,
+    ring = true,
+    status,
+}: {
+    member: AppStudyMemberState;
+    size?: number;
+    ring?: boolean;
+    /** How long they studied today, round the avatar (`StudyStatus`); then the ring falls away. */
+    status?: { tier: StudyTier; live: boolean } | null;
+}) {
+    if (status && status.tier > 0) {
+        return (
+            <StudyStatus tier={status.tier} live={status.live} size={size} avatar={member.avatar} drawing={member.avatar === STUDY_AVATAR_DRAWN ? member.drawing : null}>
+                <MemberAvatar member={member} size={size} ring={false} />
+            </StudyStatus>
+        );
+    }
     const live = ring && member.studying ? 'ring-2 ring-vtk-yellow' : '';
     const round = { width: size, height: size, borderRadius: size * 0.28 };
     if (member.avatar === STUDY_AVATAR_FIGURE && member.look) {

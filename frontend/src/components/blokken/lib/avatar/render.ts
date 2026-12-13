@@ -88,6 +88,12 @@ function schedule(key: string, run: () => void, done: () => void, urgent = false
   }
 }
 
+/**
+ * Een ander beeld dat in dezelfde wachtrij getekend wordt (de status rond een avatar,
+ * `src/blokken/status.ts`), zodat een volle ranglijst de app niet laat haperen.
+ */
+export const queueDrawing = schedule;
+
 const imageKey = (look: AppStudyLook, part: FigurePart, scale: number, turns: number) => `${part}:${scale}:${turns}:${lookKey(look)}`;
 
 /** Een figuur of een stuk ervan als beeld, al getekend of `null`. */

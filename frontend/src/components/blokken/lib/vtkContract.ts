@@ -2269,8 +2269,9 @@ export type AppStudyNote = {
   text: string | null;
   /**
    * Bij een tekening: wat er op het muurtje staat (december 2026), in de vorm van een
-   * getekende avatar (`isStudyDrawing`). Net als een briefje enkel voor wie het tekende en
-   * wie het kreeg. `null` bij een tekening van een oudere app; ontbreekt bij een oudere server.
+   * getekende avatar (`isStudyDrawing`). Iedereen die op bezoek komt, ziet ze (sinds 13
+   * december 2026; daarvoor enkel wie ze tekende en wie ze kreeg). `null` bij een tekening
+   * van een oudere app; ontbreekt bij een oudere server.
    */
   drawing?: string | null;
   /** Bij een bloem: welke (`STUDY_NOTE_FLOWERS`, 0 is de bloem van vroeger). Ontbreekt bij een oudere server. */
@@ -2323,7 +2324,11 @@ export type AppStudyStats = {
   /** De hele periode ervoor. */
   previousSeconds: number;
   lockedSeconds: number;
-  /** Hoeveel keer je ging zitten, en de langste keer. */
+  /**
+   * Hoeveel keer je ging zitten, en het langste stuk zonder pauze (sinds december 2026;
+   * tot dan de langste keer, pauzes inbegrepen). Een keer van voor de server bewaarde
+   * wanneer een pauze viel, telt nog helemaal, want waar haar pauzes zaten, is niet te weten.
+   */
   sessions: number;
   longestSeconds: number;
   /** Elke dag van de periode, ook de dagen zonder tijd en die nog moeten komen. */
@@ -2381,11 +2386,30 @@ export type AppStudySitting = {
   coins: number;
   /** Seconden met je andere apps op slot. */
   lockedSeconds: number;
+  /** Wat je zelf pauzeerde, in seconden; de pauzes van een pomodoro tellen niet. Ontbreekt bij een oudere server. */
+  pausedSeconds?: number;
+  /** Wanneer die pauzes vielen. Zie `AppStudyPause`. */
+  pauses?: AppStudyPause[] | null;
 };
 
 /**
- * `PATCH /studeren/sessies/:id` met `{ seconds }` kort een afgesloten keer in, `DELETE`
- * gooit ze weg. Langer maken kan niet. De muntjes die de tijd opleverde, gaan mee.
+ * Een pauze die je zelf nam, binnen een keer (december 2026): van het einde van de marge
+ * van een minuut tot je hervatte of stopte, dus samen precies `pausedSeconds`. Een lijst
+ * is `null` voor een keer van voor de server dat bewaarde: dan is enkel de som bekend.
+ * De pauzes van een pomodoro staan er niet in.
+ */
+export type AppStudyPause = { from: string; to: string };
+
+/**
+ * `PATCH /studeren/sessies/:id` met `{ startedAt, endedAt }` geeft een afgesloten keer een
+ * ander begin en einde (13 december 2026), ook vroeger of later dan het was: het is op
+ * vertrouwen. Wat er afgaat, kost de muntjes die het opleverde; **tijd erbij levert nooit
+ * muntjes op** (ze telt als tijd zonder slot) en maakt een werf niet af. `OVERLAP`: dan
+ * loopt ze over een andere keer; `BAD_RANGE`: het einde ligt voor het begin of in de
+ * toekomst; `TOO_LONG`: meer dan acht uur. `DELETE` gooit ze weg.
+ *
+ * Met `{ seconds }` kort een oudere app een keer in van achteraan; langer kan daar niet
+ * (`TOO_LONG`).
  *
  * Met `{ building }` kies je na een stopwatch zelf welk gebouw je tijd werd (december
  * 2026): elk gebouw dat niet langer duurt dan je zat en dat niet dicht is (`NOT_REACHED`).
@@ -2393,7 +2417,15 @@ export type AppStudySitting = {
  * Bij een timer of pomodoro lag het gebouw vast (`NOT_STOPWATCH`).
  */
 export type AppStudySittingChange = { seconds: number; coinsLost: number; coins: number; building?: string };
-export const STUDY_SITTING_ERRORS = ["NOT_FOUND", "RUNNING", "TOO_LONG", "NOT_STOPWATCH", "NOT_REACHED"] as const;
+export const STUDY_SITTING_ERRORS = [
+  "NOT_FOUND",
+  "RUNNING",
+  "TOO_LONG",
+  "NOT_STOPWATCH",
+  "NOT_REACHED",
+  "OVERLAP",
+  "BAD_RANGE",
+] as const;
 export type AppStudySittingErrorCode = (typeof STUDY_SITTING_ERRORS)[number];
 
 /**
@@ -2420,7 +2452,15 @@ export type AppStudyMemberStats = {
   hours: number[];
   /** `name` is null voor tijd zonder vak, of met een verborgen vak. */
   subjects: { name: string | null; seconds: number }[];
-  sittings: { startedAt: string; endedAt: string | null; seconds: number; subject: string | null; locked: boolean }[];
+  sittings: {
+    startedAt: string;
+    endedAt: string | null;
+    seconds: number;
+    subject: string | null;
+    locked: boolean;
+    /** Zie `AppStudyPause`. Ontbreekt bij een oudere server. */
+    pauses?: AppStudyPause[] | null;
+  }[];
   /**
    * De apps die open bleven terwijl de rest op slot stond, zoals het lid ze laatst
    * koos. Op een iPhone enkel hoeveel (`names` leeg); `null`: nooit een slot gezet.
@@ -2558,8 +2598,35 @@ export type AppStudyRuinCleared = { coins: number };
 export type AppStudyNudgeKind = "pause" | "cheer" | "nudge";
 export const STUDY_NUDGE_ERRORS = ["TOO_SOON", "NOT_STUDYING", "IS_STUDYING", "QUIET_HOURS", "NOT_FOUND", "ENOUGH_TODAY"] as const;
 export type AppStudyNudgeErrorCode = (typeof STUDY_NUDGE_ERRORS)[number];
-/** `sent` is naar hoeveel mensen; `0` als niemand zulke berichten wil of de app heeft. */
-export type AppStudyNudgeResult = { sent: number };
+/**
+ * `sent` is naar hoeveel mensen; `0` als niemand zulke berichten wil of de app heeft.
+ * `pauseId` enkel bij `pause`: de vraag zelf, om te zien wie eraan komt (`AppStudyBreakRequest`).
+ */
+export type AppStudyNudgeResult = { sent: number; pauseId?: string };
+
+/**
+ * Een vraag om pauze, en wie "Ik kom eraan!" aanduidde (december 2026).
+ *
+ * `GET /studeren/pauzes/:id` voor wie in de groep zit; `POST /studeren/pauzes/:id/kom`
+ * zegt dat je komt, `DELETE` op hetzelfde adres dat je je bedacht. Wie pauze vroeg,
+ * krijgt een melding per persoon die komt, en die van de vraag zelf opent dit.
+ * Aanduiden kan tot `openUntil` (`STUDY_BREAK_OPEN_MINUTES` na de vraag); daarna blijft
+ * de lijst te zien. `coming` staat op tijd, wie eerst kwam eerst.
+ */
+export const STUDY_BREAK_OPEN_MINUTES = 30;
+export type AppStudyBreakReply = { userId: string; name: string; at: string };
+export type AppStudyBreakRequest = {
+  id: string;
+  groupId: string;
+  groupName: string;
+  fromId: string;
+  fromName: string;
+  at: string;
+  openUntil: string;
+  coming: AppStudyBreakReply[];
+};
+export const STUDY_BREAK_ERRORS = ["NOT_FOUND", "PAUSE_OVER", "OWN_PAUSE"] as const;
+export type AppStudyBreakErrorCode = (typeof STUDY_BREAK_ERRORS)[number];
 
 /**
  * De sessie die nu loopt.
@@ -2686,6 +2753,11 @@ export type AppStudyGroup = {
    * van één. Zie `AppStudyBirds`.
    */
   birds?: AppStudyBirds;
+  /**
+   * De laatste vraag om pauze in deze groep, zolang er nog op te antwoorden valt
+   * (`openUntil`). Ontbreekt bij een oudere server en wanneer er geen loopt.
+   */
+  breakRequest?: AppStudyBreakRequest | null;
 };
 
 /**

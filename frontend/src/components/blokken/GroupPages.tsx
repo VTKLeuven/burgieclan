@@ -16,6 +16,7 @@ import { groupErrorText, rememberGroup } from './groups';
 import { Island, useWidth, type IslandFigure } from './Island';
 import { IslandViewer } from './IslandViewer';
 import { askForBreak, GroupBoard, GroupPicker } from './Members';
+import { BreakCard } from './Pause';
 import { useGo } from './nav';
 import { PeriodStepper, rangeText } from './Period';
 import { Timeline } from './Sittings';
@@ -142,6 +143,8 @@ export function GroupPage({ id }: { id: string }) {
                 </Link>
             </div>
 
+            <BreakCard group={group} onChanged={() => void reload()} />
+
             <GroupBoard
                 key={group.id}
                 group={group}
@@ -169,7 +172,11 @@ export function GroupPage({ id }: { id: string }) {
                     onClick={() => {
                         setAsking(true);
                         void askForBreak(group)
-                            .then(({ ok, text }) => showToast(text, ok ? 'success' : 'error'))
+                            .then(({ ok, text }) => {
+                                showToast(text, ok ? 'success' : 'error');
+                                // The card with who is coming, on top of the group.
+                                return reload();
+                            })
                             .finally(() => setAsking(false));
                     }}
                 >
@@ -575,7 +582,7 @@ type MemberPeriod = AppStudyMemberStats['period'];
 
 /**
  * The numbers of a group member, as you see a friend's in YeolPumTa: when they started and stopped,
- * the longest sitting, every sitting apart, and which apps stayed open with the lock on. vtk.be shows
+ * the longest stretch without a break, every sitting apart, and which apps stayed open with the lock on. vtk.be shows
  * only what also counts on the group's leaderboard, and a hidden course stays hidden.
  */
 export function MemberPage({ groupId, userId }: { groupId: string; userId: string }) {
@@ -662,7 +669,7 @@ function MemberDetails({ stats }: { stats: AppStudyMemberStats }) {
                 <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
                     <Fact label={t('Begonnen om', 'Started at')} value={stats.firstStart ? formatTime(stats.firstStart) : '-'} />
                     <Fact label={t('Gestopt om', 'Stopped at')} value={stats.lastEnd ? stopText(stats.firstStart, stats.lastEnd) : stats.studying ? t('Nog bezig', 'Still going') : '-'} />
-                    <Fact label={t('Langste keer', 'Longest session')} value={formatSpan(stats.longestSeconds)} />
+                    <Fact label={t('Langste stuk zonder pauze', 'Longest stretch without a break')} value={formatSpan(stats.longestSeconds)} />
                     <Fact label={t('Gaan zitten', 'Sat down')} value={times(stats.sessions)} />
                     <Fact label={t('Gemiddeld per keer', 'Average per session')} value={formatSpan(stats.seconds / Math.max(1, stats.sessions))} />
                     <Fact label={t('Met de apps op slot', 'With apps locked')} value={`${Math.round((stats.lockedSeconds / Math.max(1, stats.seconds)) * 100)}%`} />

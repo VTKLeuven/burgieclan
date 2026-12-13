@@ -25,8 +25,8 @@ const WERF = 0.6;
 /**
  * On a visit to a group member: their island, what already lies there, and leaving something yourself. A
  * flower, a drawing on a little wall or a note at the door, one a day. The flower you choose out of
- * sixteen, the drawing you make yourself on the same board as your avatar; only you and whoever gets it
- * see it. Through a group you share, also the praesidium group; vtk.be decides
+ * sixteen, the drawing you make yourself on the same board as your avatar. Everyone who visits sees the
+ * drawing (since 13 December 2026); a note only you and whoever gets it. Through a group you share, also the praesidium group; vtk.be decides
  * (`lib/app-api/studyNotes.ts`). Ported from `bezoek/[id].tsx` in vtk-app.
  */
 export function VisitPage({ groupId, userId }: { groupId: string; userId: string }) {
@@ -208,8 +208,8 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
                                     <DrawingBoard value={drawing} onChange={setDrawing} width={Math.min(formWidth, 360)} bare />
                                     <Hint>
                                         {t(
-                                            `Het muurtje met je tekening staat een week bij het nieuwste gebouw. Enkel jij en ${island.name} zien wat erop staat.`,
-                                            `The little wall with your drawing stays by the newest building for a week. Only you and ${island.name} can see what is on it.`,
+                                            `Het muurtje met je tekening staat een week bij het nieuwste gebouw. Iedereen die bij ${island.name} op bezoek komt, ziet wat erop staat.`,
+                                            `The little wall with your drawing stays by the newest building for a week. Everyone who visits ${island.name} can see what is on it.`,
                                         )}
                                     </Hint>
                                 </>

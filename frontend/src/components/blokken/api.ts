@@ -6,6 +6,7 @@ import { captureException } from '@sentry/nextjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { blokLanguage, t } from './lib/lang';
 import type {
+    AppStudyBreakRequest,
     AppStudyCity,
     AppStudyCityPeriod,
     AppStudyCollection,
@@ -144,9 +145,9 @@ export const fetchStudyMemberStats = (groupId: string, userId: string, period: A
         terug: back,
     });
 
-/** Make an earlier session shorter, never longer than it was. */
-export const shortenStudySitting = (id: string, seconds: number) =>
-    call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { seconds });
+/** Give an earlier session another start and end; time added earns no bricks. */
+export const editStudySitting = (id: string, startedAt: string, endedAt: string) =>
+    call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { startedAt, endedAt });
 
 /** After a stopwatch, choose the building yourself, out of what takes no longer than you sat. */
 export const chooseStopwatchBuilding = (id: string, building: string) =>
@@ -176,6 +177,12 @@ export const buyStudyFreeDay = (date: string) => call<AppStudyOverview>('POST', 
 
 export const sendStudyNudge = (groupId: string, input: { kind: 'pause' } | { kind: Exclude<AppStudyNudgeKind, 'pause'>; userId: string }) =>
     call<AppStudyNudgeResult>('POST', `/groepen/${encodeURIComponent(groupId)}/bericht`, input);
+
+/** A request for a break and who is coming (December 2026). */
+export const fetchStudyBreak = (id: string) => call<AppStudyBreakRequest>('GET', `/pauzes/${encodeURIComponent(id)}`);
+
+/** "I'm coming!" (`true`), or not after all. Whoever asked for the break gets a notification. */
+export const replyToStudyBreak = (id: string, coming: boolean) => call<AppStudyBreakRequest>(coming ? 'POST' : 'DELETE', `/pauzes/${encodeURIComponent(id)}/kom`);
 
 /** The island of a group member, as you see it on a visit. */
 export const fetchStudyMemberIsland = (groupId: string, userId: string) =>

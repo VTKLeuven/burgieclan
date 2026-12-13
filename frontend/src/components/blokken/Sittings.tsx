@@ -1,32 +1,51 @@
 'use client';
 
 import { useToast } from '@/components/ui/Toast';
-import { ChevronRight, LockKeyhole, Minus, Plus } from 'lucide-react';
+import { ChevronRight, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
-import { deleteStudySitting, messageFor, shortenStudySitting } from './api';
+import { BlokError, deleteStudySitting, editStudySitting, messageFor } from './api';
 import { Card, CardTitle, Confirm, Hint, SectionHeading, Sheet } from './Art';
 import { buildingName } from './lib/buildings';
-import { brussels, formatSpan, formatTime, intlLocale, shortDay, t } from './lib/lang';
-import type { AppStudySitting } from './lib/vtkContract';
+import { addDays, brussels, brusselsInstant, formatSpan, formatTime, intlLocale, shortDay, t } from './lib/lang';
+import type { AppStudyPause, AppStudySitting } from './lib/vtkContract';
 
 /**
- * Every time someone sat down: the timeline of a day or a week, as in YeolPumTa, and the list to
- * shorten or delete an earlier one. Ported from `BlokSessies.tsx`.
+ * Every time someone sat down: the timeline of a day or a week, as in YeolPumTa, and the list to give
+ * an earlier one another start and end, or delete it. Ported from `BlokSessies.tsx`.
  */
 
-export type TimelineSitting = { startedAt: string; endedAt: string | null; seconds: number };
+export type TimelineSitting = {
+    startedAt: string;
+    endedAt: string | null;
+    seconds: number;
+    /** When you paused; missing or `null` when that was not kept. */
+    pauses?: AppStudyPause[] | null;
+};
 
-/** A block per sitting on a bar of 24 hours, a bar per day. */
+const minutesBetween = (from: string, to: string) => (new Date(to).getTime() - new Date(from).getTime()) / 60_000;
+
+/**
+ * A block per sitting on a bar of 24 hours, a bar per day. A break you took is a thin line inside the
+ * block (December 2026): so you see it was one sitting, with a gap.
+ */
 export function Timeline({ title, days, sittings }: { title: string; days: string[]; sittings: TimelineSitting[] }) {
     if (sittings.length === 0) return null;
     const now = new Date().toISOString();
     const weekday = new Intl.DateTimeFormat(intlLocale(), { timeZone: 'UTC', weekday: 'short' });
     const blocks = sittings.map((sitting) => {
         const start = brussels(sitting.startedAt);
-        const span = (new Date(sitting.endedAt ?? now).getTime() - new Date(sitting.startedAt).getTime()) / 60_000;
-        return { date: start.date, from: start.minutes, to: Math.min(1440, start.minutes + Math.max(span, 4)), open: !sitting.endedAt };
+        const span = minutesBetween(sitting.startedAt, sitting.endedAt ?? now);
+        const to = Math.min(1440, start.minutes + Math.max(span, 4));
+        const pauses = (sitting.pauses ?? [])
+            .map((pause) => ({
+                from: Math.max(start.minutes, start.minutes + minutesBetween(sitting.startedAt, pause.from)),
+                to: Math.min(to, start.minutes + minutesBetween(sitting.startedAt, pause.to)),
+            }))
+            .filter((pause) => pause.to > pause.from);
+        return { date: start.date, from: start.minutes, to, open: !sitting.endedAt, pauses };
     });
     const single = days.length === 1;
+    const paused = blocks.some((block) => block.pauses.length > 0);
     return (
         <Card>
             <CardTitle className="mb-3">{title}</CardTitle>
@@ -41,11 +60,21 @@ export function Timeline({ title, days, sittings }: { title: string; days: strin
                             {blocks
                                 .filter((block) => block.date === day)
                                 .map((block, index) => (
-                                    <span
-                                        key={index}
-                                        className={`absolute inset-y-0 rounded-[3px] ${block.open ? 'bg-vtk-yellow' : 'bg-primary'}`}
-                                        style={{ left: `${(block.from / 1440) * 100}%`, width: `${((block.to - block.from) / 1440) * 100}%` }}
-                                    />
+                                    <span key={index} className="pointer-events-none absolute inset-0">
+                                        <span
+                                            className={`absolute inset-y-0 rounded-[3px] ${block.open ? 'bg-vtk-yellow' : 'bg-primary'}`}
+                                            style={{ left: `${(block.from / 1440) * 100}%`, width: `${((block.to - block.from) / 1440) * 100}%` }}
+                                        />
+                                        {block.pauses.map((pause, at) => (
+                                            <span
+                                                key={at}
+                                                className="absolute inset-y-0 flex items-center bg-surface-muted"
+                                                style={{ left: `${(pause.from / 1440) * 100}%`, width: `${((pause.to - pause.from) / 1440) * 100}%` }}
+                                            >
+                                                <span className={`h-0.5 w-full ${block.open ? 'bg-vtk-yellow' : 'bg-primary'}`} />
+                                            </span>
+                                        ))}
+                                    </span>
                                 ))}
                         </div>
                     </div>
@@ -58,6 +87,18 @@ export function Timeline({ title, days, sittings }: { title: string; days: strin
                     </span>
                 ))}
             </div>
+            {paused ? (
+                <div className={`mt-2 flex gap-4 ${single ? '' : 'pl-10'}`}>
+                    <span className="flex items-center gap-1.5 text-caption text-fg-muted">
+                        <span className="h-2.5 w-3.5 rounded-[2px] bg-primary" aria-hidden="true" />
+                        {t('Gestudeerd', 'Studied')}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-caption text-fg-muted">
+                        <span className="h-0.5 w-3.5 bg-primary" aria-hidden="true" />
+                        {t('Pauze', 'Break')}
+                    </span>
+                </div>
+            ) : null}
         </Card>
     );
 }
@@ -68,7 +109,7 @@ function rangeLine(sitting: { startedAt: string; endedAt: string | null }): stri
     return `${formatTime(sitting.startedAt)} - ${formatTime(sitting.endedAt)}`;
 }
 
-/** Every sitting, per day. Click a finished one to shorten or delete it; a running one you stop first. */
+/** Every sitting, per day. Click a finished one to change its start and end or delete it; a running one you stop first. */
 export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting[]; onChanged: () => void }) {
     const [open, setOpen] = useState<AppStudySitting | null>(null);
     const shown = sittings.filter((sitting) => sitting.seconds > 0 || !sitting.endedAt);
@@ -85,13 +126,17 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
                             .filter((sitting) => brussels(sitting.startedAt).date === day)
                             .reverse()
                             .map((sitting) => {
-                                const what = [sitting.subject, sitting.building ? buildingName(sitting.building) : null].filter(Boolean).join(', ');
+                                const pause =
+                                    sitting.pausedSeconds && sitting.pausedSeconds >= 60
+                                        ? t(`${formatSpan(sitting.pausedSeconds)} pauze`, `${formatSpan(sitting.pausedSeconds)} break`)
+                                        : null;
+                                const what = [sitting.subject, sitting.building ? buildingName(sitting.building) : null, pause].filter(Boolean).join(', ');
                                 return (
                                     <button
                                         key={sitting.id}
                                         type="button"
                                         disabled={!sitting.endedAt}
-                                        title={sitting.endedAt ? t('Inkorten of verwijderen', 'Shorten or delete') : undefined}
+                                        title={sitting.endedAt ? t('Begin en einde aanpassen of verwijderen', 'Change the start and end, or delete') : undefined}
                                         onClick={() => setOpen(sitting)}
                                         className="vtk-list-row vtk-list-row-hover w-full text-left disabled:cursor-default"
                                     >
@@ -110,8 +155,8 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
             ))}
             <Hint>
                 {t(
-                    'Een timer vergeten stoppen? Klik op die keer om ze korter te maken of weg te gooien. Langer maken kan niet.',
-                    'Forgot to stop a timer? Click that session to shorten or delete it. Making it longer is not possible.',
+                    'Een timer vergeten starten of stoppen? Klik op die keer om het begin en het einde aan te passen, of om ze weg te gooien.',
+                    'Forgot to start or stop a timer? Click that session to change when it started and ended, or to delete it.',
                 )}
             </Hint>
             {open ? (
@@ -128,16 +173,87 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
     );
 }
 
-const STEPS = [15, 5, 1];
+const two = (value: number) => String(value).padStart(2, '0');
+/** `HH:MM`, as an `<input type="time">` takes it. */
+const hhmm = (minutes: number) => `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+/** This far the end may lie after now, as on vtk.be. */
+const CLOCK_MARGIN_MS = 60_000;
+const MAX_SECONDS = 8 * 60 * 60;
 
+/** The length of `[from, to]` in milliseconds, without the breaks in it. */
+function activeMs(from: number, to: number, pauses: { from: number; to: number }[]): number {
+    const paused = pauses.reduce((total, pause) => total + Math.max(0, Math.min(to, pause.to) - Math.max(from, pause.from)), 0);
+    return Math.max(0, to - from - paused);
+}
+
+/**
+ * About how much is left with another start and end: what falls inside the old sitting in proportion to
+ * its net time (so a pomodoro comes out right too), and the time added in full. vtk.be counts it exactly.
+ */
+function estimate(sitting: AppStudySitting, from: number, to: number): { seconds: number; added: number; removed: boolean } {
+    const oldFrom = new Date(sitting.startedAt).getTime();
+    const oldTo = new Date(sitting.endedAt as string).getTime();
+    const known = sitting.pauses?.map((pause) => ({ from: new Date(pause.from).getTime(), to: new Date(pause.to).getTime() }));
+    const overlapFrom = Math.max(from, oldFrom);
+    const overlapTo = Math.min(to, oldTo);
+    const wall = Math.max(1, oldTo - oldFrom);
+    const active = (a: number, b: number) =>
+        b <= a ? 0 : known ? activeMs(a, b, known) : Math.max(0, b - a - ((sitting.pausedSeconds ?? 0) * 1000 * (b - a)) / wall);
+    const all = active(oldFrom, oldTo);
+    const kept = all > 0 ? (sitting.seconds * active(overlapFrom, overlapTo)) / all : 0;
+    const before = from < oldFrom ? Math.min(to, oldFrom) - from : 0;
+    const after = to > oldTo ? to - Math.max(from, oldTo) : 0;
+    const added = Math.round((before + after) / 1000);
+    return { seconds: Math.round(kept) + added, added, removed: from > oldFrom || to < oldTo };
+}
+
+function sittingError(error: unknown): string {
+    if (error instanceof BlokError && error.code === 'OVERLAP') {
+        return t('Zo loopt deze keer over een andere. Pas eerst die andere aan.', 'This would overlap another session. Change that one first.');
+    }
+    if (error instanceof BlokError && error.code === 'TOO_LONG') return t('Eén keer telt hoogstens acht uur.', 'One session counts for at most eight hours.');
+    if (error instanceof BlokError && error.code === 'BAD_RANGE') {
+        return t('Het einde ligt voor het begin of in de toekomst.', 'The end is before the start or in the future.');
+    }
+    return messageFor(error);
+}
+
+/** The minutes after midnight of an `HH:MM` value, or `null` while it is not filled in. */
+function minutesOf(value: string): number | null {
+    const match = /^(\d{1,2}):(\d{2})/.exec(value);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+/**
+ * Change an earlier sitting (13 December 2026): you choose when you started and stopped, also earlier or
+ * later than the timer said. That is on trust; time added never earns bricks, and what you take away costs
+ * the bricks it earned. An end before the start falls on the next day. The app has wheels here; the
+ * browser has its own time field.
+ */
 function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySitting; onClose: () => void; onChanged: () => void }) {
     const { showToast } = useToast();
-    const [seconds, setSeconds] = useState(sitting.seconds);
+    const first = brussels(sitting.startedAt);
+    const last = brussels(sitting.endedAt as string);
+    const [start, setStart] = useState(first.minutes);
+    const [end, setEnd] = useState(last.minutes);
     const [busy, setBusy] = useState(false);
     const [asking, setAsking] = useState(false);
-    const min = Math.min(60, sitting.seconds);
-    const change = (minutes: number) => setSeconds((value) => Math.max(min, Math.min(sitting.seconds, value + minutes * 60)));
-    const end = sitting.endedAt ? new Date(new Date(sitting.endedAt).getTime() - (sitting.seconds - seconds) * 1000).toISOString() : null;
+    // The moment the sheet opened is enough to refuse an end in the future.
+    const [openedAt] = useState(() => Date.now());
+
+    const nextDay = end <= start;
+    // A side you did not move stays what it was, to the second.
+    const from = start === first.minutes ? new Date(sitting.startedAt) : brusselsInstant(first.date, start);
+    const to =
+        end === last.minutes && nextDay === (last.date !== first.date)
+            ? new Date(sitting.endedAt as string)
+            : brusselsInstant(nextDay ? addDays(first.date, 1) : first.date, end);
+    const changed = start !== first.minutes || end !== last.minutes;
+    const result = estimate(sitting, from.getTime(), to.getTime());
+    const future = to.getTime() > openedAt + CLOCK_MARGIN_MS;
+    const tooLong = result.seconds > MAX_SECONDS && result.seconds > sitting.seconds;
+    const empty = start === end;
+    const valid = changed && !future && !tooLong && !empty;
     const coinsNote = sitting.coins > 0 ? t(' Wat die tijd aan bakstenen opleverde, gaat er ook af.', ' The bricks that time earned are taken off too.') : '';
 
     const run = async (action: () => Promise<{ coinsLost: number }>) => {
@@ -152,40 +268,73 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
             );
             onChanged();
         } catch (error) {
-            showToast(messageFor(error), 'error');
+            showToast(sittingError(error), 'error');
         } finally {
             setBusy(false);
         }
     };
 
+    const notes = [
+        result.added > 0 && valid ? t('De tijd erbij telt mee, maar levert geen bakstenen op.', 'The added time counts, but earns no bricks.') : null,
+        result.removed && valid && sitting.coins > 0 ? t('Wat je weghaalt, kost de bakstenen die het opleverde.', 'What you take away costs the bricks it earned.') : null,
+    ].filter(Boolean);
+    const error = future
+        ? t('Het einde ligt in de toekomst.', 'The end is in the future.')
+        : tooLong
+          ? t('Eén keer telt hoogstens acht uur.', 'One session counts for at most eight hours.')
+          : empty
+            ? t('Het einde moet na het begin liggen.', 'The end must be after the start.')
+            : null;
+
+    const field = (label: string, minutes: number, set: (next: number) => void, after?: string) => (
+        <label className="vtk-list-row justify-between gap-3">
+            <span className="text-body text-fg">{label}</span>
+            <span className="flex items-center gap-2">
+                <input
+                    type="time"
+                    step={60}
+                    required
+                    value={hhmm(minutes)}
+                    onChange={(event) => {
+                        const next = minutesOf(event.target.value);
+                        if (next !== null) set(next);
+                    }}
+                    className="vtk-input w-auto! tabular-nums"
+                />
+                {after ? <span className="text-small text-fg-muted">{after}</span> : null}
+            </span>
+        </label>
+    );
+
     return (
         <>
-            <Sheet open={!asking} title={rangeLine(sitting)} onClose={onClose} size="sm">
+            <Sheet open={!asking} title={shortDay(first.date)} onClose={onClose} size="sm">
                 <div className="text-center" aria-live="polite">
-                    <div className="text-display font-bold tabular-nums text-page-title">{formatSpan(seconds)}</div>
-                    {end ? (
-                        <div className="text-small text-fg-muted">
-                            {t(`tot ongeveer ${formatTime(end)}, in plaats van ${formatSpan(sitting.seconds)}`, `until about ${formatTime(end)}, instead of ${formatSpan(sitting.seconds)}`)}
-                        </div>
-                    ) : null}
+                    <div className="text-display font-bold tabular-nums text-page-title">{formatSpan(valid ? result.seconds : sitting.seconds)}</div>
+                    <div className="text-small text-fg-muted">
+                        {valid
+                            ? t(`ongeveer, in plaats van ${formatSpan(sitting.seconds)}`, `about, instead of ${formatSpan(sitting.seconds)}`)
+                            : sitting.pausedSeconds && sitting.pausedSeconds >= 60
+                              ? t(`gestudeerd, met ${formatSpan(sitting.pausedSeconds)} pauze`, `studied, with ${formatSpan(sitting.pausedSeconds)} of breaks`)
+                              : t('gestudeerd', 'studied')}
+                    </div>
                 </div>
-                <div className="flex flex-wrap justify-center gap-2">
-                    {STEPS.map((minutes) => (
-                        <Step key={`min${minutes}`} minutes={-minutes} disabled={seconds <= min} onClick={() => change(-minutes)} />
-                    ))}
-                    {[...STEPS].reverse().map((minutes) => (
-                        <Step key={`plus${minutes}`} minutes={minutes} disabled={seconds >= sitting.seconds} onClick={() => change(minutes)} />
-                    ))}
+                <div className="vtk-list">
+                    {field(t('Begonnen', 'Started'), start, setStart)}
+                    {field(t('Gestopt', 'Stopped'), end, setEnd, nextDay && !empty ? t('+1 dag', '+1 day') : undefined)}
                 </div>
-                <Hint className="text-center">
-                    {t('Korter maken kan, langer niet.', 'You can make it shorter, not longer.')}
-                    {coinsNote}
-                </Hint>
+                {error ? <p className="m-0 text-small text-danger-text">{error}</p> : null}
+                {notes.length > 0 ? <Hint>{notes.join(' ')}</Hint> : null}
                 <div className="flex flex-wrap justify-between gap-2">
                     <button type="button" className="vtk-button vtk-button-ghost text-danger-text!" disabled={busy} onClick={() => setAsking(true)}>
                         {t('Deze keer verwijderen', 'Delete this session')}
                     </button>
-                    <button type="button" className="vtk-button vtk-button-primary" disabled={busy || seconds >= sitting.seconds} onClick={() => void run(() => shortenStudySitting(sitting.id, seconds))}>
+                    <button
+                        type="button"
+                        className="vtk-button vtk-button-primary"
+                        disabled={busy || !valid}
+                        onClick={() => void run(() => editStudySitting(sitting.id, from.toISOString(), to.toISOString()))}
+                    >
                         {t('Bewaren', 'Save')}
                     </button>
                 </div>
@@ -208,22 +357,5 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
                 }}
             />
         </>
-    );
-}
-
-function Step({ minutes, disabled, onClick }: { minutes: number; disabled: boolean; onClick: () => void }) {
-    const Icon = minutes < 0 ? Minus : Plus;
-    const label = `${Math.abs(minutes)} min`;
-    return (
-        <button
-            type="button"
-            aria-label={minutes < 0 ? t(`${label} korter`, `${label} shorter`) : t(`${label} langer`, `${label} longer`)}
-            disabled={disabled}
-            onClick={onClick}
-            className="flex h-9 items-center gap-1 rounded-full bg-surface-muted px-3 text-small font-semibold text-page-title hover:bg-surface-hover disabled:opacity-40"
-        >
-            <Icon className="size-3.5" aria-hidden="true" />
-            {Math.abs(minutes)}
-        </button>
     );
 }

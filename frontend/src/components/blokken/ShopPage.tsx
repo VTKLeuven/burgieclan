@@ -64,7 +64,7 @@ function byPrice<T extends { price: number }>(items: readonly T[]): T[] {
  * (with the lock, in the app). Ported from `blok-winkel.tsx`.
  */
 export default function ShopPage() {
-    const { reload: reloadOverview } = useBlokken();
+    const { overview, reload: reloadOverview } = useBlokken();
     const { showToast } = useToast();
     const [tab, setTab] = useState<Tab>('burgie');
     const [picked, setPicked] = useState<string | null>(null);
@@ -117,6 +117,8 @@ export default function ShopPage() {
     const owned = shop.owned.includes(`avatar:${item.key}`);
     const drawnOwned = shop.owned.includes(`avatar:${STUDY_AVATAR_DRAWN}`);
     const wearing = shop.avatar === shown;
+    // Your photo of vtk.be, as your groups show it when you wear nothing else.
+    const photo = overview.groups.flatMap((group) => group.members).find((member) => member.isYou && member.avatarUrl)?.avatarUrl ?? null;
 
     return (
         <div className="grid gap-4">
@@ -147,6 +149,32 @@ export default function ShopPage() {
                 </span>
                 <ChevronRight className="size-5 text-fg-muted" aria-hidden="true" />
             </Link>
+            {/* Whoever wears an avatar, figure or drawing puts their photo of vtk.be back here. Before, that was only
+                possible by clicking the avatar you wear once more, and nobody found that. */}
+            {shop.avatar !== null ? (
+                <Card className="flex items-start gap-3">
+                    {photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={photo} alt="" className="size-14 shrink-0 rounded-2xl bg-surface-muted object-cover" />
+                    ) : (
+                        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-surface-muted">
+                            <UserRound className="size-6 text-page-title" aria-hidden="true" />
+                        </span>
+                    )}
+                    <div className="grid min-w-0 flex-1 justify-items-start gap-1">
+                        <CardTitle>{t('Je foto', 'Your photo')}</CardTitle>
+                        <Hint>
+                            {t(
+                                'In je groep staat nu je avatar. Je kan altijd terug naar je foto van vtk.be.',
+                                'Your group now shows your avatar. You can always go back to your vtk.be photo.',
+                            )}
+                        </Hint>
+                        <button type="button" className="vtk-button mt-1" disabled={busy} onClick={() => void run([{ avatar: null }])}>
+                            {t('Mijn foto terugzetten', 'Use my photo again')}
+                        </button>
+                    </div>
+                </Card>
+            ) : null}
             <Segments
                 label={t('Winkel', 'Shop')}
                 value={tab}

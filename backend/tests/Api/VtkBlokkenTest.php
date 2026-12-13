@@ -120,13 +120,21 @@ class VtkBlokkenTest extends ApiTestCase
         // Clearing a ruin from your island.
         $this->call($browser, $token, 'DELETE', '/ruines/b1');
         $this->call($browser, $token, 'DELETE', '/ruines', null, 404);
+        // A request for a break: who is coming, and saying you are coming or not after all.
+        $this->call($browser, $token, 'GET', '/pauzes/p1');
+        $this->call($browser, $token, 'POST', '/pauzes/p1/kom');
+        $this->call($browser, $token, 'DELETE', '/pauzes/p1/kom');
+        $this->call($browser, $token, 'GET', '/pauzes', null, 404);
+        $this->call($browser, $token, 'GET', '/pauzes/p1/wie', null, 404);
         $this->call($browser, $token, 'GET', '/groepen/g1/leden/u2/huis', null, 404);
         $this->call($browser, $token, 'GET', '/bezoek', null, 404);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/groepen/g1?lid=u2', $this->vtkRequests[1]['url']);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/bezoek/n1', $this->vtkRequests[4]['url']);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/ruines/b1', $this->vtkRequests[6]['url']);
-        // Only the seven calls that may pass reached vtk.be.
-        $this->assertCount(7, $this->vtkRequests);
+        $this->assertSame('http://vtk.test/api/app/v1/studeren/pauzes/p1/kom', $this->vtkRequests[8]['url']);
+        $this->assertSame('DELETE', $this->vtkRequests[9]['method']);
+        // Only the ten calls that may pass reached vtk.be.
+        $this->assertCount(10, $this->vtkRequests);
     }
 
     public function testNotForAccountsWithoutTheVtkLogin(): void

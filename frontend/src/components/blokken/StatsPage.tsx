@@ -119,7 +119,7 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
                     )}
                     <Fact label={t('Gaan zitten', 'Sat down')} value={times(stats.sessions)} />
                     <Fact label={t('Gemiddeld per keer', 'Average per session')} value={formatSpan(stats.seconds / Math.max(1, stats.sessions))} />
-                    <Fact label={t('Langste keer', 'Longest session')} value={formatSpan(stats.longestSeconds)} />
+                    <Fact label={t('Langste stuk zonder pauze', 'Longest stretch without a break')} value={formatSpan(stats.longestSeconds)} />
                     <Fact label={t('Met je apps op slot', 'With your apps locked')} value={`${Math.round((stats.lockedSeconds / stats.seconds) * 100)}%`} />
                     {stats.pausedSeconds !== undefined ? (
                         <>
@@ -249,7 +249,7 @@ function AllTime({ stats }: { stats: AppStudyStats }) {
                 <Fact label={t('Dagdoel op rij, nu', 'Goal streak, now')} value={days(allTime.streak)} />
                 <Fact label={t('Langste reeks', 'Longest streak')} value={days(allTime.longestStreak)} />
                 {allTime.sessions !== undefined ? <Fact label={t('Gaan zitten', 'Sat down')} value={times(allTime.sessions)} /> : null}
-                {allTime.longestSeconds ? <Fact label={t('Langste keer ooit', 'Longest session ever')} value={formatSpan(allTime.longestSeconds)} /> : null}
+                {allTime.longestSeconds ? <Fact label={t('Langste stuk zonder pauze ooit', 'Longest stretch ever without a break')} value={formatSpan(allTime.longestSeconds)} /> : null}
                 {allTime.bestDay ? (
                     <Fact label={t(`Beste dag, ${shortDay(allTime.bestDay.date)}`, `Best day, ${shortDay(allTime.bestDay.date)}`)} value={formatSpan(allTime.bestDay.seconds)} />
                 ) : null}

@@ -71,6 +71,21 @@ export function brussels(when: string | Date): { date: string; minutes: number }
     return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
 }
 
+/** How many minutes Brussels is ahead of UTC at a moment. */
+function brusselsOffset(at: Date): number {
+    const { date, minutes } = brussels(at);
+    const [y, m, d] = date.split('-').map(Number);
+    return Math.round((Date.UTC(y, m - 1, d, 0, minutes) - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000);
+}
+
+/** The moment it is `minutes` after midnight on `day` (`yyyy-mm-dd`) in Brussels, also around a change of summer time. */
+export function brusselsInstant(day: string, minutes: number): Date {
+    const [y, m, d] = day.split('-').map(Number);
+    const wall = Date.UTC(y, m - 1, d, Math.floor(minutes / 60), minutes % 60);
+    const first = new Date(wall - brusselsOffset(new Date(wall)) * 60_000);
+    return new Date(wall - brusselsOffset(first) * 60_000);
+}
+
 /** Today in Leuven, `yyyy-mm-dd`. */
 export const todayInLeuven = (): string => brussels(new Date()).date;
 

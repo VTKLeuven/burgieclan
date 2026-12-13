@@ -224,6 +224,7 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
             crumbs.push({ label: group?.name ?? names.groep, href: sub && groupId ? `/blokken/groep/${encodeURIComponent(groupId)}` : undefined });
             if (sub === 'instellingen') crumbs.push({ label: t('Instellingen', 'Settings') });
             if (sub === 'lid') crumbs.push({ label: t('Groepsgenoot', 'Group member') });
+            if (sub === 'pauze') crumbs.push({ label: t('Pauze', 'Break') });
             if (sub === 'bezoek' && groupId && member) {
                 crumbs.push({ label: t('Groepsgenoot', 'Group member'), href: `/blokken/groep/${encodeURIComponent(groupId)}/lid/${encodeURIComponent(member)}` });
                 crumbs.push({ label: t('Op bezoek', 'Visit') });

@@ -129,7 +129,12 @@ Other subsystems:
   block figure (`/blokken/figuur`) and the group photo, drawing your own avatar (`/blokken/tekenen`), the podium
   per post in the praesidium group, the VTK days on the island (`/feest`), Santa on Christmas Day, and the island
   in full screen. A site that never got finished stands on the island as a ruin, and on Mijn Leuven you clear it
-  for `STUDY_RUIN_CLEAR_PRICE` bricks (`DELETE /ruines/{id}`, December 2026). The island is DOM plus a canvas for lasers, confetti and the sleigh (`Island.tsx`, `Feest.tsx`,
+  for `STUDY_RUIN_CLEAR_PRICE` bricks (`DELETE /ruines/{id}`, December 2026). Since 13 December 2026 also: the
+status round an avatar in the leaderboard (two to twelve hours today, `lib/status.ts` and `StudyStatus.tsx`), the
+panda in three drawings (`STUDY_AVATAR_VARIANTS`) and a card in the shop to wear your photo again, breaks in the
+timeline and giving an earlier sitting another start and end (time added earns no bricks), and "Ik kom eraan!" on a
+request for a break (`Pause.tsx`, `/blokken/groep/{id}/pauze/{pauseId}`, through `/pauzes/{id}` and
+`/pauzes/{id}/kom`). The island is DOM plus a canvas for lasers, confetti and the sleigh (`Island.tsx`, `Feest.tsx`,
   `Kerstman.tsx`), on one clock per island. Burgieclan stores nothing:
   `VtkBlokkenController` (`/api/vtk_blokken/{path}`) passes each call on to the app API of vtk.be
   (`{VTK_URL}/api/app/v1/studeren{path}`) through `VtkBlokken`, signed like `VtkStudy` but over the path **with**
@@ -142,7 +147,7 @@ Other subsystems:
   (`frontend/src/components/blokken/`): its texts stay side by side as `t(nl, en)` like in the app, not in
   `translations/*.json`, so the two can be compared line by line. The contract, the drawings and the avatars
   are copies from vtk-app: `npm run blokken:sync` (or `blokken:check`) with vtk-app cloned next to burgieclan.
-  The sync also copies `feest.json` and `podium.json` (loaded only when needed, `lib/loading.ts`) and the
+  The sync also copies `feest.json`, `podium.json` and `status.json` (loaded only when needed, `lib/loading.ts`) and the
   figure code (`lib/avatar/voxel.ts`, `png.ts`, `render.ts`, `drawing.ts`), which runs unchanged in the browser;
   `lib/avatar/catalog.ts` is ported by hand, because its names sit behind `perLanguage`.
 - **VTK POC polls**: the polls student representatives run on vtk.be also show here, as a sidebar tab
