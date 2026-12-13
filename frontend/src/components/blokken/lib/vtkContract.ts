@@ -2695,6 +2695,12 @@ export type AppStudyMemberState = {
   periodSeconds?: number;
   /** Enkel in de praesidiumgroep: de post(en) van dit lid, zoals op /praesidium. */
   post?: string | null;
+  /**
+   * Een easter egg (december 2026), enkel in de praesidiumgroep: de `userId` van wie dit
+   * lid op de groepsfoto de hand geeft. Het bestuur duidt koppels aan in de admin; ze
+   * staan vooraan, naast elkaar. Afwezig: niemand, of een oudere server.
+   */
+  holdsHandWith?: string;
   isYou: boolean;
 };
 

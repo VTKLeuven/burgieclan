@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { AppStudyLook } from '../vtkContract';
 import { pngUri } from './png';
-import { blank, buildFigure, crop, fillRect, front, noise, paste, renderFigure, type FigurePart, type Picture } from './voxel';
+import { blank, buildFigure, crop, fillRect, front, noise, paste, renderFigure, type FigurePart, type Picture, type Pose } from './voxel';
 
 /**
  * Figuren tekenen zonder dat de app hapert (december 2026).
@@ -165,9 +165,72 @@ export type GroupPhoto = FigureImage & {
   wide: boolean;
   /** Waar elk lid staat, in pixels van het beeld (voor een tik op iemand). */
   people: { id: string; x: number; y: number; w: number; h: number }[];
+  /** Waar een koppel elkaars hand vasthoudt, in pixels van het beeld: daar stijgen de hartjes op. */
+  hands: { x: number; y: number }[];
 };
 
-type Member = { id: string; look: AppStudyLook };
+/** `holdsHandWith`: de `id` van wie dit lid de hand geeft (een easter egg uit de admin). */
+type Member = { id: string; look: AppStudyLook; holdsHandWith?: string };
+
+/** Hoeveel pixels een koppel verder uit elkaar staat dan de rest, zodat de armen ertussen passen. */
+const SPREAD = 3;
+
+/**
+ * Een figuur die een hand vasthoudt, recht van voren. `left` is waar het bijgesneden beeld
+ * begint in het rooster van de figuur, zodat ze op dezelfde plek staat als zonder pose;
+ * `reach` geeft per hoogte (in blokjes) hoever het beeld links en rechts reikt.
+ */
+type Posed = { picture: Picture; left: number; zT0: number; reach: (z0: number, z1: number) => { lo: number; hi: number } };
+const posed = new Map<string, Posed>();
+
+function posedFront(look: AppStudyLook, pose: Pose): Posed {
+  const key = `${pose.hold}:${pose.reach}:${pose.lift}:${lookKey(look)}`;
+  const known = posed.get(key);
+  if (known) return known;
+  const v = buildFigure(look, false, pose);
+  const im = front(v);
+  let left = im.w;
+  for (let y = 0; y < im.h; y++)
+    for (let x = 0; x < left; x++)
+      if (im.d[(y * im.w + x) * 4 + 3]) {
+        left = x;
+        break;
+      }
+  const reach = (z0: number, z1: number) => {
+    let lo = im.w;
+    let hi = -1;
+    for (let z = z0; z <= z1; z++) {
+      const y = im.h - 1 - z;
+      if (y < 0 || y >= im.h) continue;
+      for (let x = 0; x < im.w; x++)
+        if (im.d[(y * im.w + x) * 4 + 3]) {
+          lo = Math.min(lo, x);
+          hi = Math.max(hi, x);
+        }
+    }
+    return { lo, hi };
+  };
+  const result = { picture: crop(im, 0), left, zT0: v.meta.zT0, reach };
+  if (posed.size >= MAX_IMAGES) posed.delete(posed.keys().next().value as string);
+  posed.set(key, result);
+  return result;
+}
+
+/** De koppels in deze groep: twee leden die naar elkaar wijzen, elk in hoogstens één. */
+function couplesOf(members: Member[]): [number, number][] {
+  const index = new Map(members.map((member, i) => [member.id, i]));
+  const pairs: [number, number][] = [];
+  const taken = new Set<number>();
+  members.forEach((member, i) => {
+    const j = member.holdsHandWith ? index.get(member.holdsHandWith) : undefined;
+    if (j === undefined || j === i || taken.has(i) || taken.has(j)) return;
+    if (members[j].holdsHandWith !== member.id) return;
+    pairs.push([i, j]);
+    taken.add(i);
+    taken.add(j);
+  });
+  return pairs;
+}
 
 /** Hoe de groep staat: vooraan de eerste, en per rij erachter wat hoger en een halve stap opzij. */
 function arrange(count: number, wide: boolean): { row: number; col: number; perRow: number }[] {
@@ -378,17 +441,38 @@ export function composeGroupPhoto(members: Member[], scale: number): GroupPhoto 
   // Zoals een fotograaf: de kleinsten vooraan, de grootsten achteraan.
   // Wie in welke rij staat, volgt de lengte; binnen een rij blijft de volgorde van de groep.
   const placed = arrange(members.length, wide);
-  const byHeight = members.map((_, i) => i).sort((a, b) => pictures[a].h - pictures[b].h || a - b);
+  // Een koppel staat vooraan, naast elkaar (een easter egg uit de admin): achteraan zou de
+  // rij ervoor hun handen verbergen. Daarna, zoals altijd, de kleinsten.
+  const couples = couplesOf(members);
+  const pairOf = new Map<number, number>();
+  for (const [a, b] of couples) {
+    pairOf.set(a, Math.min(a, b));
+    pairOf.set(b, Math.min(a, b));
+  }
+  const byHeight = members
+    .map((_, i) => i)
+    .sort((a, b) => {
+      const pa = pairOf.get(a);
+      const pb = pairOf.get(b);
+      if ((pa === undefined) !== (pb === undefined)) return pa === undefined ? 1 : -1;
+      if (pa !== undefined && pb !== undefined) return pa - pb || a - b;
+      return pictures[a].h - pictures[b].h || a - b;
+    });
   const rowOf: number[] = [];
   byHeight.forEach((member, k) => (rowOf[member] = placed[k].row));
+  // Binnen een rij de volgorde van de groep, met wie samen staat naast elkaar.
+  const sortKey = (i: number) => pairOf.get(i) ?? i;
   const spots: typeof placed = [];
   const inRow = new Map<number, number>();
-  members.forEach((_, i) => {
-    const row = rowOf[i];
-    const col = inRow.get(row) ?? 0;
-    inRow.set(row, col + 1);
-    spots[i] = { row, col, perRow: placed.filter((spot) => spot.row === row).length };
-  });
+  members
+    .map((_, i) => i)
+    .sort((a, b) => sortKey(a) - sortKey(b) || a - b)
+    .forEach((i) => {
+      const row = rowOf[i];
+      const col = inRow.get(row) ?? 0;
+      inRow.set(row, col + 1);
+      spots[i] = { row, col, perRow: placed.filter((spot) => spot.row === row).length };
+    });
   const rows = spots.reduce((max, spot) => Math.max(max, spot.row + 1), 1);
   const widest = spots.reduce((max, spot) => Math.max(max, spot.perRow), 1);
   const tallest = pictures.reduce((max, picture) => Math.max(max, picture.h), 60);
@@ -409,27 +493,68 @@ export function composeGroupPhoto(members: Member[], scale: number): GroupPhoto 
   castle(im, w / 2, grass, w - 36, grass - (heads - 4));
   fillRect(im, 0, grass, w, h - grass, (x, y) => (noise(x, y, 6) % 7 === 0 ? '#6FA44E' : '#7DB35A'));
 
+  const centerOf = spots.map((spot) => {
+    const rowWidth = (spot.perRow - 1) * STEP;
+    return w / 2 - rowWidth / 2 + spot.col * STEP + (spot.row % 2 ? STEP / 2 : 0);
+  });
+  // Een koppel: wat verder uit elkaar, en de binnenste arm schuin naar de ander tot de
+  // handen elkaar raken. Wie kleiner is, heft de hand tot die van de ander.
+  const holding = new Map<number, Posed>();
+  const hands: GroupPhoto['hands'] = [];
+  for (const [a, b] of couples) {
+    if (spots[a].row !== spots[b].row) continue;
+    const [L, R] = centerOf[a] < centerOf[b] ? [a, b] : [b, a];
+    centerOf[L] -= SPREAD;
+    centerOf[R] += SPREAD;
+    const plainL = posedFront(members[L].look, {});
+    const plainR = posedFront(members[R].look, {});
+    const lift = Math.abs(plainL.zT0 - plainR.zT0);
+    const liftL = plainL.zT0 < plainR.zT0 ? lift : 0;
+    const liftR = plainR.zT0 < plainL.zT0 ? lift : 0;
+    // Waar het rooster van elk begint: daar staat het beeld zonder pose.
+    const originL = centerOf[L] - pictures[L].w / 2 - plainL.left;
+    const originR = centerOf[R] - pictures[R].w / 2 - plainR.left;
+    // De hand komt `reach + 1` blokjes verder dan de arm zonder pose: reken uit hoever ze
+    // moeten reiken, en teken elk maar één keer (Hermes heeft geen JIT).
+    const zl = plainL.zT0 - 5;
+    const zr = plainR.zT0 - 5;
+    const gap = originR + plainR.reach(zr, zr + 2).lo - (originL + plainL.reach(zl, zl + 2).hi);
+    const extraL = Math.ceil(liftL / 3);
+    const extraR = Math.ceil(liftR / 3);
+    const reach = Math.min(11, Math.max(3, Math.ceil((gap - 2 - extraL - extraR) / 2)));
+    const withL = posedFront(members[L].look, { hold: 1, reach: reach + extraL, lift: liftL });
+    const withR = posedFront(members[R].look, { hold: 0, reach: reach + extraR, lift: liftR });
+    holding.set(L, { ...withL, left: originL + withL.left });
+    holding.set(R, { ...withR, left: originR + withR.left });
+    const feet = ground - spots[L].row * rowUp;
+    const zHand = Math.max(plainL.zT0, plainR.zT0) - 5;
+    hands.push({
+      x: (originL + withL.reach(zHand, zHand + 2).hi + originR + withR.reach(zHand, zHand + 2).lo + 1) / 2,
+      y: feet - zHand - 2,
+    });
+  }
+
   const people: GroupPhoto['people'] = [];
   // Achteraan eerst, zodat wie vooraan staat ervoor komt.
   const order = spots.map((spot, index) => ({ spot, index })).sort((a, b) => b.spot.row - a.spot.row || a.spot.col - b.spot.col);
   for (const { spot, index } of order) {
-    const picture = pictures[index];
-    const rowWidth = (spot.perRow - 1) * STEP;
-    const cx = w / 2 - rowWidth / 2 + spot.col * STEP + (spot.row % 2 ? STEP / 2 : 0);
+    const held = holding.get(index);
+    const picture = held?.picture ?? pictures[index];
     const feet = ground - spot.row * rowUp;
-    const x = Math.round(cx - picture.w / 2);
+    const x = held ? Math.round(held.left) : Math.round(centerOf[index] - picture.w / 2);
     const y = feet - picture.h;
     paste(im, picture, x, y);
-    people.push({ id: members[index].id, x, y, w: picture.w, h: picture.h });
+    // Waar je tikt, blijft het lijf: een arm opzij maakt het vak niet breder.
+    people.push({ id: members[index].id, x: Math.round(centerOf[index] - pictures[index].w / 2), y, w: pictures[index].w, h: picture.h });
   }
-  return { uri: pngUri(im, scale), w, h, wide, people };
+  return { uri: pngUri(im, scale), w, h, wide, people, hands };
 }
 
 const photos = new Map<string, GroupPhoto>();
 
 /** De groepsfoto, zodra ze klaar is. Elke figuur is een eigen stap in de wachtrij. */
 export function useGroupPhoto(members: Member[], scale: number): GroupPhoto | null {
-  const key = `${scale}:${members.map((member) => `${member.id}=${lookKey(member.look)}`).join(',')}`;
+  const key = `${scale}:${members.map((member) => `${member.id}=${lookKey(member.look)}>${member.holdsHandWith ?? ''}`).join(',')}`;
   const [, setTick] = useState(0);
   const ready = members.length > 0 ? (photos.get(key) ?? null) : null;
   useEffect(() => {

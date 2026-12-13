@@ -292,8 +292,16 @@ type Body = {
   legs: number[][];
 };
 
+/**
+ * Hoe een figuur staat, voor de groepsfoto (december 2026): wie in een koppel staat
+ * (`holdsHandWith` in het contract), houdt met `hold` de hand van de ander vast. Die arm
+ * hangt dan schuin naar buiten, `reach` blokjes ver, met de hand een blokje verder; `lift`
+ * heft de hand zoveel blokjes, zodat een kleinere de hand van een grotere haalt.
+ */
+export type Pose = { hold?: 0 | 1; reach?: number; lift?: number };
+
 /** De figuur als blokjes. `grond`: met een stukje gras eronder. */
-export function buildFigure(look: AppStudyLook, grond = false): Grid {
+export function buildFigure(look: AppStudyLook, grond = false, pose: Pose = {}): Grid {
   const v = new Grid(DX, DY, DZ);
   const cx = 20;
   const cy = 15;
@@ -476,6 +484,20 @@ export function buildFigure(look: AppStudyLook, grond = false): Grid {
     return z === mouwTot && top.mouw === 'lang' ? shade(c, 0.86) : c;
   };
   armen.forEach((a, i) => {
+    if (pose.hold === i) {
+      // Een hand vasthouden: per laag een stukje verder naar buiten, onderaan het verst.
+      const dir = i === 0 ? -1 : 1;
+      const reach = pose.reach ?? 3;
+      const zH = zA0 + (pose.lift ?? 0);
+      const span = Math.max(1, zA1 - 1 - zH);
+      for (let z = zH; z < zA1; z++) {
+        const off = Math.round(Math.pow((zA1 - 1 - z) / span, 1.25) * reach) * dir;
+        v.box(a[0] + off, ay0, z, a[1] + off, ay1, z + 1, mouw);
+      }
+      const hx = i === 0 ? a[0] - reach - 1 : a[1] + reach;
+      v.box(hx, ay0 + 1, zH, hx + 1, ay1, zH + 3, skin);
+      return;
+    }
     v.box(a[0], ay0, zA0, a[1], ay1, zA1, mouw);
     v.p(i === 0 ? a[0] : a[1] - 1, ay0, zA1 - 1, null);
     if (muscles === 2) {
@@ -538,7 +560,11 @@ export function buildFigure(look: AppStudyLook, grond = false): Grid {
   if (extras.has('stethoscoop')) stethoscoop(v, R);
   if (extras.has('slinger')) slinger(v, R);
   for (const key of Object.keys(LINTEN)) if (extras.has(key)) lint(v, R, LINTEN[key]);
-  for (const [key, draw] of Object.entries(HAND)) if (extras.has(key)) draw(v, R);
+  for (const [key, draw] of Object.entries(HAND)) {
+    // Wie een hand vasthoudt, heeft daar niets anders in.
+    if (pose.hold !== undefined && pose.hold === (RECHTERHAND.has(key) ? 0 : 1)) continue;
+    if (extras.has(key)) draw(v, R);
+  }
   if (extras.has('robotje')) robotje(v, R);
   if (extras.has('oorringen')) oorringen(v, H);
   if (look.glasses) bril(v, H, look.glasses);
@@ -1636,6 +1662,8 @@ function hand(R: Body, i: number) {
   const a = R.armen[i];
   return { x0: a[0], x1: a[1], y: R.ay1, z: R.zA0 };
 }
+/** Wat in de rechterhand zit (hand 0); de rest van `HAND` zit in de linker. */
+const RECHTERHAND = new Set(['koffie', 'erlenmeyer', 'soldeerbout', 'windmolen', 'plattegrond', 'champagne']);
 const HAND: Record<string, (v: Grid, R: Body) => void> = {
   koffie(v, R) {
     const h = hand(R, 0);

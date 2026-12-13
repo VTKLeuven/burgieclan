@@ -134,7 +134,8 @@ status round an avatar in the leaderboard (two to twelve hours today, `lib/statu
 panda in three drawings (`STUDY_AVATAR_VARIANTS`) and a card in the shop to wear your photo again, breaks in the
 timeline and giving an earlier sitting another start and end (time added earns no bricks), and "Ik kom eraan!" on a
 request for a break (`Pause.tsx`, `/blokken/groep/{id}/pauze/{pauseId}`, through `/pauzes/{id}` and
-`/pauzes/{id}/kom`). The island is DOM plus a canvas for lasers, confetti and the sleigh (`Island.tsx`, `Feest.tsx`,
+`/pauzes/{id}/kom`), and couples from the admin of vtk.be holding hands in the front row of the praesidium group
+photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHearts` in `Figure.tsx`). The island is DOM plus a canvas for lasers, confetti and the sleigh (`Island.tsx`, `Feest.tsx`,
   `Kerstman.tsx`), on one clock per island. Burgieclan stores nothing:
   `VtkBlokkenController` (`/api/vtk_blokken/{path}`) passes each call on to the app API of vtk.be
   (`{VTK_URL}/api/app/v1/studeren{path}`) through `VtkBlokken`, signed like `VtkStudy` but over the path **with**

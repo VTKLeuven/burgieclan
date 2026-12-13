@@ -1,8 +1,9 @@
 'use client';
 
 import { Maximize2, UserRound } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pixel } from './Art';
+import { useReducedMotion } from './Island';
 import { IslandViewer } from './IslandViewer';
 import { drawingUri } from './lib/avatar/drawing';
 import { useFigureImage, useGroupPhoto, type GroupPhoto } from './lib/avatar/render';
@@ -37,14 +38,14 @@ export function DrawingImage({ drawing, size, label }: { drawing: string; size: 
     return <Pixel src={uri} alt={label ?? t('Getekende avatar', 'Drawn avatar')} className="shrink-0 bg-surface-muted" style={shape} />;
 }
 
-type PhotoMember = { userId: string; name: string; look?: AppStudyLook | null };
+type PhotoMember = { userId: string; name: string; look?: AppStudyLook | null; holdsHandWith?: string };
 
 /** Everyone with a figure, in a fixed order: so the photo does not jump. */
 function withFigure(members: PhotoMember[]) {
     return members
         .filter((member): member is PhotoMember & { look: AppStudyLook } => Boolean(member.look))
         .sort((a, b) => a.userId.localeCompare(b.userId))
-        .map((member) => ({ id: member.userId, name: member.name, look: member.look }));
+        .map((member) => ({ id: member.userId, name: member.name, look: member.look, holdsHandWith: member.holdsHandWith }));
 }
 
 /** How sharp the photo is drawn: in the card, and over the whole window to zoom in. */
@@ -53,11 +54,58 @@ const zoomScale = (count: number) => (count > 30 ? 4 : 6);
 /** How many pixels per pixel of the drawing a panorama gets in the card: a head about 25 wide. */
 const WIDE_FACTOR = 1.75;
 
+/**
+ * A couple in the group photo (an easter egg from the admin, December 2026): every five seconds a
+ * pixel heart rises from their hands and fades after three. Each couple at its own moment, so they do
+ * not go together. Whoever asks for less motion sees nothing. Ported from `RisingHearts` in `Figuur.tsx`.
+ */
+const HEART_EVERY = 5000;
+const HEART_RISE = 3200;
+const HEART_UP = 26;
+
+function RisingHeart({ x, y, factor, offset }: { x: number; y: number; factor: number; offset: number }) {
+    const ref = useRef<SVGSVGElement>(null);
+    useEffect(() => {
+        const rise = HEART_RISE / HEART_EVERY;
+        const animation = ref.current?.animate(
+            [
+                { offset: 0, opacity: 0, transform: 'translate(0, 0)' },
+                { offset: rise * 0.12, opacity: 1, transform: `translate(${2 * factor}px, ${-3 * factor}px)` },
+                { offset: rise * 0.7, opacity: 1, transform: `translate(${-1 * factor}px, ${-18 * factor}px)` },
+                { offset: rise, opacity: 0, transform: `translate(${-2 * factor}px, ${-HEART_UP * factor}px)` },
+                { offset: 1, opacity: 0, transform: `translate(${-2 * factor}px, ${-HEART_UP * factor}px)` },
+            ],
+            { duration: HEART_EVERY, delay: offset, iterations: Infinity, fill: 'both' },
+        );
+        return () => animation?.cancel();
+    }, [factor, offset]);
+    return (
+        <svg
+            ref={ref}
+            aria-hidden="true"
+            viewBox="0 0 7 6"
+            shapeRendering="crispEdges"
+            className="pointer-events-none absolute opacity-0"
+            style={{ left: (x - 3.5) * factor, top: (y - 9) * factor, width: 7 * factor, height: 6 * factor }}
+        >
+            <path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z" fill="#E5486A" />
+            <path d="M1 1h1v1H1z" fill="#FF9DB2" />
+        </svg>
+    );
+}
+
+function RisingHearts({ hands, factor }: { hands: GroupPhoto['hands']; factor: number }) {
+    const still = useReducedMotion();
+    if (still) return null;
+    return hands.map((hand, i) => <RisingHeart key={`${hand.x}:${hand.y}`} x={hand.x} y={hand.y} factor={factor} offset={600 + i * 1700} />);
+}
+
 function Photo({ photo, width, onPick }: { photo: GroupPhoto; width: number; onPick?: (id: string) => void }) {
     const factor = width / photo.w;
     return (
         <div className="relative" style={{ width, height: photo.h * factor }}>
             <Pixel src={photo.uri} className="absolute inset-0" style={{ width: '100%', height: '100%' }} />
+            {photo.hands.length > 0 ? <RisingHearts hands={photo.hands} factor={factor} /> : null}
             {onPick
                 ? photo.people.map((person) => (
                       <button
