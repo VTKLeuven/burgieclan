@@ -58,6 +58,13 @@ export interface CollabSessionState {
      * so the editor can show a toast after resetting to the clean server document.
      */
     messageTooLargeCount: number;
+    /** Local edits that have not yet been acknowledged by the collab server. */
+    hasUnsyncedChanges: boolean;
+    /**
+     * Increments when local unsynced edits are discarded because the document was downgraded to
+     * read-only while local edits were pending, so the editor can inform the user.
+     */
+    discardedOnLockCount: number;
     /**
      * Comments and confirmations on questions, as announced by Symfony (ExamQuestionActivity):
      * null until the first announcement.
@@ -128,7 +135,11 @@ function namesOf(states: ReadonlyArray<Record<string, unknown>>): string[] {
  * locks by itself, the server closes the connection. The provider then reconnects on its own and
  * asks Symfony for a new token, so `readOnly` follows without a reload.
  */
-export function useCollabSession(documentName: string, anonymous: boolean | null = null): CollabSessionState {
+export function useCollabSession(
+    documentName: string,
+    anonymous: boolean | null = null,
+    unsyncedLeaveMessage?: string,
+): CollabSessionState {
     const [session, setSession] = useState<CollabSession | null>(null);
     const [status, setStatus] = useState<ConnectionStatus>('connecting');
     const [readOnly, setReadOnly] = useState(false);
@@ -136,11 +147,14 @@ export function useCollabSession(documentName: string, anonymous: boolean | null
     const [people, setPeople] = useState<string[]>([]);
     const [tooLarge, setTooLarge] = useState(false);
     const [messageTooLargeCount, setMessageTooLargeCount] = useState(0);
+    const [hasUnsyncedChanges, setHasUnsyncedChanges] = useState(false);
+    const [discardedOnLockCount, setDiscardedOnLockCount] = useState(0);
     const [activity, setActivity] = useState<QuestionActivity | null>(null);
     const [sessionResetKey, setSessionResetKey] = useState(0);
     const providerRef = useRef<HocuspocusProvider | null>(null);
     const refusedRef = useRef<'denied' | 'unavailable' | null>(null);
     const anonymousRef = useRef<boolean | null>(anonymous);
+    const unsyncedLeaveMessageRef = useRef<string | undefined>(unsyncedLeaveMessage);
     const quietReconnectRef = useRef(false);
     const quietTimerRef = useRef<number | null>(null);
     const unsyncedRef = useRef(0);
@@ -148,6 +162,10 @@ export function useCollabSession(documentName: string, anonymous: boolean | null
     useEffect(() => {
         anonymousRef.current = anonymous;
     }, [anonymous]);
+
+    useEffect(() => {
+        unsyncedLeaveMessageRef.current = unsyncedLeaveMessage;
+    }, [unsyncedLeaveMessage]);
 
     const clearQuietReconnect = useCallback(() => {
         quietReconnectRef.current = false;
@@ -191,8 +209,63 @@ export function useCollabSession(documentName: string, anonymous: boolean | null
                 event.returnValue = '';
             }
         };
+        const onDocumentClick = (event: MouseEvent) => {
+            if (unsyncedRef.current <= 0) {
+                return;
+            }
+            const leaveMessage = unsyncedLeaveMessageRef.current;
+            if (!leaveMessage) {
+                return;
+            }
+            if (
+                event.defaultPrevented
+                || event.button !== 0
+                || event.metaKey
+                || event.ctrlKey
+                || event.shiftKey
+                || event.altKey
+            ) {
+                return;
+            }
+            const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+            if (!(anchor instanceof HTMLAnchorElement)) {
+                return;
+            }
+            if (anchor.hasAttribute('download')) {
+                return;
+            }
+            const target = anchor.getAttribute('target');
+            if (target && target !== '_self') {
+                return;
+            }
+            let destination: URL;
+            try {
+                destination = new URL(anchor.href, window.location.href);
+            } catch {
+                return;
+            }
+            // External full-page links are guarded by beforeunload (and non-http schemes like
+            // mailto: do not leave the document); ignore same-page #hash links as well.
+            if (destination.origin !== window.location.origin) {
+                return;
+            }
+            if (
+                destination.pathname === window.location.pathname
+                && destination.search === window.location.search
+            ) {
+                return;
+            }
+            if (!window.confirm(leaveMessage)) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        };
         window.addEventListener('beforeunload', onBeforeUnload);
-        return () => window.removeEventListener('beforeunload', onBeforeUnload);
+        document.addEventListener('click', onDocumentClick, true);
+        return () => {
+            window.removeEventListener('beforeunload', onBeforeUnload);
+            document.removeEventListener('click', onDocumentClick, true);
+        };
     }, []);
 
     useEffect(() => {
@@ -277,6 +350,8 @@ export function useCollabSession(documentName: string, anonymous: boolean | null
                 // in its Y.Doc, reset the Y.Doc so rejected local edits do not linger as ghosts.
                 if (hasSyncedOnce && wasEditable && nextReadOnly && unsyncedRef.current > 0) {
                     unsyncedRef.current = 0;
+                    setHasUnsyncedChanges(false);
+                    setDiscardedOnLockCount((current) => current + 1);
                     provider.disconnect();
                     setSessionResetKey((current) => current + 1);
                     return;
@@ -293,12 +368,14 @@ export function useCollabSession(documentName: string, anonymous: boolean | null
                 }
                 if (event.code === CLOSE_DOCUMENT_RESET) {
                     unsyncedRef.current = 0;
+                    setHasUnsyncedChanges(false);
                     provider.disconnect();
                     setSessionResetKey((current) => current + 1);
                     return;
                 }
                 if (event.code === CLOSE_MESSAGE_TOO_LARGE) {
                     unsyncedRef.current = 0;
+                    setHasUnsyncedChanges(false);
                     provider.disconnect();
                     setMessageTooLargeCount((current) => current + 1);
                     setSessionResetKey((current) => current + 1);
@@ -307,6 +384,7 @@ export function useCollabSession(documentName: string, anonymous: boolean | null
             onUnsyncedChanges: ({ number }) => {
                 if (!disposed) {
                     unsyncedRef.current = number;
+                    setHasUnsyncedChanges(number > 0);
                 }
             },
             onStateless: ({ payload }) => {
@@ -368,9 +446,22 @@ export function useCollabSession(documentName: string, anonymous: boolean | null
             setSynced(false);
             setPeople([]);
             setTooLarge(false);
+            setHasUnsyncedChanges(false);
             setActivity(null);
         };
     }, [documentName, sessionResetKey, clearQuietReconnect]);
 
-    return { session, status, readOnly, synced, people, tooLarge, messageTooLargeCount, activity, reconnect };
+    return {
+        session,
+        status,
+        readOnly,
+        synced,
+        people,
+        tooLarge,
+        messageTooLargeCount,
+        hasUnsyncedChanges,
+        discardedOnLockCount,
+        activity,
+        reconnect,
+    };
 }

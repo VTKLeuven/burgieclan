@@ -2,24 +2,47 @@
 
 import { Transition } from '@headlessui/react';
 import { AlertCircle, CheckCircle } from 'lucide-react';
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 type ToastType = 'success' | 'error';
+
+export interface ToastAction {
+    label: string;
+    onClick: () => void;
+}
+
+export interface ToastOptions {
+    action?: ToastAction;
+    durationMs?: number;
+}
 
 interface Toast {
     id: number;
     message: string;
     type: ToastType;
+    action?: ToastAction;
 }
 
 interface ToastContextType {
-    showToast: (message: string, type: ToastType) => void;
+    showToast: (message: string, type: ToastType, options?: ToastOptions) => void;
 }
+
+let nextToastId = 1;
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 // Toast Message Component
-const ToastMessage = ({ message, type }: { message: string; type: ToastType }) => {
+const ToastMessage = ({
+    message,
+    type,
+    action,
+    onDismiss,
+}: {
+    message: string;
+    type: ToastType;
+    action?: ToastAction;
+    onDismiss: () => void;
+}) => {
     // Dopl toast: a white card with a coloured icon; the colour is never the only signal.
     const styles = {
         success: { icon: 'text-success' },
@@ -47,6 +70,18 @@ const ToastMessage = ({ message, type }: { message: string; type: ToastType }) =
                 <p className="m-0 text-body font-medium text-fg">
                     {message}
                 </p>
+                {action && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onDismiss();
+                            action.onClick();
+                        }}
+                        className="vtk-link ml-1 shrink-0 cursor-pointer text-small font-semibold"
+                    >
+                        {action.label}
+                    </button>
+                )}
             </div>
         </Transition>
     );
@@ -54,25 +89,48 @@ const ToastMessage = ({ message, type }: { message: string; type: ToastType }) =
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
     const [toasts, setToasts] = useState<Toast[]>([]);
+    const timersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
 
-    const showToast = useCallback((message: string, type: ToastType) => {
-        const id = Date.now();
-        setToasts(prev => [...prev, { id, message, type }]);
+    useEffect(() => {
+        const timers = timersRef.current;
+        return () => {
+            timers.forEach((timer) => clearTimeout(timer));
+            timers.clear();
+        };
+    }, []);
 
-        setTimeout(() => {
-            setToasts(prev => prev.filter(toast => toast.id !== id));
-        }, 3000);
+    const dismissToast = useCallback((id: number) => {
+        const timer = timersRef.current.get(id);
+        if (timer !== undefined) {
+            clearTimeout(timer);
+            timersRef.current.delete(id);
+        }
+        setToasts((prev) => prev.filter((toast) => toast.id !== id));
+    }, []);
+
+    const showToast = useCallback((message: string, type: ToastType, options?: ToastOptions) => {
+        const id = nextToastId++;
+        const duration = options?.durationMs ?? (options?.action ? 5000 : 3000);
+        setToasts((prev) => [...prev, { id, message, type, action: options?.action }]);
+
+        const timer = setTimeout(() => {
+            timersRef.current.delete(id);
+            setToasts((prev) => prev.filter((toast) => toast.id !== id));
+        }, duration);
+        timersRef.current.set(id, timer);
     }, []);
 
     return (
         <ToastContext.Provider value={{ showToast }}>
             {children}
             <div className="fixed bottom-4 left-4 z-[70] flex flex-col items-start gap-2 print:hidden">
-                {toasts.map(toast => (
+                {toasts.map((toast) => (
                     <ToastMessage
                         key={toast.id}
                         message={toast.message}
                         type={toast.type}
+                        action={toast.action}
+                        onDismiss={() => dismissToast(toast.id)}
                     />
                 ))}
             </div>

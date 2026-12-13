@@ -582,7 +582,8 @@
             "edit": "Click a formula to change it, or use the Σ button to insert one.",
             "katex_overview": "For an overview of the supported functions, refer to the ",
             "katex_doc": "documentation of KaTeX",
-            "katex_end": " the underlying LaTeX interpreter."
+            "katex_end": " the underlying LaTeX interpreter.",
+            "shortcuts_exam": "Shortcuts: Ctrl/⌘ + Shift + Enter inserts a new question, $$ + Enter opens a block formula, and ``` starts a code block. You can also use $...$ and $$...$$ in question comments."
         },
         "info_button": "Info",
         "toolbar": {
@@ -591,12 +592,14 @@
             "italic": "Italic",
             "strike": "Strikethrough",
             "code": "Code",
+            "code_block": "Code block",
             "heading1": "Heading 1",
             "heading2": "Heading 2",
             "bullet_list": "Bullet list",
             "ordered_list": "Numbered list",
             "undo": "Undo",
-            "redo": "Redo"
+            "redo": "Redo",
+            "add_question": "Question"
         },
         "math": {
             "insert": "Insert formula",
@@ -657,6 +660,7 @@
         },
         "people_here_one": "Just you here",
         "people_here_other": "{{count}} people here",
+        "people_list_label": "Who is here",
         "read_only": "Read only"
     },
     "exam": {
@@ -707,19 +711,27 @@
             "submit": "Start",
             "submitting": "Starting…",
             "rate-limited": "You have started a lot of reconstructions today. Try again later, or ask a moderator.",
+            "already-exists-race": "Someone else just started this reconstruction. You can open it now.",
             "error": "Could not start the reconstruction. Try again."
         },
         "page": {
             "editable-until": "Anyone can edit this until {{date}}",
             "locked": "Locked: read only. A moderator can reopen it.",
             "copied-from": "Started as a copy of another exam",
-            "intro": "Everyone who took this exam can rebuild its questions here at the same time. Add the days the exam was held on, and mark on each question which days it came up.",
-            "privacy": "If your account is set to anonymous, others see you here under a pseudonym such as \"Anonieme Pinguïn\". Every change is kept; moderators can restore earlier versions."
+            "copied-from-named": "Started as a copy of {{exam}}",
+            "intro": "Everyone who took this exam can rebuild its questions here at the same time. Add the days or series the exam was held on, and mark on each question where it came up.",
+            "intro-locked": "This reconstruction is locked and read only. You can still leave comments or mark which questions you had.",
+            "privacy": "Check \"Anonymous\" at the top (or set it on your account) to appear here under a pseudonym such as \"Anonieme Pinguïn\". Every change is kept; moderators can restore earlier versions.",
+            "privacy-locked": "Check \"Anonymous\" at the top (or set it on your account) to comment under a pseudonym such as \"Anonieme Pinguïn\"."
         },
         "pdf": {
             "preview": "Preview as PDF",
+            "preview-sitting": "Preview as PDF ({{label}})",
+            "preview-short": "PDF preview",
             "preview-title": "PDF preview",
             "save": "Save as PDF",
+            "save-sitting": "Save as PDF ({{label}})",
+            "save-short": "PDF",
             "pages_one": "1 page",
             "pages_other": "{{count}} pages",
             "page-of": "Page {{page}} / {{total}}",
@@ -728,16 +740,24 @@
         "editor": {
             "label": "Exam questions",
             "empty": "No questions yet.",
+            "placeholder-empty": "Start typing right away for question 1, use $...$ for formulas or paste an image…",
+            "placeholder-question": "Type the exam question… (LaTeX with $...$, paste or drop images)",
+            "placeholder-text-block": "General note or section heading, e.g. Part 2: Exercises…",
             "add-question": "Add a question",
             "add-text-block": "Add text block",
+            "add-text-block-help": "Add a section heading or general note outside the questions (e.g. Part 2: Exercises)",
             "shortcut": "Or Ctrl/⌘ + Shift + Enter to insert a question after the one you are typing in.",
             "stored-copy": "You are seeing the last saved version.",
             "too-large": "This reconstruction has grown too large to edit further. A moderator can restore an earlier version.",
             "paste-too-large": "The pasted text is too large at once. Paste it in smaller parts.",
             "message-too-large": "That edit was too large to save and was reverted.",
+            "discarded-on-lock": "This exam was locked. Unsaved changes could no longer be sent.",
+            "unsynced-leave": "You still have unsaved changes. Are you sure you want to leave this page?",
+            "drop-images": "Drop to add image(s)",
+            "undo": "Undo",
             "anonymous": "Anonymous",
-            "anonymous-scope": "(this exam only)",
-            "anonymous-help": "Show a pseudonym on your cursor and new comments for this exam."
+            "anonymous-help": "Show a pseudonym on your cursor and new comments for this exam.",
+            "anonymous-help-locked": "Show a pseudonym on new comments for this exam."
         },
         "question": {
             "label": "Question",
@@ -752,6 +772,9 @@
             "up": "Move question up",
             "down": "Move question down",
             "delete": "Delete question",
+            "copy-link": "Copy link to question",
+            "link-copied": "Link to question copied",
+            "removed-from-day": "Removed from {{label}}",
             "delete-confirm": {
                 "title": "Delete {{label}}?",
                 "body": "This question will be removed from the reconstruction for everyone.",
@@ -767,7 +790,9 @@
         "images": {
             "add": "Add image",
             "zoom": "Enlarge image",
+            "open-new-tab": "Open in new tab",
             "delete": "Delete image",
+            "deleted": "Image removed",
             "uploading": "Uploading image…",
             "removed": "Image removed by a moderator",
             "unavailable": "This image cannot be shown",
@@ -792,6 +817,7 @@
             "loading": "Loading comments…",
             "empty": "No comments yet. Ask about the answer, or add what you remember.",
             "placeholder": "Discuss the answer, or add what you remember",
+            "hint": "Tip: use $...$ for formulas · Ctrl/⌘ + Enter to post",
             "new": "New comment",
             "as-anonymous": "You comment anonymously, under the same name as your cursor in this exam.",
             "as-named": "You comment under your own name. Check \"Anonymous\" at the top to comment anonymously.",
@@ -800,6 +826,7 @@
             "save": "Save",
             "delete": "Delete",
             "delete-confirm": "Delete this comment?",
+            "retry": "Try again",
             "rate-limited": "You are going a little fast. Try again in a few minutes.",
             "error": "That did not work. Try again."
         },
@@ -808,9 +835,12 @@
             "all": "All questions",
             "empty": "No questions marked for {{label}} yet.",
             "new": "New exam day",
-            "placeholder": "e.g. Mon 20 Jan or oral day 2",
+            "placeholder": "e.g. Mon 20 Jan, oral day 2 or series A",
             "add": "Add day",
             "add-first": "Add an exam day",
+            "added": "Exam day \"{{label}}\" added",
+            "filter-banner": "Filtered to {{label}} · {{shown}} of {{total}} questions",
+            "show-all": "Show all questions",
             "rename": "Rename {{label}}",
             "remove": "Remove {{label}}",
             "duplicate": "A day with that name already exists.",
@@ -818,7 +848,10 @@
                 "open": "Reuse existing question",
                 "title": "Reuse a question for {{label}}",
                 "description": "Pick a question that also came up on {{label}}. The question itself, its images and its comments stay shared.",
+                "search": "Search questions…",
+                "no-matches": "No matching questions found.",
                 "pick": "Add",
+                "added": "Added to {{label}}",
                 "empty-question": "(Empty question)",
                 "image-only_one": "1 image",
                 "image-only_other": "{{count}} images"

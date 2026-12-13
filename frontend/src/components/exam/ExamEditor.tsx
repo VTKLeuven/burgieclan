@@ -13,13 +13,16 @@ import {
     type ExamImageUploadOptions,
 } from '@/components/exam/ExamImageUpload';
 import {
+    countQuestionsBySitting,
     countQuestionsWithSitting,
     hasExamQuestion,
     isNodeVisibleInSitting,
     reusableQuestionsForSitting,
+    setExamQuestionPlaceholders,
     setExamQuestionSittingFilter,
     type ReusableExamQuestion,
 } from '@/components/exam/ExamQuestion';
+import { renderCommentMath } from '@/components/exam/ExamQuestionThread';
 import type { ExamPdfSource } from '@/components/exam/examPdf';
 import ExamReadOnly from '@/components/exam/ExamReadOnly';
 import { examExtensions } from '@/components/exam/extensions';
@@ -38,8 +41,8 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 import clsx from 'clsx';
 import 'katex/dist/katex.min.css';
-import { CopyPlus, Plus, Type } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { CopyPlus, Plus, Search, Type } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const SHOW_ALL_SITTINGS_EVENT = 'exam:show-all-sittings';
@@ -143,6 +146,9 @@ function LiveExam({
     );
     const activeSittingId = activeSitting ? activeSitting.id : null;
     const [reusing, setReusing] = useState(false);
+    const [reuseQuery, setReuseQuery] = useState('');
+    const [isDraggingFile, setIsDraggingFile] = useState(false);
+    const dragDepthRef = useRef(0);
     const [removal, setRemoval] = useState<SittingRemoval | null>(null);
     const [confirmingRemoval, setConfirmingRemoval] = useState(false);
     const [questionDeletion, setQuestionDeletion] = useState<QuestionDeletion | null>(null);
@@ -213,6 +219,7 @@ function LiveExam({
             }
             return result.image;
         },
+        onUnsupportedDrop: () => showToast(t('exam.images.errors.type'), 'error'),
     } : null), [editable, discussion.examId, showToast, t]);
 
     useEffect(() => {
@@ -220,6 +227,22 @@ function LiveExam({
             setExamImageUploadOptions(editor, uploadOptions);
         }
     }, [editor, uploadOptions]);
+
+    useEffect(() => {
+        if (!editor) {
+            return;
+        }
+        setExamQuestionPlaceholders(
+            editor,
+            editable
+                ? {
+                    emptyDoc: t('exam.editor.placeholder-empty'),
+                    emptyQuestion: t('exam.editor.placeholder-question'),
+                    emptyTextBlock: t('exam.editor.placeholder-text-block'),
+                }
+                : null,
+        );
+    }, [editor, editable, t]);
 
     useEffect(() => {
         if (!editor) {
@@ -284,11 +307,17 @@ function LiveExam({
     }, [editor, session]);
 
     const handleAddSitting = useCallback((label: string) => {
+        const hasExistingQuestions = editor ? hasExamQuestion(editor.state.doc) : false;
         const id = add(label);
-        if (id) {
-            onSelectSitting(id);
+        if (!id) {
+            return;
         }
-    }, [add, onSelectSitting]);
+        if (!hasExistingQuestions) {
+            onSelectSitting(id);
+        } else {
+            showToast(t('exam.sittings.added', { label: label.trim() }), 'success');
+        }
+    }, [add, editor, onSelectSitting, showToast, t]);
 
     const handleRenameSitting = useCallback((id: string, label: string) => {
         if (!rename(id, label)) {
@@ -316,6 +345,7 @@ function LiveExam({
     const confirmSittingRemoval = (id: string) => {
         removeSitting(id);
         setConfirmingRemoval(false);
+        window.requestAnimationFrame(() => editor?.commands.focus());
     };
 
     const requestQuestionDelete = useCallback((deletion: QuestionDeletion) => {
@@ -326,10 +356,30 @@ function LiveExam({
     const confirmQuestionDeletion = (deletion: QuestionDeletion) => {
         editor?.commands.deleteExamQuestion({ uid: deletion.uid, pos: deletion.pos });
         setConfirmingQuestionDeletion(false);
+        window.requestAnimationFrame(() => editor?.commands.focus());
     };
 
     const addQuestion = () => {
-        editor?.chain().focus().insertExamQuestion({ atEnd: true, sittingId: activeSittingId }).run();
+        if (!editor) {
+            return;
+        }
+        const wasHidden = sittingEmpty;
+        editor.chain().focus().insertExamQuestion({ atEnd: true, sittingId: activeSittingId }).run();
+        if (wasHidden) {
+            window.requestAnimationFrame(() => editor.commands.focus());
+        }
+    };
+
+    const addQuestionFromToolbar = () => {
+        if (!editor) {
+            return;
+        }
+        const wasHidden = sittingEmpty;
+        const atEnd = wasHidden || !editor.isFocused;
+        editor.chain().focus().insertExamQuestion({ atEnd, sittingId: activeSittingId }).run();
+        if (wasHidden) {
+            window.requestAnimationFrame(() => editor.commands.focus());
+        }
     };
 
     const addTextBlock = () => {
@@ -338,34 +388,94 @@ function LiveExam({
 
     const sittingState = useEditorState({
         editor,
-        selector: ({ editor: current }): { hasQuestions: boolean; empty: boolean; reusable: ReusableExamQuestion[] } => {
+        selector: ({ editor: current }): {
+            hasQuestions: boolean;
+            totalQuestions: number;
+            countsBySitting: Record<string, number>;
+            empty: boolean;
+            reusable: ReusableExamQuestion[];
+        } => {
             if (!current) {
-                return { hasQuestions: false, empty: false, reusable: [] };
+                return { hasQuestions: false, totalQuestions: 0, countsBySitting: {}, empty: false, reusable: [] };
             }
             const { doc } = current.state;
-            const hasQuestions = hasExamQuestion(doc);
+            const counts = countQuestionsBySitting(doc);
+            const hasQuestions = counts.total > 0;
             if (!activeSittingId) {
-                return { hasQuestions, empty: false, reusable: [] };
+                return {
+                    hasQuestions,
+                    totalQuestions: counts.total,
+                    countsBySitting: counts.bySitting,
+                    empty: false,
+                    reusable: [],
+                };
             }
             return {
                 hasQuestions,
-                empty: countQuestionsWithSitting(doc, activeSittingId) === 0,
+                totalQuestions: counts.total,
+                countsBySitting: counts.bySitting,
+                empty: (counts.bySitting[activeSittingId] ?? 0) === 0,
                 reusable: reusableQuestionsForSitting(doc, activeSittingId),
             };
         },
     });
 
+    const closeReuseDialog = () => {
+        setReusing(false);
+        setReuseQuery('');
+    };
+
     const reuseQuestion = (question: ReusableExamQuestion) => {
-        if (!editor || !activeSittingId) {
+        if (!editor || !activeSittingId || !activeSitting) {
             return;
         }
+        const label = activeSitting.label;
         editor.commands.toggleExamQuestionSitting(question.pos, activeSittingId);
+        showToast(t('exam.sittings.reuse.added', { label }), 'success', {
+            action: {
+                label: t('exam.editor.undo'),
+                onClick: () => editor.chain().focus().undo().run(),
+            },
+        });
         if (sittingState && sittingState.reusable.length <= 1) {
-            setReusing(false);
+            closeReuseDialog();
         }
     };
 
     const sittingEmpty = Boolean(activeSitting && sittingState?.empty);
+
+    const hasDraggedFiles = (event: DragEvent) =>
+        Array.from(event.dataTransfer?.types ?? []).includes('Files');
+
+    const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
+        if (!editable || sittingEmpty || !hasDraggedFiles(event)) {
+            return;
+        }
+        dragDepthRef.current += 1;
+        setIsDraggingFile(true);
+    };
+
+    const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+        if (!editable || sittingEmpty || !hasDraggedFiles(event)) {
+            return;
+        }
+        event.preventDefault();
+    };
+
+    const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+        if (!hasDraggedFiles(event)) {
+            return;
+        }
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) {
+            setIsDraggingFile(false);
+        }
+    };
+
+    const handleDropCapture = () => {
+        dragDepthRef.current = 0;
+        setIsDraggingFile(false);
+    };
 
     /** The image button: where the cursor last was, as with pasting. */
     const addImages = (files: FileList | null) => {
@@ -395,6 +505,21 @@ function LiveExam({
         [sittings],
     );
 
+    const filteredReusable = useMemo(() => {
+        const list = sittingState?.reusable ?? [];
+        const needle = reuseQuery.trim().toLowerCase();
+        if (needle === '') {
+            return list;
+        }
+        return list.filter((question) => {
+            const dayText = question.sittings
+                .map((id) => sittingLabels.get(id) ?? '')
+                .join(' ');
+            const haystack = `${question.number} ${question.title} ${question.text} ${dayText}`.toLowerCase();
+            return haystack.includes(needle);
+        });
+    }, [sittingState?.reusable, reuseQuery, sittingLabels]);
+
     return (
         <ExamEditorContext.Provider value={context}>
             <div className={clsx('grid gap-4', hidden && 'hidden')}>
@@ -402,6 +527,8 @@ function LiveExam({
                     sittings={sittings}
                     editable={editable}
                     activeSittingId={activeSittingId}
+                    countsBySitting={sittingState?.countsBySitting}
+                    totalQuestions={sittingState?.totalQuestions}
                     onSelect={onSelectSitting}
                     onAdd={handleAddSitting}
                     onRename={handleRenameSitting}
@@ -422,7 +549,7 @@ function LiveExam({
                 {activeSitting && (
                     <Dialog
                         isOpen={reusing && (sittingState?.reusable.length ?? 0) > 0}
-                        onClose={() => setReusing(false)}
+                        onClose={closeReuseDialog}
                         size="2xl"
                     >
                         <DialogTitle>{t('exam.sittings.reuse.title', { label: activeSitting.label })}</DialogTitle>
@@ -430,53 +557,72 @@ function LiveExam({
                             <p className="m-0 text-body text-fg-muted">
                                 {t('exam.sittings.reuse.description', { label: activeSitting.label })}
                             </p>
-                            <ul className="m-0 mt-4 flex max-h-96 list-none flex-col gap-2 overflow-y-auto p-0">
-                                {(sittingState?.reusable ?? []).map((question) => {
-                                    const labels = question.sittings
-                                        .map((id) => sittingLabels.get(id))
-                                        .filter((label): label is string => Boolean(label));
-                                    const snippet = question.text
-                                        || (question.imageCount > 0
-                                            ? t('exam.sittings.reuse.image-only', { count: question.imageCount })
-                                            : t('exam.sittings.reuse.empty-question'));
-                                    return (
-                                        <li
-                                            key={question.uid ?? question.pos}
-                                            className="flex items-start justify-between gap-3 rounded-card border border-border-raised bg-surface-raised p-3"
-                                        >
-                                            <div className="min-w-0 flex-1">
-                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                    <span className="text-caption font-semibold text-fg">
-                                                        {t('exam.question.label')} {question.number}
-                                                        {question.title && ` · ${question.title}`}
-                                                    </span>
-                                                    {labels.map((label) => (
-                                                        <span key={label} className="exam-chip exam-chip--day">
-                                                            {label}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                                <p className="m-0 mt-1 line-clamp-2 text-body text-fg-secondary">
-                                                    {snippet}
-                                                </p>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                className="vtk-button vtk-button-sm shrink-0"
-                                                onClick={() => reuseQuestion(question)}
+                            <div className="relative mt-4">
+                                <Search
+                                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+                                    aria-hidden="true"
+                                />
+                                <input
+                                    type="search"
+                                    value={reuseQuery}
+                                    onChange={(event) => setReuseQuery(event.target.value)}
+                                    placeholder={t('exam.sittings.reuse.search')}
+                                    aria-label={t('exam.sittings.reuse.search')}
+                                    className="vtk-input pl-9!"
+                                />
+                            </div>
+                            {filteredReusable.length === 0 ? (
+                                <p className="vtk-empty m-0! py-8!">{t('exam.sittings.reuse.no-matches')}</p>
+                            ) : (
+                                <ul className="m-0 mt-3 flex max-h-96 list-none flex-col gap-2 overflow-y-auto p-0">
+                                    {filteredReusable.map((question) => {
+                                        const labels = question.sittings
+                                            .map((id) => sittingLabels.get(id))
+                                            .filter((label): label is string => Boolean(label));
+                                        const snippet = question.text
+                                            ? renderCommentMath(question.text)
+                                            : question.imageCount > 0
+                                                ? t('exam.sittings.reuse.image-only', { count: question.imageCount })
+                                                : t('exam.sittings.reuse.empty-question');
+                                        return (
+                                            <li
+                                                key={question.uid ?? question.pos}
+                                                className="flex items-start justify-between gap-3 rounded-card border border-border-raised bg-surface-raised p-3"
                                             >
-                                                {t('exam.sittings.reuse.pick')}
-                                            </button>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span className="text-caption font-semibold text-fg">
+                                                            {t('exam.question.label')} {question.number}
+                                                            {question.title && ` · ${question.title}`}
+                                                        </span>
+                                                        {labels.map((label) => (
+                                                            <span key={label} className="exam-chip exam-chip--day">
+                                                                {label}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                    <p className="m-0 mt-1 line-clamp-2 text-body text-fg-secondary">
+                                                        {snippet}
+                                                    </p>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    className="vtk-button vtk-button-sm shrink-0"
+                                                    onClick={() => reuseQuestion(question)}
+                                                >
+                                                    {t('exam.sittings.reuse.pick')}
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
                         </DialogBody>
                         <DialogActions>
                             <button
                                 type="button"
                                 className="vtk-button vtk-button-sm vtk-button-ghost"
-                                onClick={() => setReusing(false)}
+                                onClick={closeReuseDialog}
                             >
                                 {t('dialog.close')}
                             </button>
@@ -485,17 +631,33 @@ function LiveExam({
                 )}
 
                 <div
+                    onDragEnter={handleDragEnter}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDropCapture={handleDropCapture}
                     className={clsx(
-                        'editor-container rounded-card border border-border-raised bg-surface-raised',
+                        'editor-container relative rounded-card border border-border-raised bg-surface-raised transition-colors',
                         activeSitting && 'exam-editor--filtered',
+                        isDraggingFile && 'editor-container--drag-over',
                     )}
                 >
+                    {isDraggingFile && (
+                        <div
+                            className="pointer-events-none absolute inset-x-4 top-14 z-20 flex justify-center print:hidden"
+                            aria-live="polite"
+                        >
+                            <span className="rounded-chip border border-primary bg-surface px-3 py-1.5 text-small font-medium text-fg shadow-popover">
+                                {t('exam.editor.drop-images')}
+                            </span>
+                        </div>
+                    )}
                     {editable && (
                         <>
                             <Toolbar
                                 editor={editor}
                                 disabled={sittingEmpty}
                                 onAddImage={() => imageInput.current?.click()}
+                                onAddQuestion={addQuestionFromToolbar}
                             />
                             <input
                                 ref={imageInput}
@@ -510,6 +672,29 @@ function LiveExam({
                             />
                         </>
                     )}
+                    {activeSitting && !sittingEmpty && (
+                        <div
+                            className={clsx(
+                                'flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-muted px-4 py-2 text-small text-fg-secondary print:hidden',
+                                !editable && 'rounded-t-card',
+                            )}
+                        >
+                            <span>
+                                {t('exam.sittings.filter-banner', {
+                                    label: activeSitting.label,
+                                    shown: sittingState?.countsBySitting[activeSitting.id] ?? 0,
+                                    total: sittingState?.totalQuestions ?? 0,
+                                })}
+                            </span>
+                            <button
+                                type="button"
+                                className="vtk-button vtk-button-sm vtk-button-ghost"
+                                onClick={() => onSelectSitting(null)}
+                            >
+                                {t('exam.sittings.show-all')}
+                            </button>
+                        </div>
+                    )}
                     <EditorContent
                         editor={editor}
                         className={clsx(sittingEmpty && 'hidden')}
@@ -517,15 +702,27 @@ function LiveExam({
                     {sittingEmpty && activeSitting && (
                         <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
                             <p className="vtk-empty m-0! p-0!">{t('exam.sittings.empty', { label: activeSitting.label })}</p>
-                            {editable && (sittingState?.reusable.length ?? 0) > 0 && (
-                                <button
-                                    type="button"
-                                    className="vtk-button vtk-button-sm"
-                                    onClick={() => setReusing(true)}
-                                >
-                                    <CopyPlus className="h-4 w-4" aria-hidden="true" />
-                                    {t('exam.sittings.reuse.open')}
-                                </button>
+                            {editable && (
+                                <div className="flex flex-wrap items-center justify-center gap-2">
+                                    <button
+                                        type="button"
+                                        className="vtk-button vtk-button-sm vtk-button-primary"
+                                        onClick={addQuestion}
+                                    >
+                                        <Plus className="h-4 w-4" aria-hidden="true" />
+                                        {t('exam.editor.add-question')}
+                                    </button>
+                                    {(sittingState?.reusable.length ?? 0) > 0 && (
+                                        <button
+                                            type="button"
+                                            className="vtk-button vtk-button-sm"
+                                            onClick={() => setReusing(true)}
+                                        >
+                                            <CopyPlus className="h-4 w-4" aria-hidden="true" />
+                                            {t('exam.sittings.reuse.open')}
+                                        </button>
+                                    )}
+                                </div>
                             )}
                         </div>
                     )}
@@ -540,6 +737,7 @@ function LiveExam({
                                     type="button"
                                     className="vtk-button vtk-button-sm vtk-button-ghost"
                                     onClick={addTextBlock}
+                                    title={t('exam.editor.add-text-block-help')}
                                 >
                                     <Type className="h-4 w-4" aria-hidden="true" />
                                     {t('exam.editor.add-text-block')}
@@ -624,7 +822,7 @@ function useScrollToLinkedQuestion(ready: boolean, documentName: string) {
                     return;
                 }
                 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                question.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+                question.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
                 question.classList.add('exam-question__inner--linked');
                 window.clearTimeout(removeHighlight);
                 removeHighlight = window.setTimeout(
@@ -680,9 +878,10 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
         people,
         tooLarge,
         messageTooLargeCount,
+        discardedOnLockCount,
         activity,
         reconnect,
-    } = useCollabSession(exam.documentName, anonymousOverride);
+    } = useCollabSession(exam.documentName, anonymousOverride, t('exam.editor.unsynced-leave'));
     const discussion = useQuestionDiscussion(exam.id, activity);
     const [selectedSittingId, setSelectedSittingId] = useState<string | null>(null);
     const [openThreads, setOpenThreads] = useState<Set<string>>(() => new Set());
@@ -699,6 +898,12 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
             showToast(t('exam.editor.message-too-large'), 'error');
         }
     }, [messageTooLargeCount, showToast, t]);
+
+    useEffect(() => {
+        if (discardedOnLockCount > 0) {
+            showToast(t('exam.editor.discarded-on-lock'), 'error');
+        }
+    }, [discardedOnLockCount, showToast, t]);
 
     const threadUi = useMemo<ThreadUiState>(() => ({
         isThreadOpen: (uid) => openThreads.has(uid),
@@ -762,11 +967,11 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
     return (
         <div className="grid gap-4 print:block">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 print:hidden">
-                <CollabStatus status={status} readOnly={readOnly} people={people} />
+                <CollabStatus status={status} readOnly={readOnly} people={people} hideReadOnlyBadge={!exam.editable} />
                 {user && (
                     <label
-                        className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 text-small text-fg-secondary"
-                        title={t('exam.editor.anonymous-help')}
+                        className="flex cursor-pointer items-center gap-2 text-small text-fg-secondary"
+                        title={readOnly || !exam.editable ? t('exam.editor.anonymous-help-locked') : t('exam.editor.anonymous-help')}
                     >
                         <input
                             type="checkbox"
@@ -775,9 +980,6 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
                             onChange={(event) => toggleAnonymous(event.target.checked)}
                         />
                         <span>{t('exam.editor.anonymous')}</span>
-                        <span className="text-caption text-fg-muted">
-                            {t('exam.editor.anonymous-scope')}
-                        </span>
                     </label>
                 )}
             </div>

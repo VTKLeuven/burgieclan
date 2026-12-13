@@ -65,7 +65,7 @@
                                 </p>
                                 <p class="mb-0">{{ comment.content|nl2br }}</p>
                             </div>
-                            <form action="{{ comment.deleteUrl }}" method="POST">
+                            <form action="{{ comment.deleteUrl }}" method="POST" data-confirm="Delete this comment permanently?">
                                 <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Constants\\AdminActionCsrf::INTENTION')) }}">
                                 <button type="submit" class="btn btn-danger btn-sm">
                                     <i class="fa fa-trash"></i> Delete
@@ -109,7 +109,7 @@
                                 {{ image.createdAt|date('j M Y H:i') }} · {{ image.width }}×{{ image.height }} · {{ (image.size / 1024)|round }} KB
                             </p>
                             {% if not image.removed %}
-                                <form action="{{ image.removeUrl }}" method="POST">
+                                <form action="{{ image.removeUrl }}" method="POST" data-confirm="Remove this image permanently? The file will be deleted.">
                                     <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Constants\\AdminActionCsrf::INTENTION')) }}">
                                     <button type="submit" class="btn btn-danger btn-sm">
                                         <i class="fa fa-trash"></i> Remove
@@ -153,7 +153,7 @@
                 </summary>
                 <div class="card-body">
                     {{ exam.questions(revision.questions, revision.sittings) }}
-                    <form action="{{ revision.restoreUrl }}" method="POST" class="mt-3">
+                    <form action="{{ revision.restoreUrl }}" method="POST" class="mt-3" data-confirm="Restore this version? Everyone currently viewing this exam will see the restored version.">
                         <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Constants\\AdminActionCsrf::INTENTION')) }}">
                         <button type="submit" class="btn btn-danger btn-sm">
                             <i class="fa fa-clock-rotate-left"></i> Restore this version
@@ -163,4 +163,14 @@
             </details>
         {% endfor %}
     </section>
+
+    <script nonce="{{ csp_nonce('script') }}">
+        document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (!confirm(form.dataset.confirm)) {
+                    event.preventDefault();
+                }
+            });
+        });
+    </script>
 {% endblock %}

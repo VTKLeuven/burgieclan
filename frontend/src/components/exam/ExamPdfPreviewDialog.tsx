@@ -20,6 +20,7 @@ interface ExamPdfPreviewDialogProps {
     loading: boolean;
     error: boolean;
     pdf: GeneratedExamPdf | null;
+    sittingLabel?: string | null;
     onDownload: () => void;
 }
 
@@ -29,11 +30,13 @@ export default function ExamPdfPreviewDialog({
     loading,
     error,
     pdf,
+    sittingLabel = null,
     onDownload,
 }: ExamPdfPreviewDialogProps) {
     const { t } = useTranslation();
     const [blobUrl, setBlobUrl] = useState<string | null>(null);
     const [pageCount, setPageCount] = useState<number | null>(null);
+    const saveLabel = sittingLabel ? t('exam.pdf.save-sitting', { label: sittingLabel }) : t('exam.pdf.save');
 
     useEffect(() => {
         if (!pdf) {
@@ -76,15 +79,18 @@ export default function ExamPdfPreviewDialog({
                     className="vtk-icon-button"
                     onClick={onDownload}
                     disabled={loading || !pdf}
-                    title={t('exam.pdf.save')}
-                    aria-label={t('exam.pdf.save')}
+                    title={saveLabel}
+                    aria-label={saveLabel}
                 >
                     <Download className="size-4" aria-hidden="true" />
                 </button>
             </div>
 
-            <DialogTitle className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-6! pr-32!">
+            <DialogTitle className="flex flex-wrap items-center gap-x-3 gap-y-1 px-6! pr-32!">
                 <span>{t('exam.pdf.preview-title')}</span>
+                {sittingLabel && (
+                    <span className="exam-chip exam-chip--day font-normal">{sittingLabel}</span>
+                )}
                 {pageCount !== null && !loading && (
                     <span className="text-small font-normal text-fg-muted tabular">
                         {t('exam.pdf.pages', { count: pageCount })}

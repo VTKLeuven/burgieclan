@@ -11,6 +11,8 @@ interface SittingsBarProps {
     sittings: ExamSitting[];
     editable: boolean;
     activeSittingId?: string | null;
+    countsBySitting?: Record<string, number>;
+    totalQuestions?: number;
     onSelect?: (id: string | null) => void;
     onAdd?: (label: string) => void;
     onRename?: (id: string, label: string) => void;
@@ -26,6 +28,8 @@ export default function SittingsBar({
     sittings,
     editable,
     activeSittingId = null,
+    countsBySitting,
+    totalQuestions,
     onSelect,
     onAdd,
     onRename,
@@ -78,14 +82,21 @@ export default function SittingsBar({
                     type="button"
                     aria-pressed={activeSittingId === null}
                     onClick={() => onSelect?.(null)}
-                    className={clsx('exam-chip', activeSittingId === null ? 'exam-chip--active' : 'exam-chip--day')}
+                    className={clsx(
+                        'exam-chip h-auto! min-h-8 gap-1.5! px-2.5! sm:min-h-7',
+                        activeSittingId === null ? 'exam-chip--active' : 'exam-chip--day',
+                    )}
                 >
-                    {t('exam.sittings.all')}
+                    <span>{t('exam.sittings.all')}</span>
+                    {totalQuestions !== undefined && (
+                        <span className="tabular-nums opacity-75">{totalQuestions}</span>
+                    )}
                 </button>
             )}
 
             {sittings.map((sitting) => {
                 const active = activeSittingId === sitting.id;
+                const count = countsBySitting !== undefined ? (countsBySitting[sitting.id] ?? 0) : undefined;
                 return editing === sitting.id ? (
                     <form key={sitting.id} onSubmit={submitRename} className="inline-flex">
                         <input
@@ -106,18 +117,21 @@ export default function SittingsBar({
                 ) : (
                     <span
                         key={sitting.id}
-                        className={clsx('exam-chip', active ? 'exam-chip--active' : 'exam-chip--day')}
+                        className={clsx(
+                            'exam-chip h-auto! min-h-8 gap-1.5! px-2.5! sm:min-h-7',
+                            active ? 'exam-chip--active' : 'exam-chip--day',
+                        )}
                     >
                         <button
                             type="button"
                             aria-pressed={active}
                             onClick={() => onSelect?.(active ? null : sitting.id)}
-                            onDoubleClick={editable ? () => {
-                                setEditing(sitting.id);
-                                setEditDraft(sitting.label);
-                            } : undefined}
+                            className="inline-flex min-h-8 items-center gap-1.5 sm:min-h-7"
                         >
-                            {sitting.label}
+                            <span>{sitting.label}</span>
+                            {count !== undefined && (
+                                <span className="tabular-nums opacity-75">{count}</span>
+                            )}
                         </button>
                         {editable && (
                             <>
@@ -129,7 +143,7 @@ export default function SittingsBar({
                                     }}
                                     aria-label={t('exam.sittings.rename', { label: sitting.label })}
                                     title={t('exam.sittings.rename', { label: sitting.label })}
-                                    className="inline-flex size-6 items-center justify-center rounded-full opacity-70 hover:opacity-100"
+                                    className="ml-0.5 inline-flex size-7 items-center justify-center rounded-full opacity-70 hover:opacity-100 sm:size-6"
                                 >
                                     <Pencil className="h-3 w-3" aria-hidden="true" />
                                 </button>
@@ -138,7 +152,7 @@ export default function SittingsBar({
                                     onClick={() => onRemove?.(sitting.id)}
                                     aria-label={t('exam.sittings.remove', { label: sitting.label })}
                                     title={t('exam.sittings.remove', { label: sitting.label })}
-                                    className="-mr-1 inline-flex size-6 items-center justify-center rounded-full opacity-70 hover:opacity-100"
+                                    className="-mr-1.5 ml-0.5 inline-flex size-7 items-center justify-center rounded-full opacity-70 hover:opacity-100 sm:size-6"
                                 >
                                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                                 </button>
@@ -160,7 +174,9 @@ export default function SittingsBar({
                         aria-label={t('exam.sittings.new')}
                         className="vtk-input h-8! w-44 max-w-full text-small sm:w-48"
                     />
-                    <button type="submit" className="vtk-button vtk-button-sm">{t('exam.sittings.add')}</button>
+                    <button type="submit" className="vtk-button vtk-button-sm" disabled={draft.trim() === ''}>
+                        {t('exam.sittings.add')}
+                    </button>
                     <button type="button" className="vtk-button vtk-button-sm vtk-button-ghost" onClick={() => setAdding(false)}>
                         {t('exam.cancel')}
                     </button>

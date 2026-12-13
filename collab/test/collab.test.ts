@@ -7,7 +7,7 @@ import type { Server } from '@hocuspocus/server';
 import { SignJWT } from 'jose';
 import * as Y from 'yjs';
 import { createBackend, HEADER_SIGNATURE, HEADER_TIMESTAMP, signRequest } from '../src/backend.ts';
-import { createCollabServer, EDITOR_FIELD, jsonCopy, MAX_MESSAGE_BYTES, MAX_XML_DEPTH, TOO_LARGE_MESSAGE, type ConnectionContext } from '../src/server.ts';
+import { createCollabServer, EDITOR_FIELD, jsonCopy, MAX_MESSAGE_BYTES, MAX_XML_DEPTH, POSITION_MIGRATIONS_FIELD, TOO_LARGE_MESSAGE, type ConnectionContext } from '../src/server.ts';
 import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '../src/token.ts';
 
 /**
@@ -710,6 +710,26 @@ describe('collab server', () => {
             'clean store after rejected attacks',
         );
         assert.equal(server.hocuspocus.documents.get('poison-doc')?.share.has('junk'), false);
+    });
+
+    it('accepts TipTap position-migration root updates on structural edits', async () => {
+        const alice = await connect('migration-doc', await mintToken({ doc: 'migration-doc', name: 'Alice', sub: '1' }));
+        const bob = await connect('migration-doc', await mintToken({ doc: 'migration-doc', name: 'Bob', sub: '2' }));
+
+        alice.doc.transact(() => {
+            addParagraph(alice.doc, 'wrapped question');
+            alice.doc.getMap(POSITION_MIGRATIONS_FIELD).set('1:2', { version: 1, transfers: [] });
+        });
+
+        await waitFor(() => paragraphs(bob.doc).includes('wrapped question'), 'sync with position migrations');
+        await waitFor(
+            () => JSON.stringify(backend.documents.get('migration-doc')?.content ?? {}).includes('wrapped question'),
+            'store after position migration update',
+        );
+        assert.equal(
+            warnings.some((w) => w.includes('Disallowed root shared type') && w.includes('"migration-doc"')),
+            false,
+        );
     });
 
     it('caps deeply nested XML in jsonCopy and survives Y.XmlHook or undefined marks in stored state', () => {

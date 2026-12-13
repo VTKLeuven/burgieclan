@@ -9,9 +9,10 @@ import {
 } from '@/components/exam/ExamQuestion';
 import ExamQuestionThread from '@/components/exam/ExamQuestionThread';
 import { useQuestionDrag } from '@/components/exam/useQuestionDrag';
+import { useToast } from '@/components/ui/Toast';
 import { NodeViewContent, NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tiptap/react';
 import clsx from 'clsx';
-import { ArrowDown, ArrowUp, CalendarMinus, CalendarPlus, Check, GripVertical, MessageSquare, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarMinus, CalendarPlus, Check, GripVertical, Link2, MessageSquare, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -29,11 +30,13 @@ import { useTranslation } from 'react-i18next';
  * Each question carries the anchor `q-{id}`, its permanent id, so a link such as a search result
  * can point at it: /course/{id}/exams/{examId}#q-{id}.
  *
- * The header also counts the comments, which open below the question, and lets you say you had
- * this question too. Both work on a locked exam and on the stored copy as well.
+ * The footer also counts the comments, which open below the question, lets you say you had
+ * this question too, and lets you copy a direct link to the question. All work on a locked
+ * exam and on the stored copy as well.
  */
 export default function ExamQuestionView({ node, editor, getPos, deleteNode }: ReactNodeViewProps) {
     const { t } = useTranslation();
+    const { showToast } = useToast();
     const {
         sittings,
         activeSittingId,
@@ -48,8 +51,12 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
     const [editingTitle, setEditingTitle] = useState(false);
     const [titleDraft, setTitleDraft] = useState('');
     const [sittingsMenuOpen, setSittingsMenuOpen] = useState(false);
+    const [menuAlignRight, setMenuAlignRight] = useState(false);
+    const [copied, setCopied] = useState(false);
     const titleTriggerRef = useRef<HTMLButtonElement>(null);
     const sittingsMenuRef = useRef<HTMLDivElement>(null);
+    const sittingsTriggerRef = useRef<HTMLButtonElement>(null);
+    const copyTimerRef = useRef<number | null>(null);
 
     const title = typeof node.attrs.title === 'string' ? node.attrs.title.trim() : '';
     const marked: string[] = Array.isArray(node.attrs.sittings) ? node.attrs.sittings : [];
@@ -60,10 +67,19 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
     const hiddenByFilter = activeSittingId !== null && !marked.includes(activeSittingId);
     const sittingsMenuVisible = sittingsMenuOpen && editable && sittings.length > 0 && !hiddenByFilter;
 
+    useEffect(() => () => {
+        if (copyTimerRef.current !== null) {
+            window.clearTimeout(copyTimerRef.current);
+        }
+    }, []);
+
     useEffect(() => {
         if (!sittingsMenuVisible) {
             return;
         }
+        const firstItem = sittingsMenuRef.current?.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]');
+        firstItem?.focus();
+
         const onPointerDown = (event: MouseEvent) => {
             if (sittingsMenuRef.current && !sittingsMenuRef.current.contains(event.target as Node)) {
                 setSittingsMenuOpen(false);
@@ -71,7 +87,9 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
         };
         const onKeyDown = (event: globalThis.KeyboardEvent) => {
             if (event.key === 'Escape') {
+                event.preventDefault();
                 setSittingsMenuOpen(false);
+                sittingsTriggerRef.current?.focus();
             }
         };
         document.addEventListener('mousedown', onPointerDown);
@@ -81,6 +99,57 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
             document.removeEventListener('keydown', onKeyDown);
         };
     }, [sittingsMenuVisible]);
+
+    const toggleSittingsMenu = () => {
+        if (sittingsMenuVisible) {
+            setSittingsMenuOpen(false);
+            return;
+        }
+        if (sittingsTriggerRef.current) {
+            const rect = sittingsTriggerRef.current.getBoundingClientRect();
+            const container = sittingsTriggerRef.current.closest('.editor-container');
+            const rightBound = Math.min(
+                window.innerWidth - 16,
+                container ? container.getBoundingClientRect().right - 8 : window.innerWidth - 16,
+            );
+            setMenuAlignRight(rect.left + 192 > rightBound);
+        }
+        setSittingsMenuOpen(true);
+    };
+
+    const handleSittingsMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+        const items = Array.from(
+            event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]'),
+        );
+        if (items.length === 0) {
+            return;
+        }
+        const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            event.stopPropagation();
+            const nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
+            items[nextIndex]?.focus();
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            event.stopPropagation();
+            const nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
+            items[nextIndex]?.focus();
+        } else if (event.key === 'Home') {
+            event.preventDefault();
+            event.stopPropagation();
+            items[0]?.focus();
+        } else if (event.key === 'End') {
+            event.preventDefault();
+            event.stopPropagation();
+            items[items.length - 1]?.focus();
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            setSittingsMenuOpen(false);
+            sittingsTriggerRef.current?.focus();
+        }
+    };
 
     const position = () => {
         const pos = getPos();
@@ -125,7 +194,15 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
     const removeFromDay = () => {
         const pos = position();
         if (activeSitting !== null && pos !== null) {
+            const label = activeSitting.label;
             editor.commands.toggleExamQuestionSitting(pos, activeSitting.id);
+            window.requestAnimationFrame(() => editor.commands.focus());
+            showToast(t('exam.question.removed-from-day', { label }), 'success', {
+                action: {
+                    label: t('exam.editor.undo'),
+                    onClick: () => editor.chain().focus().undo().run(),
+                },
+            });
         }
     };
 
@@ -190,6 +267,48 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
     const confirmations = stats?.confirmations ?? 0;
     const confirmed = stats?.confirmed ?? false;
 
+    const copyQuestionLink = async () => {
+        if (questionUid === null) {
+            return;
+        }
+        const url = `${window.location.origin}${window.location.pathname}#q-${encodeURIComponent(questionUid)}`;
+        let ok = false;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(url);
+                ok = true;
+            }
+        } catch {
+            // Fall back to execCommand below when Clipboard API is unavailable or blocked.
+        }
+        if (!ok) {
+            try {
+                const textarea = document.createElement('textarea');
+                textarea.value = url;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                ok = document.execCommand('copy');
+                document.body.removeChild(textarea);
+            } catch {
+                ok = false;
+            }
+        }
+        if (ok) {
+            setCopied(true);
+            if (copyTimerRef.current !== null) {
+                window.clearTimeout(copyTimerRef.current);
+            }
+            copyTimerRef.current = window.setTimeout(() => {
+                setCopied(false);
+                copyTimerRef.current = null;
+            }, 1500);
+            showToast(t('exam.question.link-copied'), 'success');
+        }
+    };
+
     const handleDelete = () => {
         if (isQuestionEmpty(node) && comments === 0 && confirmations === 0) {
             deleteNode();
@@ -220,7 +339,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                     <button
                         type="button"
                         tabIndex={-1}
-                        className="exam-question__handle touch-none disabled:pointer-events-none disabled:opacity-40 print:hidden"
+                        className="exam-question__handle inline-flex min-h-8 min-w-8 touch-none items-center justify-center disabled:pointer-events-none disabled:opacity-40 sm:min-h-7 sm:min-w-7 print:hidden"
                         disabled={edges.first && edges.last}
                         onPointerDown={startDrag}
                         aria-label={t('exam.question.drag')}
@@ -234,7 +353,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                     <span className="exam-question__number" data-label={t('exam.question.label')} />
                     {editable ? (
                         editingTitle ? (
-                            <form onSubmit={submitTitle} className="inline-flex items-center gap-1.5">
+                            <form onSubmit={submitTitle} className="inline-flex max-w-full items-center gap-1.5">
                                 <span className="text-body font-semibold text-fg-muted" aria-hidden="true">·</span>
                                 <input
                                     autoFocus
@@ -249,7 +368,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                                     }}
                                     onKeyDown={handleTitleKeyDown}
                                     aria-label={t('exam.question.title-label')}
-                                    className="vtk-input min-h-7! w-48 rounded-md! px-2! py-0.5! text-body font-medium"
+                                    className="vtk-input min-h-7! w-48 max-w-full rounded-md! px-2! py-0.5! text-body font-medium sm:w-72"
                                 />
                             </form>
                         ) : title !== '' ? (
@@ -295,10 +414,11 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                     {editable && sittings.length > 0 && (
                         <div ref={sittingsMenuRef} className="relative inline-flex print:hidden">
                             <button
+                                ref={sittingsTriggerRef}
                                 type="button"
                                 aria-haspopup="menu"
                                 aria-expanded={sittingsMenuVisible}
-                                onClick={() => setSittingsMenuOpen((open) => !open)}
+                                onClick={toggleSittingsMenu}
                                 title={t('exam.question.edit-sittings')}
                                 aria-label={t('exam.question.edit-sittings')}
                                 className={clsx(
@@ -313,7 +433,11 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                                 <div
                                     role="menu"
                                     aria-label={t('exam.question.sittings')}
-                                    className="absolute left-0 top-full z-20 mt-1 min-w-44 rounded-card border border-border-raised bg-surface-raised p-1.5 shadow-popover"
+                                    onKeyDown={handleSittingsMenuKeyDown}
+                                    className={clsx(
+                                        'absolute top-full z-20 mt-1 min-w-44 max-w-[calc(100vw-2rem)] rounded-card border border-border-raised bg-surface-raised p-1.5 shadow-popover',
+                                        menuAlignRight ? 'right-0' : 'left-0',
+                                    )}
                                 >
                                     {sittings.map((sitting) => {
                                         const checked = marked.includes(sitting.id);
@@ -347,20 +471,63 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                     )}
                 </div>
 
-                <div className="exam-question__tools print:hidden">
-                    {discussion && questionUid !== null && (
-                        <div className="flex items-center gap-1.5">
+                {editable && (
+                    <div className="exam-question__tools print:hidden">
+                        <div className="exam-question__actions">
                             <button
                                 type="button"
-                                aria-expanded={threadOpen}
-                                onClick={handleToggleThread}
-                                className={clsx('exam-chip', threadOpen && 'exam-chip--active')}
-                                aria-label={t('exam.discussion.comments', { count: comments })}
-                                title={t('exam.discussion.comments', { count: comments })}
+                                data-move="-1"
+                                onClick={() => move(-1)}
+                                disabled={edges.first}
+                                aria-label={t('exam.question.up')}
+                                title={t('exam.question.up')}
+                                className="inline-flex min-h-8 min-w-8 items-center justify-center sm:min-h-7 sm:min-w-7"
                             >
-                                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                                {comments}
+                                <ArrowUp className="h-4 w-4" aria-hidden="true" />
                             </button>
+                            <button
+                                type="button"
+                                data-move="1"
+                                onClick={() => move(1)}
+                                disabled={edges.last}
+                                aria-label={t('exam.question.down')}
+                                title={t('exam.question.down')}
+                                className="inline-flex min-h-8 min-w-8 items-center justify-center sm:min-h-7 sm:min-w-7"
+                            >
+                                <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            {activeSitting !== null ? (
+                                <button
+                                    type="button"
+                                    onClick={removeFromDay}
+                                    aria-label={t('exam.question.remove-from-day', { label: activeSitting.label })}
+                                    title={t('exam.question.remove-from-day', { label: activeSitting.label })}
+                                    className="inline-flex min-h-8 min-w-8 items-center justify-center sm:min-h-7 sm:min-w-7"
+                                >
+                                    <CalendarMinus className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={handleDelete}
+                                    aria-label={t('exam.question.delete')}
+                                    title={t('exam.question.delete')}
+                                    className="inline-flex min-h-8 min-w-8 items-center justify-center sm:min-h-7 sm:min-w-7"
+                                >
+                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            <NodeViewContent className="exam-question__body" />
+
+            {questionUid !== null && (
+                <div className="exam-question__foot print:hidden" contentEditable={false}>
+                    {discussion && (
+                        <>
                             <button
                                 type="button"
                                 aria-pressed={confirmed}
@@ -370,40 +537,41 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                                 title={t('exam.discussion.had-this-too-help', { count: confirmations })}
                             >
                                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                {t('exam.discussion.had-this-too')}
+                                <span>{t('exam.discussion.had-this-too')}</span>
                                 {confirmations > 0 && <span className="tabular-nums">{confirmations}</span>}
                             </button>
-                        </div>
-                    )}
-
-                    {editable && (
-                        <div className="exam-question__actions">
-                            <button type="button" data-move="-1" onClick={() => move(-1)} disabled={edges.first} aria-label={t('exam.question.up')} title={t('exam.question.up')}>
-                                <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                            <button
+                                type="button"
+                                aria-expanded={threadOpen}
+                                onClick={handleToggleThread}
+                                className={clsx(
+                                    'exam-chip',
+                                    threadOpen && 'exam-chip--active',
+                                    !threadOpen && comments > 0 && 'border-border-field! font-semibold! text-fg!',
+                                )}
+                                aria-label={t('exam.discussion.comments', { count: comments })}
+                                title={t('exam.discussion.comments', { count: comments })}
+                            >
+                                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span className="tabular-nums">{t('exam.discussion.comments', { count: comments })}</span>
                             </button>
-                            <button type="button" data-move="1" onClick={() => move(1)} disabled={edges.last} aria-label={t('exam.question.down')} title={t('exam.question.down')}>
-                                <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                            {activeSitting !== null ? (
-                                <button
-                                    type="button"
-                                    onClick={removeFromDay}
-                                    aria-label={t('exam.question.remove-from-day', { label: activeSitting.label })}
-                                    title={t('exam.question.remove-from-day', { label: activeSitting.label })}
-                                >
-                                    <CalendarMinus className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                            ) : (
-                                <button type="button" onClick={handleDelete} aria-label={t('exam.question.delete')} title={t('exam.question.delete')}>
-                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                            )}
-                        </div>
+                        </>
                     )}
+                    <button
+                        type="button"
+                        onClick={() => void copyQuestionLink()}
+                        aria-label={t('exam.question.copy-link')}
+                        title={t('exam.question.copy-link')}
+                        className={clsx('exam-chip ml-auto!', copied && 'exam-chip--active')}
+                    >
+                        {copied ? (
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                    </button>
                 </div>
-            </div>
-
-            <NodeViewContent className="exam-question__body" />
+            )}
 
             {threadOpen && discussion && questionUid !== null && (
                 <ExamQuestionThread

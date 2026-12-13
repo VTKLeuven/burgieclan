@@ -69,6 +69,8 @@ export interface ExamImageUploadOptions {
     upload: (file: File) => Promise<UploadedExamImage | null>;
     /** What the placeholder says while an image uploads. */
     uploadingLabel: string;
+    /** Called when non-image files are dropped onto an editable editor. */
+    onUnsupportedDrop?: () => void;
 }
 
 /**
@@ -252,8 +254,12 @@ export const ExamImageUpload = Extension.create<object, ExamImageUploadStorage>(
                         // Prevent browser navigation if a non-image file (e.g. PDF) is dropped onto the editor.
                         event.preventDefault();
                         const options = current();
+                        if (!options || !view.editable) {
+                            return true;
+                        }
                         const files = imagesIn(allFiles);
-                        if (!options || files.length === 0 || !view.editable) {
+                        if (files.length === 0) {
+                            options.onUnsupportedDrop?.();
                             return true;
                         }
                         const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos

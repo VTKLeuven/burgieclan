@@ -230,6 +230,18 @@ export default function ExamPage() {
         year: 'numeric',
         timeZone: 'Europe/Brussels',
     });
+    const previewLabel = activeSittingLabel
+        ? t('exam.pdf.preview-sitting', { label: activeSittingLabel })
+        : t('exam.pdf.preview');
+    const saveLabel = activeSittingLabel
+        ? t('exam.pdf.save-sitting', { label: activeSittingLabel })
+        : t('exam.pdf.save');
+    const copiedFromName = activeExam.copiedFrom
+        ? t(`exam.name.${activeExam.copiedFrom.period}`, { year: examCalendarYear(activeExam.copiedFrom.academicYear) })
+        : null;
+    const copiedFromLabel = copiedFromName
+        ? t('exam.page.copied-from-named', { exam: copiedFromName })
+        : t('exam.page.copied-from');
 
     return (
         <>
@@ -240,23 +252,25 @@ export default function ExamPage() {
                     <button
                         type="button"
                         onClick={() => void handlePreviewPdf()}
-                        className="vtk-icon-button"
-                        title={t('exam.pdf.preview')}
-                        aria-label={t('exam.pdf.preview')}
+                        className="vtk-button vtk-button-sm vtk-button-ghost"
+                        title={previewLabel}
+                        aria-label={previewLabel}
                     >
-                        <Eye className="size-[18px]" aria-hidden="true" />
+                        <Eye className="size-4" aria-hidden="true" />
+                        <span className="hidden sm:inline">{t('exam.pdf.preview-short')}</span>
                     </button>
                     <button
                         type="button"
                         onClick={() => void handleSavePdf()}
                         disabled={savingPdf}
-                        className="vtk-icon-button"
-                        title={t('exam.pdf.save')}
-                        aria-label={t('exam.pdf.save')}
+                        className="vtk-button vtk-button-sm vtk-button-ghost"
+                        title={saveLabel}
+                        aria-label={saveLabel}
                     >
                         {savingPdf
-                            ? <Loader className="size-[18px] animate-spin" aria-hidden="true" />
-                            : <Download className="size-[18px]" aria-hidden="true" />}
+                            ? <Loader className="size-4 animate-spin" aria-hidden="true" />
+                            : <Download className="size-4" aria-hidden="true" />}
+                        <span className="hidden sm:inline">{t('exam.pdf.save-short')}</span>
                     </button>
                 </>
             }
@@ -297,7 +311,7 @@ export default function ExamPage() {
                         <span className="inline-flex items-center gap-2 print:hidden">
                             <Copy size={15} className="text-icon" aria-hidden="true" />
                             <Link href={`/course/${activeCourse.id}/exams/${activeExam.copiedFromId}`} className="vtk-link">
-                                {t('exam.page.copied-from')}
+                                {copiedFromLabel}
                             </Link>
                         </span>
                     )}
@@ -305,7 +319,7 @@ export default function ExamPage() {
             </PageHead>
 
             <p className="m-0 mt-6 max-w-[70ch] text-body text-fg-muted print:hidden">
-                {t('exam.page.intro')}
+                {activeExam.editable ? t('exam.page.intro') : t('exam.page.intro-locked')}
             </p>
 
             <div className="mt-5 print:mt-4 print:border-t print:border-border">
@@ -317,7 +331,9 @@ export default function ExamPage() {
                 />
             </div>
 
-            <p className="vtk-help mt-6 max-w-[70ch] print:hidden">{t('exam.page.privacy')}</p>
+            <p className="vtk-help mt-6 max-w-[70ch] print:hidden">
+                {activeExam.editable ? t('exam.page.privacy') : t('exam.page.privacy-locked')}
+            </p>
         </div>
 
         <ExamPdfPreviewDialog
@@ -326,6 +342,7 @@ export default function ExamPage() {
             loading={previewLoading}
             error={previewError}
             pdf={previewPdf}
+            sittingLabel={activeSittingLabel}
             onDownload={() => void handleDownloadPreviewed()}
         />
         </>

@@ -1492,8 +1492,24 @@
     @apply text-fg-muted hover:text-fg;
   }
 
+  .editor-container--drag-over {
+    @apply border-primary ring-2 ring-primary/30;
+  }
+
   .exam-editor {
     counter-reset: exam-question;
+
+    .exam-placeholder {
+      position: relative;
+    }
+
+    .exam-placeholder::before {
+      content: attr(data-placeholder);
+      pointer-events: none;
+      float: left;
+      height: 0;
+      color: var(--color-fg-placeholder);
+    }
 
     /* Free blocks (headings, general notes, or the initial empty paragraph) sit directly inside
        the outer sheet with matching horizontal padding and hairline dividers between sections. */
@@ -1539,6 +1555,10 @@
       @apply outline-2 -outline-offset-2 outline-focus;
     }
 
+    .exam-question__inner {
+      scroll-margin-top: calc(var(--page-header-height, var(--header-height)) + 4.5rem);
+    }
+
     .exam-question__head {
       @apply flex flex-wrap items-center gap-2 px-4 pt-3 pb-1.5 select-none;
     }
@@ -1549,24 +1569,28 @@
     }
 
     .exam-question__handle {
-      @apply -ml-1 m-0 cursor-grab rounded-md p-1 text-fg-muted hover:bg-surface-hover hover:text-fg active:cursor-grabbing;
+      @apply -ml-1 m-0 inline-flex min-h-8 min-w-8 cursor-grab items-center justify-center rounded-md p-1.5 text-fg-muted hover:bg-surface-hover hover:text-fg active:cursor-grabbing sm:min-h-7 sm:min-w-7 sm:p-1;
     }
 
-    /* Comments, "Ik had deze ook" and, while editing, the move and delete buttons. */
+    /* Move and delete controls while editing. */
     .exam-question__tools {
       @apply ml-auto flex flex-wrap items-center gap-2;
     }
 
     .exam-question__actions {
-      @apply flex items-center gap-1;
+      @apply flex items-center gap-1.5 sm:gap-1;
     }
 
     .exam-question__actions button {
-      @apply m-0 rounded-md p-1 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:pointer-events-none disabled:opacity-40;
+      @apply m-0 rounded-md p-1.5 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:pointer-events-none disabled:opacity-40 sm:p-1;
     }
 
     .exam-question__body {
-      @apply px-4 pt-1 pb-4;
+      @apply px-4 pt-1 pb-3;
+    }
+
+    .exam-question__foot {
+      @apply flex flex-wrap items-center gap-2 px-4 pt-0 pb-3 select-none;
     }
 
     /* A question opened from a link (#q-{uid}, e.g. a search result) lights up for a moment. */
@@ -1634,7 +1658,7 @@
 
   /* A day an exam was given on: a tag in the days bar, a toggle on each question. */
   .exam-chip {
-    @apply inline-flex h-6 items-center gap-1 rounded-[7px] border border-border-strong bg-surface px-2 text-small font-medium text-fg-muted transition-colors;
+    @apply inline-flex min-h-7 items-center gap-1 rounded-[7px] border border-border-strong bg-surface px-2 py-0.5 text-small font-medium text-fg-muted transition-colors sm:min-h-6 sm:py-0;
   }
 
   button.exam-chip:hover {
@@ -1714,6 +1738,7 @@
 
   .exam-editor .exam-question__handle,
   .exam-editor .exam-question__tools,
+  .exam-editor .exam-question__foot,
   .exam-editor .exam-image__actions {
     display: none;
   }

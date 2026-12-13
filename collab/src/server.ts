@@ -20,8 +20,18 @@ export const EDITOR_FIELD = 'default';
  */
 export const JSON_FIELDS = ['sittings'] as const;
 
+/**
+ * Root Y.Map written by `@tiptap/y-tiptap` v3 on structural edits (reordering, deleting or
+ * wrapping blocks) so remote cursors/selections survive moves across `EDITOR_FIELD`.
+ */
+export const POSITION_MIGRATIONS_FIELD = `__tiptap_position_migrations:root:${EDITOR_FIELD}`;
+
 /** The only top-level Yjs shared roots a client is allowed to create or mutate. */
-const ALLOWED_ROOT_FIELDS: ReadonlySet<string> = new Set([EDITOR_FIELD, ...JSON_FIELDS]);
+const ALLOWED_ROOT_FIELDS: ReadonlySet<string> = new Set([
+    EDITOR_FIELD,
+    ...JSON_FIELDS,
+    POSITION_MIGRATIONS_FIELD,
+]);
 
 /**
  * Close code for a websocket whose access changed, e.g. because its document locked while it
@@ -405,6 +415,10 @@ export async function restoreDocument(
                     const items = document.getArray(field);
                     items.delete(0, items.length);
                     items.insert(0, snapshot.getArray(field).toArray().map(cloneValue));
+                }
+
+                if (document.share.has(POSITION_MIGRATIONS_FIELD)) {
+                    document.getMap(POSITION_MIGRATIONS_FIELD).clear();
                 }
 
                 if (helpers) {

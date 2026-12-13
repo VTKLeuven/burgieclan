@@ -63,6 +63,16 @@ class ExamEntityToApiMapper extends BaseEntityToApiMapper
             $to->questionCount = ExamContent::countQuestions($content);
             $to->content = $content;
             $to->sittings = ExamContent::sittings($stored['fields'] ?? null);
+
+            $source = $from->getCopiedFrom();
+            $sourceId = $source?->getId();
+            if (null !== $source && null !== $sourceId) {
+                $to->copiedFromSummary = [
+                    'id' => $sourceId,
+                    'academicYear' => $source->getAcademicYear(),
+                    'period' => $source->getPeriod()->value,
+                ];
+            }
         }
 
         return $to;

@@ -378,6 +378,18 @@ function relatedId(value: unknown): number | undefined {
     return undefined;
 }
 
+function convertToCopiedFromSummary(value: unknown): Exam['copiedFrom'] {
+    if (value === null || typeof value !== 'object') {
+        return undefined;
+    }
+    const { id, academicYear, period: rawPeriod } = value as ApiRecord;
+    const period = EXAM_PERIODS.find((candidate) => candidate === rawPeriod);
+    if (typeof id !== 'number' || typeof academicYear !== 'string' || !period) {
+        return undefined;
+    }
+    return { id, academicYear, period };
+}
+
 export function convertToExam(exam: unknown): Exam {
     const data = toRecord(exam, 'Exam');
     const period = EXAM_PERIODS.find((candidate) => candidate === data.period);
@@ -395,6 +407,7 @@ export function convertToExam(exam: unknown): Exam {
         documentName: data.documentName,
         questionCount: typeof data.questionCount === 'number' ? data.questionCount : 0,
         copiedFromId: relatedId(data.copiedFrom),
+        copiedFrom: convertToCopiedFromSummary(data.copiedFromSummary),
         content: data.content !== null && typeof data.content === 'object' ? data.content as Exam['content'] : null,
         sittings: (asArray(data.sittings) ?? [])
             .map(convertToExamSitting)
