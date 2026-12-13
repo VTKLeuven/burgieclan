@@ -86,7 +86,10 @@ let spritesLoading: Promise<void> | null = null;
 let plansLoading: Promise<void> | null = null;
 
 async function fetchJson<T>(path: string): Promise<T> {
-    const response = await fetch(path, { cache: 'force-cache' });
+    // `no-cache` and not `force-cache`: the browser keeps its copy but asks whether it changed (a 304
+    // when not). With `force-cache` it kept a `sprites.json` from before the ruins for good, and Mijn
+    // Leuven broke on `ruins[key]`.
+    const response = await fetch(path, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
     return (await response.json()) as T;
 }
@@ -222,7 +225,8 @@ function ruinAt(progress: number): number {
  * `buildingSprite` makes of it.
  */
 export function ruinSprite(key: string, progress: number, look: Look): Sprite {
-    const images = loaded().ruins[key];
+    // An older sprites.json has no ruins: then the unfinished site, as before.
+    const images = loaded().ruins?.[key];
     if (!images) return buildingSprite(key, Math.min(progress, 0.99), look);
     const stage = ruinAt(progress);
     return paint(`ruine:${key}:${stage}`, images[stage], look);
@@ -230,7 +234,7 @@ export function ruinSprite(key: string, progress: number, look: Look): Sprite {
 
 /** Where a bird stands on a ruin, like `roofOf`. */
 export function ruinRoofOf(key: string, progress: number): { x: number; y: number } {
-    const known = loaded().ruinRoofs[key];
+    const known = loaded().ruinRoofs?.[key];
     if (!known) return roofOf(key, Math.min(progress, 0.99));
     const [x, y] = known[ruinAt(progress)];
     return { x, y };

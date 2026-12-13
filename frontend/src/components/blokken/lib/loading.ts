@@ -13,7 +13,8 @@ export function lazyJson<T>(path: string): { get: () => T | null; load: () => Pr
     return {
         get: () => value,
         load: () => {
-            loading ??= fetch(path, { cache: 'force-cache' })
+            // `no-cache`: always ask whether the file changed (see `fetchJson` in `sprites.ts`).
+            loading ??= fetch(path, { cache: 'no-cache' })
                 .then((response) => {
                     if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
                     return response.json() as Promise<T>;
