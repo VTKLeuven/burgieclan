@@ -12,6 +12,7 @@ import { fetchAvailable, fetchStudyOverview, messageFor, OVERVIEW_KEY, updateStu
 import { currentGroupId } from './groups';
 import { setBlokLanguage, t } from './lib/lang';
 import { loadSprites, spritesReady } from './lib/sprites';
+import { useBlokkenSeed } from './useAvailable';
 import type { AppStudyOverview } from './lib/vtkContract';
 
 /**
@@ -80,16 +81,19 @@ export default function BlokkenShell({ children }: { children: ReactNode }) {
 }
 
 function Gate({ children }: { children: ReactNode }) {
-    const [available, setAvailable] = useState<boolean | null>(null);
+    // The server usually already asked (`BlokkenAvailableProvider` in the root layout).
+    const seed = useBlokkenSeed();
+    const [available, setAvailable] = useState<boolean | null>(seed);
     const [drawings, setDrawings] = useState<'loading' | 'ready' | 'failed'>(spritesReady() ? 'ready' : 'loading');
 
     useEffect(() => {
+        if (seed !== null) return;
         let live = true;
         fetchAvailable().then((value) => live && setAvailable(value), () => live && setAvailable(false));
         return () => {
             live = false;
         };
-    }, []);
+    }, [seed]);
 
     const tryDrawings = useCallback(() => {
         setDrawings('loading');

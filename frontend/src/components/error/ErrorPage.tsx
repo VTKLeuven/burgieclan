@@ -8,8 +8,13 @@ import { useTranslation } from "react-i18next";
 /**
  * Displays an error page with a status code, brief standard description and a longer custom description (which is
  * either given by `detail`, retrieved from the httpStatusDescriptions.ts file or left empty).
+ *
+ * `header`: with the page header (breadcrumbs, the buttons for the side panels). That header needs the shell
+ * around it (`ShellPanelsProvider`, `UserProvider`), so an error boundary above the shell passes `false`:
+ * otherwise the error page itself threw, the error climbed to Next's bare fallback, and only that second
+ * error ("useUser must be used within a UserProvider") was ever seen.
  */
-export default function ErrorPage({ status, detail }: { status?: number; detail?: string }) {
+export default function ErrorPage({ status, detail, header = true }: { status?: number; detail?: string; header?: boolean }) {
     const router = useRouter();
     const { t } = useTranslation();
 
@@ -30,7 +35,7 @@ export default function ErrorPage({ status, detail }: { status?: number; detail?
 
     return (
         <>
-            <PageHeader crumbs={[{ label: String(status), icon: <TriangleAlert /> }]} />
+            {header ? <PageHeader crumbs={[{ label: String(status), icon: <TriangleAlert /> }]} /> : null}
             <div className="flex min-h-[60vh] flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
                 <div className="relative mb-1 grid size-12 place-items-center rounded-card border border-border bg-surface shadow-card">
                     <span aria-hidden="true" className="absolute -inset-3 -z-10 rounded-[20px] bg-sky-50/70" />

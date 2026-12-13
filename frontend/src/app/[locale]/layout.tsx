@@ -10,6 +10,7 @@ import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { parseThemePreference, themeScript } from "@/components/theme/themePreference";
 import { ToastProvider } from "@/components/ui/Toast";
 import { UserProvider } from "@/components/UserContext";
+import { BLOKKEN_AVAILABLE_ENDPOINT, BlokkenAvailableProvider } from "@/components/blokken/useAvailable";
 import { COOKIE_NAMES } from "@/utils/cookieNames";
 import type { Metadata } from "next";
 import { Inter } from 'next/font/google';
@@ -52,15 +53,19 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
     canAccessAdmin(),
     getFeatures(),
     cookies(),
-    seedApi([userEndpoint]),
+    // Blokken too, so its tab is in the sidebar on the first paint instead of pushing it down later.
+    seedApi([userEndpoint, userId !== null && BLOKKEN_AVAILABLE_ENDPOINT]),
   ]);
   const { resources } = translations;
   const initialUser = userEndpoint ? userSeed.values[userEndpoint] ?? null : null;
+  const blokkenSeed = userSeed.values[BLOKKEN_AVAILABLE_ENDPOINT] as { available?: unknown } | undefined;
+  const blokkenAvailable = userId !== null && blokkenSeed ? blokkenSeed.available === true : null;
   const theme = parseThemePreference(cookieStore.get(COOKIE_NAMES.THEME)?.value);
 
   return (
     // UserProvider and TranslationsProvider are server components designed for root-level wrapping.
     <UserProvider userId={userId} isAdmin={isAdmin} initialUser={initialUser}>
+      <BlokkenAvailableProvider value={blokkenAvailable}>
       <TranslationsProvider
         locale={locale}
         resources={resources}>
@@ -89,6 +94,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
           </body>
         </html>
       </TranslationsProvider>
+      </BlokkenAvailableProvider>
     </UserProvider>
   );
 }
