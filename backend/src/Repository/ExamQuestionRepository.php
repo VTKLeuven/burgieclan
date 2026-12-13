@@ -88,6 +88,10 @@ class ExamQuestionRepository extends ServiceEntityRepository
                     WHERE m.question = q AND m.creator = :user) AS mine
              FROM ' . ExamQuestion::class . ' q
              WHERE q.exam = :exam
+               AND (
+                   EXISTS (SELECT 1 FROM ' . ExamQuestionComment::class . ' c2 WHERE c2.question = q)
+                   OR EXISTS (SELECT 1 FROM ' . ExamQuestionConfirmation::class . ' f2 WHERE f2.question = q)
+               )
              ORDER BY q.position ASC, q.id ASC'
         )
             ->setParameter('exam', $exam)
@@ -141,6 +145,7 @@ class ExamQuestionRepository extends ServiceEntityRepository
         $ownMatches = [];
         foreach ($terms as $key => $term) {
             $parameter = 't_' . $key;
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($term));
             $inQuestion[] = 'LOWER(q.text) LIKE :' . $parameter;
             $ownMatches[] = sprintf(
                 '(LOWER(q.text) LIKE :%1$s OR LOWER(c.code) LIKE :%1$s OR LOWER(c.name) LIKE :%1$s)',
@@ -154,7 +159,7 @@ class ExamQuestionRepository extends ServiceEntityRepository
                         $parameter
                     )
                 )
-                ->setParameter($parameter, '%' . mb_strtolower($term) . '%');
+                ->setParameter($parameter, '%' . $escaped . '%');
         }
         $queryBuilder
             ->andWhere('(' . implode(' OR ', $inQuestion) . ')')
@@ -166,13 +171,14 @@ class ExamQuestionRepository extends ServiceEntityRepository
             ->addOrderBy('q.id', 'ASC');
 
         $batchSize = max($limit * 3, 60);
+        $maxBatches = 10;
         $offset = 0;
         $deduped = [];
         $seen = [];
         /** @var array<int, int> $roots */
         $roots = [];
 
-        while (count($deduped) < $limit) {
+        for ($batchIndex = 0; $batchIndex < $maxBatches && count($deduped) < $limit; $batchIndex++) {
             /** @var list<ExamQuestion> $batch */
             $batch = $queryBuilder
                 ->setFirstResult($offset)
@@ -270,11 +276,15 @@ class ExamQuestionRepository extends ServiceEntityRepository
     {
         $terms = array_unique(u($query)->replaceMatches('/[[:space:]]+/', ' ')->trim()->split(' '));
 
-        return array_values(
-            array_map(
-                static fn($term): string => $term->toString(),
-                array_filter($terms, static fn($term): bool => 2 <= $term->length())
-            )
+        return array_slice(
+            array_values(
+                array_map(
+                    static fn($term): string => $term->toString(),
+                    array_filter($terms, static fn($term): bool => 2 <= $term->length())
+                )
+            ),
+            0,
+            8
         );
     }
 

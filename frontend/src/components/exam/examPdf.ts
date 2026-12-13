@@ -264,9 +264,11 @@ export function examPdfFilename(courseName: string, title: string, sittingLabel?
     return `${safe || 'exam-reconstruction'}.pdf`;
 }
 
-// Lazily initialized singleton MathJax TeX -> SVG converter (inline path glyphs, no external fonts).
-let mathDocument: ReturnType<typeof mathjax.document> | null = null;
+// Lazily initialized MathJax SVG renderer (expensive font setup is reused across builds, while
+// a fresh TeX input jax is created per PDF build so \newcommand macros never leak between runs).
 let mathAdaptor: ReturnType<typeof liteAdaptor> | null = null;
+let mathSvgJax: SVG<unknown, unknown, unknown> | null = null;
+let mathDocument: ReturnType<typeof mathjax.document> | null = null;
 
 const TEX_PACKAGES = [
     'base', 'ams', 'newcommand', 'boldsymbol', 'cancel', 'cases', 'color',
@@ -274,8 +276,8 @@ const TEX_PACKAGES = [
     'noerrors', 'noundefined',
 ];
 
-function getMathConverter() {
-    if (!mathDocument || !mathAdaptor) {
+function initMathShared() {
+    if (!mathAdaptor || !mathSvgJax) {
         mathAdaptor = liteAdaptor();
         RegisterHTMLHandler(mathAdaptor);
         const svgJax = new SVG({ fontCache: 'none', fontData: MathJaxNewcmFont });
@@ -290,12 +292,25 @@ function getMathConverter() {
                 entry.setup(svgJax.font);
             }
         }
-        mathDocument = mathjax.document('', {
-            InputJax: new TeX({ packages: TEX_PACKAGES }),
-            OutputJax: svgJax,
-        });
+        mathSvgJax = svgJax;
     }
-    return { document: mathDocument, adaptor: mathAdaptor };
+    return { adaptor: mathAdaptor, svgJax: mathSvgJax };
+}
+
+function resetMathConverter() {
+    const { svgJax } = initMathShared();
+    mathDocument = mathjax.document('', {
+        InputJax: new TeX({ packages: TEX_PACKAGES }),
+        OutputJax: svgJax,
+    });
+}
+
+function getMathConverter() {
+    const { adaptor } = initMathShared();
+    if (!mathDocument) {
+        resetMathConverter();
+    }
+    return { document: mathDocument!, adaptor };
 }
 
 interface RenderedMath {
@@ -397,7 +412,7 @@ async function decodeImageForPdf(url: string): Promise<PreparedImage> {
             return { status: 'ready', dataUrl, format: 'PNG', width, height };
         }
 
-        // Convert WebP or any other format to PNG via an offscreen canvas so jsPDF embeds it cleanly.
+        // Convert WebP or any other format to JPEG on a white background so jsPDF embeds it compactly.
         const canvas = document.createElement('canvas');
         canvas.width = width;
         canvas.height = height;
@@ -410,7 +425,7 @@ async function decodeImageForPdf(url: string): Promise<PreparedImage> {
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(bitmap, 0, 0);
         bitmap.close();
-        return { status: 'ready', dataUrl: canvas.toDataURL('image/png'), format: 'PNG', width, height };
+        return { status: 'ready', dataUrl: canvas.toDataURL('image/jpeg', 0.88), format: 'JPEG', width, height };
     } catch {
         return { status: 'unavailable' };
     }
@@ -620,10 +635,10 @@ class LatexExamPdfWriter {
         const tokens: InlineToken[] = [];
         if (!nodes) return tokens;
 
-        const pushText = (raw: string, style: TextStyle) => {
+        const pushText = (raw: string, style: TextStyle, allowUnicodeMath = true) => {
             if (!raw) return;
 
-            if (!style.code && UNICODE_MATH_PATTERN.test(raw)) {
+            if (allowUnicodeMath && !style.code && UNICODE_MATH_PATTERN.test(raw)) {
                 UNICODE_MATH_PATTERN.lastIndex = 0;
                 const segments = raw.split(UNICODE_MATH_PATTERN);
                 for (const seg of segments) {
@@ -636,7 +651,7 @@ class LatexExamPdfWriter {
                             continue;
                         }
                     }
-                    pushText(seg, { ...style });
+                    pushText(seg, style, false);
                 }
                 return;
             }
@@ -914,11 +929,11 @@ class LatexExamPdfWriter {
             return;
         }
 
-        const naturalW = prepared.width * 0.2646;
-        const naturalH = prepared.height * 0.2646;
+        const naturalW = Math.max(1, prepared.width) * 0.2646;
+        const naturalH = Math.max(1, prepared.height) * 0.2646;
         const scale = Math.min(1, maxWidth / naturalW, MAX_IMAGE_HEIGHT_MM / naturalH);
-        const drawW = Math.max(10, naturalW * scale);
-        const drawH = Math.max(8, naturalH * scale);
+        const drawW = Math.max(1, naturalW * scale);
+        const drawH = Math.max(1, naturalH * scale);
         const drawX = x + (maxWidth - drawW) / 2;
 
         this.ensureSpace(drawH + 5);
@@ -1012,7 +1027,9 @@ class LatexExamPdfWriter {
                     const startY = this.y;
                     await this.renderBlocks(node.content, innerX, innerW, depth, COLOR_BLACK);
                     const endPage = this.page;
-                    const endY = Math.max(startY + 4, this.y - 1.5);
+                    const endY = endPage === startPage
+                        ? Math.max(startY + 4, this.y - 1.5)
+                        : Math.max(MARGIN_TOP + 8, this.y - 1.5);
 
                     for (let p = startPage; p <= endPage; p++) {
                         this.doc.setPage(p);
@@ -1155,36 +1172,60 @@ class LatexExamPdfWriter {
             daysW = this.doc.getTextWidth(this.text(daysNote));
         }
 
+        const inlineDays = Boolean(daysNote) && daysW <= CONTENT_W * 0.45;
         this.setSerif('bold', 11.5, COLOR_BLACK);
-        const maxHeadingW = daysNote ? Math.max(60, CONTENT_W - daysW - 6) : CONTENT_W;
+        const maxHeadingW = inlineDays ? Math.max(60, CONTENT_W - daysW - 6) : CONTENT_W;
         const wrappedHeading = this.doc.splitTextToSize(fullHeading, maxHeadingW) as string[];
 
         for (let i = 0; i < wrappedHeading.length; i++) {
             const lineBaseline = headingBaseline + i * 5.2;
             this.setSerif('bold', 11.5, COLOR_BLACK);
             this.doc.text(wrappedHeading[i], MARGIN_X, lineBaseline);
-            if (i === 0 && daysNote) {
+            if (i === 0 && inlineDays) {
                 this.setSerif('italic', 9.5, COLOR_MUTED);
                 this.doc.text(this.text(daysNote), PAGE_W - MARGIN_X, lineBaseline, { align: 'right' });
             }
         }
 
         this.y += wrappedHeading.length * 5.2 + 1.8;
+        if (daysNote && !inlineDays) {
+            this.setSerif('italic', 9.5, COLOR_MUTED);
+            const wrappedDays = this.doc.splitTextToSize(this.text(daysNote), CONTENT_W) as string[];
+            for (const line of wrappedDays) {
+                this.ensureSpace(4.6);
+                this.doc.text(line, MARGIN_X, this.y + 2.8);
+                this.y += 4.6;
+            }
+            this.y += 1.2;
+        }
         await this.renderBlocks(node.content, MARGIN_X, CONTENT_W);
+    }
+
+    private truncateLine(value: string, maxWidth: number): string {
+        const clean = this.text(value);
+        if (this.doc.getTextWidth(clean) <= maxWidth) {
+            return clean;
+        }
+        const ellipsis = this.text('…');
+        let trimmed = clean;
+        while (trimmed.length > 1 && this.doc.getTextWidth(trimmed + ellipsis) > maxWidth) {
+            trimmed = trimmed.slice(0, -1);
+        }
+        return `${trimmed.trimEnd()}${ellipsis}`;
     }
 
     /** Classic LaTeX `fancyhdr`: italic running header on pages 2+ with thin `\headrule`, centered page number at bottom. */
     private drawRunningHeadersAndFooters() {
         const total = this.doc.getNumberOfPages();
-        const { courseName, title } = this.options;
+        const { courseName, title, labels } = this.options;
 
         for (let p = 1; p <= total; p++) {
             this.doc.setPage(p);
 
             if (p > 1) {
                 this.setSerif('italic', 9, COLOR_MUTED);
-                this.doc.text(this.text(courseName), MARGIN_X, 15, { maxWidth: CONTENT_W * 0.55 });
-                this.doc.text(this.text(title), PAGE_W - MARGIN_X, 15, { align: 'right', maxWidth: CONTENT_W * 0.42 });
+                this.doc.text(this.truncateLine(courseName, CONTENT_W * 0.55), MARGIN_X, 15);
+                this.doc.text(this.truncateLine(title, CONTENT_W * 0.42), PAGE_W - MARGIN_X, 15, { align: 'right' });
 
                 this.doc.setDrawColor(...COLOR_RULE_LIGHT);
                 this.doc.setLineWidth(0.16);
@@ -1197,23 +1238,13 @@ class LatexExamPdfWriter {
             this.doc.text('Burgieclan', MARGIN_X, footerY);
 
             this.setSerif('normal', 10, COLOR_BLACK);
-            const pageNum = total > 1 ? `${p} / ${total}` : `${p}`;
+            const pageNum = total > 1 ? this.text(labels.pageOf(p, total)) : `${p}`;
             this.doc.text(pageNum, PAGE_W / 2, footerY, { align: 'center' });
         }
     }
 
-    async build(): Promise<GeneratedExamPdf> {
+    async build(visibleNodes: JSONContent[]): Promise<GeneratedExamPdf> {
         const { source, labels, courseName, title } = this.options;
-        const topNodes = source.content?.content ?? [];
-        const activeId = source.activeSitting?.id ?? null;
-
-        const visibleNodes = activeId
-            ? topNodes.filter(
-                (node) => node.type === 'examQuestion'
-                    && Array.isArray(node.attrs?.sittings)
-                    && node.attrs.sittings.includes(activeId),
-            )
-            : topNodes;
 
         const questionCount = visibleNodes.filter((node) => node.type === 'examQuestion').length;
         this.drawLatexTitleBlock(questionCount);
@@ -1247,14 +1278,30 @@ class LatexExamPdfWriter {
     }
 }
 
+function visiblePdfNodes(source: ExamPdfSource): JSONContent[] {
+    const topNodes = source.content?.content ?? [];
+    const activeId = source.activeSitting?.id ?? null;
+    if (!activeId) {
+        return topNodes;
+    }
+    return topNodes.filter(
+        (node) => node.type === 'examQuestion'
+            && Array.isArray(node.attrs?.sittings)
+            && node.attrs.sittings.includes(activeId),
+    );
+}
+
 export async function generateExamPdf(options: ExamPdfOptions): Promise<GeneratedExamPdf> {
+    resetMathConverter();
+    const visibleNodes = visiblePdfNodes(options.source);
+    const visibleDoc: JSONContent = { type: 'doc', content: visibleNodes };
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
     const [fonts, images] = await Promise.all([
-        loadLatexFonts(doc, options.source.content),
-        fetchExamImages(options.examId, options.source.content),
+        loadLatexFonts(doc, visibleDoc),
+        fetchExamImages(options.examId, visibleDoc),
     ]);
     const writer = new LatexExamPdfWriter(doc, fonts, options, images);
-    return writer.build();
+    return writer.build(visibleNodes);
 }
 
 export function downloadPdfBlob(blob: Blob, filename: string) {

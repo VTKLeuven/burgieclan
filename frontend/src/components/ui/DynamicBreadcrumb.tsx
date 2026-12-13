@@ -82,6 +82,12 @@ export function useCurriculumCrumbs(): Crumb[] {
 }
 
 /** The page header of a curriculum page, with the trail read from the curriculum location. */
-export default function CurriculumPageHeader(props: Omit<ComponentProps<typeof PageHeader>, 'crumbs' | 'breadcrumb'>) {
-    return <PageHeader {...props} crumbs={useCurriculumCrumbs()} />;
+export default function CurriculumPageHeader({
+    extraCrumbs,
+    ...props
+}: Omit<ComponentProps<typeof PageHeader>, 'crumbs' | 'breadcrumb'> & {
+    extraCrumbs?: Crumb[];
+}) {
+    const crumbs = useCurriculumCrumbs();
+    return <PageHeader {...props} crumbs={extraCrumbs?.length ? [...crumbs, ...extraCrumbs] : crumbs} />;
 }

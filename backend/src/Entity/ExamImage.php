@@ -20,6 +20,7 @@ use Doctrine\ORM\Mapping as ORM;
  * moderator removing one deletes the file; the page then shows a "removed" placeholder.
  */
 #[ORM\Entity(repositoryClass: ExamImageRepository::class)]
+#[ORM\Index(name: 'idx_exam_image_file_name', columns: ['file_name'])]
 class ExamImage extends BaseEntity
 {
     /** Largest accepted upload, in bytes. */

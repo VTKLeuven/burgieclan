@@ -10,14 +10,15 @@ use App\Repository\ExamQuestionCommentRepository;
 use App\Repository\ExamQuestionRepository;
 use LogicException;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfonycasts\MicroMapper\AsMapper;
 use Symfonycasts\MicroMapper\MapperInterface;
 use Symfonycasts\MicroMapper\MicroMapperInterface;
 
 /**
- * Only the content is ever written by a client. A new comment finds its question by exam and
- * uid, creating the row when the collab server has not stored the question yet, and is anonymous
- * when its author's account is anonymous by default.
+ * Only the content (and optional anonymity on create) is written by a client. A new comment finds
+ * its question by exam and uid, creating the row when the collab server has not stored the
+ * question yet, and defaults anonymity to its author's `defaultAnonymous` setting when omitted.
  */
 #[AsMapper(from: ExamQuestionCommentApi::class, to: ExamQuestionComment::class)]
 class ExamQuestionCommentApiToEntityMapper implements MapperInterface
@@ -47,8 +48,17 @@ class ExamQuestionCommentApiToEntityMapper implements MapperInterface
 
         $exam = $this->microMapper->map($from->exam, Exam::class, [MicroMapperInterface::MAX_DEPTH => 0]);
 
-        $comment = new ExamQuestionComment($user, $this->questions->findOrCreate($exam, $from->questionUid));
-        $comment->setAnonymous($user->isDefaultAnonymous());
+        if (!$exam->isEditable()) {
+            $question = $this->questions->findOneBy(['exam' => $exam, 'uid' => $from->questionUid]);
+            if (null === $question) {
+                throw new NotFoundHttpException('Question not found.');
+            }
+        } else {
+            $question = $this->questions->findOrCreate($exam, $from->questionUid);
+        }
+
+        $comment = new ExamQuestionComment($user, $question);
+        $comment->setAnonymous($from->anonymous ?? $user->isDefaultAnonymous());
 
         return $comment;
     }

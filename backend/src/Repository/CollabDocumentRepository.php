@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\CollabDocument;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -24,5 +25,78 @@ class CollabDocumentRepository extends ServiceEntityRepository
     public function findOneByName(string $name): ?CollabDocument
     {
         return $this->findOneBy(['name' => $name]);
+    }
+
+    /**
+     * Counts examQuestion nodes directly in Postgres without hydrating the binary Yjs state BLOB
+     * or shipping the JSON document to PHP.
+     */
+    public function countQuestionsByName(string $name): int
+    {
+        $count = $this->getEntityManager()->getConnection()->fetchOne(
+            "SELECT COUNT(*)
+             FROM collab_document d,
+                  LATERAL json_array_elements(
+                      CASE WHEN json_typeof(d.content->'content') = 'array'
+                           THEN d.content->'content'
+                           ELSE '[]'::json
+                      END
+                  ) AS elem
+             WHERE d.name = :name
+               AND elem->>'type' = 'examQuestion'",
+            ['name' => $name]
+        );
+
+        return (int) $count;
+    }
+
+    /**
+     * Loads only content + fields (never the multi-MB binary Yjs state BLOB).
+     *
+     * @return array{content: array<string, mixed>|null, fields: array<string, mixed>|null}|null
+     */
+    public function findContentAndFieldsByName(string $name): ?array
+    {
+        /** @var array{content: array<string, mixed>|null, fields: array<string, mixed>|null}|null $row */
+        $row = $this->createQueryBuilder('d')
+            ->select('d.content, d.fields')
+            ->where('d.name = :name')
+            ->setParameter('name', $name)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $row;
+    }
+
+    /**
+     * Loads the admin detail summary without hydrating the binary Yjs state BLOB.
+     *
+     * @return array{
+     *     id: int,
+     *     updatedAt: DateTimeImmutable,
+     *     content: array<string, mixed>|null,
+     *     fields: array<string, mixed>|null,
+     *     pendingContributors: list<int>
+     * }|null
+     */
+    public function findSummaryByName(string $name): ?array
+    {
+        /**
+         * @var array{
+         *     id: int,
+         *     updatedAt: DateTimeImmutable,
+         *     content: array<string, mixed>|null,
+         *     fields: array<string, mixed>|null,
+         *     pendingContributors: list<int>
+         * }|null $row
+         */
+        $row = $this->createQueryBuilder('d')
+            ->select('d.id, d.updatedAt, d.content, d.fields, d.pendingContributors')
+            ->where('d.name = :name')
+            ->setParameter('name', $name)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $row;
     }
 }

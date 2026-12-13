@@ -98,6 +98,9 @@
                         <div class="card-body small">
                             <p class="mb-1">
                                 {{ image.uploader }}
+                                {% if image.sourceExam %}
+                                    <span class="badge bg-warning text-dark ms-1">From {{ image.sourceExam }}</span>
+                                {% endif %}
                                 {% if not image.removed and not image.referenced %}
                                     <span class="badge bg-secondary ms-1">Not in document</span>
                                 {% endif %}
@@ -127,6 +130,12 @@
             of editing, and right before every restore. Restoring replaces the content for everyone
             who has the exam open; the version it replaces is kept, so it can be undone.
         </p>
+
+        {% if exam_revisions_total > exam_revisions|length %}
+            <p class="text-muted small">
+                Showing the {{ exam_revisions|length }} most recent versions out of {{ exam_revisions_total }}.
+            </p>
+        {% endif %}
 
         {% if exam_revisions is empty %}
             <p class="text-muted">No earlier versions yet.</p>

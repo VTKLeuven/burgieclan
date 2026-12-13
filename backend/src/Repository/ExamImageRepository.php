@@ -63,12 +63,62 @@ class ExamImageRepository extends ServiceEntityRepository
 
     /**
      * Newest first, removed ones included, along with images from any exam it was copied from.
+     * Eagerly loads uploader and exam to avoid N+1 queries on admin detail pages.
      *
      * @return ExamImage[]
      */
     public function findForExam(Exam $exam): array
     {
-        return $this->findBy(['exam' => $this->examChain($exam)], ['createdAt' => 'DESC', 'id' => 'DESC']);
+        /** @var ExamImage[] $result */
+        $result = $this->createQueryBuilder('i')
+            ->addSelect('u', 'e')
+            ->join('i.exam', 'e')
+            ->leftJoin('i.uploader', 'u')
+            ->where('i.exam IN (:exams)')
+            ->setParameter('exams', $this->examChain($exam))
+            ->orderBy('i.createdAt', 'DESC')
+            ->addOrderBy('i.id', 'DESC')
+            ->getQuery()
+            ->getResult();
+
+        return $result;
+    }
+
+    /**
+     * Images shown on /admin/exam/{id}: everything uploaded to this exam or its copiedFrom chain,
+     * plus any image from another exam of the same course that is actively referenced in this
+     * exam's document (so cross-exam pasted images can always be moderated here).
+     *
+     * @param list<string> $referencedUuids
+     *
+     * @return ExamImage[]
+     */
+    public function findForAdmin(Exam $exam, array $referencedUuids): array
+    {
+        $uuids = array_values(array_filter($referencedUuids, ExamImage::isValidUuid(...)));
+        $chain = $this->examChain($exam);
+
+        $qb = $this->createQueryBuilder('i')
+            ->addSelect('u', 'e')
+            ->join('i.exam', 'e')
+            ->leftJoin('i.uploader', 'u')
+            ->orderBy('i.createdAt', 'DESC')
+            ->addOrderBy('i.id', 'DESC');
+
+        if ([] === $uuids) {
+            $qb->where('i.exam IN (:exams)')
+                ->setParameter('exams', $chain);
+        } else {
+            $qb->where('i.exam IN (:exams) OR (e.course = :course AND i.uuid IN (:uuids))')
+                ->setParameter('exams', $chain)
+                ->setParameter('course', $exam->getCourse())
+                ->setParameter('uuids', $uuids);
+        }
+
+        /** @var ExamImage[] $result */
+        $result = $qb->getQuery()->getResult();
+
+        return $result;
     }
 
     /**

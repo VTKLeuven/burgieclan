@@ -55,12 +55,14 @@ class ExamEntityToApiMapper extends BaseEntityToApiMapper
         $to->editable = $from->isEditable();
         $to->documentName = $from->getDocumentName();
 
-        $document = $this->documents->findOneByName($from->getDocumentName());
-        $content = $document?->getContent();
-        $to->questionCount = ExamContent::countQuestions($content);
-        if (!($context[MappingContext::COLLECTION_OPERATION] ?? false)) {
+        if ($context[MappingContext::COLLECTION_OPERATION] ?? false) {
+            $to->questionCount = $this->documents->countQuestionsByName($from->getDocumentName());
+        } else {
+            $stored = $this->documents->findContentAndFieldsByName($from->getDocumentName());
+            $content = $stored['content'] ?? null;
+            $to->questionCount = ExamContent::countQuestions($content);
             $to->content = $content;
-            $to->sittings = ExamContent::sittings($document?->getFields());
+            $to->sittings = ExamContent::sittings($stored['fields'] ?? null);
         }
 
         return $to;

@@ -146,9 +146,7 @@ class ExamCrudController extends AbstractCrudController
             );
         yield IntegerField::new('id', 'Questions')
             ->formatValue(
-                fn($value, Exam $exam): int => ExamContent::countQuestions(
-                    $this->documents->findOneByName($exam->getDocumentName())?->getContent()
-                )
+                fn($value, Exam $exam): int => $this->documents->countQuestionsByName($exam->getDocumentName())
             )
             ->setSortable(false)
             ->onlyOnIndex();
@@ -184,42 +182,45 @@ class ExamCrudController extends AbstractCrudController
             return $responseParameters;
         }
 
-        $document = $this->documents->findOneByName($exam->getDocumentName());
-        $revisions = null === $document ? [] : $this->revisions->findForDocument($document);
-        $names = $this->contributorNames($document, $revisions);
+        $document = $this->documents->findSummaryByName($exam->getDocumentName());
+        $revisions = null === $document ? [] : $this->revisions->findSummariesForDocument($document['id']);
+        $totalRevisions = null === $document ? 0 : $this->revisions->countForDocument($document['id']);
+        $names = $this->contributorNames($document['pendingContributors'] ?? [], $revisions);
 
         $responseParameters->set(
             'exam_current',
             null === $document ? null : [
-            'updatedAt' => $document->getUpdatedAt(),
-            'questions' => ExamContent::questionTexts($document->getContent()),
-            'sittings' => ExamContent::sittings($document->getFields()),
-            'contributors' => $this->userNames($document->getPendingContributors(), $names),
+            'updatedAt' => $document['updatedAt'],
+            'questions' => ExamContent::questionTexts($document['content']),
+            'sittings' => ExamContent::sittings($document['fields']),
+            'contributors' => $this->userNames($document['pendingContributors'], $names),
             ]
         );
+        $responseParameters->set('exam_revisions_total', $totalRevisions);
         $responseParameters->set(
             'exam_revisions',
             array_map(
-                fn(CollabDocumentRevision $revision): array => [
-                    'id' => $revision->getId(),
-                    'createdAt' => $revision->getCreatedAt(),
-                    'note' => $revision->getNote(),
-                    'questions' => ExamContent::questionTexts($revision->getContent()),
-                    'sittings' => ExamContent::sittings($revision->getFields()),
-                    'contributors' => $this->userNames($revision->getContributors(), $names),
+                fn(array $revision): array => [
+                    'id' => $revision['id'],
+                    'createdAt' => $revision['createdAt'],
+                    'note' => $revision['note'],
+                    'questions' => ExamContent::questionTexts($revision['content']),
+                    'sittings' => ExamContent::sittings($revision['fields']),
+                    'contributors' => $this->userNames($revision['contributors'], $names),
                     'restoreUrl' => $this->adminUrlGenerator
                         ->unsetAll()
                         ->setController(self::class)
                         ->setAction('restoreRevision')
                         ->setEntityId($exam->getId())
-                        ->set('revisionId', $revision->getId())
+                        ->set('revisionId', $revision['id'])
                         ->generateUrl(),
                 ],
                 $revisions
             )
         );
         $responseParameters->set('exam_comments', $this->commentsByQuestion($exam));
-        $referencedImages = array_flip(ExamContent::imageUuids($document?->getContent()));
+        $referencedUuids = ExamContent::imageUuids($document['content'] ?? null);
+        $referencedImages = array_flip($referencedUuids);
         $responseParameters->set(
             'exam_images',
             array_map(
@@ -228,7 +229,7 @@ class ExamCrudController extends AbstractCrudController
                     $image,
                     isset($referencedImages[$image->getUuid()])
                 ),
-                $this->images->findForExam($exam)
+                $this->images->findForAdmin($exam, $referencedUuids)
             )
         );
 
@@ -328,20 +329,23 @@ class ExamCrudController extends AbstractCrudController
         $moderator = $this->getUser();
         assert($moderator instanceof User);
 
-        $snapshot = $this->store->snapshot(
-            $document,
+        $note = mb_substr(
             sprintf(
                 'Before %s restored the version of %s',
                 $moderator->getFullName(),
                 $revision->getCreatedAt()->format('j M Y H:i')
-            )
+            ),
+            0,
+            255
         );
+        $snapshot = $this->store->snapshot($document, $note);
         $entityManager->flush();
 
         try {
             $this->collab->restore($exam->getDocumentName(), $revision->getState());
         } catch (CollabServerException $exception) {
             if (null !== $snapshot) {
+                $entityManager->refresh($document);
                 $document->addPendingContributors($snapshot->getContributors());
                 $entityManager->remove($snapshot);
                 $entityManager->flush();
@@ -405,7 +409,13 @@ class ExamCrudController extends AbstractCrudController
         }
 
         $image = $this->images->find((int) $context->getRequest()->query->get('imageId'));
-        if (null === $image || !in_array($image->getExam(), $this->images->examChain($exam), true)) {
+        $stored = $this->documents->findContentAndFieldsByName($exam->getDocumentName());
+        $referencedUuids = ExamContent::imageUuids($stored['content'] ?? null);
+        $inChain = null !== $image && in_array($image->getExam(), $this->images->examChain($exam), true);
+        $referencedSameCourse = null !== $image
+            && $image->getExam()->getCourse()->getId() === $exam->getCourse()->getId()
+            && in_array($image->getUuid(), $referencedUuids, true);
+        if (null === $image || (!$inChain && !$referencedSameCourse)) {
             throw $this->createNotFoundException('This image does not belong to this exam.');
         }
 
@@ -425,6 +435,10 @@ class ExamCrudController extends AbstractCrudController
     {
         $uploader = $image->getUploader();
 
+        $sourceExam = $image->getExam()->getId() !== $exam->getId()
+            ? sprintf('%s %s', ucfirst($image->getExam()->getPeriod()->value), $image->getExam()->getAcademicYear())
+            : null;
+
         return [
             // Removed images have no file left to link to.
             'url' => $image->isRemoved() ? null : $this->generateUrl('admin_exam_image', ['fileName' => $image->getFileName()]),
@@ -437,6 +451,7 @@ class ExamCrudController extends AbstractCrudController
             'height' => $image->getHeight(),
             'removed' => $image->isRemoved(),
             'referenced' => $referenced,
+            'sourceExam' => $sourceExam,
             'removeUrl' => $this->adminUrlGenerator
                 ->unsetAll()
                 ->setController(self::class)
@@ -513,16 +528,17 @@ class ExamCrudController extends AbstractCrudController
      * Everyone who changed the exam in the versions shown, looked up in one query rather than one
      * per version.
      *
-     * @param CollabDocumentRevision[] $revisions
+     * @param list<int>                                   $pendingContributors
+     * @param list<array{contributors: list<int>, ...}>   $revisions
      *
      * @return array<int, string> "Full Name (username)" by user id
      */
-    private function contributorNames(?CollabDocument $document, array $revisions): array
+    private function contributorNames(array $pendingContributors, array $revisions): array
     {
         $userIds = array_merge(
-            $document?->getPendingContributors() ?? [],
+            $pendingContributors,
             ...array_map(
-                static fn(CollabDocumentRevision $revision): array => $revision->getContributors(),
+                static fn(array $revision): array => $revision['contributors'],
                 $revisions
             )
         );
@@ -546,8 +562,19 @@ class ExamCrudController extends AbstractCrudController
      */
     private function userNames(array $userIds, array $names): array
     {
-        $found = array_values(array_intersect_key($names, array_flip($userIds)));
+        $found = [];
+        $hasDeleted = false;
+        foreach (array_unique($userIds) as $id) {
+            if (isset($names[$id])) {
+                $found[] = $names[$id];
+            } else {
+                $hasDeleted = true;
+            }
+        }
         sort($found);
+        if ($hasDeleted) {
+            $found[] = '(deleted account)';
+        }
 
         return $found;
     }
@@ -585,7 +612,9 @@ class ExamCrudController extends AbstractCrudController
     private function loadExam(AdminContext $context, EntityManagerInterface $entityManager): Exam
     {
         $entityId = $context->getRequest()->query->get('entityId');
-        $exam = $entityId ? $entityManager->getRepository(Exam::class)->find($entityId) : null;
+        $exam = is_string($entityId) && 1 === preg_match('/^[1-9]\d{0,8}$/', $entityId)
+            ? $entityManager->getRepository(Exam::class)->find((int) $entityId)
+            : null;
         if (!$exam instanceof Exam) {
             throw $this->createNotFoundException('Exam reconstruction not found.');
         }

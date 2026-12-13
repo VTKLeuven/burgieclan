@@ -13,6 +13,7 @@ use App\Service\Exam\ExamQuestionActivity;
 use App\Service\RateLimit\UserRateLimiter;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Target;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
@@ -48,10 +49,22 @@ class ExamQuestionConfirmationProcessor implements ProcessorInterface
 
         $this->rateLimiter->consume($this->confirmationLimiter, 'Slow down a little. Try again in a minute.');
 
-        $question = $this->questions->findOrCreate($exam, $data->questionUid);
-        $changed = $data->confirmed
-            ? $this->confirmations->confirm($user, $question)
-            : $this->confirmations->unconfirm($user, $question);
+        if (!$data->confirmed) {
+            $question = $this->questions->findOneBy(['exam' => $exam, 'uid' => $data->questionUid]);
+            if (null === $question) {
+                return $this->stats->statsFor($exam);
+            }
+            $changed = $this->confirmations->unconfirm($user, $question);
+        } elseif (!$exam->isEditable()) {
+            $question = $this->questions->findOneBy(['exam' => $exam, 'uid' => $data->questionUid]);
+            if (null === $question) {
+                throw new NotFoundHttpException('Question not found.');
+            }
+            $changed = $this->confirmations->confirm($user, $question);
+        } else {
+            $question = $this->questions->findOrCreate($exam, $data->questionUid);
+            $changed = $this->confirmations->confirm($user, $question);
+        }
 
         if ($changed) {
             $this->activity->questionChanged((int) $exam->getId(), $question->getUid());

@@ -36,7 +36,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(User::ROLE_USER)]
 class ExamImageUploadController extends AbstractController
 {
-    #[Route('/api/exams/{id}/images', name: 'api_exam_image_upload', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route(
+        '/api/exams/{id}/images',
+        name: 'api_exam_image_upload',
+        requirements: ['id' => '[1-9]\d{0,8}'],
+        methods: ['POST'],
+    )]
     public function __invoke(
         int $id,
         Request $request,
@@ -56,16 +61,28 @@ class ExamImageUploadController extends AbstractController
             return self::problem(Response::HTTP_FORBIDDEN, 'This reconstruction is locked.', 'locked');
         }
 
+        // Reject > post_max_size requests as 413 rather than 400 "missing" (PHP discards $_FILES).
+        $contentLength = (int) $request->headers->get('Content-Length', '0');
         $file = $request->files->get('file');
         $tooLarge = [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE];
-        if ($file instanceof UploadedFile && in_array($file->getError(), $tooLarge, true)) {
+        $oversized = ($file instanceof UploadedFile && in_array($file->getError(), $tooLarge, true))
+            || ($file instanceof UploadedFile && $file->isValid() && $file->getSize() > ExamImage::MAX_BYTES)
+            || (null === $file && $contentLength > ExamImage::MAX_BYTES);
+
+        if ($oversized) {
+            try {
+                $rateLimiter->consume($uploadLimiter, 'You have uploaded a lot of images. Try again later.');
+            } catch (TooManyRequestsHttpException $exception) {
+                $response = self::problem(Response::HTTP_TOO_MANY_REQUESTS, $exception->getMessage(), 'rate');
+                $response->headers->add($exception->getHeaders());
+
+                return $response;
+            }
+
             return self::problem(Response::HTTP_REQUEST_ENTITY_TOO_LARGE, 'The image is larger than 8 MB.', 'size');
         }
         if (!$file instanceof UploadedFile || !$file->isValid()) {
             return self::problem(Response::HTTP_BAD_REQUEST, 'Expected the image as "file".', 'missing');
-        }
-        if ($file->getSize() > ExamImage::MAX_BYTES) {
-            return self::problem(Response::HTTP_REQUEST_ENTITY_TOO_LARGE, 'The image is larger than 8 MB.', 'size');
         }
         if ($images->countForExam($exam) >= ExamImage::MAX_PER_EXAM) {
             return self::problem(

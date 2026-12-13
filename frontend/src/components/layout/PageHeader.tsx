@@ -185,9 +185,32 @@ export default function PageHeader({
     const curriculumShown = curriculumPanel.available && curriculumPanel.open;
     const trail = crumbs ?? [];
     const trailInOwnRow = !breadcrumb && trail.length > 1;
+    const headerRef = useRef<HTMLElement>(null);
+
+    useEffect(() => {
+        const header = headerRef.current;
+        const parent = header?.parentElement;
+        if (!header || !parent) {
+            return;
+        }
+        const syncHeight = () => {
+            parent.style.setProperty('--page-header-height', `${header.offsetHeight}px`);
+        };
+        syncHeight();
+        if (typeof ResizeObserver === 'undefined') {
+            return () => parent.style.removeProperty('--page-header-height');
+        }
+        const observer = new ResizeObserver(syncHeight);
+        observer.observe(header);
+        return () => {
+            observer.disconnect();
+            parent.style.removeProperty('--page-header-height');
+        };
+    }, [trailInOwnRow]);
 
     return (
         <header
+            ref={headerRef}
             className={cn(
                 'sticky top-0 z-30 shrink-0 border-b border-border bg-surface/95 backdrop-blur-sm supports-[backdrop-filter]:bg-surface/85 print:hidden',
                 className,

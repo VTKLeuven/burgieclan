@@ -1442,16 +1442,16 @@
       @apply text-link;
     }
 
-    /* Mathematics extension */
-    .Tiptap-mathematics-editor {
-      @apply bg-surface-muted border border-border text-fg font-mono px-2 py-1 rounded-md inline-block;
+    /* Mathematics extension (@tiptap/extension-mathematics v3 emits lowercase class names) */
+    .tiptap-mathematics-render {
+      @apply p-1 rounded-md inline-block max-w-full overflow-x-auto align-middle;
     }
 
-    .Tiptap-mathematics-render {
-      @apply p-1 rounded-md inline-block;
+    div.tiptap-mathematics-render {
+      @apply my-2 block text-center;
     }
 
-    .Tiptap-mathematics-render--editable {
+    .tiptap-mathematics-render--editable {
       @apply cursor-pointer transition-colors duration-200;
 
       &:hover {
@@ -1459,9 +1459,14 @@
       }
     }
 
-    .Tiptap-mathematics-editor,
-    .Tiptap-mathematics-render {
-      @apply rounded-md inline-block;
+    .tiptap-mathematics-render .katex-error,
+    .katex-error {
+      color: var(--color-danger-text) !important;
+    }
+
+    /* Make ProseMirror's gapcursor visible in dark mode (default CSS hardcodes black). */
+    .ProseMirror-gapcursor:after {
+      border-top-color: var(--color-fg);
     }
 
     /* Other people's cursors in the live editor (CollaborationCaret). The colour is set inline
@@ -1502,7 +1507,7 @@
 
     > :not(.exam-question) + .exam-question,
     > .exam-question + :not(.exam-question) {
-      @apply border-t border-border;
+      border-top: var(--divider-raised-width) solid var(--color-divider-raised);
     }
 
     .exam-question {
@@ -1510,7 +1515,7 @@
     }
 
     .exam-question + .exam-question {
-      @apply border-t border-border;
+      border-top: var(--divider-raised-width) solid var(--color-divider-raised);
     }
 
     /* When filtered to one day, skip hidden questions when deciding whether to draw a top divider. */
@@ -1519,7 +1524,7 @@
     }
 
     .exam-question:not(:has(> .exam-question__inner--hidden)) ~ .exam-question:not(:has(> .exam-question__inner--hidden)) {
-      @apply border-t border-border;
+      border-top: var(--divider-raised-width) solid var(--color-divider-raised);
     }
 
     .exam-question:not(:has(> .exam-question__inner--hidden)) {
@@ -1592,11 +1597,11 @@
     }
 
     .exam-image__actions {
-      @apply absolute top-2 right-2 flex items-center gap-1 rounded-chip border border-border bg-surface/90 p-1 opacity-0 shadow-popover backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100;
+      @apply pointer-events-none absolute top-2 right-2 flex items-center gap-1 rounded-chip border border-border bg-surface/90 p-1 opacity-0 shadow-popover backdrop-blur-xs transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100;
     }
 
     .exam-image.is-selected .exam-image__actions {
-      @apply opacity-100;
+      @apply pointer-events-auto opacity-100;
     }
 
     .exam-image__actions button {

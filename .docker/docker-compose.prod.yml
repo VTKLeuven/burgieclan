@@ -282,6 +282,7 @@ services:
 
     # On SIGTERM it stores every open document before exiting; give it time to.
     stop_grace_period: 30s
+    mem_limit: 512m
 
     logging:
       driver: json-file

@@ -11,8 +11,12 @@ import * as Y from 'yjs';
  */
 export const EDITOR_FIELD = 'default';
 
-/** Distinct, readable on white, and none of them the brand yellow used for highlights. */
-const CARET_COLORS = ['#2563eb', '#db2777', '#059669', '#d97706', '#7c3aed', '#dc2626', '#0891b2', '#4d7c0f'];
+/** Distinct, WCAG AA (>= 4.5:1) with white text, and none of them the brand yellow used for highlights. */
+const CARET_COLORS = ['#2563eb', '#db2777', '#047857', '#b45309', '#7c3aed', '#dc2626', '#0e7490', '#4d7c0f'];
+
+/** Custom WebSocket close codes sent by collab/src/server.ts. */
+const CLOSE_DOCUMENT_RESET = 4001;
+const CLOSE_MESSAGE_TOO_LARGE = 4002;
 
 export type ConnectionStatus =
     | 'connecting'
@@ -50,12 +54,17 @@ export interface CollabSessionState {
      */
     tooLarge: boolean;
     /**
+     * Increments whenever the collab server rejects an oversized single update (close code 4002),
+     * so the editor can show a toast after resetting to the clean server document.
+     */
+    messageTooLargeCount: number;
+    /**
      * Comments and confirmations on questions, as announced by Symfony (ExamQuestionActivity):
      * null until the first announcement.
      */
     activity: QuestionActivity | null;
     /** Closes and reopens the socket so the collab server picks up a freshly issued token. */
-    reconnect: () => void;
+    reconnect: (nextAnonymous?: boolean | null) => void;
 }
 
 export interface QuestionActivity {
@@ -119,21 +128,52 @@ function namesOf(states: ReadonlyArray<Record<string, unknown>>): string[] {
  * locks by itself, the server closes the connection. The provider then reconnects on its own and
  * asks Symfony for a new token, so `readOnly` follows without a reload.
  */
-export function useCollabSession(documentName: string): CollabSessionState {
+export function useCollabSession(documentName: string, anonymous: boolean | null = null): CollabSessionState {
     const [session, setSession] = useState<CollabSession | null>(null);
     const [status, setStatus] = useState<ConnectionStatus>('connecting');
     const [readOnly, setReadOnly] = useState(false);
     const [synced, setSynced] = useState(false);
     const [people, setPeople] = useState<string[]>([]);
     const [tooLarge, setTooLarge] = useState(false);
+    const [messageTooLargeCount, setMessageTooLargeCount] = useState(0);
     const [activity, setActivity] = useState<QuestionActivity | null>(null);
+    const [sessionResetKey, setSessionResetKey] = useState(0);
     const providerRef = useRef<HocuspocusProvider | null>(null);
+    const refusedRef = useRef<'denied' | 'unavailable' | null>(null);
+    const anonymousRef = useRef<boolean | null>(anonymous);
+    const quietReconnectRef = useRef(false);
+    const quietTimerRef = useRef<number | null>(null);
+    const unsyncedRef = useRef(0);
 
-    const reconnect = useCallback(() => {
+    useEffect(() => {
+        anonymousRef.current = anonymous;
+    }, [anonymous]);
+
+    const clearQuietReconnect = useCallback(() => {
+        quietReconnectRef.current = false;
+        if (quietTimerRef.current !== null) {
+            window.clearTimeout(quietTimerRef.current);
+            quietTimerRef.current = null;
+        }
+    }, []);
+
+    const reconnect = useCallback((nextAnonymous?: boolean | null) => {
+        if (nextAnonymous !== undefined) {
+            anonymousRef.current = nextAnonymous;
+        }
         const provider = providerRef.current;
-        if (!provider) {
+        if (!provider || refusedRef.current !== null) {
             return;
         }
+        quietReconnectRef.current = true;
+        if (quietTimerRef.current !== null) {
+            window.clearTimeout(quietTimerRef.current);
+        }
+        quietTimerRef.current = window.setTimeout(() => {
+            quietReconnectRef.current = false;
+            quietTimerRef.current = null;
+        }, 4000);
+
         const ws = provider.configuration.websocketProvider.webSocket;
         if (ws) {
             // Closing the socket while shouldConnect stays true triggers an automatic reconnect
@@ -145,9 +185,25 @@ export function useCollabSession(documentName: string): CollabSessionState {
     }, []);
 
     useEffect(() => {
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+            if (unsyncedRef.current > 0) {
+                event.preventDefault();
+                event.returnValue = '';
+            }
+        };
+        window.addEventListener('beforeunload', onBeforeUnload);
+        return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    }, []);
+
+    useEffect(() => {
         const doc = new Y.Doc();
+        let disposed = false;
         let refused: 'denied' | 'unavailable' | null = null;
         let transientFailure = false;
+        let hasSyncedOnce = false;
+        let wasEditable = false;
+        refusedRef.current = null;
+        unsyncedRef.current = 0;
 
         const provider = new HocuspocusProvider({
             url: collabUrl(),
@@ -157,28 +213,40 @@ export function useCollabSession(documentName: string): CollabSessionState {
             token: async () => {
                 let result: Awaited<ReturnType<typeof getCollabToken>>;
                 try {
-                    result = await getCollabToken(documentName);
+                    result = await getCollabToken(documentName, anonymousRef.current);
                 } catch {
+                    if (disposed) {
+                        return '';
+                    }
                     transientFailure = true;
                     refused = null;
+                    refusedRef.current = null;
+                    clearQuietReconnect();
                     setStatus('disconnected');
                     provider.configuration.websocketProvider.webSocket?.close();
                     throw new Error('Transient token error');
                 }
+                if (disposed) {
+                    return '';
+                }
                 if ('error' in result) {
-                    const { status } = result.error;
-                    if (status === 503) {
+                    const { status: errorStatus } = result.error;
+                    if (errorStatus === 503) {
                         refused = 'unavailable';
-                    } else if (status === 401 || status === 403 || status === 404) {
+                    } else if (errorStatus === 401 || errorStatus === 403 || errorStatus === 404) {
                         refused = 'denied';
                     } else {
                         transientFailure = true;
                         refused = null;
+                        refusedRef.current = null;
+                        clearQuietReconnect();
                         setStatus('disconnected');
                         provider.configuration.websocketProvider.webSocket?.close();
                         throw new Error('Transient token error');
                     }
                     transientFailure = false;
+                    refusedRef.current = refused;
+                    clearQuietReconnect();
                     setStatus(refused);
                     provider.disconnect();
                     // An empty token makes the collab server refuse the connection.
@@ -186,20 +254,65 @@ export function useCollabSession(documentName: string): CollabSessionState {
                 }
                 transientFailure = false;
                 refused = null;
+                refusedRef.current = null;
                 return result.token;
             },
             onStatus: ({ status: next }) => {
-                if (!refused) {
-                    setStatus(SOCKET_STATUS[next]);
+                if (disposed || refused) {
+                    return;
                 }
+                if (next === WebSocketStatus.Disconnected && quietReconnectRef.current) {
+                    setStatus('connecting');
+                    return;
+                }
+                setStatus(SOCKET_STATUS[next]);
             },
             onAuthenticated: ({ scope }) => {
-                setReadOnly(scope === 'readonly');
+                if (disposed) {
+                    return;
+                }
+                clearQuietReconnect();
+                const nextReadOnly = scope === 'readonly';
+                // If an editor was downgraded to read-only while local unsynced edits were sitting
+                // in its Y.Doc, reset the Y.Doc so rejected local edits do not linger as ghosts.
+                if (hasSyncedOnce && wasEditable && nextReadOnly && unsyncedRef.current > 0) {
+                    unsyncedRef.current = 0;
+                    provider.disconnect();
+                    setSessionResetKey((current) => current + 1);
+                    return;
+                }
+                wasEditable = !nextReadOnly;
+                setReadOnly(nextReadOnly);
                 setStatus('connected');
                 // Sent again right after this when it still applies.
                 setTooLarge(false);
             },
+            onClose: ({ event }) => {
+                if (disposed) {
+                    return;
+                }
+                if (event.code === CLOSE_DOCUMENT_RESET) {
+                    unsyncedRef.current = 0;
+                    provider.disconnect();
+                    setSessionResetKey((current) => current + 1);
+                    return;
+                }
+                if (event.code === CLOSE_MESSAGE_TOO_LARGE) {
+                    unsyncedRef.current = 0;
+                    provider.disconnect();
+                    setMessageTooLargeCount((current) => current + 1);
+                    setSessionResetKey((current) => current + 1);
+                }
+            },
+            onUnsyncedChanges: ({ number }) => {
+                if (!disposed) {
+                    unsyncedRef.current = number;
+                }
+            },
             onStateless: ({ payload }) => {
+                if (disposed) {
+                    return;
+                }
                 const notice = parseNotice(payload);
                 if (notice?.type === 'too-large') {
                     setTooLarge(true);
@@ -211,24 +324,41 @@ export function useCollabSession(documentName: string): CollabSessionState {
                 }
             },
             onAuthenticationFailed: () => {
+                if (disposed) {
+                    return;
+                }
+                clearQuietReconnect();
                 if (transientFailure) {
                     setStatus('disconnected');
                     return;
                 }
+                refusedRef.current = refused ?? 'denied';
                 setStatus(refused ?? 'denied');
                 provider.disconnect();
             },
-            onSynced: () => setSynced(true),
-            onAwarenessChange: ({ states }) => setPeople(namesOf(states)),
+            onSynced: () => {
+                if (!disposed) {
+                    hasSyncedOnce = true;
+                    setSynced(true);
+                }
+            },
+            onAwarenessChange: ({ states }) => {
+                if (!disposed) {
+                    setPeople(namesOf(states));
+                }
+            },
         });
 
         // The provider opens a websocket, so it can only be created in an effect (and must be
         // destroyed when the effect is cleaned up); the editor needs it as state.
         providerRef.current = provider;
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSession({ doc, provider });
 
         return () => {
+            disposed = true;
+            unsyncedRef.current = 0;
+            refusedRef.current = null;
+            clearQuietReconnect();
             providerRef.current = null;
             provider.destroy();
             doc.destroy();
@@ -240,7 +370,7 @@ export function useCollabSession(documentName: string): CollabSessionState {
             setTooLarge(false);
             setActivity(null);
         };
-    }, [documentName]);
+    }, [documentName, sessionResetKey, clearQuietReconnect]);
 
-    return { session, status, readOnly, synced, people, tooLarge, activity, reconnect };
+    return { session, status, readOnly, synced, people, tooLarge, messageTooLargeCount, activity, reconnect };
 }

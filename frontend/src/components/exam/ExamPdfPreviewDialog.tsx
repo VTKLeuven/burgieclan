@@ -50,20 +50,26 @@ export default function ExamPdfPreviewDialog({
         };
     }, [pdf]);
 
+    const openInBrowser = () => {
+        if (!pdf) return;
+        const tabUrl = URL.createObjectURL(pdf.blob);
+        window.open(tabUrl, '_blank', 'noopener,noreferrer');
+        window.setTimeout(() => URL.revokeObjectURL(tabUrl), 60_000);
+    };
+
     return (
         <Dialog isOpen={isOpen} onClose={onClose} size="5xl" className="px-0! pb-5! pt-5! sm:px-0! sm:pb-6! sm:pt-5!">
             <div className="absolute top-4 right-[52px] flex items-center gap-1">
-                {blobUrl && !loading && (
-                    <a
-                        href={blobUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                {pdf && !loading && (
+                    <button
+                        type="button"
+                        onClick={openInBrowser}
                         className="vtk-icon-button"
                         title={t('document.open-in-browser')}
                         aria-label={t('document.open-in-browser')}
                     >
                         <ExternalLink className="size-4" aria-hidden="true" />
-                    </a>
+                    </button>
                 )}
                 <button
                     type="button"

@@ -422,6 +422,10 @@ class SearchResourceTest extends ApiTestCase
         // A question that was removed from the document is no longer found.
         self::storeQuestions($exam, ['q2' => 'Bereken de limiet.']);
         $this->assertSame(['c1'], array_column($this->searchExamQuestions('rolle'), 'uid'));
+
+        // SQL LIKE wildcards are searched literally rather than matching every question.
+        $this->assertSame([], $this->searchExamQuestions('%%'));
+        $this->assertSame([], $this->searchExamQuestions('__'));
     }
 
     public function testSearchDeduplicatesCopiedQuestionsAndPreservesTheResultCap(): void

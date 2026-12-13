@@ -7,7 +7,7 @@ import type { Server } from '@hocuspocus/server';
 import { SignJWT } from 'jose';
 import * as Y from 'yjs';
 import { createBackend, HEADER_SIGNATURE, HEADER_TIMESTAMP, signRequest } from '../src/backend.ts';
-import { createCollabServer, EDITOR_FIELD, MAX_MESSAGE_BYTES, TOO_LARGE_MESSAGE, type ConnectionContext } from '../src/server.ts';
+import { createCollabServer, EDITOR_FIELD, jsonCopy, MAX_MESSAGE_BYTES, MAX_XML_DEPTH, TOO_LARGE_MESSAGE, type ConnectionContext } from '../src/server.ts';
 import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '../src/token.ts';
 
 /**
@@ -35,6 +35,7 @@ interface FakeBackend {
     requests: { method: string; path: string }[];
     failLoadsFor: Set<string>;
     failStoresFor: Set<string>;
+    goneFor: Set<string>;
     close(): Promise<void>;
 }
 
@@ -53,6 +54,7 @@ async function startFakeBackend(): Promise<FakeBackend> {
     const requests: { method: string; path: string }[] = [];
     const failLoadsFor = new Set<string>();
     const failStoresFor = new Set<string>();
+    const goneFor = new Set<string>();
 
     const server: HttpServer = createServer(async (request, response) => {
         const method = request.method ?? 'GET';
@@ -89,6 +91,10 @@ async function startFakeBackend(): Promise<FakeBackend> {
         }
 
         if (method === 'PUT') {
+            if (goneFor.has(name)) {
+                response.writeHead(410).end();
+                return;
+            }
             if (failStoresFor.has(name)) {
                 response.writeHead(500).end();
                 return;
@@ -113,6 +119,7 @@ async function startFakeBackend(): Promise<FakeBackend> {
         requests,
         failLoadsFor,
         failStoresFor,
+        goneFor,
         close: () => new Promise((resolve) => server.close(() => resolve())),
     };
 }
@@ -238,6 +245,7 @@ describe('collab server', () => {
             now: () => Date.now() + clockOffset,
             // Far above what the other tests write, easy to reach on purpose.
             maxDocumentBytes: 20_000,
+            storeRetryDelayMs: 120,
         });
         await server.listen();
         collabUrl = `ws://127.0.0.1:${server.address.port}`;
@@ -678,5 +686,143 @@ describe('collab server', () => {
         const carol = await connect('dos-doc', await mintToken({ doc: 'dos-doc', name: 'Carol', sub: '3' }));
         assert.equal(carol.scope, 'read-write');
         assert.deepEqual(paragraphs(carol.doc), ['initial question', 'still editable']);
+    });
+
+    it('rejects hidden root shared types and Y.XmlHook nodes without breaking persistence', async () => {
+        const alice = await connect('poison-doc', await mintToken({ doc: 'poison-doc', name: 'Alice', sub: '1' }));
+        const attacker = await connect('poison-doc', await mintToken({ doc: 'poison-doc', name: 'Attacker', sub: '2' }));
+
+        addParagraph(alice.doc, 'clean start');
+        await waitFor(() => paragraphs(attacker.doc).includes('clean start'), 'initial sync');
+
+        attacker.doc.getText('junk').insert(0, 'hidden bloat');
+        await waitFor(() => warnings.some((w) => w.includes('Disallowed root shared type') && w.includes('"poison-doc"')), 'root rejection');
+        attacker.provider.destroy();
+
+        const attacker2 = await connect('poison-doc', await mintToken({ doc: 'poison-doc', name: 'Attacker2', sub: '3' }));
+        attacker2.doc.getXmlFragment(EDITOR_FIELD).insert(0, [new Y.XmlHook('x') as unknown as Y.XmlElement]);
+        await waitFor(() => warnings.some((w) => w.includes('Disallowed Y.XmlHook') && w.includes('"poison-doc"')), 'XmlHook rejection');
+        attacker2.provider.destroy();
+
+        addParagraph(alice.doc, 'saved after attack');
+        await waitFor(
+            () => JSON.stringify(backend.documents.get('poison-doc')?.content ?? {}).includes('saved after attack'),
+            'clean store after rejected attacks',
+        );
+        assert.equal(server.hocuspocus.documents.get('poison-doc')?.share.has('junk'), false);
+    });
+
+    it('caps deeply nested XML in jsonCopy and survives Y.XmlHook or undefined marks in stored state', () => {
+        const doc = new Y.Doc();
+        let current = new Y.XmlElement('blockquote');
+        const root = current;
+        for (let i = 0; i < 120; i++) {
+            const next = new Y.XmlElement('blockquote');
+            current.insert(0, [next]);
+            current = next;
+        }
+        current.insert(0, [new Y.XmlText('too deep')]);
+        doc.getXmlFragment(EDITOR_FIELD).insert(0, [root, new Y.XmlHook('bad') as unknown as Y.XmlElement]);
+
+        const copy = jsonCopy(doc);
+        let depth = 0;
+        let node: { content?: unknown[] } | undefined = copy.content;
+        while (node && Array.isArray(node.content) && node.content.length > 0) {
+            depth++;
+            node = node.content[0] as { content?: unknown[] };
+        }
+        assert.ok(depth <= MAX_XML_DEPTH + 1, `expected depth <= ${MAX_XML_DEPTH + 1}, got ${depth}`);
+        doc.destroy();
+    });
+
+    it('unbricks a document bloated with hidden roots via clean-doc reset on moderator restore', async () => {
+        // Seed a clean snapshot and a pre-existing bloated state with a hidden root over 20 KB.
+        const cleanDoc = new Y.Doc();
+        addParagraph(cleanDoc, 'clean version');
+        const cleanState = Buffer.from(Y.encodeStateAsUpdate(cleanDoc));
+        cleanDoc.destroy();
+
+        const bloatedDoc = new Y.Doc();
+        addParagraph(bloatedDoc, 'vandalized');
+        bloatedDoc.getText('junk').insert(0, 'j'.repeat(25_000));
+        backend.documents.set('bricked-doc', {
+            state: Buffer.from(Y.encodeStateAsUpdate(bloatedDoc)),
+            content: null,
+            fields: {},
+            contributors: [],
+        });
+        bloatedDoc.destroy();
+
+        // First visitor triggers load (> maxDocumentBytes), gets downgraded to read-only.
+        const viewer = await connect('bricked-doc', async () => mintToken({ doc: 'bricked-doc', sub: '1' }));
+        await waitFor(() => viewer.provider.authorizedScope === 'readonly', 'viewer downgraded to readonly', 5000);
+
+        const response = await internalRequest('/internal/documents/bricked-doc/restore', {
+            state: cleanState.toString('base64'),
+        });
+        assert.equal(response.status, 204);
+
+        const stored = backend.documents.get('bricked-doc');
+        assert.ok(stored && stored.state.byteLength < 20_000, 'stored state shrunk under limit');
+        const freshClient = await connect('bricked-doc', await mintToken({ doc: 'bricked-doc', sub: '2' }));
+        assert.equal(freshClient.scope, 'read-write');
+        assert.deepEqual(paragraphs(freshClient.doc), ['clean version']);
+    });
+
+    it('prevents a peer from erasing another user\'s cursor awareness', async () => {
+        const alice = await connect('aware-guard-doc', await mintToken({ doc: 'aware-guard-doc', name: 'Alice', sub: '1' }));
+        const attacker = await connect('aware-guard-doc', await mintToken({ doc: 'aware-guard-doc', mode: 'view', name: 'Mallory', sub: '2' }));
+
+        alice.provider.setAwarenessField('user', { name: 'Alice', color: '#2563eb' });
+        const aliceId = alice.doc.clientID;
+        await waitFor(
+            () => attacker.provider.awareness?.getStates().get(aliceId)?.user !== undefined,
+            'Mallory to see Alice',
+        );
+
+        // Mallory attempts to spoof a higher-clock removal of Alice's clientID.
+        const serverDoc = server.hocuspocus.documents.get('aware-guard-doc');
+        assert.ok(serverDoc);
+        const awareness = attacker.provider.awareness!;
+        awareness.states.delete(aliceId);
+        awareness.meta.set(aliceId, { clock: 9999, lastUpdated: Date.now() });
+        awareness.emit('update', [{ added: [], updated: [], removed: [aliceId] }, 'local']);
+
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        assert.ok(serverDoc.awareness.getStates().has(aliceId), 'Alice remains present on the server');
+    });
+
+    it('unloads cleanly without leaking when backend responds 410 Gone', async () => {
+        const alice = await connect('deleted-doc', await mintToken({ doc: 'deleted-doc', sub: '1' }));
+        backend.goneFor.add('deleted-doc');
+        addParagraph(alice.doc, 'edit right before delete');
+
+        await waitFor(
+            () => server.hocuspocus.documents.has('deleted-doc') === false,
+            'deleted document to unload cleanly after 410',
+            3000,
+        );
+        backend.goneFor.delete('deleted-doc');
+    });
+
+    it('retries failed transient stores once the backend recovers', async () => {
+        backend.failStoresFor.add('retry-doc');
+        const alice = await connect('retry-doc', await mintToken({ doc: 'retry-doc', sub: '1' }));
+        addParagraph(alice.doc, 'must survive transient outage');
+
+        // Wait for initial store attempts to fail.
+        await waitFor(
+            () => backend.requests.filter((r) => r.method === 'PUT' && r.path.endsWith('/retry-doc')).length >= 3,
+            'initial store attempts to fail',
+        );
+        assert.equal(backend.documents.has('retry-doc'), false);
+
+        // Backend recovers: scheduled retry persists the edit without needing another keystroke.
+        backend.failStoresFor.delete('retry-doc');
+        await waitFor(
+            () => JSON.stringify(backend.documents.get('retry-doc')?.content ?? {}).includes('must survive transient outage'),
+            'scheduled retry to persist document',
+            3000,
+        );
     });
 });

@@ -33,6 +33,15 @@ class RestoreCommand extends Command
     /** Object key prefixes inside the backup bucket. */
     private const DATABASE_PREFIX = 'database/';
     private const DOCUMENTS_PREFIX = 'documents/';
+    private const EXAM_IMAGES_PREFIX = 'exam-images/';
+    private const EXCHANGE_FILES_PREFIX = 'exchange-files/';
+
+    /** Permanent (non-regenerable) S3 prefixes restored from the backup bucket. */
+    private const FILE_PREFIXES = [
+        self::DOCUMENTS_PREFIX,
+        self::EXAM_IMAGES_PREFIX,
+        self::EXCHANGE_FILES_PREFIX,
+    ];
 
     /** Custom-format pg_dump archives start with this magic string. */
     private const PGDUMP_MAGIC = 'PGDMP';
@@ -388,54 +397,57 @@ class RestoreCommand extends Command
     ): void {
         $io->section('Documents restore');
 
-        $existingSource = $this->listObjectSizes($sourceClient, $config['source']['bucket'], self::DOCUMENTS_PREFIX);
         $copied = 0;
         $skipped = 0;
         $bytes = 0;
 
-        $pages = $backupClient->getPaginator(
-            'ListObjectsV2',
-            [
-            'Bucket' => $config['backup']['bucket'],
-            'Prefix' => self::DOCUMENTS_PREFIX,
-            ]
-        );
+        foreach (self::FILE_PREFIXES as $prefix) {
+            $existingSource = $this->listObjectSizes($sourceClient, $config['source']['bucket'], $prefix);
 
-        foreach ($pages as $page) {
-            foreach ($page['Contents'] ?? [] as $object) {
-                $key = (string)$object['Key'];
-                $size = (int)$object['Size'];
+            $pages = $backupClient->getPaginator(
+                'ListObjectsV2',
+                [
+                'Bucket' => $config['backup']['bucket'],
+                'Prefix' => $prefix,
+                ]
+            );
 
-                if (isset($existingSource[$key]) && $existingSource[$key] === $size) {
-                    $skipped++;
-                    continue;
-                }
+            foreach ($pages as $page) {
+                foreach ($page['Contents'] ?? [] as $object) {
+                    $key = (string)$object['Key'];
+                    $size = (int)$object['Size'];
 
-                if (!$dryRun) {
-                    if ($sameStore) {
-                        $sourceClient->copyObject(
-                            [
-                            'Bucket' => $config['source']['bucket'],
-                            'Key' => $key,
-                            'CopySource' => rawurlencode($config['backup']['bucket'] . '/' . $key),
-                            ]
-                        );
-                    } else {
-                        $this->streamObject(
-                            $backupClient,
-                            $sourceClient,
-                            $config['backup']['bucket'],
-                            $config['source']['bucket'],
-                            $key
-                        );
+                    if (isset($existingSource[$key]) && $existingSource[$key] === $size) {
+                        $skipped++;
+                        continue;
                     }
-                }
 
-                $copied++;
-                $bytes += $size;
+                    if (!$dryRun) {
+                        if ($sameStore) {
+                            $sourceClient->copyObject(
+                                [
+                                'Bucket' => $config['source']['bucket'],
+                                'Key' => $key,
+                                'CopySource' => rawurlencode($config['backup']['bucket'] . '/' . $key),
+                                ]
+                            );
+                        } else {
+                            $this->streamObject(
+                                $backupClient,
+                                $sourceClient,
+                                $config['backup']['bucket'],
+                                $config['source']['bucket'],
+                                $key
+                            );
+                        }
+                    }
 
-                if ($copied % 250 === 0) {
-                    $io->text(sprintf('  ... %d restored (%s)', $copied, $this->formatBytes($bytes)));
+                    $copied++;
+                    $bytes += $size;
+
+                    if ($copied % 250 === 0) {
+                        $io->text(sprintf('  ... %d restored (%s)', $copied, $this->formatBytes($bytes)));
+                    }
                 }
             }
         }

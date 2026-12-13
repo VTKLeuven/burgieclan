@@ -15,6 +15,7 @@ import {
 import {
     countQuestionsWithSitting,
     hasExamQuestion,
+    isNodeVisibleInSitting,
     reusableQuestionsForSitting,
     setExamQuestionSittingFilter,
     type ReusableExamQuestion,
@@ -29,35 +30,109 @@ import { SITTINGS_FIELD, SITTINGS_ORIGIN, useSittings } from '@/components/exam/
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog';
 import { useToast } from '@/components/ui/Toast';
 import { useUser } from '@/components/UserContext';
-import { useApi } from '@/hooks/useApi';
 import type { Exam } from '@/types/entities';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
+import { TextSelection } from '@tiptap/pm/state';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 import clsx from 'clsx';
 import 'katex/dist/katex.min.css';
 import { CopyPlus, Plus, Type } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const SHOW_ALL_SITTINGS_EVENT = 'exam:show-all-sittings';
+/** Keep single-paste updates well below collab's 64 KB MAX_MESSAGE_BYTES. */
+const MAX_PASTE_BYTES = 48 * 1024;
 
-function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange, onExportSourceChange }: {
+const examAnonymousMemory = new Map<string, boolean>();
+const examAnonymousListeners = new Set<() => void>();
+
+function examAnonymousKey(userId: number, examId: number): string {
+    return `exam-anonymous:${userId}:${examId}`;
+}
+
+function readExamAnonymousOverride(userId: number | undefined, examId: number): boolean | null {
+    if (userId === undefined) {
+        return null;
+    }
+    const key = examAnonymousKey(userId, examId);
+    if (examAnonymousMemory.has(key)) {
+        return examAnonymousMemory.get(key) ?? null;
+    }
+    try {
+        const stored = window.localStorage.getItem(key);
+        if (stored === '1') return true;
+        if (stored === '0') return false;
+    } catch {
+        // Ignore storage errors (e.g. private browsing).
+    }
+    return null;
+}
+
+function writeExamAnonymousOverride(userId: number, examId: number, value: boolean) {
+    const key = examAnonymousKey(userId, examId);
+    examAnonymousMemory.set(key, value);
+    try {
+        window.localStorage.setItem(key, value ? '1' : '0');
+    } catch {
+        // Fall back to in-memory map for this tab.
+    }
+    examAnonymousListeners.forEach((listener) => listener());
+}
+
+function subscribeExamAnonymous(listener: () => void) {
+    examAnonymousListeners.add(listener);
+    const onStorage = (event: StorageEvent) => {
+        if (event.key?.startsWith('exam-anonymous:')) {
+            examAnonymousMemory.delete(event.key);
+            listener();
+        }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+        examAnonymousListeners.delete(listener);
+        window.removeEventListener('storage', onStorage);
+    };
+}
+
+interface ThreadUiState {
+    isThreadOpen: (uid: string) => boolean;
+    toggleThread: (uid: string) => void;
+    getCommentDraft: (uid: string) => string;
+    setCommentDraft: (uid: string, value: string) => void;
+}
+
+function LiveExam({
+    session,
+    readOnly,
+    hidden,
+    anonymous,
+    discussion,
+    selectedSittingId,
+    onSelectSitting,
+    threadUi,
+    onActiveSittingChange,
+    onExportSourceChange,
+}: {
     session: CollabSession;
     readOnly: boolean;
     hidden: boolean;
+    anonymous: boolean;
     discussion: QuestionDiscussion;
+    selectedSittingId: string | null;
+    onSelectSitting: (next: string | null | ((current: string | null) => string | null)) => void;
+    threadUi: ThreadUiState;
     onActiveSittingChange?: (label: string | null) => void;
     onExportSourceChange?: (getter: (() => ExamPdfSource) | null) => void;
 }) {
     const { t } = useTranslation();
     const { user } = useUser();
     const editable = !readOnly;
-    const [selectedSittingId, setSelectedSittingId] = useState<string | null>(null);
     const handleSittingMerge = useCallback((merges: ReadonlyMap<string, string>) => {
-        setSelectedSittingId((current) => (current ? merges.get(current) ?? current : null));
-    }, []);
+        onSelectSitting((current) => (current ? merges.get(current) ?? current : null));
+    }, [onSelectSitting]);
     const { sittings, add, rename, remove } = useSittings(session.doc, {
         editable: editable && !hidden,
         onMerge: handleSittingMerge,
@@ -73,6 +148,12 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
     const [questionDeletion, setQuestionDeletion] = useState<QuestionDeletion | null>(null);
     const [confirmingQuestionDeletion, setConfirmingQuestionDeletion] = useState(false);
     const { showToast } = useToast();
+    const showToastRef = useRef(showToast);
+    const tRef = useRef(t);
+    useEffect(() => {
+        showToastRef.current = showToast;
+        tRef.current = t;
+    }, [showToast, t]);
     const imageInput = useRef<HTMLInputElement>(null);
 
     const editor = useEditor({
@@ -98,11 +179,26 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
                 class: 'tiptap exam-editor mx-auto min-h-48 focus:outline-hidden',
                 'aria-label': t('exam.editor.label'),
             },
+            handlePaste(_view, event) {
+                const plain = event.clipboardData?.getData('text/plain') ?? '';
+                if (plain !== '' && new TextEncoder().encode(plain).byteLength > MAX_PASTE_BYTES) {
+                    event.preventDefault();
+                    showToastRef.current(tRef.current('exam.editor.paste-too-large'), 'error');
+                    return true;
+                }
+                return false;
+            },
         },
     }, [session]);
 
     useEffect(() => {
         editor?.setEditable(editable);
+        if (!editable) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setConfirmingRemoval(false);
+            setConfirmingQuestionDeletion(false);
+            setReusing(false);
+        }
     }, [editor, editable]);
 
     // Read by the editor's upload plugin whenever an image comes in, so the editor does not have
@@ -126,8 +222,39 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
     }, [editor, uploadOptions]);
 
     useEffect(() => {
-        if (editor) {
-            setExamQuestionSittingFilter(editor, activeSittingId);
+        if (!editor) {
+            return;
+        }
+        setExamQuestionSittingFilter(editor, activeSittingId);
+        if (activeSittingId === null) {
+            return;
+        }
+
+        // Move the selection into the first visible question (or blur when the day is empty) so
+        // typing or toolbar actions never mutate a CSS-hidden question from another sitting.
+        const { doc, selection } = editor.state;
+        const currentIndex = selection.$from.depth >= 1 ? selection.$from.index(0) : -1;
+        const currentBlock = currentIndex >= 0 && currentIndex < doc.childCount ? doc.child(currentIndex) : null;
+        if (currentBlock && isNodeVisibleInSitting(currentBlock, activeSittingId)) {
+            return;
+        }
+
+        let offset = 0;
+        let firstVisiblePos: number | null = null;
+        for (let i = 0; i < doc.childCount; i++) {
+            const child = doc.child(i);
+            if (isNodeVisibleInSitting(child, activeSittingId)) {
+                firstVisiblePos = offset + 1;
+                break;
+            }
+            offset += child.nodeSize;
+        }
+
+        if (firstVisiblePos !== null) {
+            const tr = editor.state.tr.setSelection(TextSelection.near(doc.resolve(firstVisiblePos)));
+            editor.view.dispatch(tr);
+        } else {
+            editor.commands.blur();
         }
     }, [editor, activeSittingId]);
 
@@ -144,13 +271,8 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
             sittings,
             activeSitting,
         }));
+        return () => onExportSourceChange(null);
     }, [hidden, editor, sittings, activeSitting, onExportSourceChange]);
-
-    useEffect(() => {
-        const showAll = () => setSelectedSittingId(null);
-        window.addEventListener(SHOW_ALL_SITTINGS_EVENT, showAll);
-        return () => window.removeEventListener(SHOW_ALL_SITTINGS_EVENT, showAll);
-    }, []);
 
     // The days live next to the questions in the Y.Doc, not in them, so the undo history only
     // covers them once told to. Removing a day and unmarking it on the questions happen within
@@ -164,9 +286,15 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
     const handleAddSitting = useCallback((label: string) => {
         const id = add(label);
         if (id) {
-            setSelectedSittingId(id);
+            onSelectSitting(id);
         }
-    }, [add]);
+    }, [add, onSelectSitting]);
+
+    const handleRenameSitting = useCallback((id: string, label: string) => {
+        if (!rename(id, label)) {
+            showToast(t('exam.sittings.duplicate'), 'error');
+        }
+    }, [rename, showToast, t]);
 
     const removeSitting = useCallback((id: string) => {
         remove(id);
@@ -237,17 +365,29 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
         }
     };
 
+    const sittingEmpty = Boolean(activeSitting && sittingState?.empty);
+
     /** The image button: where the cursor last was, as with pasting. */
     const addImages = (files: FileList | null) => {
-        if (!editor || !uploadOptions || !files || files.length === 0) {
+        if (!editor || !uploadOptions || sittingEmpty || !files || files.length === 0) {
             return;
         }
         insertExamImages(editor.view, Array.from(files), editor.state.selection.from, uploadOptions);
     };
 
     const context = useMemo(
-        () => ({ examId: discussion.examId, sittings, activeSittingId, editable, discussion, requestQuestionDelete }),
-        [sittings, activeSittingId, editable, discussion, requestQuestionDelete],
+        () => ({
+            examId: discussion.examId,
+            sittings,
+            activeSittingId,
+            editable,
+            anonymous,
+            suppressAnchors: hidden,
+            discussion,
+            requestQuestionDelete,
+            ...threadUi,
+        }),
+        [sittings, activeSittingId, editable, anonymous, hidden, discussion, requestQuestionDelete, threadUi],
     );
 
     const sittingLabels = useMemo(
@@ -262,9 +402,9 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
                     sittings={sittings}
                     editable={editable}
                     activeSittingId={activeSittingId}
-                    onSelect={setSelectedSittingId}
+                    onSelect={onSelectSitting}
                     onAdd={handleAddSitting}
-                    onRename={rename}
+                    onRename={handleRenameSitting}
                     onRemove={requestSittingRemoval}
                 />
                 <RemoveSittingDialog
@@ -295,6 +435,10 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
                                     const labels = question.sittings
                                         .map((id) => sittingLabels.get(id))
                                         .filter((label): label is string => Boolean(label));
+                                    const snippet = question.text
+                                        || (question.imageCount > 0
+                                            ? t('exam.sittings.reuse.image-only', { count: question.imageCount })
+                                            : t('exam.sittings.reuse.empty-question'));
                                     return (
                                         <li
                                             key={question.uid ?? question.pos}
@@ -313,7 +457,7 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
                                                     ))}
                                                 </div>
                                                 <p className="m-0 mt-1 line-clamp-2 text-body text-fg-secondary">
-                                                    {question.text || t('exam.sittings.reuse.empty-question')}
+                                                    {snippet}
                                                 </p>
                                             </div>
                                             <button
@@ -348,7 +492,11 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
                 >
                     {editable && (
                         <>
-                            <Toolbar editor={editor} onAddImage={() => imageInput.current?.click()} />
+                            <Toolbar
+                                editor={editor}
+                                disabled={sittingEmpty}
+                                onAddImage={() => imageInput.current?.click()}
+                            />
                             <input
                                 ref={imageInput}
                                 type="file"
@@ -364,10 +512,22 @@ function LiveExam({ session, readOnly, hidden, discussion, onActiveSittingChange
                     )}
                     <EditorContent
                         editor={editor}
-                        className={clsx(activeSitting && sittingState?.empty && 'hidden')}
+                        className={clsx(sittingEmpty && 'hidden')}
                     />
-                    {activeSitting && sittingState?.empty && (
-                        <p className="vtk-empty">{t('exam.sittings.empty', { label: activeSitting.label })}</p>
+                    {sittingEmpty && activeSitting && (
+                        <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+                            <p className="vtk-empty m-0! p-0!">{t('exam.sittings.empty', { label: activeSitting.label })}</p>
+                            {editable && (sittingState?.reusable.length ?? 0) > 0 && (
+                                <button
+                                    type="button"
+                                    className="vtk-button vtk-button-sm"
+                                    onClick={() => setReusing(true)}
+                                >
+                                    <CopyPlus className="h-4 w-4" aria-hidden="true" />
+                                    {t('exam.sittings.reuse.open')}
+                                </button>
+                            )}
+                        </div>
                     )}
                     {editable && (
                         <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 print:hidden">
@@ -463,7 +623,8 @@ function useScrollToLinkedQuestion(ready: boolean, documentName: string) {
                     }
                     return;
                 }
-                question.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                question.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
                 question.classList.add('exam-question__inner--linked');
                 window.clearTimeout(removeHighlight);
                 removeHighlight = window.setTimeout(
@@ -503,33 +664,96 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
     onExportSourceChange?: (getter: (() => ExamPdfSource) | null) => void;
 }) {
     const { t } = useTranslation();
-    const { user, updateUserProperty } = useUser();
+    const { user } = useUser();
     const { showToast } = useToast();
-    const { request: saveAnonymous, loading: savingAnonymous } = useApi();
-    const { session, status, readOnly, synced, people, tooLarge, activity, reconnect } = useCollabSession(exam.documentName);
+    const anonymousOverride = useSyncExternalStore(
+        subscribeExamAnonymous,
+        () => readExamAnonymousOverride(user?.id, exam.id),
+        () => null,
+    );
+    const anonymous = anonymousOverride ?? Boolean(user?.defaultAnonymous);
+    const {
+        session,
+        status,
+        readOnly,
+        synced,
+        people,
+        tooLarge,
+        messageTooLargeCount,
+        activity,
+        reconnect,
+    } = useCollabSession(exam.documentName, anonymousOverride);
     const discussion = useQuestionDiscussion(exam.id, activity);
+    const [selectedSittingId, setSelectedSittingId] = useState<string | null>(null);
+    const [openThreads, setOpenThreads] = useState<Set<string>>(() => new Set());
+    const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
 
-    const toggleAnonymous = async (next: boolean) => {
-        if (!user || savingAnonymous) {
+    useEffect(() => {
+        const showAll = () => setSelectedSittingId(null);
+        window.addEventListener(SHOW_ALL_SITTINGS_EVENT, showAll);
+        return () => window.removeEventListener(SHOW_ALL_SITTINGS_EVENT, showAll);
+    }, []);
+
+    useEffect(() => {
+        if (messageTooLargeCount > 0) {
+            showToast(t('exam.editor.message-too-large'), 'error');
+        }
+    }, [messageTooLargeCount, showToast, t]);
+
+    const threadUi = useMemo<ThreadUiState>(() => ({
+        isThreadOpen: (uid) => openThreads.has(uid),
+        toggleThread: (uid) => setOpenThreads((previous) => {
+            const next = new Set(previous);
+            if (next.has(uid)) {
+                next.delete(uid);
+            } else {
+                next.add(uid);
+            }
+            return next;
+        }),
+        getCommentDraft: (uid) => commentDrafts[uid] ?? '',
+        setCommentDraft: (uid, value) => setCommentDrafts((previous) => {
+            if (value === '' && !(uid in previous)) {
+                return previous;
+            }
+            if (previous[uid] === value) {
+                return previous;
+            }
+            return { ...previous, [uid]: value };
+        }),
+    }), [openThreads, commentDrafts]);
+
+    const refused = status === 'denied' || status === 'unavailable';
+    const appliedOverrideRef = useRef<boolean | null>(anonymousOverride);
+
+    useEffect(() => {
+        if (anonymousOverride === appliedOverrideRef.current) {
             return;
         }
-        const result = await saveAnonymous('PATCH', `/api/users/${user.id}`, { defaultAnonymous: next });
-        if (!result) {
-            showToast(t('account.anonymous_setting.update_error'), 'error');
+        appliedOverrideRef.current = anonymousOverride;
+        if (!refused) {
+            reconnect(anonymousOverride);
+        }
+    }, [anonymousOverride, refused, reconnect]);
+
+    const toggleAnonymous = (next: boolean) => {
+        if (!user) {
             return;
         }
-        updateUserProperty('defaultAnonymous', next);
-        reconnect();
+        appliedOverrideRef.current = next;
+        writeExamAnonymousOverride(user.id, exam.id, next);
+        if (!refused) {
+            reconnect(next);
+        }
     };
 
     const accessKnown = status === 'connected';
     useEffect(() => {
         if (accessKnown) {
-            onAccessChange?.(readOnly);
+            onAccessChange?.(readOnly || tooLarge);
         }
-    }, [accessKnown, readOnly, onAccessChange]);
+    }, [accessKnown, readOnly, tooLarge, onAccessChange]);
 
-    const refused = status === 'denied' || status === 'unavailable';
     const live = session !== null && !refused && synced;
     // Wait for the live document, or for the stored copy when live editing is unavailable: the
     // copy shown while connecting is swapped out and would scroll to the wrong place.
@@ -541,17 +765,19 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
                 <CollabStatus status={status} readOnly={readOnly} people={people} />
                 {user && (
                     <label
-                        className="flex cursor-pointer items-center gap-2 text-small text-fg-secondary"
+                        className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 text-small text-fg-secondary"
                         title={t('exam.editor.anonymous-help')}
                     >
                         <input
                             type="checkbox"
                             className="size-4 accent-[var(--color-primary)]"
-                            checked={Boolean(user.defaultAnonymous)}
-                            disabled={savingAnonymous}
-                            onChange={(event) => void toggleAnonymous(event.target.checked)}
+                            checked={anonymous}
+                            onChange={(event) => toggleAnonymous(event.target.checked)}
                         />
-                        {t('exam.editor.anonymous')}
+                        <span>{t('exam.editor.anonymous')}</span>
+                        <span className="text-caption text-fg-muted">
+                            {t('exam.editor.anonymous-scope')}
+                        </span>
                     </label>
                 )}
             </div>
@@ -568,7 +794,11 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
                     session={session}
                     readOnly={readOnly}
                     hidden={!synced}
+                    anonymous={anonymous}
                     discussion={discussion}
+                    selectedSittingId={selectedSittingId}
+                    onSelectSitting={setSelectedSittingId}
+                    threadUi={threadUi}
                     onActiveSittingChange={onActiveSittingChange}
                     onExportSourceChange={onExportSourceChange}
                 />
@@ -576,7 +806,11 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
             {!live && (
                 <ExamReadOnly
                     exam={exam}
+                    anonymous={anonymous}
                     discussion={discussion}
+                    selectedSittingId={selectedSittingId}
+                    onSelectSitting={setSelectedSittingId}
+                    threadUi={threadUi}
                     onActiveSittingChange={onActiveSittingChange}
                     onExportSourceChange={onExportSourceChange}
                 />

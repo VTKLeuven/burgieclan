@@ -24,6 +24,12 @@ const RETRY_AFTER_MS = 60_000;
 const RETRY_FAILED_MS = 10_000;
 const RETRY_FAILED_MAX_MS = 5 * 60_000;
 
+/**
+ * Delay before re-checking an image UUID that was missing on the first lookup. Covers the collab
+ * server's 2s store debounce when an image is copy-pasted from another exam of the same course.
+ */
+const RETRY_MISSING_MS = 2_600;
+
 type ApiImages = Record<string, { url?: unknown; removed?: unknown }>;
 
 /**
@@ -45,8 +51,12 @@ class ExamImageLinks {
     private readonly listeners = new Set<() => void>();
     /** Images whose last request for a link failed. */
     private readonly failed = new Set<string>();
+    /** Images missing on the first lookup that get one follow-up fetch after collab stores. */
+    private readonly pendingMissing = new Set<string>();
+    private readonly retriedMissing = new Set<string>();
     private failedDelay = RETRY_FAILED_MS;
     private failedTimer: ReturnType<typeof setTimeout> | null = null;
+    private missingTimer: ReturnType<typeof setTimeout> | null = null;
     private scheduled = false;
     private loading = false;
 
@@ -65,7 +75,7 @@ class ExamImageLinks {
 
     /** Asks for a link to an image this page has none for yet, or whose request failed. */
     want(uuid: string) {
-        if (!this.links.has(uuid) || this.failed.has(uuid)) {
+        if ((!this.links.has(uuid) && !this.pendingMissing.has(uuid)) || this.failed.has(uuid)) {
             this.wanted.add(uuid);
             this.schedule();
         }
@@ -73,6 +83,9 @@ class ExamImageLinks {
 
     /** A link that came with an upload: no need to ask. */
     prime(uuid: string, url: string) {
+        this.pendingMissing.delete(uuid);
+        this.retriedMissing.delete(uuid);
+        this.failed.delete(uuid);
         this.links.set(uuid, { status: 'ready', url });
         this.notify();
     }
@@ -131,18 +144,32 @@ class ExamImageLinks {
             this.retryFailedLater();
         } else {
             this.failedDelay = RETRY_FAILED_MS;
+            let scheduleMissingRetry = false;
             for (const uuid of asked) {
                 const image = images[uuid];
                 this.failed.delete(uuid);
+                this.pendingMissing.delete(uuid);
                 if (image?.removed === true) {
+                    this.retriedMissing.delete(uuid);
                     this.links.set(uuid, REMOVED);
                 } else if (typeof image?.url === 'string') {
+                    this.retriedMissing.delete(uuid);
                     // Local storage answers with a path on the backend, S3 with an absolute link.
                     this.links.set(uuid, { status: 'ready', url: new URL(image.url, process.env.NEXT_PUBLIC_BACKEND_URL).toString() });
+                } else if (!this.retriedMissing.has(uuid)) {
+                    // May have just been copy-pasted from another exam of the same course before
+                    // the collab server flushed the document; wait one debounce window before
+                    // declaring it unavailable.
+                    this.retriedMissing.add(uuid);
+                    this.pendingMissing.add(uuid);
+                    scheduleMissingRetry = true;
                 } else {
-                    // Not one of this exam's images, e.g. pasted from another reconstruction.
+                    // Not one of this exam's images, e.g. pasted from another course.
                     this.links.set(uuid, UNAVAILABLE);
                 }
+            }
+            if (scheduleMissingRetry) {
+                this.retryMissingLater();
             }
             if (this.failed.size === 0 && this.failedTimer !== null) {
                 clearTimeout(this.failedTimer);
@@ -155,6 +182,20 @@ class ExamImageLinks {
         if (this.wanted.size > 0) {
             this.schedule();
         }
+    }
+
+    private retryMissingLater() {
+        if (this.missingTimer !== null) {
+            return;
+        }
+        this.missingTimer = setTimeout(() => {
+            this.missingTimer = null;
+            if (this.listeners.size > 0 && this.pendingMissing.size > 0) {
+                this.pendingMissing.forEach((uuid) => this.wanted.add(uuid));
+                this.pendingMissing.clear();
+                this.schedule();
+            }
+        }, RETRY_MISSING_MS);
     }
 
     private retryFailedLater() {

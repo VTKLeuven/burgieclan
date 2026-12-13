@@ -2,7 +2,7 @@
 
 import { useExamEditor } from '@/components/exam/ExamContext';
 import { useExamImageLink } from '@/components/exam/examImageLinks';
-import { Dialog, DialogActions, DialogBody } from '@/components/ui/Dialog';
+import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog';
 import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react';
 import clsx from 'clsx';
 import { Maximize2, Trash2 } from 'lucide-react';
@@ -65,6 +65,7 @@ export default function ExamImageView({ node, selected, deleteNode }: ReactNodeV
                         </div>
                     </div>
                     <Dialog isOpen={zoomed} onClose={() => setZoomed(false)} size="4xl">
+                        <DialogTitle className="sr-only">{t('exam.images.zoom')}</DialogTitle>
                         <DialogBody>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -72,6 +73,7 @@ export default function ExamImageView({ node, selected, deleteNode }: ReactNodeV
                                 width={width}
                                 height={height}
                                 alt=""
+                                onError={retry}
                                 className="mx-auto block max-h-[80vh] w-auto max-w-full rounded-lg object-contain"
                             />
                         </DialogBody>

@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use LogicException;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * An exam reconstruction: students rebuilding one exam together after they took it.
@@ -48,6 +49,7 @@ class Exam extends BaseEntity
     #[ORM\Column(length: 16, enumType: ExamPeriod::class)]
     private ExamPeriod $period;
 
+    #[Assert\NotNull]
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private DateTimeImmutable $editableUntil;
 

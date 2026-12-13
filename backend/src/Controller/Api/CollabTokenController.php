@@ -19,12 +19,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 /**
  * Hands out the token a browser needs to open a live document on the collab server.
  *
- * Body: {"document": "<name>"}. Answers {"token", "mode", "expiresAt"}, where mode is "edit" or
- * "view". The frontend calls this again on every websocket (re)connect.
+ * Body: {"document": "<name>", "anonymous"?: bool}. Answers {"token", "mode", "expiresAt"}, where
+ * mode is "edit" or "view". The frontend calls this again on every websocket (re)connect.
  *
  * The name in the token is the one on the user's cursor: their full name, or in an exam
- * reconstruction a per-exam pseudonym when their account is anonymous by default
- * (CollabDisplayName).
+ * reconstruction a per-exam pseudonym when `anonymous` is true (or when omitted and their account
+ * is anonymous by default; see CollabDisplayName).
  */
 #[IsGranted(User::ROLE_USER)]
 class CollabTokenController extends AbstractController
@@ -44,6 +44,17 @@ class CollabTokenController extends AbstractController
                 ['detail' => 'Expected {"document": "<name>"} with a valid document name.'],
                 Response::HTTP_BAD_REQUEST
             );
+        }
+
+        $anonymous = null;
+        if (array_key_exists('anonymous', $payload) && null !== $payload['anonymous']) {
+            if (!is_bool($payload['anonymous'])) {
+                return new JsonResponse(
+                    ['detail' => 'Expected "anonymous" to be a boolean.'],
+                    Response::HTTP_BAD_REQUEST
+                );
+            }
+            $anonymous = $payload['anonymous'];
         }
 
         if ($this->isGranted(CollabDocumentVoter::EDIT, $document)) {
@@ -68,7 +79,7 @@ class CollabTokenController extends AbstractController
             $user,
             $document,
             $mode,
-            $displayName->for($user, $document),
+            $displayName->for($user, $document, $anonymous),
             $exams->findByDocumentName($document)?->getEditableUntil()
         );
 

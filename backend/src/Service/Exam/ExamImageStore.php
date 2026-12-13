@@ -5,6 +5,8 @@ namespace App\Service\Exam;
 use App\Entity\Exam;
 use App\Entity\ExamImage;
 use App\Entity\User;
+use App\Repository\ExamImageRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use finfo;
 use GdImage;
@@ -32,6 +34,12 @@ class ExamImageStore
      */
     public const MAX_PIXELS = 25_000_000;
 
+    /**
+     * Per-axis dimension cap before GD decoding: libgd allocates row pointer arrays proportional
+     * to height, so an extreme aspect ratio like 1x25,000,000 would OOM despite fitting MAX_PIXELS.
+     */
+    public const MAX_INPUT_SIDE = 12_000;
+
     private const JPEG_QUALITY = 85;
     private const WEBP_QUALITY = 85;
 
@@ -39,6 +47,7 @@ class ExamImageStore
         #[Autowire(service: 'exam_images.storage')]
         private readonly FilesystemOperator $storage,
         private readonly EntityManagerInterface $entityManager,
+        private readonly ExamImageRepository $images,
         private readonly LoggerInterface $logger,
     ) {}
 
@@ -61,7 +70,11 @@ class ExamImageStore
         if (false === $size || $size[0] < 1 || $size[1] < 1) {
             throw new InvalidExamImageException('This image cannot be read.', 'unreadable');
         }
-        if ($size[0] * $size[1] > self::MAX_PIXELS) {
+        if (
+            $size[0] > self::MAX_INPUT_SIDE
+            || $size[1] > self::MAX_INPUT_SIDE
+            || $size[0] * $size[1] > self::MAX_PIXELS
+        ) {
             throw new InvalidExamImageException('This image has too many pixels. Scale it down first.', 'pixels');
         }
 
@@ -88,8 +101,20 @@ class ExamImageStore
         );
         $this->storage->write($examImage->getFileName(), $encoded);
         try {
-            $this->entityManager->persist($examImage);
-            $this->entityManager->flush();
+            $this->entityManager->wrapInTransaction(
+                function () use ($exam, $examImage): void {
+                // Serialize concurrent uploads per exam so MAX_PER_EXAM cannot be bypassed.
+                    $this->entityManager->lock($exam, LockMode::PESSIMISTIC_WRITE);
+                    if ($this->images->countForExam($exam) >= ExamImage::MAX_PER_EXAM) {
+                        throw new InvalidExamImageException(
+                            'This reconstruction already holds the maximum number of images.',
+                            'limit'
+                        );
+                    }
+                    $this->entityManager->persist($examImage);
+                    $this->entityManager->flush();
+                }
+            );
         } catch (Throwable $exception) {
             $this->deleteFile($examImage->getFileName());
 
@@ -197,13 +222,27 @@ class ExamImageStore
 
     private function encode(GdImage $image, string $mimeType): string
     {
+        if ('image/webp' === $mimeType && !imageistruecolor($image)) {
+            imagepalettetotruecolor($image);
+        }
         ob_start();
-        match ($mimeType) {
-            'image/png' => imagesavealpha($image, true) && imagepng($image, null, 6),
-            'image/webp' => imagesavealpha($image, true) && imagewebp($image, null, self::WEBP_QUALITY),
-            default => imagejpeg($image, null, self::JPEG_QUALITY),
-        };
+        try {
+            $ok = match ($mimeType) {
+                'image/png' => imagesavealpha($image, true) && imagepng($image, null, 6),
+                'image/webp' => imagesavealpha($image, true) && imagewebp($image, null, self::WEBP_QUALITY),
+                default => imagejpeg($image, null, self::JPEG_QUALITY),
+            };
+            $encoded = ob_get_clean();
+        } catch (Throwable $exception) {
+            ob_end_clean();
 
-        return (string) ob_get_clean();
+            throw $exception;
+        }
+
+        if (!$ok || !is_string($encoded) || '' === $encoded) {
+            throw new InvalidExamImageException('This image cannot be read.', 'unreadable');
+        }
+
+        return $encoded;
     }
 }

@@ -24,10 +24,12 @@ use Symfony\Component\Serializer\Attribute\Groups;
     operations: [
         new Get(
             uriTemplate: '/exams/{id}/question_stats',
+            requirements: ['id' => '[1-9]\d{0,8}'],
             provider: ExamQuestionStatsProvider::class,
         ),
         new Post(
             uriTemplate: '/exams/{id}/confirmations',
+            requirements: ['id' => '[1-9]\d{0,8}'],
             status: 200,
             input: ExamQuestionConfirmationInput::class,
             read: false,

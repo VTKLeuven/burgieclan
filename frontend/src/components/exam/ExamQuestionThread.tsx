@@ -2,12 +2,13 @@
 
 import { ApiClient } from '@/actions/api';
 import { findPastedMath } from '@/components/editor/math/latexMath';
+import { useExamEditor } from '@/components/exam/ExamContext';
 import { useUser } from '@/components/UserContext';
 import { isErrorResponse, useApi } from '@/hooks/useApi';
 import type { ExamQuestionComment } from '@/types/entities';
 import { convertToExamQuestionComment } from '@/utils/convertToEntity';
 import katex from 'katex';
-import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** ExamQuestionComment::MAX_LENGTH in the backend. */
@@ -33,11 +34,22 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
     const { t, i18n } = useTranslation();
     const { user } = useUser();
     const { request } = useApi();
+    const { anonymous: examAnonymous, getCommentDraft, setCommentDraft } = useExamEditor();
+    const anonymous = examAnonymous ?? Boolean(user?.defaultAnonymous);
     const [comments, setComments] = useState<ExamQuestionComment[] | null>(null);
     const [version, setVersion] = useState(0);
-    const [draft, setDraft] = useState('');
+    const [localDraft, setLocalDraft] = useState('');
     const [posting, setPosting] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
+
+    const draft = getCommentDraft ? getCommentDraft(uid) : localDraft;
+    const setDraft = useCallback((value: string) => {
+        if (setCommentDraft) {
+            setCommentDraft(uid, value);
+        } else {
+            setLocalDraft(value);
+        }
+    }, [setCommentDraft, uid]);
 
     useEffect(() => {
         let cancelled = false;
@@ -57,17 +69,15 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
         return () => { cancelled = true; };
     }, [examId, uid, request, version, reloadKey, t]);
 
-    /** Runs a change, then reloads the thread and the counts. Returns whether it worked. */
-    const change = useCallback(async (method: string, endpoint: string, body?: unknown): Promise<boolean> => {
-        setProblem(null);
+    /** Runs a change, then reloads the thread and the counts. Returns an error message on failure. */
+    const change = useCallback(async (method: string, endpoint: string, body?: unknown): Promise<string | null> => {
         const result = await ApiClient(method, endpoint, body);
         if (isErrorResponse(result)) {
-            setProblem(t(result.error.status === 429 ? 'exam.discussion.rate-limited' : 'exam.discussion.error'));
-            return false;
+            return t(result.error.status === 429 ? 'exam.discussion.rate-limited' : 'exam.discussion.error');
         }
         setVersion((current) => current + 1);
         onChange();
-        return true;
+        return null;
     }, [onChange, t]);
 
     const submit = async (event?: FormEvent) => {
@@ -76,13 +86,17 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
             return;
         }
         setPosting(true);
-        const posted = await change('POST', '/api/exam_question_comments', {
+        setProblem(null);
+        const error = await change('POST', '/api/exam_question_comments', {
             exam: `/api/exams/${examId}`,
             questionUid: uid,
             content: draft,
+            anonymous,
         });
         setPosting(false);
-        if (posted) {
+        if (error) {
+            setProblem(error);
+        } else {
             setDraft('');
         }
     };
@@ -132,7 +146,7 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="vtk-help">
-                        {user?.defaultAnonymous ? t('exam.discussion.as-anonymous') : t('exam.discussion.as-named')}
+                        {anonymous ? t('exam.discussion.as-anonymous') : t('exam.discussion.as-named')}
                     </span>
                     <button type="submit" className="vtk-button vtk-button-sm" disabled={posting || draft.trim() === ''}>
                         {t('exam.discussion.post')}
@@ -147,25 +161,47 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
 function ThreadComment({ comment, date, onSave, onDelete }: {
     comment: ExamQuestionComment;
     date?: string;
-    onSave: (content: string) => Promise<boolean>;
-    onDelete: () => Promise<boolean>;
+    onSave: (content: string) => Promise<string | null>;
+    onDelete: () => Promise<string | null>;
 }) {
     const { t } = useTranslation();
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(comment.content);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const renderedContent = useMemo(() => renderCommentMath(comment.content), [comment.content]);
 
-    const save = async (event: FormEvent) => {
-        event.preventDefault();
-        if (draft.trim() === '') {
+    const cancelEdit = () => {
+        setDraft(comment.content);
+        setError(null);
+        setEditing(false);
+    };
+
+    const save = async (event?: FormEvent) => {
+        event?.preventDefault();
+        if (draft.trim() === '' || busy) {
             return;
         }
         setBusy(true);
-        if (await onSave(draft)) {
+        setError(null);
+        const failure = await onSave(draft);
+        if (failure) {
+            setError(failure);
+        } else {
             setEditing(false);
         }
         setBusy(false);
+    };
+
+    const handleEditKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            void save();
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            cancelEdit();
+        }
     };
 
     return (
@@ -179,10 +215,12 @@ function ThreadComment({ comment, date, onSave, onDelete }: {
             {editing ? (
                 <form onSubmit={save} className="grid gap-2">
                     <textarea
+                        autoFocus
                         value={draft}
                         maxLength={MAX_LENGTH}
                         rows={2}
                         onChange={(event) => setDraft(event.target.value)}
+                        onKeyDown={handleEditKeyDown}
                         aria-label={t('exam.discussion.edit')}
                         className="vtk-input min-h-16 text-sm"
                     />
@@ -190,17 +228,16 @@ function ThreadComment({ comment, date, onSave, onDelete }: {
                         <button type="submit" className="vtk-button vtk-button-sm" disabled={busy || draft.trim() === ''}>
                             {t('exam.discussion.save')}
                         </button>
-                        <button type="button" className="vtk-button vtk-button-sm vtk-button-ghost" onClick={() => {
-                            setDraft(comment.content);
-                            setEditing(false);
-                        }}>
+                        <button type="button" className="vtk-button vtk-button-sm vtk-button-ghost" onClick={cancelEdit}>
                             {t('exam.cancel')}
                         </button>
                     </div>
                 </form>
             ) : (
-                <p className="m-0 whitespace-pre-wrap break-words text-body text-fg-secondary">{renderCommentMath(comment.content)}</p>
+                <p className="m-0 whitespace-pre-wrap break-words text-body text-fg-secondary">{renderedContent}</p>
             )}
+
+            {error && <p className="vtk-error-text m-0" role="alert">{error}</p>}
 
             {comment.mine && !editing && (
                 <div className="flex flex-wrap items-center gap-3 text-caption print:hidden">
@@ -209,7 +246,11 @@ function ThreadComment({ comment, date, onSave, onDelete }: {
                             <span className="text-fg-muted">{t('exam.discussion.delete-confirm')}</span>
                             <button type="button" className="exam-thread__link text-danger-text" disabled={busy} onClick={async () => {
                                 setBusy(true);
-                                await onDelete();
+                                setError(null);
+                                const failure = await onDelete();
+                                if (failure) {
+                                    setError(failure);
+                                }
                                 setBusy(false);
                             }}>
                                 {t('exam.discussion.delete')}
@@ -220,7 +261,15 @@ function ThreadComment({ comment, date, onSave, onDelete }: {
                         </>
                     ) : (
                         <>
-                            <button type="button" className="exam-thread__link" onClick={() => setEditing(true)}>
+                            <button
+                                type="button"
+                                className="exam-thread__link"
+                                onClick={() => {
+                                    setDraft(comment.content);
+                                    setError(null);
+                                    setEditing(true);
+                                }}
+                            >
                                 {t('exam.discussion.edit')}
                             </button>
                             <button type="button" className="exam-thread__link" onClick={() => setConfirmingDelete(true)}>

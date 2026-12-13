@@ -40,6 +40,9 @@ class ExamQuestionSync
         $seen = [];
         $position = 0;
         $added = 0;
+        $moment = $now ?? new DateTimeImmutable();
+        $timestamp = $moment->format('Y-m-d H:i:s');
+        $connection = $this->entityManager->getConnection();
 
         foreach (ExamContent::questions($content) as $question) {
             $uid = $question['uid'];
@@ -50,8 +53,38 @@ class ExamQuestionSync
 
             $row = $existing[$uid] ?? null;
             if (null === $row) {
-                $row = new ExamQuestion($exam, $uid);
-                $this->entityManager->persist($row);
+                // Upsert directly so a concurrent findOrCreate() on the same (exam_id, uid)
+                // cannot fail flush() with a unique constraint violation.
+                $connection->executeStatement(
+                    'INSERT INTO exam_question
+                        (exam_id, uid, position, text, sittings, removed_at, created_at, updated_at)
+                     VALUES (:exam, :uid, :position, :text, :sittings, NULL, :now, :now)
+                     ON CONFLICT (exam_id, uid) DO UPDATE SET
+                        position = EXCLUDED.position,
+                        text = EXCLUDED.text,
+                        sittings = EXCLUDED.sittings,
+                        removed_at = NULL,
+                        updated_at = EXCLUDED.updated_at',
+                    [
+                        'exam' => $exam->getId(),
+                        'uid' => $uid,
+                        'position' => $position++,
+                        'text' => $question['text'],
+                        'sittings' => json_encode($question['sittings'], JSON_THROW_ON_ERROR),
+                        'now' => $timestamp,
+                    ]
+                );
+                ++$added;
+                continue;
+            }
+
+            // A placeholder inserted by findOrCreate() starts out removed with empty text and
+            // createdAt == removedAt; its first real store still counts as a newly added question.
+            $isPlaceholder = $row->isRemoved()
+                && '' === $row->getText()
+                && [] === $row->getSittings()
+                && $row->getCreatedAt()->getTimestamp() === $row->getRemovedAt()?->getTimestamp();
+            if ($isPlaceholder) {
                 ++$added;
             }
 
@@ -63,7 +96,7 @@ class ExamQuestionSync
 
         foreach ($existing as $uid => $row) {
             if (!isset($seen[$uid]) && !$row->isRemoved()) {
-                $row->setRemovedAt($now ?? new DateTimeImmutable());
+                $row->setRemovedAt($moment);
             }
         }
 

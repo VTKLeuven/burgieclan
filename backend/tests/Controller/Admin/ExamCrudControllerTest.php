@@ -2,6 +2,7 @@
 
 namespace App\Tests\Controller\Admin;
 
+use App\Constants\ExamPeriod;
 use App\Entity\CollabDocument;
 use App\Entity\CollabDocumentRevision;
 use App\Entity\Exam;
@@ -435,5 +436,41 @@ class ExamCrudControllerTest extends WebTestCase
         self::assertNotNull($removedCardText);
         self::assertStringContainsString('Removed', $removedCardText);
         self::assertStringNotContainsString('Not in document', $removedCardText);
+    }
+
+    public function testAdminSeesAndCanRemoveSameCoursePastedImages(): void
+    {
+        $this->loginAs(User::ROLE_MODERATOR);
+        $source = ExamFactory::createOne(['period' => ExamPeriod::JANUARY]);
+        $target = ExamFactory::createOne(['course' => $source->getCourse(), 'period' => ExamPeriod::JUNE]);
+        $image = $this->storedImage($source);
+        $imageId = $image->getId();
+        $fileName = $image->getFileName();
+
+        $document = new CollabDocument($target->getDocumentName(), 'state');
+        $document->setContent(
+            [
+                'type' => 'doc',
+                'content' => [
+                    ['type' => 'examImage', 'attrs' => ['uuid' => $image->getUuid()]],
+                ],
+            ]
+        );
+        $this->entityManager()->persist($document);
+        $this->entityManager()->flush();
+
+        $crawler = $this->detailPage($target);
+        $section = $crawler->filter('section')->reduce(
+            static fn(Crawler $node): bool => str_contains($node->filter('h2')->text(''), 'Images')
+        );
+        self::assertStringContainsString('From January ' . $source->getAcademicYear(), $section->text());
+        self::assertSame('/admin/exam-image/' . $fileName, (string) $section->filter('img')->attr('src'));
+
+        $this->client->submit($section->filter('form')->form());
+        self::assertResponseRedirects();
+
+        $this->entityManager()->clear();
+        self::assertTrue($this->entityManager()->find(ExamImage::class, $imageId)?->isRemoved());
+        self::assertFalse($this->storage()->fileExists($fileName));
     }
 }

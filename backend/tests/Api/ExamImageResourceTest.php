@@ -449,4 +449,36 @@ class ExamImageResourceTest extends ApiTestCase
         $this->assertInstanceOf(FilesystemOperator::class, $storage);
         $this->assertFalse($storage->fileExists($uploaded['uuid'] . '.png'));
     }
+
+    public function testExtremeAspectRatioPixelBombIsRejected(): void
+    {
+        $exam = ExamFactory::createOne();
+        $this->upload($exam, self::png(13_000, 1))
+            ->assertStatus(422)
+            ->assertJsonMatches('reason', 'pixels');
+    }
+
+    public function testDeletingAnExamPreservesImagesPastedIntoAnotherExamOfTheSameCourse(): void
+    {
+        $examA = ExamFactory::createOne(['period' => ExamPeriod::JANUARY]);
+        $examB = ExamFactory::createOne(['course' => $examA->getCourse(), 'period' => ExamPeriod::JUNE]);
+        $uploaded = $this->upload($examA, self::png(10, 10))->assertStatus(201)->json()->decoded();
+        $this->storeDocumentWithImages($examB, [$uploaded['uuid']]);
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->remove($entityManager->find(Exam::class, $examA->getId()));
+        $entityManager->flush();
+        $entityManager->clear();
+
+        $storage = self::getContainer()->get('exam_images.storage');
+        $this->assertInstanceOf(FilesystemOperator::class, $storage);
+        $this->assertTrue($storage->fileExists($uploaded['uuid'] . '.png'));
+
+        $image = self::getContainer()->get(ExamImageRepository::class)->findOneByUuid($uploaded['uuid']);
+        $this->assertSame($examB->getId(), $image?->getExam()->getId());
+
+        $links = $this->links($examB);
+        $this->assertSame([$uploaded['uuid']], array_keys($links));
+        $this->serve($links[$uploaded['uuid']]['url'])->assertStatus(200);
+    }
 }

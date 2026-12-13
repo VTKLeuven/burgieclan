@@ -14,6 +14,10 @@ export interface ExamEditorContextValue {
     activeSittingId: string | null;
     /** False for a locked exam, a read-only connection, or the static copy shown while loading. */
     editable: boolean;
+    /** Whether the current user posts new comments (and shows their cursor) anonymously on this exam. */
+    anonymous?: boolean;
+    /** Omit `id="q-{uid}"` anchors while a hidden editor is mounting before sync. */
+    suppressAnchors?: boolean;
     /**
      * Comments and "Ik had deze ook" per question. Open even when `editable` is false: they stay
      * available after a lock.
@@ -21,6 +25,12 @@ export interface ExamEditorContextValue {
     discussion: QuestionDiscussion | null;
     /** Opens the confirmation dialog before deleting a non-empty or discussed question. */
     requestQuestionDelete?: (deletion: QuestionDeletion) => void;
+    /** Lifted open-thread state so collaborator reorders and read-only→live swaps keep threads open. */
+    isThreadOpen?: (uid: string) => boolean;
+    toggleThread?: (uid: string) => void;
+    /** Lifted unsent comment draft per question uid so drafts survive remounts/reorders. */
+    getCommentDraft?: (uid: string) => string;
+    setCommentDraft?: (uid: string, value: string) => void;
 }
 
 /**

@@ -11,8 +11,8 @@ import ExamQuestionThread from '@/components/exam/ExamQuestionThread';
 import { useQuestionDrag } from '@/components/exam/useQuestionDrag';
 import { NodeViewContent, NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tiptap/react';
 import clsx from 'clsx';
-import { ArrowDown, ArrowUp, CalendarMinus, Check, GripVertical, MessageSquare, Trash2 } from 'lucide-react';
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { ArrowDown, ArrowUp, CalendarMinus, CalendarPlus, Check, GripVertical, MessageSquare, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -34,10 +34,22 @@ import { useTranslation } from 'react-i18next';
  */
 export default function ExamQuestionView({ node, editor, getPos, deleteNode }: ReactNodeViewProps) {
     const { t } = useTranslation();
-    const { sittings, activeSittingId, editable, discussion, requestQuestionDelete } = useExamEditor();
-    const [threadOpen, setThreadOpen] = useState(false);
+    const {
+        sittings,
+        activeSittingId,
+        editable,
+        suppressAnchors,
+        discussion,
+        requestQuestionDelete,
+        isThreadOpen,
+        toggleThread,
+    } = useExamEditor();
+    const [localThreadOpen, setLocalThreadOpen] = useState(false);
     const [editingTitle, setEditingTitle] = useState(false);
     const [titleDraft, setTitleDraft] = useState('');
+    const [sittingsMenuOpen, setSittingsMenuOpen] = useState(false);
+    const titleTriggerRef = useRef<HTMLButtonElement>(null);
+    const sittingsMenuRef = useRef<HTMLDivElement>(null);
 
     const title = typeof node.attrs.title === 'string' ? node.attrs.title.trim() : '';
     const marked: string[] = Array.isArray(node.attrs.sittings) ? node.attrs.sittings : [];
@@ -46,10 +58,37 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
     const shownDays = sittings.filter((sitting) => marked.includes(sitting.id) && sitting.id !== activeSittingId);
     const activeSitting = sittings.find((sitting) => sitting.id === activeSittingId) ?? null;
     const hiddenByFilter = activeSittingId !== null && !marked.includes(activeSittingId);
+    const sittingsMenuVisible = sittingsMenuOpen && editable && sittings.length > 0 && !hiddenByFilter;
+
+    useEffect(() => {
+        if (!sittingsMenuVisible) {
+            return;
+        }
+        const onPointerDown = (event: MouseEvent) => {
+            if (sittingsMenuRef.current && !sittingsMenuRef.current.contains(event.target as Node)) {
+                setSittingsMenuOpen(false);
+            }
+        };
+        const onKeyDown = (event: globalThis.KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setSittingsMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onPointerDown);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', onPointerDown);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [sittingsMenuVisible]);
 
     const position = () => {
         const pos = getPos();
         return typeof pos === 'number' ? pos : null;
+    };
+
+    const restoreTitleFocus = () => {
+        window.requestAnimationFrame(() => titleTriggerRef.current?.focus());
     };
 
     const submitTitle = (event?: FormEvent) => {
@@ -59,6 +98,9 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
             editor.commands.setExamQuestionTitle(pos, titleDraft);
         }
         setEditingTitle(false);
+        if (event) {
+            restoreTitleFocus();
+        }
     };
 
     const handleTitleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -66,6 +108,17 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
             event.preventDefault();
             event.currentTarget.dataset.cancelled = 'true';
             setEditingTitle(false);
+            restoreTitleFocus();
+        }
+    };
+
+    const toggleSitting = (sittingId: string) => {
+        const pos = position();
+        if (pos !== null) {
+            editor.commands.toggleExamQuestionSitting(pos, sittingId);
+            if (sittingId === activeSittingId && marked.includes(sittingId)) {
+                setSittingsMenuOpen(false);
+            }
         }
     };
 
@@ -98,17 +151,40 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
         },
     });
 
+    const uid: unknown = node.attrs.id;
+    const questionUid = typeof uid === 'string' ? uid : null;
+    const threadOpen = questionUid !== null && isThreadOpen ? isThreadOpen(questionUid) : localThreadOpen;
+    const handleToggleThread = () => {
+        if (questionUid !== null && toggleThread) {
+            toggleThread(questionUid);
+        } else {
+            setLocalThreadOpen((open) => !open);
+        }
+    };
+
     const move = (direction: -1 | 1) => {
         const pos = position();
-        if (pos !== null) {
-            editor.commands.moveExamQuestion(pos, direction, activeSittingId);
+        if (pos !== null && editor.commands.moveExamQuestion(pos, direction, activeSittingId) && questionUid !== null) {
+            window.requestAnimationFrame(() => {
+                const wrapper = document.getElementById(`q-${questionUid}`);
+                if (!wrapper) {
+                    return;
+                }
+                const same = wrapper.querySelector<HTMLButtonElement>(`[data-move="${direction}"]`);
+                if (same && !same.disabled) {
+                    same.focus();
+                    return;
+                }
+                const opposite = wrapper.querySelector<HTMLButtonElement>(`[data-move="${-direction}"]`);
+                if (opposite && !opposite.disabled) {
+                    opposite.focus();
+                }
+            });
         }
     };
 
     const startDrag = useQuestionDrag({ editor, getPos, activeSittingId, editable });
 
-    const uid: unknown = node.attrs.id;
-    const questionUid = typeof uid === 'string' ? uid : null;
     const stats = questionUid !== null ? discussion?.stats[questionUid] : undefined;
     const comments = stats?.comments ?? 0;
     const confirmations = stats?.confirmations ?? 0;
@@ -137,12 +213,13 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
     return (
         <NodeViewWrapper
             className={clsx('exam-question__inner', hiddenByFilter && 'exam-question__inner--hidden')}
-            id={questionUid !== null ? `q-${questionUid}` : undefined}
+            id={!suppressAnchors && questionUid !== null ? `q-${questionUid}` : undefined}
         >
             <div className="exam-question__head" contentEditable={false}>
                 {editable && (
                     <button
                         type="button"
+                        tabIndex={-1}
                         className="exam-question__handle touch-none disabled:pointer-events-none disabled:opacity-40 print:hidden"
                         disabled={edges.first && edges.last}
                         onPointerDown={startDrag}
@@ -177,6 +254,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                             </form>
                         ) : title !== '' ? (
                             <button
+                                ref={titleTriggerRef}
                                 type="button"
                                 onClick={() => {
                                     setTitleDraft(title);
@@ -190,6 +268,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                             </button>
                         ) : (
                             <button
+                                ref={titleTriggerRef}
                                 type="button"
                                 onClick={() => {
                                     setTitleDraft('');
@@ -213,6 +292,59 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                             ))}
                         </div>
                     )}
+                    {editable && sittings.length > 0 && (
+                        <div ref={sittingsMenuRef} className="relative inline-flex print:hidden">
+                            <button
+                                type="button"
+                                aria-haspopup="menu"
+                                aria-expanded={sittingsMenuVisible}
+                                onClick={() => setSittingsMenuOpen((open) => !open)}
+                                title={t('exam.question.edit-sittings')}
+                                aria-label={t('exam.question.edit-sittings')}
+                                className={clsx(
+                                    'exam-chip',
+                                    sittingsMenuVisible && 'exam-chip--active',
+                                )}
+                            >
+                                <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>{t('exam.question.tag-day')}</span>
+                            </button>
+                            {sittingsMenuVisible && (
+                                <div
+                                    role="menu"
+                                    aria-label={t('exam.question.sittings')}
+                                    className="absolute left-0 top-full z-20 mt-1 min-w-44 rounded-card border border-border-raised bg-surface-raised p-1.5 shadow-popover"
+                                >
+                                    {sittings.map((sitting) => {
+                                        const checked = marked.includes(sitting.id);
+                                        return (
+                                            <button
+                                                key={sitting.id}
+                                                type="button"
+                                                role="menuitemcheckbox"
+                                                aria-checked={checked}
+                                                onClick={() => toggleSitting(sitting.id)}
+                                                className="m-0! flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-small text-fg hover:bg-surface-hover"
+                                            >
+                                                <span
+                                                    className={clsx(
+                                                        'flex size-4 shrink-0 items-center justify-center rounded border',
+                                                        checked
+                                                            ? 'border-primary bg-primary text-on-primary'
+                                                            : 'border-border-raised bg-surface',
+                                                    )}
+                                                    aria-hidden="true"
+                                                >
+                                                    {checked && <Check className="h-3 w-3" />}
+                                                </span>
+                                                <span className="truncate">{sitting.label}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 <div className="exam-question__tools print:hidden">
@@ -221,7 +353,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                             <button
                                 type="button"
                                 aria-expanded={threadOpen}
-                                onClick={() => setThreadOpen((open) => !open)}
+                                onClick={handleToggleThread}
                                 className={clsx('exam-chip', threadOpen && 'exam-chip--active')}
                                 aria-label={t('exam.discussion.comments', { count: comments })}
                                 title={t('exam.discussion.comments', { count: comments })}
@@ -246,10 +378,10 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
 
                     {editable && (
                         <div className="exam-question__actions">
-                            <button type="button" onClick={() => move(-1)} disabled={edges.first} aria-label={t('exam.question.up')} title={t('exam.question.up')}>
+                            <button type="button" data-move="-1" onClick={() => move(-1)} disabled={edges.first} aria-label={t('exam.question.up')} title={t('exam.question.up')}>
                                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={() => move(1)} disabled={edges.last} aria-label={t('exam.question.down')} title={t('exam.question.down')}>
+                            <button type="button" data-move="1" onClick={() => move(1)} disabled={edges.last} aria-label={t('exam.question.down')} title={t('exam.question.down')}>
                                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
                             </button>
                             {activeSitting !== null ? (

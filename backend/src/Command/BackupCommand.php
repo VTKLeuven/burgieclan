@@ -48,7 +48,16 @@ class BackupCommand extends Command
     /** Object key prefixes inside the backup bucket. */
     private const DATABASE_PREFIX = 'database/';
     private const DOCUMENTS_PREFIX = 'documents/';
+    private const EXAM_IMAGES_PREFIX = 'exam-images/';
+    private const EXCHANGE_FILES_PREFIX = 'exchange-files/';
     private const MANIFEST_PREFIX = 'manifests/';
+
+    /** Permanent (non-regenerable) S3 prefixes copied to the backup bucket. */
+    private const FILE_PREFIXES = [
+        self::DOCUMENTS_PREFIX,
+        self::EXAM_IMAGES_PREFIX,
+        self::EXCHANGE_FILES_PREFIX,
+    ];
 
     /** Custom-format pg_dump archives start with this magic string. */
     private const PGDUMP_MAGIC = 'PGDMP';
@@ -401,51 +410,53 @@ class BackupCommand extends Command
     ): array {
         $io->section('Documents');
 
-        $existing = $this->listObjectSizes($backupClient, $config['backup']['bucket'], self::DOCUMENTS_PREFIX);
         $copied = 0;
         $skipped = 0;
         $bytes = 0;
 
-        $pages = $sourceClient->getPaginator(
-            'ListObjectsV2',
-            [
-            'Bucket' => $config['source']['bucket'],
-            'Prefix' => self::DOCUMENTS_PREFIX,
-            ]
-        );
+        foreach (self::FILE_PREFIXES as $prefix) {
+            $existing = $this->listObjectSizes($backupClient, $config['backup']['bucket'], $prefix);
 
-        $progress = null;
-        foreach ($pages as $page) {
-            foreach ($page['Contents'] ?? [] as $object) {
-                $key = (string)$object['Key'];
-                $size = (int)$object['Size'];
+            $pages = $sourceClient->getPaginator(
+                'ListObjectsV2',
+                [
+                'Bucket' => $config['source']['bucket'],
+                'Prefix' => $prefix,
+                ]
+            );
 
-                // Same key, same size: already copied. Cheap and good enough,
-                // because document objects are immutable once uploaded.
-                if (isset($existing[$key]) && $existing[$key] === $size) {
-                    $skipped++;
-                    continue;
-                }
+            foreach ($pages as $page) {
+                foreach ($page['Contents'] ?? [] as $object) {
+                    $key = (string)$object['Key'];
+                    $size = (int)$object['Size'];
 
-                if (!$dryRun) {
-                    if ($sameStore) {
-                        $backupClient->copyObject(
-                            [
-                            'Bucket' => $config['backup']['bucket'],
-                            'Key' => $key,
-                            'CopySource' => rawurlencode($config['source']['bucket'] . '/' . $key),
-                            ]
-                        );
-                    } else {
-                        $this->streamObject($sourceClient, $backupClient, $config, $key);
+                    // Same key, same size: already copied. Cheap and good enough,
+                    // because uploaded objects are immutable once written.
+                    if (isset($existing[$key]) && $existing[$key] === $size) {
+                        $skipped++;
+                        continue;
                     }
-                }
 
-                $copied++;
-                $bytes += $size;
+                    if (!$dryRun) {
+                        if ($sameStore) {
+                            $backupClient->copyObject(
+                                [
+                                'Bucket' => $config['backup']['bucket'],
+                                'Key' => $key,
+                                'CopySource' => rawurlencode($config['source']['bucket'] . '/' . $key),
+                                ]
+                            );
+                        } else {
+                            $this->streamObject($sourceClient, $backupClient, $config, $key);
+                        }
+                    }
 
-                if ($copied % 250 === 0) {
-                    $io->text(sprintf('  ... %d copied (%s)', $copied, $this->formatBytes($bytes)));
+                    $copied++;
+                    $bytes += $size;
+
+                    if ($copied % 250 === 0) {
+                        $io->text(sprintf('  ... %d copied (%s)', $copied, $this->formatBytes($bytes)));
+                    }
                 }
             }
         }

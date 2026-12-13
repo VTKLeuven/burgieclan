@@ -24,10 +24,15 @@ function anchorOf(editor: Editor, target: MathEditTarget): { top: number; left: 
                 const coords = editor.view.coordsAtPos(target.pos);
                 return { left: coords.left, bottom: coords.bottom };
             })();
-        const maxTop = Math.max(80, window.innerHeight - 220);
+        const viewport = window.visualViewport;
+        const viewportTop = viewport?.offsetTop ?? 0;
+        const viewportHeight = viewport?.height ?? window.innerHeight;
+        const viewportWidth = viewport?.width ?? window.innerWidth;
+        const minTop = Math.max(64, viewportTop + MARGIN);
+        const maxTop = Math.max(minTop, viewportTop + viewportHeight - 250);
         return {
-            top: Math.max(80, Math.min(rect.bottom + 6, maxTop)),
-            left: Math.max(Math.min(rect.left, window.innerWidth - popoverWidth() - MARGIN), MARGIN),
+            top: Math.max(minTop, Math.min(rect.bottom + 6, maxTop)),
+            left: Math.max(Math.min(rect.left, viewportWidth - popoverWidth() - MARGIN), MARGIN),
         };
     } catch {
         return null;
@@ -49,7 +54,7 @@ function Popover({ editor, target }: { editor: Editor; target: MathEditTarget })
         }
     });
     const box = useRef<HTMLDivElement>(null);
-    const input = useRef<HTMLInputElement>(null);
+    const input = useRef<HTMLTextAreaElement>(null);
 
     const preview = useMemo(() => {
         if (latex.trim() === '') {
@@ -63,15 +68,19 @@ function Popover({ editor, target }: { editor: Editor; target: MathEditTarget })
         input.current?.select();
     }, []);
 
-    // Follow the formula when the page scrolls or other people's edits move it.
+    // Follow the formula when the page scrolls, resizes, or a mobile keyboard opens.
     useLayoutEffect(() => {
         const follow = () => setAnchor(anchorOf(editor, target));
         follow();
         window.addEventListener('scroll', follow, true);
         window.addEventListener('resize', follow);
+        window.visualViewport?.addEventListener('resize', follow);
+        window.visualViewport?.addEventListener('scroll', follow);
         return () => {
             window.removeEventListener('scroll', follow, true);
             window.removeEventListener('resize', follow);
+            window.visualViewport?.removeEventListener('resize', follow);
+            window.visualViewport?.removeEventListener('scroll', follow);
         };
     }, [editor, target]);
 
@@ -102,15 +111,23 @@ function Popover({ editor, target }: { editor: Editor; target: MathEditTarget })
     };
 
     const handleLatexChange = (val: string) => {
-        // Only dollars around something, so typing "$$x$$" one key at a time is not cut short at "$$".
+        // Only unwrap outer dollars when the inner text does not contain matching unescaped
+        // delimiters, so pasting "$a$ + $b$" is not broken.
         if (val.startsWith('$$') && val.endsWith('$$') && val.length > 4) {
-            setIsBlock(true);
-            setLatex(val.slice(2, -2).trim());
+            const inner = val.slice(2, -2);
+            if (!inner.includes('$$')) {
+                setIsBlock(true);
+                setLatex(inner.trim());
+                return;
+            }
         } else if (val.startsWith('$') && !val.startsWith('$$') && val.endsWith('$') && val.length > 2) {
-            setLatex(val.slice(1, -1).trim());
-        } else {
-            setLatex(val);
+            const inner = val.slice(1, -1);
+            if (!/(?:^|[^\\])\$/.test(inner)) {
+                setLatex(inner.trim());
+                return;
+            }
         }
+        setLatex(val);
     };
 
     return (
@@ -142,13 +159,14 @@ function Popover({ editor, target }: { editor: Editor; target: MathEditTarget })
                     </button>
                 </div>
             </div>
-            <input
+            <textarea
                 id="math-edit-latex"
                 ref={input}
+                rows={2}
                 value={latex}
                 onChange={(event) => handleLatexChange(event.target.value)}
                 onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
+                    if (event.key === 'Enter' && !event.shiftKey) {
                         event.preventDefault();
                         save();
                     } else if (event.key === 'Escape') {
@@ -159,7 +177,7 @@ function Popover({ editor, target }: { editor: Editor; target: MathEditTarget })
                 spellCheck={false}
                 autoComplete="off"
                 placeholder="\frac{a}{b}"
-                className="mt-2 w-full rounded-control border border-border-field bg-surface-raised px-2.5 py-1.5 font-mono text-body text-fg placeholder:text-fg-placeholder focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus"
+                className="mt-2 w-full resize-y rounded-control border border-border-field bg-surface-raised px-2.5 py-1.5 font-mono text-body text-fg placeholder:text-fg-placeholder focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus"
             />
             <div
                 className={`mt-2 min-h-8 overflow-x-auto rounded-control border border-border bg-surface-muted px-2.5 py-1.5 text-fg ${isBlock ? 'text-center' : ''}`}

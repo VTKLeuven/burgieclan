@@ -9,6 +9,7 @@ use App\Entity\ExamQuestion;
 use App\Factory\ExamFactory;
 use App\Repository\ExamQuestionRepository;
 use App\Service\Collab\CollabDocumentStore;
+use App\Service\Exam\ExamQuestionSync;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -179,5 +180,19 @@ class ExamQuestionSyncTest extends KernelTestCase
         $this->assertSame(['a', 'b'], array_keys($this->rows($exam)));
         $this->assertInstanceOf(ExamQuestion::class, $this->questions->findCurrent($exam)[1]);
         $this->assertSame('b', $this->questions->findCurrent($exam)[1]->getUid());
+    }
+
+    public function testPlaceholderRowStillCountsAsNewlyAddedOnFirstSync(): void
+    {
+        $exam = ExamFactory::createOne();
+        $this->questions->findOrCreate($exam, 'early');
+
+        $sync = self::getContainer()->get(ExamQuestionSync::class);
+        $added = $sync->sync($exam, self::content(['early' => ['Bewijs dit.', []]]));
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->assertSame(1, $added);
+        $this->assertFalse($this->rows($exam)['early']['removed']);
+        $this->assertSame('Bewijs dit.', $this->rows($exam)['early']['text']);
     }
 }

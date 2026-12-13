@@ -539,6 +539,7 @@
     "search": {
         "placeholder": "Search...",
         "info": "Search for courses, modules, programs, documents, exam questions...",
+        "info_no_exams": "Search for courses, modules, programs, documents...",
         "info_sub": "Quickly access any page by running a global search.",
         "no_results": "No results found",
         "no_results_sub": "Try searching for something else or check your spelling.",
@@ -585,6 +586,7 @@
         },
         "info_button": "Info",
         "toolbar": {
+            "label": "Formatting toolbar",
             "bold": "Bold",
             "italic": "Italic",
             "strike": "Strikethrough",
@@ -603,7 +605,7 @@
             "mode_block": "Whole line ($$…$$)",
             "label": "LaTeX",
             "preview_empty": "Type a formula, e.g. \\frac{a}{b}",
-            "keys": "Enter to save, Esc to cancel. Saving it empty removes the formula.",
+            "keys": "Enter to save, Shift+Enter for a new line, Esc to cancel. Saving it empty removes the formula.",
             "cancel": "Cancel",
             "save": "Save"
         }
@@ -658,6 +660,10 @@
         "read_only": "Read only"
     },
     "exam": {
+        "meta": {
+            "title": "Exam reconstruction",
+            "description": "Rebuild an exam together with the students who took it."
+        },
         "cancel": "Cancel",
         "you": "You",
         "period": {
@@ -700,7 +706,8 @@
             "copy-help": "Useful when the exam was mostly the same as an earlier exam of this course.",
             "submit": "Start",
             "submitting": "Starting…",
-            "rate-limited": "You have started a lot of reconstructions today. Try again later, or ask a moderator."
+            "rate-limited": "You have started a lot of reconstructions today. Try again later, or ask a moderator.",
+            "error": "Could not start the reconstruction. Try again."
         },
         "page": {
             "editable-until": "Anyone can edit this until {{date}}",
@@ -713,7 +720,6 @@
             "preview": "Preview as PDF",
             "preview-title": "PDF preview",
             "save": "Save as PDF",
-            "save-short": "PDF",
             "pages_one": "1 page",
             "pages_other": "{{count}} pages",
             "page-of": "Page {{page}} / {{total}}",
@@ -727,8 +733,11 @@
             "shortcut": "Or Ctrl/⌘ + Shift + Enter to insert a question after the one you are typing in.",
             "stored-copy": "You are seeing the last saved version.",
             "too-large": "This reconstruction has grown too large to edit further. A moderator can restore an earlier version.",
+            "paste-too-large": "The pasted text is too large at once. Paste it in smaller parts.",
+            "message-too-large": "That edit was too large to save and was reverted.",
             "anonymous": "Anonymous",
-            "anonymous-help": "Show a pseudonym on your cursor and new comments (updates your account setting)."
+            "anonymous-scope": "(this exam only)",
+            "anonymous-help": "Show a pseudonym on your cursor and new comments for this exam."
         },
         "question": {
             "label": "Question",
@@ -737,6 +746,8 @@
             "title-label": "Title of this question",
             "title-placeholder": "e.g. Gauss's theorem or Part 1a",
             "sittings": "Came up on",
+            "tag-day": "Days",
+            "edit-sittings": "Choose days for this question",
             "drag": "Drag to move",
             "up": "Move question up",
             "down": "Move question down",
@@ -783,7 +794,7 @@
             "placeholder": "Discuss the answer, or add what you remember",
             "new": "New comment",
             "as-anonymous": "You comment anonymously, under the same name as your cursor in this exam.",
-            "as-named": "You comment under your own name. You can change this in your account settings.",
+            "as-named": "You comment under your own name. Check \"Anonymous\" at the top to comment anonymously.",
             "post": "Post",
             "edit": "Edit",
             "save": "Save",
@@ -802,12 +813,15 @@
             "add-first": "Add an exam day",
             "rename": "Rename {{label}}",
             "remove": "Remove {{label}}",
+            "duplicate": "A day with that name already exists.",
             "reuse": {
                 "open": "Reuse existing question",
                 "title": "Reuse a question for {{label}}",
                 "description": "Pick a question that also came up on {{label}}. The question itself, its images and its comments stay shared.",
                 "pick": "Add",
-                "empty-question": "(Empty question)"
+                "empty-question": "(Empty question)",
+                "image-only_one": "1 image",
+                "image-only_other": "{{count}} images"
             },
             "remove-confirm": {
                 "title": "Remove {{label}}?",
@@ -1216,6 +1230,7 @@
         "new": "New",
         "earlier": "Earlier",
         "empty": "No notifications yet. Star a course and you will hear about it here as soon as a document, comment or exam reconstruction is added.",
+        "empty_no_exams": "No notifications yet. Star a course and you will hear about it here as soon as a document or comment is added.",
         "browse": "Browse courses",
         "document": "New document",
         "document_in": "New document in {{course}}",

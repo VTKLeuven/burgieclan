@@ -222,10 +222,10 @@ export function useSittings(doc: Y.Doc | null, options: UseSittingsOptions = {})
         return id;
     }, [doc]);
 
-    const rename = useCallback((id: string, label: string) => {
+    const rename = useCallback((id: string, label: string): boolean => {
         const trimmed = label.trim().slice(0, MAX_SITTING_LABEL);
         if (!doc || trimmed === '') {
-            return;
+            return true;
         }
 
         const array = doc.getArray<unknown>(SITTINGS_FIELD);
@@ -234,7 +234,7 @@ export function useSittings(doc: Y.Doc | null, options: UseSittingsOptions = {})
             (sitting) => sitting.id !== id && normalizeSittingLabel(sitting.label) === normalized,
         );
         if (existing) {
-            return;
+            return false;
         }
 
         const item = array.toArray()
@@ -242,6 +242,7 @@ export function useSittings(doc: Y.Doc | null, options: UseSittingsOptions = {})
         if (item instanceof Y.Map && item.get('label') !== trimmed) {
             doc.transact(() => item.set('label', trimmed), SITTINGS_ORIGIN);
         }
+        return true;
     }, [doc]);
 
     const remove = useCallback((id: string) => {

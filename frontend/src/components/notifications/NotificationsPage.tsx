@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeature } from '@/components/FeaturesContext';
 import PageHeader from '@/components/layout/PageHeader';
 import { RowsSkeleton } from '@/components/loading/LoadingPage';
 import Link from '@/components/ui/Link';
@@ -114,6 +115,7 @@ function NotificationRow({ notification, locale, now }: { notification: AppNotif
  */
 export default function NotificationsPage() {
     const { t, i18n } = useTranslation();
+    const examsEnabled = useFeature('exam_reconstructions');
     const feed = useNotifications();
     const markRead = useMarkNotificationsRead();
 
@@ -156,7 +158,7 @@ export default function NotificationsPage() {
                         <RowsSkeleton rows={4} />
                     ) : feed.items.length === 0 ? (
                         <div className="vtk-panel vtk-empty">
-                            <p className="m-0">{t('notifications.empty')}</p>
+                            <p className="m-0">{t(examsEnabled ? 'notifications.empty' : 'notifications.empty_no_exams')}</p>
                             <Link href="/courses" className="vtk-link mt-2 inline-block text-small">
                                 {t('notifications.browse')}
                             </Link>

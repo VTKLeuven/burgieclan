@@ -2,9 +2,14 @@
 
 namespace App\Controller\Admin;
 
+use App\Constants\Feature;
 use App\Entity\FeatureFlag;
 use App\Entity\User;
+use App\Repository\ExamRepository;
+use App\Service\Collab\CollabServerClient;
+use App\Service\Collab\CollabServerException;
 use App\Service\Feature\FeatureFlags;
+use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
@@ -14,6 +19,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -24,7 +30,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(User::ROLE_ADMIN)]
 class FeatureFlagCrudController extends AbstractCrudController
 {
-    public function __construct(private readonly FeatureFlags $flags) {}
+    public function __construct(
+        private readonly FeatureFlags $flags,
+        private readonly ExamRepository $exams,
+        private readonly CollabServerClient $collab,
+        private readonly LoggerInterface $logger,
+    ) {}
 
     public static function getEntityFqcn(): string
     {
@@ -36,6 +47,33 @@ class FeatureFlagCrudController extends AbstractCrudController
         $this->flags->ensureRows();
 
         return parent::index($context);
+    }
+
+    public function updateEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+    {
+        parent::updateEntity($entityManager, $entityInstance);
+
+        if (
+            !$entityInstance instanceof FeatureFlag
+            || Feature::EXAM_RECONSTRUCTIONS->value !== $entityInstance->getName()
+            || $entityInstance->isEnabled()
+        ) {
+            return;
+        }
+
+        // Boot any active editors immediately so a kill-switch toggle takes effect right away
+        // instead of waiting for their collab tokens to expire.
+        foreach ($this->exams->findEditableDocumentNames() as $document) {
+            try {
+                $this->collab->disconnect($document);
+            } catch (CollabServerException $exception) {
+                $this->logger->warning(
+                    'Could not disconnect live editors for "{document}" after disabling exam reconstructions: {reason}',
+                    ['document' => $document, 'reason' => $exception->getMessage()]
+                );
+                break;
+            }
+        }
     }
 
     public function configureCrud(Crud $crud): Crud

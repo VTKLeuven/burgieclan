@@ -86,15 +86,15 @@ Images are hosted on GitHub Container Registry (GHCR) at `ghcr.io/vtkleuven/burg
 
 ### Backend Image
 
-**Base**: `php:8.4-fpm-alpine3.22`
+**Base**: `php:8.4-fpm-alpine3.23`
 
 **Architecture**: Single container running both nginx and PHP-FPM
 - nginx listens on port 8080 and forwards PHP requests to PHP-FPM on 127.0.0.1:9000
 - PHP-FPM processes Symfony application
 
 **Build Process** ([backend/.docker/production/Dockerfile](backend/.docker/production/Dockerfile)):
-1. Install system dependencies (nginx, curl, git, PostgreSQL client)
-2. Install PHP extensions (pdo_pgsql, zip, intl, opcache)
+1. Install system dependencies (nginx, curl, git, PostgreSQL 18 client, libjpeg/libpng/libwebp)
+2. Install PHP extensions (pdo_pgsql, zip, intl, opcache, gd, exif)
 3. Install Composer dependencies (production only, optimized autoloader)
 4. Install npm dependencies and build Webpack assets
 5. Remove node_modules to reduce image size
@@ -140,6 +140,16 @@ Images are hosted on GitHub Container Registry (GHCR) at `ghcr.io/vtkleuven/burg
 - Build-time environment variable injection
 
 **Image Size**: ~150MB (standalone build)
+
+### Collab Image
+
+**Base**: `node:24-alpine`
+
+**Architecture**: Live-editing WebSocket server (Hocuspocus + Yjs) for exam reconstructions (`collab/Dockerfile`)
+- Runs as non-root `node` user on internal port `1234`
+- Capped at `mem_limit: 512m` with `stop_grace_period: 30s` so open documents flush cleanly to Symfony on shutdown
+- Never connects to PostgreSQL directly; loads/stores documents via HMAC-signed internal calls using `COLLAB_SECRET`
+- Health check via `GET /health`
 
 ---
 
@@ -207,6 +217,7 @@ The deployment pipeline consists of 4 workflows in `.github/workflows/`:
 1. **Build Phase** (parallel):
    - Call build-backend.yaml
    - Call build-frontend.yaml
+   - Call build-collab.yaml
 
 2. **Deploy Phase** (after builds complete):
    - Set up SSH access to production server
@@ -215,9 +226,10 @@ The deployment pipeline consists of 4 workflows in `.github/workflows/`:
      - Download latest docker-compose.prod.yml and nginx.conf
      - Log in to GHCR
      - Pull latest images (using the appropriate tag)
+     - Gracefully stop `collab` first (`stop collab`) so live Yjs edits flush to Symfony while `backend` and `db` are still up
      - Stop old containers
      - Start new containers with `--force-recreate`
-     - Wait for health checks (30s timeout)
+     - Wait for health checks (`--wait-timeout 120`)
      - Verify all services are healthy
      - Run database migrations
      - Generate JWT keys (skip if exists)
@@ -466,6 +478,7 @@ docker compose -f docker-compose.prod.yml logs
 ```bash
 docker compose -f docker-compose.prod.yml logs backend
 docker compose -f docker-compose.prod.yml logs frontend
+docker compose -f docker-compose.prod.yml logs collab
 docker compose -f docker-compose.prod.yml logs nginx
 docker compose -f docker-compose.prod.yml logs db
 ```
@@ -529,6 +542,7 @@ docker compose -f docker-compose.prod.yml ps
 **Check specific service health**:
 ```bash
 docker inspect --format='{{.State.Health.Status}}' burgieclan-backend
+docker inspect --format='{{.State.Health.Status}}' burgieclan-collab
 docker inspect --format='{{.State.Health.Status}}' burgieclan-db
 ```
 
@@ -595,7 +609,7 @@ killed at 900 MB on a runaway file, which then fails alone. The worker is one PH
 at 192 MB or after an hour. Budget ~1.2 GB on top of the existing containers; check with
 `docker stats burgieclan-gotenberg burgieclan-worker` during the backfill. The image adds ~1.2 GB
 of disk. PDF copies are about as large as the originals; they are not backed up
-(`app:backup` only copies `documents/`), as `app:documents:generate-previews` can always make
+(`app:backup` copies `documents/`, `exam-images/`, and `exchange-files/`, skipping `previews/` and `exports/`), as `app:documents:generate-previews` can always make
 them again.
 
 **Failures**: a file Gotenberg refuses (corrupt, password-protected, over 50 MB, or over the memory
@@ -640,15 +654,13 @@ docker compose -f docker-compose.prod.yml exec -T backend console app:backup --d
 
 | Included | Why |
 | --- | --- |
-| The Postgres database | Every program, module, course, document row, comment, vote, tag and user. `pg_dump` custom format, verified before upload. |
-| Document files in S3 | Copied server-side into a *separate* bucket. The bytes never pass through the app, so it stays viable at tens of GB. Incremental — objects already present are skipped. |
+| The Postgres database | Every program, module, course, document row, exam reconstruction, comment, vote, tag and user. `pg_dump` custom format, verified before upload. |
+| Uploaded files in S3 (`documents/`, `exam-images/`, `exchange-files/`) | Copied server-side into a *separate* bucket. The bytes never pass through the app, so it stays viable at tens of GB. Incremental — objects already present are skipped. |
 
 **What it deliberately excludes**
 
-- Generated zips (`exports/` in the bucket, or `data/exports` with local storage) —
-  a cache that expires after 30 days (see `ZipExport`). Derived from the
-  database and the documents; restoring it would at best do nothing and at worst
-  reinstate stale downloads. Only the `documents/` prefix is copied.
+- Generated zips (`exports/` in the bucket, or `data/exports` with local storage) and office PDF previews (`previews/`) —
+  derived caches that can be rebuilt from the database and originals. Only `documents/`, `exam-images/`, and `exchange-files/` are copied.
 - `data/temp-uploads` — uploads still in flight. Half a file is not worth keeping.
 - `jwt/` and `.env` — see below. Excluded on purpose, not by oversight.
 
@@ -806,19 +818,21 @@ docker compose -f docker-compose.prod.yml exec backend console doctrine:migratio
 
 #### Non-Root Users
 
-Both backend and frontend containers run as non-root users for security:
+Application containers run as non-root users for security:
 
 - **Backend**: Runs as `www-data`
 - **Frontend**: Runs as `nextjs`
+- **Collab**: Runs as `node`
 
 This prevents privilege escalation attacks and limits damage from container compromises.
 
 #### Internal-Only Services
 
-Only nginx exposes an external port (8000). Backend, frontend, and database are only accessible within the Docker network:
+Only nginx exposes an external port (8000). Backend, frontend, collab, and database are only accessible within the Docker network:
 
 - **backend**: Internal port 8080 (not exposed)
 - **frontend**: Internal port 3000 (not exposed)
+- **collab**: Internal port 1234 (not exposed)
 - **db**: Internal port 5432 (not exposed)
 
 This reduces attack surface and prevents direct access to services.
@@ -850,6 +864,21 @@ server {
     ssl_certificate /path/to/cert.pem;
     ssl_certificate_key /path/to/key.pem;
     
+    location /collab {
+        proxy_pass http://localhost:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Port $server_port;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+    }
+
     location / {
         proxy_pass http://localhost:8000;
         proxy_set_header Host $host;
@@ -861,6 +890,14 @@ server {
     }
 }
 ```
+
+#### Exam Reconstructions Rollout
+
+Exam reconstructions are gated behind the `exam_reconstructions` feature flag (off by default). Before turning it on in `/admin` under **Settings → Features**:
+1. Verify `COLLAB_SECRET` (at least 32 bytes) is set in `.env` and `burgieclan-collab` is healthy (`docker inspect --format='{{.State.Health.Status}}' burgieclan-collab`).
+2. Verify WebSocket upgrades reach `/collab` through the external reverse proxy (Caddy forwards WebSockets automatically; nginx requires the `location /collab` block above).
+3. Verify `app:backup` runs cleanly so `exam-images/` is included in S3 backups.
+4. Enable `exam_reconstructions` in `/admin` (**Settings → Features**). Turning it off disconnects active editors on open reconstructions immediately.
 
 ### Application Security
 

@@ -176,6 +176,13 @@ function insertBlockFormula(
 }
 
 const LatexInlineMath = InlineMath.extend({
+    addOptions() {
+        return {
+            ...this.parent?.(),
+            katexOptions: { displayMode: false, throwOnError: false },
+        };
+    },
+
     addInputRules() {
         return [new InputRule({
             find: findTypedInlineMath,
@@ -211,6 +218,13 @@ const LatexInlineMath = InlineMath.extend({
 
 /** Block formulas come from rules and shortcuts; Tiptap's `$$$…$$$` rule is dropped. */
 const LatexBlockMath = BlockMath.extend({
+    addOptions() {
+        return {
+            ...this.parent?.(),
+            katexOptions: { displayMode: true, throwOnError: false },
+        };
+    },
+
     addInputRules() {
         return [];
     },
@@ -225,7 +239,14 @@ const LatexBlockMath = BlockMath.extend({
                 // "$$" alone on a line, then Enter: the formula editor opens there for a block formula.
                 // Nothing goes into the document before it is saved, so cancelling leaves an empty line
                 // rather than an empty formula nobody can see.
-                if (!empty || !line.isTextblock || line.childCount !== 1 || !line.firstChild?.isText || line.textContent.trim() !== '$$') {
+                if (
+                    !empty
+                    || !line.isTextblock
+                    || line.type.spec.code
+                    || line.childCount !== 1
+                    || !line.firstChild?.isText
+                    || line.textContent.trim() !== '$$'
+                ) {
                     return false;
                 }
                 const start = $from.start();
@@ -398,6 +419,9 @@ function parsePastedMathText(text: string, schema: Schema): ProseMirrorNode[] {
     let last = 0;
     let m: RegExpExecArray | null;
     while ((m = blockRegex.exec(text)) !== null) {
+        if (!startsCleanly(text, m.index)) {
+            continue;
+        }
         if (m.index > last) {
             const chunk = text.slice(last, m.index);
             const lines = chunk.split('\n');
@@ -468,15 +492,20 @@ export const LatexMath = Extension.create({
             new Plugin({
                 props: {
                     handlePaste(view, event) {
+                        if (view.state.selection.$from.parent.type.spec.code) {
+                            return false;
+                        }
                         const text = event.clipboardData?.getData('text/plain');
                         if (!text || !text.includes('$')) {
                             return false;
                         }
-                        // Formatted content (bold, lists, a copied question) keeps its formatting: the
-                        // paste rules turn the formulas in it into math. Only plain text is rebuilt
-                        // here, or a $$ block spread over lines, which the paste rules never see whole.
-                        const formatted = event.clipboardData?.types.includes('text/html') ?? false;
-                        if (formatted && !/\$\$[^$]*\n[^$]*\$\$/.test(text)) {
+                        // Formatted content (bold, lists, images, a copied question) keeps its
+                        // formatting: the paste rules turn the formulas in it into math. Only
+                        // plain text is rebuilt here, or plain-HTML multiline $$ blocks.
+                        const html = event.clipboardData?.getData('text/html') ?? '';
+                        const formatted = html !== '' || (event.clipboardData?.types.includes('text/html') ?? false);
+                        const hasRichStructure = /<(?:strong|b|em|i|ul|ol|li|h[1-6]|img|pre|code|blockquote)\b|data-exam-(?:question|image)/i.test(html);
+                        if (formatted && (hasRichStructure || !/\$\$[^$]*\n[^$]*\$\$/.test(text))) {
                             return false;
                         }
                         if (findPastedMath(text).length === 0) {
@@ -506,12 +535,19 @@ export function mathEditLatex(editor: Editor, target: MathEditTarget): string {
 /** Saves what was typed in the popover: changes, inserts or (when emptied) removes the formula. */
 export function saveMath(editor: Editor, target: MathEditTarget, latex: string, asBlock: boolean = false) {
     let value = latex.trim();
-    // Only dollars around something: "$$" alone is not an empty formula.
+    // Only unwrap outer delimiters when the inner expression does not contain matching
+    // unescaped delimiters (so "$a$ + $b$" is not broken by stripping the outer dollars).
     if (value.startsWith('$$') && value.endsWith('$$') && value.length > 4) {
-        value = value.slice(2, -2).trim();
-        asBlock = true;
+        const inner = value.slice(2, -2);
+        if (!inner.includes('$$')) {
+            value = inner.trim();
+            asBlock = true;
+        }
     } else if (value.startsWith('$') && !value.startsWith('$$') && value.endsWith('$') && value.length > 2) {
-        value = value.slice(1, -1).trim();
+        const inner = value.slice(1, -1);
+        if (!/(?:^|[^\\])\$/.test(inner)) {
+            value = inner.trim();
+        }
     }
 
     const chain = editor.chain().focus();

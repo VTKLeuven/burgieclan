@@ -176,6 +176,12 @@ class ExamResourceTest extends ApiTestCase
             ->assertStatus(422)
             ->assertJsonMatches('length(violations)', 1)
             ->assertJsonMatches('violations[0].propertyPath', 'academicYear');
+
+        $tooOld = ['course' => '/api/courses/' . $course->getId(), 'academicYear' => '0000 - 0001', 'period' => 'june'];
+        $this->start($tooOld)
+            ->assertStatus(422)
+            ->assertJsonMatches('length(violations)', 1)
+            ->assertJsonMatches('violations[0].propertyPath', 'academicYear');
     }
 
     public function testStartingIsLimitedPerUserExceptForModerators(): void

@@ -182,11 +182,14 @@ jobs:
           # Pull latest images
           docker compose -f "$COMPOSE_FILE" pull
 
+          # Stop collab first so it flushes open live documents while backend and db are still up.
+          docker compose -f "$COMPOSE_FILE" stop collab || true
+
           # Stop old containers
           docker compose -f "$COMPOSE_FILE" down
 
           # Start new containers
-          docker compose -f "$COMPOSE_FILE" up -d --force-recreate --wait --wait-timeout 30
+          docker compose -f "$COMPOSE_FILE" up -d --force-recreate --wait --wait-timeout 120
 
           # Verify all services are healthy
           if [ -n "$(docker compose -f $COMPOSE_FILE ps -q)" ] && docker compose -f $COMPOSE_FILE ps --format json | jq -s -e 'all(.Health // "" | IN("healthy", ""))' > /dev/null; then

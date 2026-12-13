@@ -11,6 +11,7 @@ use App\Repository\ExamRepository;
 use App\Service\Exam\ExamQuestionSync;
 use App\Service\Notification\CourseNotifier;
 use DateTimeImmutable;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Psr\Log\LoggerInterface;
@@ -31,6 +32,7 @@ use Throwable;
 class CollabDocumentStore
 {
     public const SNAPSHOT_INTERVAL = '10 minutes';
+    public const MAX_AUTOMATIC_REVISIONS = 100;
 
     public function __construct(
         private readonly CollabDocumentRepository $documents,
@@ -59,25 +61,41 @@ class CollabDocumentStore
         array $contributors,
         ?DateTimeImmutable $now = null
     ): CollabDocument {
-        $document = $this->documents->findOneByName($name);
+        [$document, $exam, $added] = $this->entityManager->wrapInTransaction(
+            function () use ($name, $state, $content, $fields, $contributors, $now): array {
+                $document = $this->documents->createQueryBuilder('d')
+                    ->where('d.name = :name')
+                    ->setParameter('name', $name)
+                    ->getQuery()
+                    ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+                    ->getOneOrNullResult();
 
-        if (null === $document) {
-            $document = new CollabDocument($name, $state);
-            $this->entityManager->persist($document);
-        } else {
-            if ($this->isSnapshotDue($document, $now ?? new DateTimeImmutable())) {
-                $this->snapshot($document);
+                $tookSnapshot = false;
+                if (null === $document) {
+                    $document = new CollabDocument($name, $state);
+                    $this->entityManager->persist($document);
+                } else {
+                    if ($this->isSnapshotDue($document, $now ?? new DateTimeImmutable())) {
+                        $tookSnapshot = null !== $this->snapshot($document);
+                    }
+                    $document->setState($state);
+                }
+
+                $document->setContent($content);
+                $document->setFields($fields);
+                $document->addPendingContributors($contributors);
+                $exam = $this->exams->findByDocumentName($name);
+                $added = null === $exam ? 0 : $this->questionSync->sync($exam, $content);
+
+                $this->entityManager->flush();
+
+                if ($tookSnapshot) {
+                    $this->revisions->pruneAutomaticRevisions($document, self::MAX_AUTOMATIC_REVISIONS);
+                }
+
+                return [$document, $exam, $added];
             }
-            $document->setState($state);
-        }
-
-        $document->setContent($content);
-        $document->setFields($fields);
-        $document->addPendingContributors($contributors);
-        $exam = $this->exams->findByDocumentName($name);
-        $added = null === $exam ? 0 : $this->questionSync->sync($exam, $content);
-
-        $this->entityManager->flush();
+        );
 
         if (null !== $exam && $added > 0) {
             $this->notifyQuestionsAdded($exam, $added, $contributors, $now);

@@ -7,6 +7,7 @@ use App\Entity\CollabDocument;
 use App\Entity\User;
 use App\Repository\ExamRepository;
 use App\Service\Feature\FeatureFlags;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
@@ -39,6 +40,8 @@ class CollabDocumentVoter extends Voter
         private readonly AccessDecisionManagerInterface $accessDecisionManager,
         private readonly ExamRepository $exams,
         private readonly FeatureFlags $flags,
+        #[Autowire('%kernel.environment%')]
+        private readonly string $environment = 'prod',
     ) {}
 
     protected function supports(string $attribute, mixed $subject): bool
@@ -59,6 +62,10 @@ class CollabDocumentVoter extends Voter
         }
 
         if (self::TEST_DOCUMENT === $subject) {
+            if ('prod' === $this->environment) {
+                return false;
+            }
+
             // Goes through the decision manager rather than reading getRoles(), so the role
             // hierarchy applies: an admin counts as a moderator.
             return $this->accessDecisionManager->decide($token, [User::ROLE_MODERATOR]);

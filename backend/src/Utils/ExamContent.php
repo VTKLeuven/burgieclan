@@ -172,6 +172,9 @@ final class ExamContent
         if ('text' === $type) {
             return is_string($node['text'] ?? null) ? $node['text'] : '';
         }
+        if ('hardBreak' === $type) {
+            return ' ';
+        }
         if (('inlineMath' === $type || 'blockMath' === $type) && is_string($latex)) {
             return ' $' . $latex . '$ ';
         }

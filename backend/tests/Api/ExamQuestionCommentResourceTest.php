@@ -363,4 +363,105 @@ class ExamQuestionCommentResourceTest extends ApiTestCase
         $browser->get('/api/exams/999999/question_stats', ['headers' => ['Authorization' => 'Bearer ' . $token]])
             ->assertStatus(404);
     }
+
+    public function testPhantomQuestionRowsAreNotCreatedOnUnconfirmOrLockedExams(): void
+    {
+        $token = $this->login();
+        $browser = $this->browserWithCollab();
+        $openExam = $this->exam();
+        $lockedExam = $this->exam(['editableUntil' => new DateTimeImmutable('-1 day')]);
+        $questions = self::getContainer()->get(ExamQuestionRepository::class);
+
+        // Unconfirming an unknown uid on an open exam succeeds without inserting a phantom row.
+        $this->confirm($browser, $token, $openExam, 'never-existed', false)->assertStatus(200);
+        $this->assertNull($questions->findOneBy(['exam' => $openExam->getId(), 'uid' => 'never-existed']));
+
+        // On a locked exam, commenting or confirming on an unknown uid is rejected with 404.
+        $this->confirm($browser, $token, $lockedExam, 'phantom-uid', true)->assertStatus(404);
+        $this->comment($browser, $token, $lockedExam, 'phantom-uid', 'Spookreactie')->assertStatus(404);
+        $this->assertNull($questions->findOneBy(['exam' => $lockedExam->getId(), 'uid' => 'phantom-uid']));
+    }
+
+    public function testNoOpCommentEditDoesNotBroadcastActivity(): void
+    {
+        $author = $this->login();
+        $browser = $this->browserWithCollab();
+        $exam = $this->exam();
+        $iri = $this->comment($browser, $author, $exam, 'q1', 'Ongewijzigd.')->json()->decoded()['@id'];
+        $this->assertCount(1, $this->collabRequests);
+
+        $browser->patch(
+            $iri,
+            [
+                'headers' => ['Authorization' => 'Bearer ' . $author, 'Content-Type' => 'application/merge-patch+json'],
+                'json' => ['content' => "  Ongewijzigd.\n"],
+            ]
+        )->assertStatus(200);
+
+        $this->assertCount(1, $this->collabRequests);
+    }
+
+    public function testCommentAnonymityCanBeOverriddenPerCommentOnCreateOnly(): void
+    {
+        $named = UserFactory::createOne(
+            ['plainPassword' => 'password', 'defaultAnonymous' => false, 'fullName' => 'Nina Naam']
+        );
+        $anon = UserFactory::createOne(
+            ['plainPassword' => 'password', 'defaultAnonymous' => true, 'fullName' => 'Alex Anoniem']
+        );
+        $namedToken = $this->getToken($named->getUsername(), 'password');
+        $anonToken = $this->getToken($anon->getUsername(), 'password');
+        $browser = $this->browserWithCollab();
+        $exam = $this->exam();
+
+        // Normally-named user posts anonymously for this exam.
+        $created = $this->post(
+            $browser,
+            $namedToken,
+            '/api/exam_question_comments',
+            [
+                'exam' => '/api/exams/' . $exam->getId(),
+                'questionUid' => 'q1',
+                'content' => 'Anoniem voor dit examen.',
+                'anonymous' => true,
+            ]
+        )
+            ->assertStatus(201)
+            ->assertJsonMatches('anonymous', true)
+            ->json()
+            ->decoded();
+        $this->assertStringStartsWith('Anonieme ', (string) $created['authorName']);
+
+        // Normally-anonymous user posts under their own name for this exam.
+        $this->post(
+            $browser,
+            $anonToken,
+            '/api/exam_question_comments',
+            [
+                'exam' => '/api/exams/' . $exam->getId(),
+                'questionUid' => 'q1',
+                'content' => 'Met naam voor dit examen.',
+                'anonymous' => false,
+            ]
+        )
+            ->assertStatus(201)
+            ->assertJsonMatches('anonymous', false)
+            ->assertJsonMatches('authorName', 'Alex Anoniem');
+
+        // Anonymity cannot be flipped afterwards on PATCH.
+        $patchHeaders = [
+            'Authorization' => 'Bearer ' . $namedToken,
+            'Content-Type' => 'application/merge-patch+json',
+        ];
+        $browser->patch(
+            (string) $created['@id'],
+            [
+                'headers' => $patchHeaders,
+                'json' => ['content' => 'Aangepast.', 'anonymous' => false],
+            ]
+        )
+            ->assertStatus(200)
+            ->assertJsonMatches('anonymous', true)
+            ->assertJsonMatches('content', 'Aangepast.');
+    }
 }

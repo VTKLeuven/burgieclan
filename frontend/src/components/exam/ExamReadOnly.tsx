@@ -18,14 +18,34 @@ import { useTranslation } from 'react-i18next';
  * so only known nodes and marks ever reach the page. Shown until the live document has loaded,
  * and instead of it when the collab server cannot be reached.
  */
-export default function ExamReadOnly({ exam, discussion = null, onActiveSittingChange, onExportSourceChange }: {
+export default function ExamReadOnly({
+    exam,
+    anonymous,
+    discussion = null,
+    selectedSittingId: controlledSittingId,
+    onSelectSitting,
+    threadUi,
+    onActiveSittingChange,
+    onExportSourceChange,
+}: {
     exam: Exam;
+    anonymous?: boolean;
     discussion?: QuestionDiscussion | null;
+    selectedSittingId?: string | null;
+    onSelectSitting?: (id: string | null) => void;
+    threadUi?: {
+        isThreadOpen: (uid: string) => boolean;
+        toggleThread: (uid: string) => void;
+        getCommentDraft: (uid: string) => string;
+        setCommentDraft: (uid: string, value: string) => void;
+    };
     onActiveSittingChange?: (label: string | null) => void;
     onExportSourceChange?: (getter: (() => ExamPdfSource) | null) => void;
 }) {
     const { t } = useTranslation();
-    const [selectedSittingId, setSelectedSittingId] = useState<string | null>(null);
+    const [uncontrolledSittingId, setUncontrolledSittingId] = useState<string | null>(null);
+    const selectedSittingId = controlledSittingId !== undefined ? controlledSittingId : uncontrolledSittingId;
+    const setSelectedSittingId = onSelectSitting ?? setUncontrolledSittingId;
     const activeSitting = useMemo(
         () => exam.sittings.find((sitting) => sitting.id === selectedSittingId) ?? null,
         [exam.sittings, selectedSittingId],
@@ -43,6 +63,7 @@ export default function ExamReadOnly({ exam, discussion = null, onActiveSittingC
             sittings: exam.sittings,
             activeSitting,
         }));
+        return () => onExportSourceChange(null);
     }, [exam.content, exam.sittings, activeSitting, onExportSourceChange]);
     const hasContent = (exam.content?.content?.length ?? 0) > 0;
 
@@ -61,8 +82,8 @@ export default function ExamReadOnly({ exam, discussion = null, onActiveSittingC
     );
 
     const context = useMemo(
-        () => ({ examId: exam.id, sittings: exam.sittings, activeSittingId, editable: false, discussion }),
-        [exam.id, exam.sittings, activeSittingId, discussion],
+        () => ({ examId: exam.id, sittings: exam.sittings, activeSittingId, editable: false, anonymous, discussion, ...threadUi }),
+        [exam.id, exam.sittings, activeSittingId, anonymous, discussion, threadUi],
     );
 
     return (

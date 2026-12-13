@@ -15,8 +15,9 @@ export type CollabTokenResult =
  * the collab token, which opens this one document and nothing else. The provider calls this on
  * every (re)connect, so an expired token is never reused.
  */
-export async function getCollabToken(document: string): Promise<CollabTokenResult> {
-    const result = await ApiClient('POST', '/api/collab/token', { document });
+export async function getCollabToken(document: string, anonymous?: boolean | null): Promise<CollabTokenResult> {
+    const body = typeof anonymous === 'boolean' ? { document, anonymous } : { document };
+    const result = await ApiClient('POST', '/api/collab/token', body);
 
     if (result && typeof result === 'object' && 'token' in result && typeof result.token === 'string') {
         return { token: result.token, mode: result.mode === 'view' ? 'view' : 'edit' };

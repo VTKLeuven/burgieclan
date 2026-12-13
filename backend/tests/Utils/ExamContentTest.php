@@ -53,6 +53,23 @@ class ExamContentTest extends TestCase
             ExamContent::questionTexts(self::CONTENT)
         );
         $this->assertSame(['Bereken $\\int…'], ExamContent::questionTexts(['content' => [self::CONTENT['content'][1]]], 14));
+
+        $withBreak = [
+            'type' => 'doc',
+            'content' => [[
+                'type' => 'examQuestion',
+                'attrs' => ['id' => 'q-br'],
+                'content' => [[
+                    'type' => 'paragraph',
+                    'content' => [
+                        ['type' => 'text', 'text' => 'Eerste regel'],
+                        ['type' => 'hardBreak'],
+                        ['type' => 'text', 'text' => 'Tweede regel'],
+                    ],
+                ]],
+            ]],
+        ];
+        $this->assertSame(['Eerste regel Tweede regel'], ExamContent::questionTexts($withBreak));
     }
 
     public function testQuestionsKeepTheirIdWholeTextAndDays(): void

@@ -1,7 +1,7 @@
 import ExamQuestionView from '@/components/exam/ExamQuestionView';
 import { isChangeOrigin } from '@tiptap/extension-collaboration';
 import { NodeRange, type Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { mergeAttributes, Node, ReactNodeViewRenderer, type Editor } from '@tiptap/react';
 
 export const EXAM_QUESTION = 'examQuestion';
@@ -82,7 +82,44 @@ export interface ReusableExamQuestion {
     number: number;
     title: string;
     text: string;
+    imageCount: number;
     sittings: string[];
+}
+
+function previewTextAndImages(node: ProseMirrorNode): { text: string; imageCount: number } {
+    const parts: string[] = [];
+    let imageCount = 0;
+    node.descendants((child) => {
+        if (child.isText) {
+            if (child.text) {
+                parts.push(child.text);
+            }
+            return false;
+        }
+        if (child.type.name === 'hardBreak') {
+            parts.push(' ');
+            return false;
+        }
+        if (child.type.name === 'inlineMath' || child.type.name === 'blockMath') {
+            const latex = typeof child.attrs.latex === 'string' ? child.attrs.latex.trim() : '';
+            if (latex !== '') {
+                parts.push(child.type.name === 'blockMath' ? ` $$${latex}$$ ` : `$${latex}$`);
+            }
+            return false;
+        }
+        if (child.type.name === 'examImage') {
+            imageCount++;
+            return false;
+        }
+        if (child.isBlock && parts.length > 0 && !parts[parts.length - 1].endsWith(' ')) {
+            parts.push(' ');
+        }
+        return true;
+    });
+    return {
+        text: parts.join('').replace(/\s+/g, ' ').trim(),
+        imageCount,
+    };
 }
 
 /**
@@ -103,8 +140,8 @@ export function reusableQuestionsForSitting(doc: ProseMirrorNode, sittingId: str
         }
         const uid = typeof node.attrs.id === 'string' ? node.attrs.id : null;
         const title = typeof node.attrs.title === 'string' ? node.attrs.title.trim() : '';
-        const text = node.textContent.replace(/\s+/g, ' ').trim();
-        list.push({ pos: offset, uid, number, title, text, sittings });
+        const { text, imageCount } = previewTextAndImages(node);
+        list.push({ pos: offset, uid, number, title, text, imageCount, sittings });
     });
     return list;
 }
@@ -228,9 +265,72 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
     },
 
     addKeyboardShortcuts() {
+        const jumpVisibleQuestion = (direction: -1 | 1): boolean => {
+            const activeSittingId = this.storage.activeSittingId;
+            if (activeSittingId === null) {
+                return false;
+            }
+            const { state, view } = this.editor;
+            const { doc, selection } = state;
+            if (!selection.empty) {
+                return false;
+            }
+            const atEdge = view.endOfTextblock(direction === -1 ? 'up' : 'down');
+            if (!atEdge) {
+                return false;
+            }
+            if (selection.$from.depth < 1) {
+                return true;
+            }
+            const topIndex = selection.$from.index(0);
+            const topStart = selection.$from.start(1);
+            const topEnd = selection.$from.end(1);
+            const atQuestionBoundary = direction === -1
+                ? selection.$from.before(2) <= topStart
+                : selection.$from.after(2) >= topEnd;
+            if (!atQuestionBoundary) {
+                return false;
+            }
+
+            const neighborIndex = findNeighborInSitting(doc, topIndex, direction, activeSittingId);
+            if (neighborIndex === null) {
+                // Keep caret inside the visible sitting instead of stepping into a hidden block.
+                return true;
+            }
+            let neighborOffset = 0;
+            for (let i = 0; i < neighborIndex; i++) {
+                neighborOffset += doc.child(i).nodeSize;
+            }
+            const neighbor = doc.child(neighborIndex);
+            const targetPos = direction === -1
+                ? neighborOffset + neighbor.nodeSize - 1
+                : neighborOffset + 1;
+            const tr = state.tr.setSelection(TextSelection.near(doc.resolve(targetPos), direction === -1 ? -1 : 1));
+            view.dispatch(tr.scrollIntoView());
+            return true;
+        };
+
         return {
             // A new question right after the one you are typing in.
             'Mod-Shift-Enter': () => this.editor.commands.insertExamQuestion(),
+            // Keep Ctrl/Cmd+A inside the current question so a filtered view can never select
+            // and wipe CSS-hidden questions from other days.
+            'Mod-a': () => {
+                const { state, view } = this.editor;
+                const { doc, selection } = state;
+                if (selection.$from.depth >= 1 && selection.$from.node(1).type.name === EXAM_QUESTION) {
+                    const start = selection.$from.start(1);
+                    const end = selection.$from.end(1);
+                    view.dispatch(state.tr.setSelection(TextSelection.create(doc, start, end)));
+                    return true;
+                }
+                if (this.storage.activeSittingId !== null) {
+                    return true;
+                }
+                return false;
+            },
+            ArrowUp: () => jumpVisibleQuestion(-1),
+            ArrowDown: () => jumpVisibleQuestion(1),
         };
     },
 
@@ -270,19 +370,29 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
 
     addCommands() {
         return {
-            insertExamQuestion: (options) => ({ state, tr, dispatch }) => {
+            insertExamQuestion: (options) => ({ editor, state, tr, dispatch }) => {
+                if (!editor.isEditable) {
+                    return false;
+                }
                 const { doc, schema, selection } = state;
                 let from = doc.content.size;
                 let to = from;
+                let index = doc.childCount - 1;
 
-                if (!options?.atEnd && selection.$from.depth > 0) {
-                    from = selection.$from.after(1);
-                    to = from;
+                if (!options?.atEnd) {
+                    if (selection.$from.depth > 0) {
+                        from = selection.$from.after(1);
+                        to = from;
+                        index = selection.$from.index(0);
+                    } else if (selection instanceof NodeSelection) {
+                        from = selection.to;
+                        to = from;
+                        index = selection.$from.index(0);
+                    }
                 }
 
                 // The block to replace or follow: the last one, or the one the cursor is in.
-                const index = from === doc.content.size ? doc.childCount - 1 : selection.$from.index(0);
-                const block = index >= 0 ? doc.child(index) : null;
+                const block = index >= 0 && index < doc.childCount ? doc.child(index) : null;
                 if (block && block.type.name === 'paragraph' && block.content.size === 0) {
                     let blockStart = 0;
                     for (let i = 0; i < index; i++) {
@@ -309,7 +419,10 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
                 return true;
             },
 
-            insertExamTextBlock: () => ({ state, chain }) => {
+            insertExamTextBlock: () => ({ editor, state, chain }) => {
+                if (!editor.isEditable) {
+                    return false;
+                }
                 const { doc } = state;
                 const last = doc.lastChild;
                 if (last && last.type.name === 'paragraph' && last.content.size === 0) {
@@ -327,7 +440,10 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
                     .run();
             },
 
-            moveExamQuestion: (pos, direction, sittingId) => ({ state, commands }) => {
+            moveExamQuestion: (pos, direction, sittingId) => ({ editor, state, commands }) => {
+                if (!editor.isEditable) {
+                    return false;
+                }
                 const node = state.doc.nodeAt(pos);
                 const $pos = state.doc.resolve(pos);
                 if (!node || node.type.name !== EXAM_QUESTION || $pos.depth !== 0) {
@@ -343,7 +459,10 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
                 return commands.moveExamQuestionToIndex(pos, targetIndex);
             },
 
-            moveExamQuestionToIndex: (pos, targetIndex) => ({ state, tr, dispatch }) => {
+            moveExamQuestionToIndex: (pos, targetIndex) => ({ editor, state, tr, dispatch }) => {
+                if (!editor.isEditable) {
+                    return false;
+                }
                 const node = state.doc.nodeAt(pos);
                 const $pos = state.doc.resolve(pos);
                 if (!node || node.type.name !== EXAM_QUESTION || $pos.depth !== 0) {
@@ -373,7 +492,10 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
                 return true;
             },
 
-            setExamQuestionTitle: (pos, title) => ({ state, tr, dispatch }) => {
+            setExamQuestionTitle: (pos, title) => ({ editor, state, tr, dispatch }) => {
+                if (!editor.isEditable) {
+                    return false;
+                }
                 const node = state.doc.nodeAt(pos);
                 if (!node || node.type.name !== EXAM_QUESTION) {
                     return false;
@@ -391,7 +513,10 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
                 return true;
             },
 
-            toggleExamQuestionSitting: (pos, sittingId) => ({ state, tr, dispatch }) => {
+            toggleExamQuestionSitting: (pos, sittingId) => ({ editor, state, tr, dispatch }) => {
+                if (!editor.isEditable) {
+                    return false;
+                }
                 const node = state.doc.nodeAt(pos);
                 if (!node || node.type.name !== EXAM_QUESTION) {
                     return false;
@@ -408,7 +533,10 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
                 return true;
             },
 
-            removeSittingFromQuestions: (sittingId) => ({ state, tr, dispatch }) => {
+            removeSittingFromQuestions: (sittingId) => ({ editor, state, tr, dispatch }) => {
+                if (!editor.isEditable) {
+                    return false;
+                }
                 let changed = false;
                 state.doc.forEach((node, offset) => {
                     if (node.type.name === EXAM_QUESTION && sittingsOf(node).includes(sittingId)) {
@@ -423,7 +551,10 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
                 return true;
             },
 
-            deleteExamQuestion: ({ uid, pos }) => ({ state, tr, dispatch }) => {
+            deleteExamQuestion: ({ uid, pos }) => ({ editor, state, tr, dispatch }) => {
+                if (!editor.isEditable) {
+                    return false;
+                }
                 let targetPos: number | null = null;
                 let targetNode: ProseMirrorNode | null = null;
 

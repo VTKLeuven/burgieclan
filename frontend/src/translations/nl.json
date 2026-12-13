@@ -539,6 +539,7 @@
     "search": {
         "placeholder": "Zoeken...",
         "info": "Zoek naar vakken, modules, opleidingen, documenten, examenvragen...",
+        "info_no_exams": "Zoek naar vakken, modules, opleidingen, documenten...",
         "info_sub": "Krijg snel toegang tot elke pagina door een globale zoekopdracht uit te voeren.",
         "no_results": "Geen resultaten gevonden",
         "no_results_sub": "Probeer een andere zoekopdracht of navigeer naar een andere pagina.",
@@ -585,6 +586,7 @@
         },
         "info_button": "Info",
         "toolbar": {
+            "label": "Opmaakwerkbalk",
             "bold": "Vet",
             "italic": "Cursief",
             "strike": "Doorhalen",
@@ -603,7 +605,7 @@
             "mode_block": "Hele regel ($$…$$)",
             "label": "LaTeX",
             "preview_empty": "Typ een formule, bv. \\frac{a}{b}",
-            "keys": "Enter om te bewaren, Esc om te annuleren. Leegmaken en bewaren verwijdert de formule.",
+            "keys": "Enter om te bewaren, Shift+Enter voor een nieuwe regel, Esc om te annuleren. Leegmaken en bewaren verwijdert de formule.",
             "cancel": "Annuleren",
             "save": "Bewaren"
         }
@@ -658,6 +660,10 @@
         "read_only": "Alleen lezen"
     },
     "exam": {
+        "meta": {
+            "title": "Examenreconstructie",
+            "description": "Reconstrueer een examen samen met andere studenten."
+        },
         "cancel": "Annuleren",
         "you": "Jij",
         "period": {
@@ -700,7 +706,8 @@
             "copy-help": "Handig als het examen grotendeels hetzelfde was als een eerder examen van dit vak.",
             "submit": "Starten",
             "submitting": "Starten…",
-            "rate-limited": "Je hebt vandaag al veel reconstructies gestart. Probeer het later opnieuw, of vraag het aan een moderator."
+            "rate-limited": "Je hebt vandaag al veel reconstructies gestart. Probeer het later opnieuw, of vraag het aan een moderator.",
+            "error": "De reconstructie kon niet gestart worden. Probeer het opnieuw."
         },
         "page": {
             "editable-until": "Iedereen kan dit bewerken tot {{date}}",
@@ -713,7 +720,6 @@
             "preview": "Voorbeeld als PDF",
             "preview-title": "PDF-voorbeeld",
             "save": "Opslaan als PDF",
-            "save-short": "PDF",
             "pages_one": "1 pagina",
             "pages_other": "{{count}} pagina's",
             "page-of": "Pagina {{page}} / {{total}}",
@@ -727,8 +733,11 @@
             "shortcut": "Of Ctrl/⌘ + Shift + Enter om een vraag in te voegen na de vraag waarin je typt.",
             "stored-copy": "Je ziet de laatst opgeslagen versie.",
             "too-large": "Deze reconstructie is te groot geworden om nog te bewerken. Een moderator kan een eerdere versie terugzetten.",
+            "paste-too-large": "De geplakte tekst is te groot in één keer. Plak hem in kleinere delen.",
+            "message-too-large": "Die bewerking was te groot om op te slaan en werd ongedaan gemaakt.",
             "anonymous": "Anoniem",
-            "anonymous-help": "Toon een schuilnaam op je cursor en bij nieuwe reacties (past je accountinstelling aan)."
+            "anonymous-scope": "(alleen voor dit examen)",
+            "anonymous-help": "Toon een schuilnaam op je cursor en bij nieuwe reacties voor dit examen."
         },
         "question": {
             "label": "Vraag",
@@ -737,6 +746,8 @@
             "title-label": "Titel van deze vraag",
             "title-placeholder": "bv. Stelling van Gauss of Deel 1a",
             "sittings": "Gevraagd op",
+            "tag-day": "Dagen",
+            "edit-sittings": "Dagen voor deze vraag aanpassen",
             "drag": "Sleep om te verplaatsen",
             "up": "Vraag omhoog",
             "down": "Vraag omlaag",
@@ -783,7 +794,7 @@
             "placeholder": "Bespreek het antwoord, of vul aan wat je nog weet",
             "new": "Nieuwe reactie",
             "as-anonymous": "Je reageert anoniem, onder dezelfde naam als je cursor in dit examen.",
-            "as-named": "Je reageert onder je eigen naam. Dat pas je aan bij je accountinstellingen.",
+            "as-named": "Je reageert onder je eigen naam. Vink bovenaan \"Anoniem\" aan om anoniem te reageren.",
             "post": "Plaatsen",
             "edit": "Bewerken",
             "save": "Opslaan",
@@ -802,12 +813,15 @@
             "add-first": "Examendag toevoegen",
             "rename": "{{label}} hernoemen",
             "remove": "{{label}} verwijderen",
+            "duplicate": "Er bestaat al een dag met die naam.",
             "reuse": {
                 "open": "Bestaande vraag overnemen",
                 "title": "Vraag overnemen naar {{label}}",
                 "description": "Kies een vraag die ook op {{label}} werd gesteld. De vraag zelf, de afbeeldingen en de reacties blijven gedeeld.",
                 "pick": "Overnemen",
-                "empty-question": "(Lege vraag)"
+                "empty-question": "(Lege vraag)",
+                "image-only_one": "1 afbeelding",
+                "image-only_other": "{{count}} afbeeldingen"
             },
             "remove-confirm": {
                 "title": "{{label}} verwijderen?",
@@ -1216,6 +1230,7 @@
         "new": "Nieuw",
         "earlier": "Eerder",
         "empty": "Nog geen meldingen. Geef een vak een ster en je hoort het hier zodra er een document, reactie of examenreconstructie bijkomt.",
+        "empty_no_exams": "Nog geen meldingen. Geef een vak een ster en je hoort het hier zodra er een document of reactie bijkomt.",
         "browse": "Naar de vakken",
         "document": "Nieuw document",
         "document_in": "Nieuw document in {{course}}",

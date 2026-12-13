@@ -28,22 +28,14 @@ import { useTranslation } from 'react-i18next';
 interface InfoDialogProps {
     isOpen: boolean;
     setIsOpen: (isOpen: boolean) => void;
-    parentDialogOpen?: boolean;
     showImageHint?: boolean;
 }
 
 /**
  * Dialog explaining how mathematical functions can be inserted
  */
-const InfoDialog = ({ isOpen, setIsOpen, parentDialogOpen, showImageHint }: InfoDialogProps) => {
+const InfoDialog = ({ isOpen, setIsOpen, showImageHint }: InfoDialogProps) => {
     const { t } = useTranslation();
-
-    // Close this dialog when parent dialog closes
-    useEffect(() => {
-        if (!parentDialogOpen) {
-            setIsOpen(false);
-        }
-    }, [parentDialogOpen, setIsOpen]);
 
     return (
         <Dialog
@@ -63,7 +55,7 @@ const InfoDialog = ({ isOpen, setIsOpen, parentDialogOpen, showImageHint }: Info
                     {t('editor.info_dialog.edit')}
                     <br /><br />
                     {t('editor.info_dialog.katex_overview')}
-                    <a href="https://katex.org/docs/supported" target="_blank">{t('editor.info_dialog.katex_doc')}</a>,
+                    <a href="https://katex.org/docs/supported" target="_blank" rel="noopener noreferrer">{t('editor.info_dialog.katex_doc')}</a>,
                     {t('editor.info_dialog.katex_end')}
                     {showImageHint && (
                         <>
@@ -89,7 +81,15 @@ const InfoDialog = ({ isOpen, setIsOpen, parentDialogOpen, showImageHint }: Info
  * Formatting buttons for a TipTap editor. Exported so the live editor (components/collab) shares
  * it; undo and redo work there too, because the Collaboration extension provides both commands.
  */
-export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onAddImage?: () => void }) => {
+export const Toolbar = ({
+    editor,
+    onAddImage,
+    disabled = false,
+}: {
+    editor: TipTapEditor|null;
+    onAddImage?: () => void;
+    disabled?: boolean;
+}) => {
     const { t } = useTranslation();
     const [isInfoOpen, setIsInfoOpen] = useState(false);
 
@@ -104,21 +104,26 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
 
     return (
         <>
-        <div className="tiptap sticky top-[var(--header-height)] z-[5] flex flex-wrap items-center justify-between gap-2 rounded-t-card border-b border-border bg-surface-muted p-2 print:hidden">
+        <div
+            role="toolbar"
+            aria-label={t('editor.toolbar.label')}
+            className="tiptap sticky top-[var(--page-header-height,var(--header-height))] z-[5] flex flex-wrap items-center justify-between gap-2 rounded-t-card border-b border-border bg-surface-muted p-2 print:hidden"
+        >
             <div className="flex flex-wrap items-center">
                 <button
                     type="button"
                     onClick={() => editor?.chain().focus().toggleBold().run()}
                     disabled={
-                        !editor.can()
+                        disabled || !editor.can()
                             .chain()
                             .focus()
                             .toggleBold()
                             .run()
                     }
+                    aria-pressed={editor.isActive('bold')}
                     title={t('editor.toolbar.bold')}
                     aria-label={t('editor.toolbar.bold')}
-                    className={`${editor.isActive('bold') ? 'isActive' : 'hover:bg-neutral-150'}`}
+                    className={`${editor.isActive('bold') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
                 >
                     <Bold className="icon" aria-hidden="true" />
                 </button>
@@ -126,15 +131,16 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     type="button"
                     onClick={() => editor?.chain().focus().toggleItalic().run()}
                     disabled={
-                        !editor.can()
+                        disabled || !editor.can()
                             .chain()
                             .focus()
                             .toggleItalic()
                             .run()
                     }
+                    aria-pressed={editor.isActive('italic')}
                     title={t('editor.toolbar.italic')}
                     aria-label={t('editor.toolbar.italic')}
-                    className={`${editor.isActive('italic') ? 'isActive' : 'hover:bg-neutral-150'}`}
+                    className={`${editor.isActive('italic') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
                 >
                     <Italic className="icon" aria-hidden="true" />
                 </button>
@@ -142,15 +148,16 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     type="button"
                     onClick={() => editor?.chain().focus().toggleStrike().run()}
                     disabled={
-                        !editor.can()
+                        disabled || !editor.can()
                             .chain()
                             .focus()
                             .toggleStrike()
                             .run()
                     }
+                    aria-pressed={editor.isActive('strike')}
                     title={t('editor.toolbar.strike')}
                     aria-label={t('editor.toolbar.strike')}
-                    className={`${editor.isActive('strike') ? 'isActive' : 'hover:bg-neutral-150'}`}
+                    className={`${editor.isActive('strike') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
                 >
                     <Strikethrough className="icon" aria-hidden="true" />
                 </button>
@@ -158,51 +165,60 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     type="button"
                     onClick={() => editor?.chain().focus().toggleCode().run()}
                     disabled={
-                        !editor.can()
+                        disabled || !editor.can()
                             .chain()
                             .focus()
                             .toggleCode()
                             .run()
                     }
+                    aria-pressed={editor.isActive('code')}
                     title={t('editor.toolbar.code')}
                     aria-label={t('editor.toolbar.code')}
-                    className={`${editor.isActive('code') ? 'isActive' : 'hover:bg-neutral-150'}`}
+                    className={`${editor.isActive('code') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
                 >
                     <CodeIcon className="icon" aria-hidden="true" />
                 </button>
                 <button
                     type="button"
                     onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
+                    disabled={disabled}
+                    aria-pressed={editor.isActive('heading', { level: 1 })}
                     title={t('editor.toolbar.heading1')}
                     aria-label={t('editor.toolbar.heading1')}
-                    className={`${editor.isActive('heading', { level: 1 }) ? 'isActive' : 'hover:bg-neutral-150'}`}
+                    className={`${editor.isActive('heading', { level: 1 }) ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
                 >
                     <Heading1 className="icon" aria-hidden="true" />
                 </button>
                 <button
                     type="button"
                     onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
+                    disabled={disabled}
+                    aria-pressed={editor.isActive('heading', { level: 2 })}
                     title={t('editor.toolbar.heading2')}
                     aria-label={t('editor.toolbar.heading2')}
-                    className={`${editor.isActive('heading', { level: 2 }) ? 'isActive' : 'hover:bg-neutral-150'}`}
+                    className={`${editor.isActive('heading', { level: 2 }) ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
                 >
                     <Heading2 className="icon" aria-hidden="true" />
                 </button>
                 <button
                     type="button"
                     onClick={() => editor?.chain().focus().toggleBulletList().run()}
+                    disabled={disabled}
+                    aria-pressed={editor.isActive('bulletList')}
                     title={t('editor.toolbar.bullet_list')}
                     aria-label={t('editor.toolbar.bullet_list')}
-                    className={`${editor.isActive('bulletList') ? 'isActive' : 'hover:bg-neutral-150'}`}
+                    className={`${editor.isActive('bulletList') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
                 >
                     <List className="icon" aria-hidden="true" />
                 </button>
                 <button
                     type="button"
                     onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+                    disabled={disabled}
+                    aria-pressed={editor.isActive('orderedList')}
                     title={t('editor.toolbar.ordered_list')}
                     aria-label={t('editor.toolbar.ordered_list')}
-                    className={`${editor.isActive('orderedList') ? 'isActive' : 'hover:bg-neutral-150'}`}
+                    className={`${editor.isActive('orderedList') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
                 >
                     <ListOrdered className="icon" aria-hidden="true" />
                 </button>
@@ -218,7 +234,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     }
                     title={t('editor.toolbar.undo')}
                     aria-label={t('editor.toolbar.undo')}
-                    className="p-1 mx-2 clickable"
+                    className="p-1 mx-2 clickable disabled:pointer-events-none disabled:opacity-40"
                 >
                     <Undo2 className="icon" aria-hidden="true" />
                 </button>
@@ -234,7 +250,7 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     }
                     title={t('editor.toolbar.redo')}
                     aria-label={t('editor.toolbar.redo')}
-                    className="p-1 mx-2 clickable"
+                    className="p-1 mx-2 clickable disabled:pointer-events-none disabled:opacity-40"
                 >
                     <Redo2 className="icon" aria-hidden="true" />
                 </button>
@@ -242,7 +258,8 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     type="button"
                     // Opens the formula editor (MathEditPopover) for a new formula at the cursor.
                     onClick={() => editor.commands.openMathEditor()}
-                    className="p-1 mx-2 clickable"
+                    disabled={disabled}
+                    className="p-1 mx-2 clickable disabled:pointer-events-none disabled:opacity-40"
                     title={t('editor.math.insert')}
                     aria-label={t('editor.math.insert')}
                 >
@@ -252,7 +269,8 @@ export const Toolbar = ({ editor, onAddImage }: { editor: TipTapEditor|null; onA
                     <button
                         type="button"
                         onClick={onAddImage}
-                        className="p-1 mx-2 clickable"
+                        disabled={disabled}
+                        className="p-1 mx-2 clickable disabled:pointer-events-none disabled:opacity-40"
                         title={t('exam.images.add')}
                         aria-label={t('exam.images.add')}
                     >

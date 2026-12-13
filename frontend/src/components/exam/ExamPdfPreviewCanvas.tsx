@@ -1,7 +1,7 @@
 'use client';
 
 import { PdfPageSkeleton } from '@/components/loading/LoadingPage';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
@@ -26,10 +26,10 @@ interface ExamPdfPreviewCanvasProps {
 export default function ExamPdfPreviewCanvas({ url, onPagesLoaded }: ExamPdfPreviewCanvasProps) {
     const { t } = useTranslation();
     const containerRef = useRef<HTMLDivElement>(null);
-    const [pageWidth, setPageWidth] = useState(640);
+    const [pageWidth, setPageWidth] = useState<number | null>(null);
     const [numPages, setNumPages] = useState<number | null>(null);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const el = containerRef.current;
         if (!el) return;
 
@@ -48,29 +48,33 @@ export default function ExamPdfPreviewCanvas({ url, onPagesLoaded }: ExamPdfPrev
 
     return (
         <div ref={containerRef} className="flex w-full flex-col items-center">
-            <Document
-                file={url}
-                loading={<PdfPageSkeleton />}
-                error={<p className="vtk-error-text m-0 py-6">{t('exam.pdf.error')}</p>}
-                onLoadSuccess={({ numPages: count }) => {
-                    setNumPages(count);
-                    onPagesLoaded?.(count);
-                }}
-                className="flex flex-col items-center gap-4"
-            >
-                {Array.from({ length: numPages ?? 0 }, (_, index) => (
-                    <div
-                        key={index + 1}
-                        className="overflow-hidden rounded-[4px] bg-white shadow-card ring-1 ring-black/8"
-                    >
-                        <Page
-                            pageNumber={index + 1}
-                            width={pageWidth}
-                            loading={<PdfPageSkeleton />}
-                        />
-                    </div>
-                ))}
-            </Document>
+            {pageWidth === null ? (
+                <PdfPageSkeleton />
+            ) : (
+                <Document
+                    file={url}
+                    loading={<PdfPageSkeleton />}
+                    error={<p className="vtk-error-text m-0 py-6">{t('exam.pdf.error')}</p>}
+                    onLoadSuccess={({ numPages: count }) => {
+                        setNumPages(count);
+                        onPagesLoaded?.(count);
+                    }}
+                    className="flex flex-col items-center gap-4"
+                >
+                    {Array.from({ length: numPages ?? 0 }, (_, index) => (
+                        <div
+                            key={index + 1}
+                            className="overflow-hidden rounded-[4px] bg-white shadow-card ring-1 ring-black/8"
+                        >
+                            <Page
+                                pageNumber={index + 1}
+                                width={pageWidth}
+                                loading={<PdfPageSkeleton />}
+                            />
+                        </div>
+                    ))}
+                </Document>
+            )}
         </div>
     );
 }

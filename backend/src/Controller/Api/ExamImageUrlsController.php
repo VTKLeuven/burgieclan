@@ -33,7 +33,12 @@ class ExamImageUrlsController extends AbstractController
     /** Grace period after upload during which an image gets a link before the collab store runs. */
     public const RECENT_UPLOAD_WINDOW = '15 minutes';
 
-    #[Route('/api/exams/{id}/image-urls', name: 'api_exam_image_urls', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[Route(
+        '/api/exams/{id}/image-urls',
+        name: 'api_exam_image_urls',
+        requirements: ['id' => '[1-9]\d{0,8}'],
+        methods: ['GET'],
+    )]
     public function __invoke(
         int $id,
         ExamRepository $exams,
@@ -46,8 +51,8 @@ class ExamImageUrlsController extends AbstractController
             return new JsonResponse(['title' => 'Not Found', 'detail' => 'Exam reconstruction not found.'], 404);
         }
 
-        $document = $documents->findOneByName($exam->getDocumentName());
-        $referencedUuids = ExamContent::imageUuids($document?->getContent());
+        $stored = $documents->findContentAndFieldsByName($exam->getDocumentName());
+        $referencedUuids = ExamContent::imageUuids($stored['content'] ?? null);
         $recentSince = new DateTimeImmutable('-' . self::RECENT_UPLOAD_WINDOW);
 
         $links = [];

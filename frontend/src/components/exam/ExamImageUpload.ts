@@ -155,7 +155,7 @@ export function insertExamImages(view: EditorView, files: File[], pos: number, o
             const remove: PlaceholderAction = { remove: { id } };
             const tr = view.state.tr.setMeta(placeholders, remove);
             const image = view.state.schema.nodes[EXAM_IMAGE];
-            if (uploaded !== null && at !== null && image) {
+            if (view.editable && uploaded !== null && at !== null && image) {
                 tr.replaceRangeWith(at, at, image.create(uploaded));
             }
             view.dispatch(tr);
@@ -228,17 +228,34 @@ export const ExamImageUpload = Extension.create<object, ExamImageUploadStorage>(
                         if (!options || files.length === 0 || !view.editable) {
                             return false;
                         }
+                        // Office apps (Word/Excel/PowerPoint) attach a snapshot PNG alongside
+                        // rich text/table clipboard data. Let those paste as text rather than
+                        // turning copied text into an image, while keeping Finder/browser image copies.
+                        const plain = event.clipboardData?.getData('text/plain').trim() ?? '';
+                        const html = event.clipboardData?.getData('text/html').trim() ?? '';
+                        const isImageFilenameOrUrl = /^[^\s/\\]+\.(png|jpe?g|webp|gif)$/i.test(plain)
+                            || /^https?:\/\/\S+$/i.test(plain);
+                        const isImageOnlyHtml = html === ''
+                            || /^(?:<meta[^>]*>\s*)*(?:<!--[\s\S]*?-->\s*)*<img\b[^>]*>\s*(?:<!--[\s\S]*?-->\s*)*$/i.test(html);
+                        if (plain !== '' && !isImageFilenameOrUrl && !isImageOnlyHtml) {
+                            return false;
+                        }
                         event.preventDefault();
                         insertExamImages(view, files, view.state.selection.from, options);
                         return true;
                     },
                     handleDrop(view, event) {
-                        const options = current();
-                        const files = imagesIn(event.dataTransfer?.files);
-                        if (!options || files.length === 0 || !view.editable) {
+                        const allFiles = event.dataTransfer?.files;
+                        if (!allFiles || allFiles.length === 0) {
                             return false;
                         }
+                        // Prevent browser navigation if a non-image file (e.g. PDF) is dropped onto the editor.
                         event.preventDefault();
+                        const options = current();
+                        const files = imagesIn(allFiles);
+                        if (!options || files.length === 0 || !view.editable) {
+                            return true;
+                        }
                         const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
                             ?? view.state.selection.from;
                         insertExamImages(view, files, pos, options);

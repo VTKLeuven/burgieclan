@@ -20,6 +20,7 @@ import { Frown, Globe, Search as SearchIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useFeature } from '@/components/FeaturesContext';
 import { localizedHref } from '@/components/ui/Link';
 import { i18nConfig } from '../../../i18nConfig';
 
@@ -58,6 +59,7 @@ export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
     const [items, setItems] = useState<SearchResults>(NO_RESULTS);
     const { error, loading, isRedirecting, request } = useApi<SearchApiResponse | null>();
     const { t, i18n } = useTranslation();
+    const examsEnabled = useFeature('exam_reconstructions');
     const router = useRouter();
 
     function convertToObjects(obj: SearchApiResponse): SearchResults {
@@ -200,7 +202,9 @@ export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
                             {!error && !isRedirecting && query.length <= 2 && (
                                 <div className="border-t border-border px-6 py-12 text-center text-body sm:px-14">
                                     <Globe className="mx-auto size-5 text-icon" aria-hidden="true" />
-                                    <p className="m-0 mt-3 font-semibold text-fg">{t('search.info')}</p>
+                                    <p className="m-0 mt-3 font-semibold text-fg">
+                                        {t(examsEnabled ? 'search.info' : 'search.info_no_exams')}
+                                    </p>
                                     <p className="m-0 mt-1 text-fg-muted">{t('search.info_sub')}</p>
                                 </div>
                             )}

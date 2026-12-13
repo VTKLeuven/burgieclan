@@ -7,6 +7,10 @@ use App\Controller\Admin\Filter\EntityContainsFilter;
 use App\Entity\Course;
 use App\Entity\Module;
 use App\Entity\User;
+use App\Repository\ExamRepository;
+use App\Service\Collab\CollabServerClient;
+use App\Service\Collab\CollabServerException;
+use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
@@ -15,14 +19,42 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[IsGranted(User::ROLE_ADMIN)]
 class CourseCrudController extends AbstractCrudController
 {
+    public function __construct(
+        private readonly ExamRepository $exams,
+        private readonly CollabServerClient $collab,
+        private readonly LoggerInterface $logger,
+    ) {}
+
     public static function getEntityFqcn(): string
     {
         return Course::class;
+    }
+
+    public function deleteEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+    {
+        $documents = $entityInstance instanceof Course
+            ? $this->exams->documentNamesForCourse($entityInstance)
+            : [];
+
+        parent::deleteEntity($entityManager, $entityInstance);
+
+        foreach ($documents as $document) {
+            try {
+                $this->collab->disconnect($document);
+            } catch (CollabServerException $exception) {
+                $this->logger->warning(
+                    'Could not disconnect live editors for "{document}" after deleting course: {reason}',
+                    ['document' => $document, 'reason' => $exception->getMessage()]
+                );
+                break;
+            }
+        }
     }
 
     public function configureFields(string $pageName): iterable

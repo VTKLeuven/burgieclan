@@ -171,9 +171,51 @@ class CollabTokenTest extends ApiTestCase
         $this->assertSame('Sam Student', $this->nameIn($jwt, ExamFactory::createOne()->getDocumentName()));
     }
 
-    private function nameIn(string $jwt, string $document): string
+    public function testAnonymousCanBeOverriddenPerExamWithoutChangingAccountDefault(): void
     {
-        $response = $this->requestToken($jwt, $document)->assertStatus(200)->json()->decoded();
+        $named = UserFactory::createOne(
+            [
+            'plainPassword' => 'password',
+            'fullName' => 'Nina Named',
+            'defaultAnonymous' => false,
+            ]
+        );
+        $anon = UserFactory::createOne(
+            [
+            'plainPassword' => 'password',
+            'fullName' => 'Alex Anon',
+            'defaultAnonymous' => true,
+            ]
+        );
+        $namedJwt = $this->getToken($named->getUsername(), 'password');
+        $anonJwt = $this->getToken($anon->getUsername(), 'password');
+        $exam = ExamFactory::createOne();
+        $document = $exam->getDocumentName();
+
+        // A normally-named user can go anonymous for just this exam.
+        $forcedAnon = $this->nameIn($namedJwt, $document, true);
+        $this->assertStringStartsWith('Anonieme ', $forcedAnon);
+        $this->assertSame('Nina Named', $this->nameIn($namedJwt, $document));
+
+        // A normally-anonymous user can show their real name for just this exam.
+        $this->assertSame('Alex Anon', $this->nameIn($anonJwt, $document, false));
+        $this->assertStringStartsWith('Anonieme ', $this->nameIn($anonJwt, $document));
+
+        // Non-boolean anonymous values are rejected.
+        $this->browser()
+            ->post(
+                '/api/collab/token',
+                [
+                    'headers' => ['Authorization' => 'Bearer ' . $namedJwt],
+                    'json' => ['document' => $document, 'anonymous' => 'yes'],
+                ]
+            )
+            ->assertStatus(400);
+    }
+
+    private function nameIn(string $jwt, string $document, ?bool $anonymous = null): string
+    {
+        $response = $this->requestToken($jwt, $document, $anonymous)->assertStatus(200)->json()->decoded();
 
         return (string) $this->claims($response['token'])->get('name');
     }
@@ -199,11 +241,15 @@ class CollabTokenTest extends ApiTestCase
         $this->browser()->post('/api/collab/token', $notJson)->assertStatus(400);
     }
 
-    private function requestToken(string $jwt, string $document): KernelBrowser
+    private function requestToken(string $jwt, string $document, ?bool $anonymous = null): KernelBrowser
     {
+        $json = ['document' => $document];
+        if (null !== $anonymous) {
+            $json['anonymous'] = $anonymous;
+        }
         $options = [
             'headers' => ['Authorization' => 'Bearer ' . $jwt],
-            'json' => ['document' => $document],
+            'json' => $json,
         ];
 
         return $this->browser()->post('/api/collab/token', $options);

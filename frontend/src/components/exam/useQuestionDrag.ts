@@ -2,7 +2,7 @@
 
 import { isNodeVisibleInSitting } from '@/components/exam/ExamQuestion';
 import type { Editor } from '@tiptap/react';
-import { useCallback, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 
 const DRAG_THRESHOLD_PX = 4;
 const EDGE_SCROLL_ZONE_PX = 64;
@@ -11,6 +11,7 @@ const DRAGGING_CLASSES = ['rounded-card', 'bg-surface-raised', 'shadow-popover',
 
 interface VisibleBlock {
     docIndex: number;
+    uid: string | null;
     element: HTMLElement;
     top: number;
     bottom: number;
@@ -41,6 +42,18 @@ export function useQuestionDrag({
     activeSittingId: string | null;
     editable: boolean;
 }) {
+    const activeCleanupRef = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+        if (!editable) {
+            activeCleanupRef.current?.();
+        }
+    }, [editable]);
+
+    useEffect(() => () => {
+        activeCleanupRef.current?.();
+    }, []);
+
     return useCallback((startEvent: ReactPointerEvent<HTMLButtonElement>) => {
         if (!editable || startEvent.button !== 0) {
             return;
@@ -67,6 +80,7 @@ export function useQuestionDrag({
                     const rect = dom.getBoundingClientRect();
                     visible.push({
                         docIndex: i,
+                        uid: typeof child.attrs.id === 'string' ? child.attrs.id : null,
                         element: dom,
                         top: rect.top,
                         bottom: rect.bottom,
@@ -83,8 +97,18 @@ export function useQuestionDrag({
             return;
         }
 
+        activeCleanupRef.current?.();
+
         startEvent.preventDefault();
         startEvent.stopPropagation();
+
+        const handle = startEvent.currentTarget;
+        const pointerId = startEvent.pointerId;
+        try {
+            handle.setPointerCapture(pointerId);
+        } catch {
+            // Some synthetic/unsupported pointer events cannot be captured; window listeners still work.
+        }
 
         const source = visible[sourceSlot];
         const scrollRoot = source.element.closest<HTMLElement>('[data-scroll-root]');
@@ -104,6 +128,7 @@ export function useQuestionDrag({
         const maxDy = listBottom - source.bottom + 12;
 
         let active = false;
+        let cleanedUp = false;
         let targetSlot = sourceSlot;
         let scrollFrame: number | null = null;
         let previousBodyCursor = '';
@@ -148,11 +173,24 @@ export function useQuestionDrag({
             const dy = Math.max(minDy, Math.min(maxDy, rawDy));
             source.element.style.transform = `translate3d(0, ${dy}px, 0)`;
 
-            const draggedMidY = source.midY + dy;
-            let nextSlot = 0;
-            for (let i = 0; i < visible.length; i++) {
-                if (i !== sourceSlot && visible[i].midY < draggedMidY) {
-                    nextSlot++;
+            // Compare the leading edge of the dragged card (top when moving up, bottom when moving
+            // down) against each sibling's midpoint so tall cards swap past short first/last cards.
+            let nextSlot = sourceSlot;
+            if (dy < 0) {
+                const draggedTop = source.top + dy;
+                nextSlot = 0;
+                for (let i = 0; i < sourceSlot; i++) {
+                    if (visible[i].midY < draggedTop) {
+                        nextSlot++;
+                    }
+                }
+            } else if (dy > 0) {
+                const draggedBottom = source.bottom + dy;
+                nextSlot = sourceSlot;
+                for (let i = sourceSlot + 1; i < visible.length; i++) {
+                    if (visible[i].midY < draggedBottom) {
+                        nextSlot++;
+                    }
                 }
             }
             targetSlot = nextSlot;
@@ -209,6 +247,13 @@ export function useQuestionDrag({
         };
 
         const cleanup = () => {
+            if (cleanedUp) {
+                return;
+            }
+            cleanedUp = true;
+            if (activeCleanupRef.current === cleanup) {
+                activeCleanupRef.current = null;
+            }
             if (scrollFrame !== null) {
                 window.cancelAnimationFrame(scrollFrame);
                 scrollFrame = null;
@@ -216,7 +261,16 @@ export function useQuestionDrag({
             window.removeEventListener('pointermove', onPointerMove);
             window.removeEventListener('pointerup', onPointerUp);
             window.removeEventListener('pointercancel', onCancel);
+            window.removeEventListener('blur', onCancel);
             window.removeEventListener('keydown', onKeyDown);
+
+            try {
+                if (handle.hasPointerCapture(pointerId)) {
+                    handle.releasePointerCapture(pointerId);
+                }
+            } catch {
+                // Ignore if element unmounted during drag.
+            }
 
             if (!active) {
                 return;
@@ -243,6 +297,9 @@ export function useQuestionDrag({
         };
 
         const onPointerMove = (moveEvent: PointerEvent) => {
+            if (moveEvent.pointerId !== pointerId) {
+                return;
+            }
             lastClientY = moveEvent.clientY;
             updatePositions();
             if (active && scrollFrame === null) {
@@ -250,20 +307,43 @@ export function useQuestionDrag({
             }
         };
 
-        const onPointerUp = () => {
+        const onPointerUp = (upEvent: PointerEvent) => {
+            if (upEvent.pointerId !== pointerId) {
+                return;
+            }
             const shouldMove = active && targetSlot !== sourceSlot;
-            const destinationDocIndex = visible[targetSlot]?.docIndex;
+            const targetBlock = visible[targetSlot];
             cleanup();
 
-            if (shouldMove && destinationDocIndex !== undefined) {
-                const currentPos = getPos();
-                if (typeof currentPos === 'number') {
-                    editor.commands.moveExamQuestionToIndex(currentPos, destinationDocIndex);
+            if (!shouldMove || !targetBlock || !editor.isEditable) {
+                return;
+            }
+
+            const currentPos = getPos();
+            if (typeof currentPos !== 'number') {
+                return;
+            }
+
+            const liveDoc = editor.state.doc;
+            let destinationDocIndex: number | null = null;
+            if (targetBlock.uid !== null) {
+                for (let i = 0; i < liveDoc.childCount; i++) {
+                    if (liveDoc.child(i).attrs.id === targetBlock.uid) {
+                        destinationDocIndex = i;
+                        break;
+                    }
                 }
             }
+            if (destinationDocIndex === null) {
+                destinationDocIndex = Math.max(0, Math.min(liveDoc.childCount - 1, targetBlock.docIndex));
+            }
+            editor.commands.moveExamQuestionToIndex(currentPos, destinationDocIndex);
         };
 
-        const onCancel = () => {
+        const onCancel = (cancelEvent?: Event) => {
+            if (cancelEvent instanceof PointerEvent && cancelEvent.pointerId !== pointerId) {
+                return;
+            }
             cleanup();
         };
 
@@ -274,9 +354,11 @@ export function useQuestionDrag({
             }
         };
 
+        activeCleanupRef.current = cleanup;
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerUp);
         window.addEventListener('pointercancel', onCancel);
+        window.addEventListener('blur', onCancel);
         window.addEventListener('keydown', onKeyDown);
     }, [activeSittingId, editable, editor, getPos]);
 }

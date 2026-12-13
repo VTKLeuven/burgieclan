@@ -129,7 +129,7 @@ export default function SittingsBar({
                                     }}
                                     aria-label={t('exam.sittings.rename', { label: sitting.label })}
                                     title={t('exam.sittings.rename', { label: sitting.label })}
-                                    className="opacity-60 hover:opacity-100"
+                                    className="inline-flex size-6 items-center justify-center rounded-full opacity-70 hover:opacity-100"
                                 >
                                     <Pencil className="h-3 w-3" aria-hidden="true" />
                                 </button>
@@ -138,7 +138,7 @@ export default function SittingsBar({
                                     onClick={() => onRemove?.(sitting.id)}
                                     aria-label={t('exam.sittings.remove', { label: sitting.label })}
                                     title={t('exam.sittings.remove', { label: sitting.label })}
-                                    className="-mr-1 opacity-60 hover:opacity-100"
+                                    className="-mr-1 inline-flex size-6 items-center justify-center rounded-full opacity-70 hover:opacity-100"
                                 >
                                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                                 </button>
@@ -149,7 +149,7 @@ export default function SittingsBar({
             })}
 
             {editable && (adding ? (
-                <form onSubmit={submitNew} className="inline-flex items-center gap-1.5">
+                <form onSubmit={submitNew} className="inline-flex max-w-full flex-wrap items-center gap-1.5">
                     <input
                         autoFocus
                         value={draft}
@@ -158,7 +158,7 @@ export default function SittingsBar({
                         onChange={(event) => setDraft(event.target.value)}
                         onKeyDown={cancelOnEscape(() => setAdding(false))}
                         aria-label={t('exam.sittings.new')}
-                        className="vtk-input h-8! w-48 text-small"
+                        className="vtk-input h-8! w-44 max-w-full text-small sm:w-48"
                     />
                     <button type="submit" className="vtk-button vtk-button-sm">{t('exam.sittings.add')}</button>
                     <button type="button" className="vtk-button vtk-button-sm vtk-button-ghost" onClick={() => setAdding(false)}>

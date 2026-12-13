@@ -9,12 +9,12 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * The name other people see on someone's cursor in a live document.
  *
- * In an exam reconstruction this follows the account setting `defaultAnonymous` (off for new
- * accounts), the same one that decides whether uploads and comments are anonymous. Anonymous
- * students show under a pseudonym like "Anonieme Pinguïn". It is stable per exam, so a question
- * can be followed up with "the Pinguïn who added question 3", but differs between exams, so it
- * cannot be used to follow one student around the site. Moderators still see real names in the
- * history (CollabDocumentRevision contributors are user ids).
+ * In an exam reconstruction this defaults to the account setting `defaultAnonymous` (off for new
+ * accounts), and can be overridden per exam when requesting a collab token. Anonymous students
+ * show under a pseudonym like "Anonieme Pinguïn". It is stable per exam, so a question can be
+ * followed up with "the Pinguïn who added question 3", but differs between exams, so it cannot be
+ * used to follow one student around the site. Moderators still see real names in the history
+ * (CollabDocumentRevision contributors are user ids).
  *
  * The pseudonym is a keyed hash of the user and the document: without the kernel secret nobody
  * can work out which user id is behind it.
@@ -43,9 +43,10 @@ class CollabDisplayName
         private readonly string $secret,
     ) {}
 
-    public function for(User $user, string $documentName): string
+    public function for(User $user, string $documentName, ?bool $anonymous = null): string
     {
-        if (null === Exam::idFromDocumentName($documentName) || !$user->isDefaultAnonymous()) {
+        $isAnonymous = $anonymous ?? $user->isDefaultAnonymous();
+        if (null === Exam::idFromDocumentName($documentName) || !$isAnonymous) {
             return $user->getFullName();
         }
 

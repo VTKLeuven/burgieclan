@@ -58,6 +58,7 @@ export default function ExamPage() {
     const exportSourceRef = useRef<(() => ExamPdfSource) | null>(null);
     const previewRequestId = useRef(0);
     const lastAccess = useRef<boolean | null>(null);
+    const examEditableRef = useRef<boolean | null>(null);
 
     const registerExportSource = useCallback((getter: (() => ExamPdfSource) | null) => {
         exportSourceRef.current = getter;
@@ -79,9 +80,12 @@ export default function ExamPage() {
     }, [exam?.id, examEndpoint, examId, examVersion, requestExam]);
 
     // The live connection learns about a lock or reopen first (the server reconnects everyone);
-    // reload the exam then, so the lock line in the header follows.
+    // reload the exam when access changes, or if the first live access disagrees with the seeded exam.
     const handleAccessChange = useCallback((readOnly: boolean) => {
-        if (lastAccess.current !== null && lastAccess.current !== readOnly) {
+        const disagreesWithSeed = lastAccess.current === null
+            && examEditableRef.current !== null
+            && readOnly !== !examEditableRef.current;
+        if (disagreesWithSeed || (lastAccess.current !== null && lastAccess.current !== readOnly)) {
             setExamVersion((version) => version + 1);
         }
         lastAccess.current = readOnly;
@@ -100,6 +104,9 @@ export default function ExamPage() {
 
     const activeExam = exam?.id === examId ? exam : null;
     const activeCourse = course?.id === courseId ? course : null;
+    useEffect(() => {
+        examEditableRef.current = activeExam ? activeExam.editable : null;
+    }, [activeExam]);
 
     usePublishCurriculumLocation({ course: activeCourse ?? undefined });
 
@@ -217,11 +224,17 @@ export default function ExamPage() {
         );
     }
 
-    const editableUntil = activeExam.editableUntil?.toLocaleDateString(i18n.language, { day: 'numeric', month: 'long', year: 'numeric' });
+    const editableUntil = activeExam.editableUntil?.toLocaleDateString(i18n.language, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'Europe/Brussels',
+    });
 
     return (
         <>
         <CurriculumPageHeader
+            extraCrumbs={title ? [{ label: title }] : undefined}
             actions={
                 <>
                     <button

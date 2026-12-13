@@ -6,9 +6,9 @@ import { useApi } from '@/hooks/useApi';
 import type { Exam, ExamPeriod } from '@/types/entities';
 import { convertToExam } from '@/utils/convertToEntity';
 import { academicYearsWithExams, EXAM_PERIODS, examCalendarYear, periodHasStarted } from '@/utils/examPeriods';
-import Link from '@/components/ui/Link';
+import Link, { localizedHref } from '@/components/ui/Link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const YEARS_OFFERED = 8;
@@ -27,14 +27,34 @@ interface StartExamDialogProps {
  * has not started yet cannot be picked, and one that already has a reconstruction links to it.
  */
 export default function StartExamDialog({ isOpen, onClose, courseId, exams }: StartExamDialogProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const router = useRouter();
     const years = useMemo(() => academicYearsWithExams(YEARS_OFFERED), []);
     const [academicYear, setAcademicYear] = useState(years[0]);
     const [period, setPeriod] = useState<ExamPeriod | null>(null);
     const [copyExisting, setCopyExisting] = useState(false);
     const [copyFrom, setCopyFrom] = useState(() => (exams[0] ? String(exams[0].id) : ''));
+    const [submitError, setSubmitError] = useState<string | null>(null);
     const { request, loading, error } = useApi();
+
+    useEffect(() => {
+        if (!isOpen) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setAcademicYear(years[0]);
+            setPeriod(null);
+            setCopyExisting(false);
+            setCopyFrom(exams[0] ? String(exams[0].id) : '');
+            setSubmitError(null);
+        }
+    }, [isOpen, years, exams]);
+
+    useEffect(() => {
+        if (!isOpen || !error) {
+            return;
+        }
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSubmitError(error.status === 429 ? t('exam.start.rate-limited') : t('exam.start.error'));
+    }, [isOpen, error, t]);
 
     const existing = (candidate: ExamPeriod) =>
         exams.find((exam) => exam.academicYear === academicYear && exam.period === candidate);
@@ -48,6 +68,7 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
         if (period === null || chosenExists || !chosenStarted) {
             return;
         }
+        setSubmitError(null);
 
         const created = await request('POST', '/api/exams', {
             course: `/api/courses/${courseId}`,
@@ -56,7 +77,7 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
             ...(selectedCopyId !== '' ? { copiedFrom: `/api/exams/${selectedCopyId}` } : {}),
         });
         if (created) {
-            router.push(`/course/${courseId}/exams/${convertToExam(created).id}`);
+            router.push(localizedHref(`/course/${courseId}/exams/${convertToExam(created).id}`, i18n.language));
         }
     };
 
@@ -159,9 +180,9 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                         </div>
                     )}
 
-                    {error && (
-                        <p className="vtk-error-text m-0">
-                            {error.status === 429 ? t('exam.start.rate-limited') : error.message}
+                    {submitError && (
+                        <p className="vtk-error-text m-0" role="alert">
+                            {submitError}
                         </p>
                     )}
                 </DialogBody>

@@ -81,16 +81,16 @@ class CourseNotifier
         ];
 
         $connection->executeStatement(
-            'UPDATE notification n SET count = n.count + :count, updated_at = :now
-             WHERE ' . $bundle . ' AND n.user_id IN (' . self::followers() . ')',
-            $params,
-        );
-
-        $connection->executeStatement(
-            'INSERT INTO notification (user_id, course_id, type, exam_id, count, created_at, updated_at)
+            'WITH updated AS (
+                 UPDATE notification n SET count = n.count + :count, updated_at = :now
+                 WHERE ' . $bundle . ' AND n.user_id IN (' . self::followers() . ')
+                 RETURNING n.user_id
+             )
+             INSERT INTO notification (user_id, course_id, type, exam_id, count, created_at, updated_at)
              SELECT f.user_id, :course, :type, :exam, :count, :now, :now
              FROM (' . self::followers() . ') f(user_id)
-             WHERE NOT EXISTS (SELECT 1 FROM notification n WHERE n.user_id = f.user_id AND ' . $bundle . ')',
+             WHERE f.user_id NOT IN (SELECT user_id FROM updated)
+               AND NOT EXISTS (SELECT 1 FROM notification n WHERE n.user_id = f.user_id AND ' . $bundle . ')',
             $params,
         );
     }

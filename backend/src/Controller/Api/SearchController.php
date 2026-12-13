@@ -43,7 +43,7 @@ class SearchController extends AbstractController
     public function __invoke(Request $request)
     {
 
-        $searchText = $request->query->get('searchText') ?? '';
+        $searchText = mb_substr((string) ($request->query->get('searchText') ?? ''), 0, 200);
         $courses = $this->courseRepository->findBySearchQuery($searchText);
         $modules = $this->moduleRepository->findBySearchQuery($searchText);
         $programs = $this->programRepository->findBySearchQuery($searchText);

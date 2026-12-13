@@ -51,28 +51,26 @@ class ExamCreateProcessor implements ProcessorInterface
         );
 
         try {
-            return $this->entityManager->wrapInTransaction(
-                function () use ($data, $operation, $uriVariables, $context): ExamApi {
-                    $created = $this->inner->process($data, $operation, $uriVariables, $context);
-                    assert($created instanceof ExamApi);
-
-                    $exam = $this->entityManager->find(Exam::class, $created->id);
-                    assert($exam instanceof Exam);
-
-                    $source = $exam->getCopiedFrom();
-                    if (null === $source) {
-                        return $created;
-                    }
-
-                    $this->store->copy($source->getDocumentName(), $exam->getDocumentName());
-                    $this->entityManager->flush();
-
-                    return $this->microMapper->map($exam, ExamApi::class);
-                }
-            );
+            $created = $this->inner->process($data, $operation, $uriVariables, $context);
+            assert($created instanceof ExamApi);
         } catch (UniqueConstraintViolationException) {
             // Two people starting the same exam at the same moment; NewExam catches the rest.
             throw new ConflictHttpException('There already is a reconstruction of this exam.');
         }
+
+        $exam = $this->entityManager->find(Exam::class, $created->id);
+        assert($exam instanceof Exam);
+
+        $source = $exam->getCopiedFrom();
+        if (null === $source) {
+            return $created;
+        }
+
+        // Copy outside the insert transaction so Postgres locks are not held across the HTTP call
+        // to the collab server.
+        $this->store->copy($source->getDocumentName(), $exam->getDocumentName());
+        $this->entityManager->flush();
+
+        return $this->microMapper->map($exam, ExamApi::class);
     }
 }

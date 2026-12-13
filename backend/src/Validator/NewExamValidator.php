@@ -48,6 +48,15 @@ class NewExamValidator extends ConstraintValidator
 
         // The field's own Regex reports anything that is not "#### - ####" at all.
         try {
+            $secondYear = ExamPeriod::secondCalendarYear($value->academicYear);
+            if ($secondYear - 1 < 2000) {
+                $this->context->buildViolation($constraint->tooOldMessage)
+                    ->atPath('academicYear')
+                    ->setCode(NewExam::TOO_OLD)
+                    ->addViolation();
+
+                return;
+            }
             $started = $period->hasStarted($value->academicYear);
         } catch (InvalidArgumentException) {
             if (1 === preg_match('/^\d{4} - \d{4}$/', $value->academicYear)) {

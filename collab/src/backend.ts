@@ -51,6 +51,8 @@ export interface BackendOptions {
     storeAttempts?: number;
     /** Delay before the first retry; doubles after each attempt (ms). */
     retryDelay?: number;
+    /** Per-request HTTP timeout (ms). Keeps full retry budget under Docker stop_grace_period. */
+    timeoutMs?: number;
     fetch?: typeof fetch;
 }
 
@@ -58,6 +60,7 @@ export function createBackend(options: BackendOptions): Backend {
     const doFetch = options.fetch ?? fetch;
     const storeAttempts = options.storeAttempts ?? 3;
     const retryDelay = options.retryDelay ?? 1000;
+    const timeoutMs = options.timeoutMs ?? 6_000;
 
     const documentPath = (documentName: string) =>
         `/internal/collab/documents/${encodeURIComponent(documentName)}`;
@@ -76,7 +79,7 @@ export function createBackend(options: BackendOptions): Backend {
             method,
             headers,
             body: method === 'PUT' ? body : undefined,
-            signal: AbortSignal.timeout(10_000),
+            signal: AbortSignal.timeout(timeoutMs),
         });
     };
 

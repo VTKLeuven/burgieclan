@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { HEADER_SIGNATURE, HEADER_TIMESTAMP, signRequest } from './backend.ts';
+import { MIN_SECRET_BYTES } from './config.ts';
 
 /**
  * Routes Symfony calls on this server, for the changes it starts itself
@@ -67,7 +68,7 @@ export function isValidSignature(
     body: string,
     now = Date.now(),
 ): boolean {
-    if (!hasFreshSignatureHeaders(headers, now)) {
+    if (Buffer.byteLength(secret) < MIN_SECRET_BYTES || !hasFreshSignatureHeaders(headers, now)) {
         return false;
     }
 
@@ -81,16 +82,27 @@ export function isValidSignature(
 
 class BodyTooLargeError extends Error {}
 
-async function readBody(request: IncomingMessage): Promise<string> {
+async function readBody(request: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<string> {
     const chunks: Buffer[] = [];
     let size = 0;
+    let exceeded = false;
+    const hardLimit = Math.max(maxBytes, 64 * 1024);
+
     for await (const chunk of request) {
         size += (chunk as Buffer).length;
-        if (size > MAX_BODY_BYTES) {
-            request.destroy();
-            throw new BodyTooLargeError();
+        if (size > maxBytes) {
+            exceeded = true;
+            if (size > hardLimit) {
+                request.destroy();
+                throw new BodyTooLargeError();
+            }
+            continue;
         }
         chunks.push(chunk as Buffer);
+    }
+
+    if (exceeded) {
+        throw new BodyTooLargeError();
     }
 
     return Buffer.concat(chunks).toString('utf8');
@@ -115,7 +127,13 @@ export async function handleInternalRequest(
     actions: InternalActions,
     log: Pick<Console, 'warn' | 'error'>,
 ): Promise<boolean> {
-    const path = new URL(request.url ?? '/', 'http://collab').pathname;
+    let path: string;
+    try {
+        path = new URL(request.url ?? '/', 'http://collab').pathname;
+    } catch {
+        reply(response, 400);
+        return true;
+    }
     if (!path.startsWith('/internal/')) {
         return false;
     }
@@ -132,11 +150,22 @@ export async function handleInternalRequest(
         return true;
     }
 
+    const action = match[2];
+    const bodyLimit = action === 'broadcast'
+        ? MAX_BROADCAST_BYTES
+        : action === 'disconnect'
+            ? 1024
+            : MAX_BODY_BYTES;
+
     let body: string;
     try {
-        body = await readBody(request);
+        body = await readBody(request, bodyLimit);
     } catch (error) {
-        reply(response, error instanceof BodyTooLargeError ? 413 : 400);
+        if (error instanceof BodyTooLargeError && action === 'broadcast') {
+            reply(response, 400, `Expected a JSON object of at most ${MAX_BROADCAST_BYTES} bytes.`);
+        } else {
+            reply(response, error instanceof BodyTooLargeError ? 413 : 400);
+        }
         return true;
     }
 

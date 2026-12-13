@@ -36,15 +36,32 @@ final class SyncExamQuestionsCommand extends Command
         parent::__construct();
     }
 
+    private const BATCH_SIZE = 25;
+
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
         $synced = 0;
 
-        foreach ($this->exams->findAll() as $exam) {
-            $document = $this->documents->findOneByName($exam->getDocumentName());
-            $this->questionSync->sync($exam, $document?->getContent());
+        $examIds = $this->exams->createQueryBuilder('e')
+            ->select('e.id')
+            ->orderBy('e.id', 'ASC')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        foreach ($examIds as $examId) {
+            $exam = $this->exams->find((int) $examId);
+            if (null === $exam) {
+                continue;
+            }
+            $stored = $this->documents->findContentAndFieldsByName($exam->getDocumentName());
+            $this->questionSync->sync($exam, $stored['content'] ?? null);
             $synced++;
+
+            if (0 === $synced % self::BATCH_SIZE) {
+                $this->entityManager->flush();
+                $this->entityManager->clear();
+            }
         }
         $this->entityManager->flush();
 

@@ -87,9 +87,9 @@ class ExamQuestionCommentApi extends BaseEntityApi
     #[Groups([SerializationGroups::EXAM_QUESTION_COMMENT_GET])]
     public ?string $authorName = null;
 
-    #[ApiProperty(writable: false)]
-    #[Groups([SerializationGroups::EXAM_QUESTION_COMMENT_GET])]
-    public bool $anonymous = false;
+    /** Defaults to the user's `defaultAnonymous` when omitted on create; immutable afterwards. */
+    #[Groups([SerializationGroups::EXAM_QUESTION_COMMENT_GET, SerializationGroups::EXAM_QUESTION_COMMENT_CREATE])]
+    public ?bool $anonymous = null;
 
     /** Written by whoever is asking, who may edit and delete it. */
     #[ApiProperty(writable: false)]
