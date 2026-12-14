@@ -101,7 +101,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
                             </span>
                         ))}
                     </span>
-                    <span className="flex-1 text-body font-semibold text-fg">{t('De vogels van vandaag', "Today's birds")}</span>
+                    <span className="flex-1 text-body font-semibold text-fg">{t('De rare vogels', 'The odd birds')}</span>
                     <ChevronDown className={open ? 'size-5 rotate-180 text-fg-muted' : 'size-5 text-fg-muted'} aria-hidden="true" />
                 </button>
             </li>
