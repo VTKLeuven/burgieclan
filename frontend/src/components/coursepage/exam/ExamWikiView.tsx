@@ -648,7 +648,7 @@ export default function ExamWikiView({
                                         type="checkbox"
                                         checked={isSelected}
                                         onChange={() => onToggleSelect(exam.id)}
-                                        aria-label={t('exam.grid.select-exam', { exam: title })}
+                                        aria-label={t('exam.selection.select-exam', { exam: title })}
                                         className="size-4 shrink-0 cursor-pointer rounded accent-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus print:hidden"
                                     />
                                     <h3 className="m-0 text-nav font-semibold text-fg">

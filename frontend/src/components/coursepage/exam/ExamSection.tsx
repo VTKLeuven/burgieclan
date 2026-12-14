@@ -8,7 +8,6 @@ import CodeTabs, {
     tabIdFor,
 } from '@/components/coursepage/CodeTabs';
 import ExamWikiView, { generateSelectedExamsPdf } from '@/components/coursepage/exam/ExamWikiView';
-import ExamYearGrid from '@/components/coursepage/exam/ExamYearGrid';
 import StartExamDialog from '@/components/coursepage/exam/StartExamDialog';
 import type { GeneratedExamPdf } from '@/components/exam/examPdf';
 import ExamPdfPreviewDialog from '@/components/exam/ExamPdfPreviewDialog';
@@ -32,7 +31,6 @@ import {
     ChevronRight,
     Download,
     Eye,
-    LayoutGrid,
     List,
     Loader,
     Lock,
@@ -309,21 +307,6 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
         [activeCourseId],
     );
 
-    const toggleYear = useCallback(
-        (examIds: number[], selectAll: boolean) => {
-            setSelection((previous) => {
-                const base = previous.courseId === activeCourseId ? previous.ids : EMPTY_SELECTION;
-                const next = new Set(base);
-                for (const id of examIds) {
-                    if (selectAll) next.add(id);
-                    else next.delete(id);
-                }
-                return { courseId: activeCourseId, ids: next };
-            });
-        },
-        [activeCourseId],
-    );
-
     const allSelected = Boolean(
         activeExams && activeExams.length > 0 && activeExams.every((exam) => selectedIds.has(exam.id)),
     );
@@ -521,16 +504,6 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
                         <button
                             type="button"
                             role="tab"
-                            aria-selected={viewMode === 'grid'}
-                            onClick={() => handleViewModeChange('grid')}
-                            className="vtk-tab shrink-0"
-                        >
-                            <LayoutGrid className="size-3.5" aria-hidden="true" />
-                            {t('exam.view.grid')}
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
                             aria-selected={viewMode === 'list'}
                             onClick={() => handleViewModeChange('list')}
                             className="vtk-tab shrink-0"
@@ -601,17 +574,6 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
                     </div>
                 </div>
 
-                {viewMode === 'grid' && (
-                    <ExamYearGrid
-                        key={activeCourseId}
-                        courseId={activeCourseId}
-                        exams={activeExams}
-                        selectedIds={selectedIds}
-                        onToggleSelect={toggleSelect}
-                        onToggleYear={toggleYear}
-                    />
-                )}
-
                 {viewMode === 'list' && (
                     <ul className="vtk-list m-0 list-none p-0">
                         {activeExams.map((exam) => {
@@ -643,7 +605,7 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
                                             type="checkbox"
                                             checked={isSelected}
                                             onChange={() => toggleSelect(exam.id)}
-                                            aria-label={t('exam.grid.select-exam', { exam: examTitle })}
+                                            aria-label={t('exam.selection.select-exam', { exam: examTitle })}
                                             className={cn(
                                                 'absolute inset-0 m-auto size-4 cursor-pointer rounded accent-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
                                                 selectedCount > 0 || isSelected ? 'opacity-100' : 'reveal-on-hover',

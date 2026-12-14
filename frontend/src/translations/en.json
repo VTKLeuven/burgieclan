@@ -900,20 +900,13 @@
         },
         "view": {
             "label": "Exam view",
-            "grid": "By year",
             "list": "List",
             "wiki": "All questions"
-        },
-        "grid": {
-            "select-year": "Select all exams from {{year}}",
-            "select-exam": "Select {{exam}}",
-            "show-older_one": "Show 1 older year ({{exams}})",
-            "show-older_other": "Show {{count}} older years ({{exams}})",
-            "hide-older": "Hide older years"
         },
         "selection": {
             "select-all": "Select all",
             "deselect-all": "Deselect all",
+            "select-exam": "Select {{exam}}",
             "count_one": "1 selected",
             "count_other": "{{count}} selected",
             "clear": "Clear selection"

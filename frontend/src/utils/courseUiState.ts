@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from 'react';
 
-export type ExamViewMode = 'grid' | 'list' | 'wiki';
+export type ExamViewMode = 'list' | 'wiki';
 export type ExamSortOrder = 'newest' | 'oldest';
 
 export interface CourseUiState {
@@ -27,7 +27,7 @@ export const DEFAULT_COURSE_UI_STATE: CourseUiState = Object.freeze({
     showEmptyDocs: false,
     openCommentCategories: [],
     commentTabId: null,
-    examViewMode: 'grid',
+    examViewMode: 'list',
     examSectionOpen: true,
     examTabId: null,
     examSort: 'newest',
@@ -104,7 +104,7 @@ function sanitizeNullableNumber(value: unknown): number | null {
 }
 
 function sanitizeExamViewMode(value: unknown): ExamViewMode {
-    return value === 'grid' || value === 'list' || value === 'wiki' ? value : DEFAULT_COURSE_UI_STATE.examViewMode;
+    return value === 'list' || value === 'wiki' ? value : DEFAULT_COURSE_UI_STATE.examViewMode;
 }
 
 function sanitizeExamSort(value: unknown): ExamSortOrder {

@@ -900,20 +900,13 @@
         },
         "view": {
             "label": "Weergave van examens",
-            "grid": "Per jaar",
             "list": "Lijst",
             "wiki": "Alle vragen"
-        },
-        "grid": {
-            "select-year": "Alle examens van {{year}} selecteren",
-            "select-exam": "{{exam}} selecteren",
-            "show-older_one": "Toon 1 ouder jaar ({{exams}})",
-            "show-older_other": "Toon {{count}} oudere jaren ({{exams}})",
-            "hide-older": "Verberg oudere jaren"
         },
         "selection": {
             "select-all": "Alles selecteren",
             "deselect-all": "Alles deselecteren",
+            "select-exam": "{{exam}} selecteren",
             "count_one": "1 geselecteerd",
             "count_other": "{{count}} geselecteerd",
             "clear": "Selectie wissen"
