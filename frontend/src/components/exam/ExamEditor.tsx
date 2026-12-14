@@ -110,6 +110,7 @@ interface ThreadUiState {
 function LiveExam({
     exam,
     courseId,
+    courseSemesters,
     siblingExams,
     session,
     readOnly,
@@ -125,6 +126,7 @@ function LiveExam({
 }: {
     exam: Exam;
     courseId?: number;
+    courseSemesters?: string[];
     siblingExams?: Exam[];
     session: CollabSession;
     readOnly: boolean;
@@ -497,6 +499,7 @@ function LiveExam({
         () => ({
             examId: discussion.examId,
             courseId,
+            courseSemesters,
             currentExam: exam,
             siblingExams,
             sittings,
@@ -512,6 +515,7 @@ function LiveExam({
         [
             exam,
             courseId,
+            courseSemesters,
             siblingExams,
             sittings,
             activeSittingId,
@@ -873,6 +877,7 @@ function useScrollToLinkedQuestion(ready: boolean, documentName: string) {
 interface ExamEditorSharedProps {
     exam: Exam;
     courseId?: number;
+    courseSemesters?: string[];
     siblingExams?: Exam[];
     anonymous: boolean;
     selectedSittingId: string | null;
@@ -889,6 +894,7 @@ interface ExamEditorSharedProps {
 function LockedExamEditor({
     exam,
     courseId,
+    courseSemesters,
     siblingExams,
     anonymous,
     selectedSittingId,
@@ -914,6 +920,7 @@ function LockedExamEditor({
             <ExamReadOnly
                 exam={exam}
                 courseId={courseId}
+                courseSemesters={courseSemesters}
                 siblingExams={siblingExams}
                 anonymous={anonymous}
                 onToggleAnonymous={user ? toggleAnonymous : undefined}
@@ -931,6 +938,7 @@ function LockedExamEditor({
 function EditableExamEditor({
     exam,
     courseId,
+    courseSemesters,
     siblingExams,
     anonymous,
     anonymousOverride,
@@ -1040,6 +1048,7 @@ function EditableExamEditor({
                 <LiveExam
                     exam={exam}
                     courseId={courseId}
+                    courseSemesters={courseSemesters}
                     siblingExams={siblingExams}
                     session={session}
                     readOnly={readOnly}
@@ -1058,6 +1067,7 @@ function EditableExamEditor({
                 <ExamReadOnly
                     exam={exam}
                     courseId={courseId}
+                    courseSemesters={courseSemesters}
                     siblingExams={siblingExams}
                     anonymous={anonymous}
                     onToggleAnonymous={user ? toggleAnonymous : undefined}
@@ -1083,6 +1093,7 @@ function EditableExamEditor({
 export default function ExamEditor({
     exam,
     courseId,
+    courseSemesters,
     siblingExams,
     onAccessChange,
     onActiveSittingChange,
@@ -1091,6 +1102,8 @@ export default function ExamEditor({
     exam: Exam;
     /** Course owning this exam (used for cross-exam reference peeks and links). */
     courseId?: number;
+    /** Course semesters (used for context-aware exam titles in reference chips/peeks). */
+    courseSemesters?: string[];
     /** Sibling exams of the same course (newest first), for cross-exam reference resolution. */
     siblingExams?: Exam[];
     /** Called with whether the connection is read-only, whenever the server (re)decides it. */
@@ -1145,6 +1158,7 @@ export default function ExamEditor({
             <LockedExamEditor
                 exam={exam}
                 courseId={courseId}
+                courseSemesters={courseSemesters}
                 siblingExams={siblingExams}
                 anonymous={anonymous}
                 selectedSittingId={selectedSittingId}
@@ -1160,6 +1174,7 @@ export default function ExamEditor({
         <EditableExamEditor
             exam={exam}
             courseId={courseId}
+            courseSemesters={courseSemesters}
             siblingExams={siblingExams}
             anonymous={anonymous}
             anonymousOverride={anonymousOverride}

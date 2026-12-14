@@ -104,3 +104,86 @@ export function compareExamsNewestFirst(a: Exam, b: Exam): number {
 
     return EXAM_PERIODS.indexOf(b.period) - EXAM_PERIODS.indexOf(a.period);
 }
+
+export interface ExamTitleContext {
+    /** Course semesters (e.g. ["Semester 1", "Semester 2"]); year-long courses show Sem 1 / Sem 2. */
+    courseSemesters?: string[];
+    /** Sibling exams of the same course; if this academic year has both Sem 1 and Sem 2, disambiguate. */
+    siblingExams?: ReadonlyArray<Pick<Exam, 'academicYear' | 'period'>>;
+    /**
+     * - `'compact'` (lists, All-questions headings, PDF bundle, sidebar, reference chips):
+     *   "2024 - 2025", "2024 - 2025 · Herexamen", or "2024 - 2025 · Sem 1" when disambiguated.
+     * - `'standalone'` (single exam page title, search results, notifications, homepage prompt):
+     *   "Examen 2024 - 2025", "Herexamen 2024 - 2025", or "Examen 2024 - 2025 · Sem 1".
+     */
+    variant?: 'compact' | 'standalone';
+}
+
+type ExamTranslateFn = (key: string, options?: Record<string, unknown>) => string;
+
+/**
+ * Whether a Sem 1 / Sem 2 suffix is needed to tell two regular exams apart: true for year-long
+ * courses or any academic year that actually holds both a January and a June exam.
+ */
+export function needsSemesterDisambiguation(
+    exam: Pick<Exam, 'academicYear' | 'period'>,
+    context?: Pick<ExamTitleContext, 'courseSemesters' | 'siblingExams'>,
+): boolean {
+    if (exam.period === 'august') {
+        return false;
+    }
+
+    const semesters = context?.courseSemesters;
+    if (semesters && semesters.includes('Semester 1') && semesters.includes('Semester 2')) {
+        return true;
+    }
+
+    const siblings = context?.siblingExams;
+    if (siblings && siblings.length > 0) {
+        let hasJan = exam.period === 'january';
+        let hasJun = exam.period === 'june';
+        for (const other of siblings) {
+            if (other.academicYear !== exam.academicYear) {
+                continue;
+            }
+            if (other.period === 'january') hasJan = true;
+            if (other.period === 'june') hasJun = true;
+            if (hasJan && hasJun) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Formats an exam reconstruction's human-readable title. Most KU Leuven courses are single-semester,
+ * so regular exams lead cleanly with the academic year ("2024 - 2025") and only show "Sem 1"/"Sem 2"
+ * when disambiguation is actually needed, while retakes always show "Herexamen" / "Retake".
+ */
+export function formatExamTitle(
+    exam: Pick<Exam, 'academicYear' | 'period'>,
+    t: ExamTranslateFn,
+    context?: ExamTitleContext,
+): string {
+    const variant = context?.variant ?? 'compact';
+    const year = exam.academicYear;
+
+    if (exam.period === 'august') {
+        if (variant === 'standalone') {
+            return t('exam.title.standalone-retake', { year });
+        }
+        return t('exam.title.compact-period', { year, period: t('exam.period.august') });
+    }
+
+    if (needsSemesterDisambiguation(exam, context)) {
+        const period = t(`exam.period.${exam.period}`);
+        return t(variant === 'standalone' ? 'exam.title.standalone-period' : 'exam.title.compact-period', {
+            year,
+            period,
+        });
+    }
+
+    return t(variant === 'standalone' ? 'exam.title.standalone-main' : 'exam.title.compact-main', { year });
+}

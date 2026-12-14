@@ -28,7 +28,7 @@ import { convertToDocumentCategory, convertToExam, convertToModule, convertToPro
 import { courseTitle, matchedAlternateTitle } from '@/utils/courseName';
 import { rememberBranch } from '@/utils/curriculumBranch';
 import { treeProgramName } from '@/utils/curriculumLabels';
-import { compareExamsNewestFirst } from '@/utils/examPeriods';
+import { compareExamsNewestFirst, formatExamTitle } from '@/utils/examPeriods';
 import {
     BookOpen,
     Check,
@@ -573,6 +573,7 @@ function ProgramTree({ programId }: { programId: number }) {
                                     {examsOpen && (
                                         <CourseExamsList
                                             courseId={node.id}
+                                            courseSemesters={course?.semesters}
                                             exams={courseExams.exams}
                                             currentExamId={onCourseExamRoute ? (examRoute?.examId ?? null) : null}
                                             allExamsHref={examsHref}
@@ -651,9 +652,10 @@ function FolderDocuments({
  * `FolderDocuments`) with a link to the all-exams wiki view when there are more.
  */
 function CourseExamsList({
-    courseId, exams, currentExamId, allExamsHref, depth, activeKey,
+    courseId, courseSemesters, exams, currentExamId, allExamsHref, depth, activeKey,
 }: {
     courseId: number;
+    courseSemesters?: string[];
     exams: Exam[];
     currentExamId: number | null;
     allExamsHref: string;
@@ -672,7 +674,11 @@ function CourseExamsList({
             {shown.map((exam) => (
                 <li key={examItemKey(exam.id)}>
                     <TreeRow
-                        label={`${t(`exam.period.${exam.period}`)} · ${exam.academicYear}`}
+                        label={formatExamTitle(exam, t, {
+                            courseSemesters,
+                            siblingExams: exams,
+                            variant: 'compact',
+                        })}
                         href={`/course/${courseId}/exams/${exam.id}`}
                         apiEndpoints={apiEndpoints.exam(exam.id)}
                         depth={depth}

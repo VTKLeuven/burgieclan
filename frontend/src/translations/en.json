@@ -680,10 +680,12 @@
             "june": "Sem 2",
             "august": "Retake"
         },
-        "name": {
-            "january": "Sem 1 ({{year}})",
-            "june": "Sem 2 ({{year}})",
-            "august": "Retake ({{year}})"
+        "title": {
+            "compact-main": "{{year}}",
+            "compact-period": "{{year}} · {{period}}",
+            "standalone-main": "Exam {{year}}",
+            "standalone-retake": "Retake {{year}}",
+            "standalone-period": "Exam {{year}} · {{period}}"
         },
         "section": {
             "title": "Exam reconstructions",

@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 export default function ExamReadOnly({
     exam,
     courseId,
+    courseSemesters,
     siblingExams,
     anonymous,
     onToggleAnonymous,
@@ -33,6 +34,7 @@ export default function ExamReadOnly({
 }: {
     exam: Exam;
     courseId?: number;
+    courseSemesters?: string[];
     siblingExams?: Exam[];
     anonymous?: boolean;
     onToggleAnonymous?: (next: boolean) => void;
@@ -96,6 +98,7 @@ export default function ExamReadOnly({
         () => ({
             examId: exam.id,
             courseId,
+            courseSemesters,
             currentExam: exam,
             siblingExams,
             sittings: exam.sittings,
@@ -106,7 +109,7 @@ export default function ExamReadOnly({
             discussion,
             ...threadUi,
         }),
-        [exam, courseId, siblingExams, activeSittingId, anonymous, onToggleAnonymous, discussion, threadUi],
+        [exam, courseId, courseSemesters, siblingExams, activeSittingId, anonymous, onToggleAnonymous, discussion, threadUi],
     );
 
     return (

@@ -6,7 +6,7 @@ import type { Exam } from '@/types/entities';
 import { convertToExam } from '@/utils/convertToEntity';
 import { STORAGE_KEYS } from '@/utils/cookieNames';
 import { courseTitle } from '@/utils/courseName';
-import { currentExamPeriod } from '@/utils/examPeriods';
+import { currentExamPeriod, formatExamTitle } from '@/utils/examPeriods';
 import { NotebookPen, X } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { useEffect, useMemo, useState } from 'react';
@@ -92,8 +92,6 @@ export const ExamPrompt = () => {
         setDismissed(next);
     };
 
-    const examName = t(`exam.name.${current.period}`, { year: current.academicYear });
-
     return (
         <section aria-labelledby="exam-prompt-heading">
             <SectionHeader
@@ -108,6 +106,10 @@ export const ExamPrompt = () => {
                 {shown.map((exam) => {
                     const course = courses.find((candidate) => candidate.id === exam.courseId);
                     const courseName = courseTitle(course) || t('home.exam_prompt.course_fallback');
+                    const examName = formatExamTitle(exam, t, {
+                        courseSemesters: course?.semesters,
+                        variant: 'standalone',
+                    });
 
                     return (
                         // The close button sits outside the link: a button inside an anchor is invalid markup.

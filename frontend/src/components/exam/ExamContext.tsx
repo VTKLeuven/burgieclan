@@ -10,6 +10,8 @@ export interface ExamEditorContextValue {
     examId: number | null;
     /** Course owning this exam, for cross-exam reference links and wiki jumps. */
     courseId?: number;
+    /** Course semesters (e.g. ["Semester 1", "Semester 2"]), for exam title disambiguation. */
+    courseSemesters?: string[];
     /** The exam currently displayed (used to exclude self-references and resolve relative years). */
     currentExam?: Exam | null;
     /** Sibling exams of the same course (newest first), for cross-exam reference resolution. */

@@ -19,7 +19,7 @@ import { apiEndpoints } from '@/utils/apiEndpoints';
 import { convertToCourse, convertToExam, convertToExamBundle } from '@/utils/convertToEntity';
 import { courseTitle } from '@/utils/courseName';
 import { type ExamSortOrder, useCourseUiState } from '@/utils/courseUiState';
-import { compareExamsNewestFirst } from '@/utils/examPeriods';
+import { compareExamsNewestFirst, formatExamTitle } from '@/utils/examPeriods';
 import type { JSONContent } from '@tiptap/react';
 import type { TFunction } from 'i18next';
 import {
@@ -108,15 +108,20 @@ function scrollAndHighlightElement(domId: string, block: ScrollLogicalPosition =
  */
 export async function generateSelectedExamsPdf({
     exams,
+    siblingExams,
     images,
     courseName,
     courseCode,
+    courseSemesters,
     t,
 }: {
     exams: Exam[];
+    /** Full exam list of the course so a subset still knows whether Sem 1 / Sem 2 disambiguation applies. */
+    siblingExams?: Exam[];
     images?: Record<string, ExamBundleImage>;
     courseName: string;
     courseCode?: string;
+    courseSemesters?: string[];
     t: TFunction;
 }): Promise<GeneratedExamPdf | null> {
     if (exams.length === 0) return null;
@@ -131,9 +136,14 @@ export async function generateSelectedExamsPdf({
         imageUnavailable: t('exam.images.unavailable'),
     };
 
+    const titleContext = {
+        courseSemesters,
+        siblingExams: siblingExams ?? exams,
+    };
+
     if (exams.length === 1) {
         const exam = exams[0];
-        const title = t(`exam.name.${exam.period}`, { year: exam.academicYear });
+        const title = formatExamTitle(exam, t, { ...titleContext, variant: 'standalone' });
         return generateExamPdf({
             examId: exam.id,
             title,
@@ -155,7 +165,7 @@ export async function generateSelectedExamsPdf({
         preloadedImages: images,
         items: exams.map((exam) => ({
             examId: exam.id,
-            title: t(`exam.name.${exam.period}`, { year: exam.academicYear }),
+            title: formatExamTitle(exam, t, { ...titleContext, variant: 'compact' }),
             academicYear: exam.academicYear,
             source: {
                 content: exam.content,
@@ -225,6 +235,7 @@ export interface ExamWikiViewProps {
     courseId: number;
     courseName?: string;
     courseCode?: string;
+    courseSemesters?: string[];
     examsMeta: Exam[];
     bundle: ExamBundle | null;
     loading: boolean;
@@ -246,6 +257,7 @@ export default function ExamWikiView({
     courseId,
     courseName,
     courseCode,
+    courseSemesters,
     examsMeta,
     bundle,
     loading,
@@ -281,7 +293,11 @@ export default function ExamWikiView({
 
     const indexedExams = useMemo<IndexedExam[]>(() => {
         return sortedExams.map((exam) => {
-            const title = t(`exam.name.${exam.period}`, { year: exam.academicYear });
+            const title = formatExamTitle(exam, t, {
+                courseSemesters,
+                siblingExams: sortedExams,
+                variant: 'compact',
+            });
             const periodLabel = t(`exam.period.${exam.period}`);
             const sittingsText = exam.sittings.map((sitting) => sitting.label).join(' ');
             const metaText = normalizeForSearch(`${title} ${periodLabel} ${exam.academicYear} ${sittingsText}`);
@@ -311,7 +327,7 @@ export default function ExamWikiView({
                 freeText: normalizeForSearch(freeParts.join(' ')),
             };
         });
-    }, [sortedExams, t]);
+    }, [sortedExams, courseSemesters, t]);
 
     const normalizedTerms = useMemo(
         () => normalizeForSearch(filterQuery.trim()).split(/\s+/).filter(Boolean),
@@ -842,9 +858,11 @@ export function CourseExamsWikiPage() {
             : ordered;
         return generateSelectedExamsPdf({
             exams: targets,
+            siblingExams: activeBundle.exams,
             images: activeBundle.images,
             courseName: courseName || activeCourse.code || `Course ${courseId}`,
             courseCode: activeCourse.code,
+            courseSemesters: activeCourse.semesters,
             t,
         });
     }, [activeBundle, activeCourse, courseId, courseName, selectedIds, t, uiState.examSort]);
@@ -1053,6 +1071,7 @@ export function CourseExamsWikiPage() {
                         courseId={courseId}
                         courseName={courseName}
                         courseCode={activeCourse.code}
+                        courseSemesters={activeCourse.semesters}
                         examsMeta={examsMeta}
                         bundle={activeBundle}
                         loading={activeBundle === null && !bundleApi.error}

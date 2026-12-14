@@ -23,7 +23,7 @@ import { apiEndpoints } from '@/utils/apiEndpoints';
 import { convertToCourse, convertToExam, convertToExamBundle } from '@/utils/convertToEntity';
 import { courseTitle } from '@/utils/courseName';
 import { type ExamSortOrder, type ExamViewMode, useCourseUiState } from '@/utils/courseUiState';
-import { compareExamsNewestFirst } from '@/utils/examPeriods';
+import { compareExamsNewestFirst, formatExamTitle } from '@/utils/examPeriods';
 import {
     BookOpenText,
     CheckSquare,
@@ -171,6 +171,13 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
             return activeTab.course.code ?? activeTab.code;
         }
         return resolvedCourse?.code;
+    }, [onRelatedTab, activeTab, resolvedCourse]);
+
+    const activeCourseSemesters = useMemo(() => {
+        if (onRelatedTab && activeTab) {
+            return activeTab.course.semesters;
+        }
+        return resolvedCourse?.semesters;
     }, [onRelatedTab, activeTab, resolvedCourse]);
 
     const preloadedActiveExamsRaw = readPreloadedApi(apiEndpoints.courseExams(activeCourseId)) as HydraCollection<unknown> | undefined;
@@ -375,13 +382,15 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
             );
             return generateSelectedExamsPdf({
                 exams: orderedExams,
+                siblingExams: activeExams ?? bundle.exams,
                 images: bundle.images,
                 courseName: activeCourseName,
                 courseCode: activeCourseCode,
+                courseSemesters: activeCourseSemesters,
                 t,
             });
         },
-        [resolvePdfBundle, viewMode, uiState.examSort, activeCourseName, activeCourseCode, t],
+        [resolvePdfBundle, viewMode, uiState.examSort, activeExams, activeCourseName, activeCourseCode, activeCourseSemesters, t],
     );
 
     const targetIdsForExport = useCallback((): number[] => {
@@ -578,8 +587,10 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
                     <ul className="vtk-list m-0 list-none p-0">
                         {activeExams.map((exam) => {
                             const isSelected = selectedIds.has(exam.id);
-                            const examTitle = t(`exam.name.${exam.period}`, {
-                                year: exam.academicYear,
+                            const examTitle = formatExamTitle(exam, t, {
+                                courseSemesters: activeCourseSemesters,
+                                siblingExams: activeExams,
+                                variant: 'compact',
                             });
                             const isDownloadingThis = downloadingExamId === exam.id;
 
@@ -622,7 +633,7 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
                                                 {examTitle}
                                             </span>
                                             <span className="block truncate text-caption text-fg-muted tabular sm:hidden">
-                                                {exam.academicYear} · {t('exam.section.questions', { count: exam.questionCount })}
+                                                {t('exam.section.questions', { count: exam.questionCount })}
                                             </span>
                                         </span>
                                         <span className="hidden shrink-0 text-small text-fg-muted tabular sm:inline">
@@ -676,6 +687,7 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
                         courseId={activeCourseId}
                         courseName={activeCourseName}
                         courseCode={activeCourseCode}
+                        courseSemesters={activeCourseSemesters}
                         examsMeta={activeExams}
                         bundle={activeBundle}
                         loading={activeBundle === null && !activeBundleError}
@@ -794,6 +806,7 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
                     isOpen={starting}
                     onClose={() => setStarting(false)}
                     courseId={baseCourseId}
+                    courseSemesters={resolvedCourse?.semesters}
                     exams={ownExams}
                     onReload={handleReload}
                 />

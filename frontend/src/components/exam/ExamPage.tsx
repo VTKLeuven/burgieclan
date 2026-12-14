@@ -16,7 +16,7 @@ import type { Course, Exam } from '@/types/entities';
 import { apiEndpoints } from '@/utils/apiEndpoints';
 import { convertToCourse, convertToExam } from '@/utils/convertToEntity';
 import { courseTitle } from '@/utils/courseName';
-import { compareExamsNewestFirst } from '@/utils/examPeriods';
+import { compareExamsNewestFirst, formatExamTitle } from '@/utils/examPeriods';
 import { ChevronLeft, ChevronRight, Copy, Download, Eye, Layers, Loader, Lock, NotebookPen, PencilLine } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { useParams } from 'next/navigation';
@@ -143,7 +143,20 @@ export default function ExamPage() {
     usePublishCurriculumLocation({ course: activeCourse ?? undefined });
 
     const courseName = courseTitle(activeCourse);
-    const title = activeExam ? t(`exam.name.${activeExam.period}`, { year: activeExam.academicYear }) : '';
+    const title = activeExam
+        ? formatExamTitle(activeExam, t, {
+            courseSemesters: activeCourse?.semesters,
+            siblingExams,
+            variant: 'standalone',
+        })
+        : '';
+    const crumbTitle = activeExam
+        ? formatExamTitle(activeExam, t, {
+            courseSemesters: activeCourse?.semesters,
+            siblingExams,
+            variant: 'compact',
+        })
+        : '';
     const pageTitle = title && courseName ? `${title} · ${courseName} | Burgieclan` : '';
 
     useEffect(() => {
@@ -269,7 +282,11 @@ export default function ExamPage() {
         ? t('exam.pdf.save-sitting', { label: activeSittingLabel })
         : t('exam.pdf.save');
     const copiedFromName = activeExam.copiedFrom
-        ? t(`exam.name.${activeExam.copiedFrom.period}`, { year: activeExam.copiedFrom.academicYear })
+        ? formatExamTitle(activeExam.copiedFrom, t, {
+            courseSemesters: activeCourse.semesters,
+            siblingExams,
+            variant: 'standalone',
+        })
         : null;
     const copiedFromLabel = copiedFromName
         ? t('exam.page.copied-from-named', { exam: copiedFromName })
@@ -282,9 +299,9 @@ export default function ExamPage() {
     return (
         <>
         <CurriculumPageHeader
-            extraCrumbs={title ? [
+            extraCrumbs={crumbTitle ? [
                 { label: t('exam.section.title'), href: `/course/${activeCourse.id}/exams` },
-                { label: title },
+                { label: crumbTitle },
             ] : undefined}
             actions={
                 <>
@@ -377,6 +394,7 @@ export default function ExamPage() {
                     key={activeExam.id}
                     exam={activeExam}
                     courseId={activeCourse.id}
+                    courseSemesters={activeCourse.semesters}
                     siblingExams={siblingExams}
                     onAccessChange={handleAccessChange}
                     onActiveSittingChange={setActiveSittingLabel}
@@ -408,7 +426,11 @@ export default function ExamPage() {
                             <span className="grid min-w-0">
                                 <span className="text-caption text-fg-muted">{t('exam.page.older')}</span>
                                 <span className="truncate text-small font-medium text-fg">
-                                    {t(`exam.name.${olderExam.period}`, { year: olderExam.academicYear })}
+                                    {formatExamTitle(olderExam, t, {
+                                        courseSemesters: activeCourse.semesters,
+                                        siblingExams,
+                                        variant: 'compact',
+                                    })}
                                 </span>
                             </span>
                         </ApiPrefetchLink>
@@ -423,7 +445,11 @@ export default function ExamPage() {
                             <span className="grid min-w-0">
                                 <span className="text-caption text-fg-muted">{t('exam.page.newer')}</span>
                                 <span className="truncate text-small font-medium text-fg">
-                                    {t(`exam.name.${newerExam.period}`, { year: newerExam.academicYear })}
+                                    {formatExamTitle(newerExam, t, {
+                                        courseSemesters: activeCourse.semesters,
+                                        siblingExams,
+                                        variant: 'compact',
+                                    })}
                                 </span>
                             </span>
                             <ChevronRight

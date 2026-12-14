@@ -680,10 +680,12 @@
             "june": "Sem 2",
             "august": "Herexamen"
         },
-        "name": {
-            "january": "Sem 1 ({{year}})",
-            "june": "Sem 2 ({{year}})",
-            "august": "Herexamen ({{year}})"
+        "title": {
+            "compact-main": "{{year}}",
+            "compact-period": "{{year}} · {{period}}",
+            "standalone-main": "Examen {{year}}",
+            "standalone-retake": "Herexamen {{year}}",
+            "standalone-period": "Examen {{year}} · {{period}}"
         },
         "section": {
             "title": "Examenreconstructies",

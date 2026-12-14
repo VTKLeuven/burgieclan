@@ -17,6 +17,7 @@ import { apiGet, isErrorResponse } from '@/hooks/useApi';
 import type { Exam } from '@/types/entities';
 import { apiEndpoints } from '@/utils/apiEndpoints';
 import { convertToExam } from '@/utils/convertToEntity';
+import { formatExamTitle } from '@/utils/examPeriods';
 import { NodeViewContent, NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tiptap/react';
 import clsx from 'clsx';
 import {
@@ -89,6 +90,7 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
     const {
         examId,
         courseId,
+        courseSemesters,
         currentExam,
         siblingExams,
         sittings,
@@ -736,8 +738,10 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
 
                             const target = ref.targetExam;
                             const refKey = `${target.id}:${ref.questionNumber ?? ''}`;
-                            const targetTitle = t(`exam.name.${target.period}`, {
-                                year: target.academicYear,
+                            const targetTitle = formatExamTitle(target, t, {
+                                courseSemesters,
+                                siblingExams,
+                                variant: 'compact',
                             });
                             const isPeekOpen = openPeekKey === refKey;
                             const isPeekLoading = isPeekOpen && peekState.loading;
@@ -797,8 +801,10 @@ export default function ExamQuestionView({ node, editor, getPos, deleteNode }: R
                         <div className="rounded-control border border-border bg-surface-muted/70 select-text">
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-1.5 text-caption">
                                 <span className="font-semibold text-fg">
-                                    {t(`exam.name.${activePeekRef.targetExam.period}`, {
-                                        year: activePeekRef.targetExam.academicYear,
+                                    {formatExamTitle(activePeekRef.targetExam, t, {
+                                        courseSemesters,
+                                        siblingExams,
+                                        variant: 'compact',
                                     })}
                                     {activePeekRef.questionNumber !== undefined && (
                                         <span className="font-medium text-fg-muted">

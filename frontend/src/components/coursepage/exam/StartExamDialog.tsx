@@ -12,6 +12,7 @@ import {
     currentExamAcademicYear,
     currentExamPeriod,
     EXAM_PERIODS,
+    formatExamTitle,
     periodHasStarted,
 } from '@/utils/examPeriods';
 import Link, { localizedHref } from '@/components/ui/Link';
@@ -71,6 +72,8 @@ interface StartExamDialogProps {
     isOpen: boolean;
     onClose: () => void;
     courseId: number;
+    /** Course semesters (used for context-aware exam titles in the copy-from selector). */
+    courseSemesters?: string[];
     /** The reconstructions this course already has. */
     exams: Exam[];
     /** Refreshes the course's reconstructions, e.g. after a race condition reveals a new one. */
@@ -83,7 +86,7 @@ interface StartExamDialogProps {
  * January's exam). A period that has not started yet cannot be picked, and one that already has a
  * reconstruction opens it directly.
  */
-export default function StartExamDialog({ isOpen, onClose, courseId, exams, onReload }: StartExamDialogProps) {
+export default function StartExamDialog({ isOpen, onClose, courseId, courseSemesters, exams, onReload }: StartExamDialogProps) {
     const { t, i18n } = useTranslation();
     const { isAdmin } = useUser();
     const router = useRouter();
@@ -282,7 +285,11 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams, onRe
                                         onChange={setCopyFrom}
                                         options={copyableExams.map((exam) => ({
                                             value: String(exam.id),
-                                            label: `${t(`exam.name.${exam.period}`, { year: exam.academicYear })} (${t('exam.section.questions', { count: exam.questionCount })})`,
+                                            label: `${formatExamTitle(exam, t, {
+                                                courseSemesters,
+                                                siblingExams: exams,
+                                                variant: 'compact',
+                                            })} (${t('exam.section.questions', { count: exam.questionCount })})`,
                                         }))}
                                     />
                                     <span className="vtk-help">{t('exam.start.copy-help')}</span>

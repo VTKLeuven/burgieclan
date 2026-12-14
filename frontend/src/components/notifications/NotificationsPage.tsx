@@ -8,6 +8,7 @@ import SectionHeader from '@/components/ui/SectionHeader';
 import { useMarkNotificationsRead, useNotifications } from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
 import type { AppNotification } from '@/types/entities';
+import { formatExamTitle } from '@/utils/examPeriods';
 import { Bell, ChevronRight, FileText, History, ListPlus, MessageSquareText, NotebookPen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -43,7 +44,7 @@ function NotificationRow({ notification, locale, now }: { notification: AppNotif
     // The backend's `name` is already in the course's own language (see courseTitle).
     const course = notification.course.name || notification.course.code;
     const examName = notification.exam
-        ? t(`exam.name.${notification.exam.period}`, { year: notification.exam.academicYear })
+        ? formatExamTitle(notification.exam, t, { variant: 'standalone' })
         : '';
 
     let href = `/course/${notification.course.id}`;
