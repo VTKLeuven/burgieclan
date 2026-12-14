@@ -2483,6 +2483,38 @@ export type AppStudyGroupBoard = {
   posts: { slug: string; averageSeconds: number }[];
 };
 
+/**
+ * `GET /studeren/groepen/:id/eiland?periode=dag|week|maand|periode&terug=`: wat de groep in
+ * die periode bouwde, voor het eiland van de groep (december 2026). Tot dan stond daar enkel
+ * wat iemand op dat moment bouwde, en verdween een gebouw zodra het af was. `periode` is het
+ * lopende semester of de lopende blok (`AppStudyOverview.period`), altijd met `terug=0`.
+ */
+export type AppStudyGroupCityPeriod = "dag" | "week" | "maand" | "periode";
+export type AppStudyGroupCity = {
+  period: AppStudyGroupCityPeriod;
+  back: number;
+  from: string;
+  to: string;
+  /** Verder terug dan de groep bestaat, is er niets. */
+  hasOlder: boolean;
+  /** Hoeveel gebouwen er in die periode waren; in `builds` staan er hoogstens `STUDY_GROUP_CITY_MAX`. */
+  total: number;
+  /** Oudste eerst. Zijn het er te veel, dan vallen de oudste weg, nooit een werf van nu. */
+  builds: AppStudyGroupBuild[];
+};
+export type AppStudyGroupBuild = {
+  id: string;
+  userId: string;
+  building: string;
+  /** Netto seconden aan dit gebouw, bij een werf van nu tot nu. */
+  seconds: number;
+  completed: boolean;
+  /** Er wordt nu aan gebouwd: een werf. Niet af en niet `live` is een ruïne. */
+  live: boolean;
+};
+/** Zoveel gebouwen staan er hoogstens op het eiland van een groep. */
+export const STUDY_GROUP_CITY_MAX = 120;
+
 export const STUDY_ACHIEVEMENTS = ["first", "cba10", "week25", "early5", "streak14", "all", "hours", "visits"] as const;
 export type AppStudyAchievementKey = (typeof STUDY_ACHIEVEMENTS)[number];
 

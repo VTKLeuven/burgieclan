@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react';
+
 import { STUDY_DRAWING_EMPTY, STUDY_DRAWING_PALETTE, STUDY_DRAWING_SIZE, isStudyDrawing } from '../vtkContract';
 import { pngUri } from './png';
+import { queueDrawing } from './render';
 
 /**
  * Je eigen avatar, getekend op 20 bij 20 (december 2026). De server bewaart enkel
@@ -71,7 +74,39 @@ export function drawingUri(drawing: string | null | undefined, scale = 8): strin
     d[index * 4 + 3] = 255;
   }
   const uri = pngUri({ w: SIZE, h: SIZE, d }, scale);
-  if (cache.size > 200) cache.clear();
+  if (cache.size >= 200) cache.delete(cache.keys().next().value as string);
   cache.set(key, uri);
   return uri;
+}
+
+/**
+ * De tekening als PNG, zonder het scherm op te houden: wat al in de cache zit, komt meteen,
+ * de rest gaat door de tekenwachtrij.
+ */
+export function useDrawingUri(drawing: string | null | undefined, scale = 8): string | null {
+  const valid = isStudyDrawing(drawing);
+  const key = valid ? `${scale}:${drawing}` : '';
+  const [, setTick] = useState(0);
+  const ready = key ? (cache.get(key) ?? null) : null;
+  const hit = ready !== null;
+  useEffect(() => {
+    if (!valid || !key || hit) return;
+    let alive = true;
+    const stop = queueDrawing(
+      `drawing:${key}`,
+      () => {
+        if (!cache.has(key)) drawingUri(drawing, scale);
+      },
+      () => {
+        if (alive) setTick((n) => n + 1);
+      },
+    );
+    return () => {
+      alive = false;
+      stop();
+    };
+    // `key` zegt alles over `drawing` en `scale`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, hit]);
+  return ready;
 }

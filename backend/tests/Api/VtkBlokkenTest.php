@@ -133,8 +133,11 @@ class VtkBlokkenTest extends ApiTestCase
         $this->assertSame('http://vtk.test/api/app/v1/studeren/ruines/b1', $this->vtkRequests[6]['url']);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/pauzes/p1/kom', $this->vtkRequests[8]['url']);
         $this->assertSame('DELETE', $this->vtkRequests[9]['method']);
-        // Only the ten calls that may pass reached vtk.be.
-        $this->assertCount(10, $this->vtkRequests);
+        // What the group built in a day, week, month or the running period.
+        $this->call($browser, $token, 'GET', '/groepen/g1/eiland?periode=week&terug=1');
+        $this->assertStringStartsWith('http://vtk.test/api/app/v1/studeren/groepen/g1/eiland?', $this->vtkRequests[10]['url']);
+        // Only the eleven calls that may pass reached vtk.be.
+        $this->assertCount(11, $this->vtkRequests);
     }
 
     public function testNotForAccountsWithoutTheVtkLogin(): void

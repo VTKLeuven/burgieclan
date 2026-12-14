@@ -12,6 +12,8 @@ import type {
     AppStudyCollection,
     AppStudyFestivityResponse,
     AppStudyGroupBoard,
+    AppStudyGroupCity,
+    AppStudyGroupCityPeriod,
     AppStudyLandmarkKey,
     AppStudyMemberIsland,
     AppStudyMemberStats,
@@ -138,6 +140,10 @@ export const fetchStudyStats = (period: AppStudyCityPeriod, back: number) =>
 
 export const fetchStudyGroupBoard = (groupId: string, period: AppStudyGroupBoard['period'], back: number) =>
     call<AppStudyGroupBoard>('GET', `/groepen/${encodeURIComponent(groupId)}/stand`, undefined, { periode: period, terug: back });
+
+/** What the group built in a day, week, month or the running period; `back` 1 is the previous one. */
+export const fetchStudyGroupCity = (groupId: string, period: AppStudyGroupCityPeriod, back: number) =>
+    call<AppStudyGroupCity>('GET', `/groepen/${encodeURIComponent(groupId)}/eiland`, undefined, { periode: period, terug: back });
 
 export const fetchStudyMemberStats = (groupId: string, userId: string, period: AppStudyMemberStats['period'], back: number) =>
     call<AppStudyMemberStats>('GET', `/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}`, undefined, {
