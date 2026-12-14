@@ -200,8 +200,6 @@ export function GroupPage({ id }: { id: string }) {
                 </Hint>
             ) : null}
 
-            <BirdsCard group={group} />
-
             {/* Asking sixty people who did not sign up for a break is not possible in the praesidium group (nor on vtk.be). */}
             {!praesidium && group.memberCount > 1 && overview.session && !overview.session.paused ? (
                 <button
@@ -223,6 +221,9 @@ export function GroupPage({ id }: { id: string }) {
                     {t('Vraag pauze', 'Suggest a break')}
                 </button>
             ) : null}
+
+            {/* The odd birds under the break button (14 December 2026), so it stays near the leaderboard. */}
+            <BirdsCard group={group} />
 
             {/* Who has an exam when, and wishing luck (December 2026). */}
             <GroupExams group={group} />
