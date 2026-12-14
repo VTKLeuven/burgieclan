@@ -55,7 +55,7 @@ class ExamImageStore
      * @throws InvalidExamImageException when it is not an image we accept, with the reason
      * @throws FilesystemException when it cannot be stored
      */
-    public function upload(Exam $exam, ?User $uploader, string $bytes): ExamImage
+    public function upload(Exam $exam, ?User $uploader, string $bytes, ?string $uuid = null): ExamImage
     {
         if (strlen($bytes) > ExamImage::MAX_BYTES) {
             throw new InvalidExamImageException('The image is larger than 8 MB.', 'size');
@@ -97,7 +97,8 @@ class ExamImageStore
             self::TYPES[$mimeType],
             strlen($encoded),
             imagesx($image),
-            imagesy($image)
+            imagesy($image),
+            $uuid
         );
         $this->storage->write($examImage->getFileName(), $encoded);
         try {

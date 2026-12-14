@@ -11,6 +11,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Tells the followers of a course that something new appeared in it.
@@ -24,13 +25,25 @@ use Doctrine\ORM\EntityManagerInterface;
  * inside a flush, on the same connection, so a notification and what it is about are stored or
  * rolled back together. CollabDocumentStore calls it right after its flush instead.
  */
-class CourseNotifier
+class CourseNotifier implements ResetInterface
 {
     private const BRUSSELS = 'Europe/Brussels';
+
+    private bool $muted = false;
 
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
     ) {}
+
+    public function setMuted(bool $muted): void
+    {
+        $this->muted = $muted;
+    }
+
+    public function reset(): void
+    {
+        $this->muted = false;
+    }
 
     /** @param int[] $excludedUserIds */
     public function documentAdded(Document $document, array $excludedUserIds): void
@@ -59,7 +72,7 @@ class CourseNotifier
      */
     public function questionsAdded(Exam $exam, int $count, array $excludedUserIds, ?DateTimeImmutable $now = null): void
     {
-        if ($count < 1) {
+        if ($this->muted || $count < 1) {
             return;
         }
 
@@ -104,6 +117,10 @@ class CourseNotifier
         ?Exam $exam = null,
         ?CourseComment $comment = null,
     ): void {
+        if ($this->muted) {
+            return;
+        }
+
         $now = self::format(new DateTimeImmutable());
 
         $this->connection()->executeStatement(

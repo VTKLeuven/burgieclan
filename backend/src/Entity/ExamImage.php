@@ -6,6 +6,7 @@ use App\Repository\ExamImageRepository;
 use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use InvalidArgumentException;
 
 /**
  * An image in an exam reconstruction, e.g. a drawing or a schema that belongs to a question.
@@ -80,8 +81,13 @@ class ExamImage extends BaseEntity
         int $size,
         int $width,
         int $height,
+        ?string $uuid = null,
     ) {
-        $this->uuid = self::randomUuid();
+        if (null !== $uuid && !self::isValidUuid($uuid)) {
+            throw new InvalidArgumentException(sprintf('Invalid exam image UUID "%s".', $uuid));
+        }
+
+        $this->uuid = $uuid ?? self::randomUuid();
         $this->exam = $exam;
         $this->uploader = $uploader;
         $this->fileName = $this->uuid . '.' . $extension;
