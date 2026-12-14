@@ -140,6 +140,12 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
                 </div>
             </Card>
 
+            {stats.sittings && (oneDay || stats.period === 'week') ? (
+                <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
+            ) : null}
+
+            {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} /> : null}
+
             {stats.rhythm ? (
                 <Card>
                     <CardTitle className="mb-3">{t('Je ritme', 'Your rhythm')}</CardTitle>
@@ -159,10 +165,6 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
                         )}
                     </div>
                 </Card>
-            ) : null}
-
-            {stats.sittings && (oneDay || stats.period === 'week') ? (
-                <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
             ) : null}
 
             {stats.period === 'jaar' ? (
@@ -210,7 +212,6 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
             {stats.modes && stats.modes.length > 1 ? (
                 <RowsCard title={t('Per manier', 'Per mode')} rows={stats.modes.map((entry) => ({ label: modeName(entry.mode), seconds: entry.seconds }))} />
             ) : null}
-            {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} /> : null}
         </>
     );
 }
