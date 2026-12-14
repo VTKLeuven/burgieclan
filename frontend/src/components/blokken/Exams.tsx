@@ -344,6 +344,14 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     <div className="flex items-center justify-between gap-2">
       <SectionHeading>{t("Examens", "Exams")}</SectionHeading>
       <span className="flex-1" />
+      <Link
+        href={PLANNER_BLOCK}
+        aria-label={t("Je eigen examens", "Your own exams")}
+        title={t("Je eigen examens", "Your own exams")}
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-page-title shadow-sm hover:bg-surface-hover"
+      >
+        <PencilLine className="size-4" aria-hidden="true" />
+      </Link>
       {praesidium ? (
         <ViewToggle
           value={scope}
@@ -369,14 +377,6 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
           onChange={setView}
         />
       )}
-      <Link
-        href={PLANNER_BLOCK}
-        aria-label={t("Je eigen examens", "Your own exams")}
-        title={t("Je eigen examens", "Your own exams")}
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-page-title shadow-sm hover:bg-surface-hover"
-      >
-        <PencilLine className="size-4" aria-hidden="true" />
-      </Link>
       <InfoButton
         title={t("Examens in de groep", "Exams in the group")}
         text={t(
