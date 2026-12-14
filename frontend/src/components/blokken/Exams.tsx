@@ -13,7 +13,7 @@ import {
   PencilLine,
   Plus,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BlokError,
   copyExams,
@@ -58,7 +58,7 @@ import {
  * a normal group has Month (the month as in a phone calendar, a dot per exam in the colour of who,
  * and the chosen day below) or Week (a week strip with the whole week below as an agenda), chosen in
  * the heading and kept in the browser. The praesidium group has only the month, with how many exams
- * per day, and My post or Everyone in the heading; a click opens that day per post, your own first.
+ * per day, Everyone (by default) or My post in the heading; a click opens that day per post, your own first.
  *
  * The clover is the only emoji in Blokken, asked for explicitly.
  */
@@ -285,7 +285,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   );
   const data = resource.data;
   const praesidium = group.kind === "praesidium";
-  const [scope, setScope] = useState<Scope>("post");
+  const [scope, setScope] = useState<Scope>("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [month, setMonth] = useState<string | null>(null);
   const [sheetDay, setSheetDay] = useState<string | null>(null);
@@ -348,7 +348,6 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
         <ViewToggle
           value={scope}
           options={[
-            { value: "post", label: t("Mijn post", "My post") },
             {
               value: "all",
               label: t(
@@ -356,6 +355,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
                 `Everyone (${group.members.length})`,
               ),
             },
+            { value: "post", label: t("Mijn post", "My post") },
           ]}
           onChange={setScope}
         />
@@ -369,6 +369,14 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
           onChange={setView}
         />
       )}
+      <Link
+        href={PLANNER_BLOCK}
+        aria-label={t("Je eigen examens", "Your own exams")}
+        title={t("Je eigen examens", "Your own exams")}
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-page-title shadow-sm hover:bg-surface-hover"
+      >
+        <PencilLine className="size-4" aria-hidden="true" />
+      </Link>
       <InfoButton
         title={t("Examens in de groep", "Exams in the group")}
         text={t(
@@ -398,8 +406,14 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   const markWished = (id: string) =>
     setWished((previous) => new Set(previous).add(id));
   const byDay = byDayOf(exams);
-  // Without a choice: the next day with an exam, otherwise today.
-  const upcoming = exams.find((exam) => exam.date >= today)?.date ?? today;
+  // Without a choice: the month of the exam period, and in it the next day with an exam.
+  const startMonth = examPeriodMonth(exams, today);
+  const upcoming =
+    exams.find(
+      (exam) => exam.date >= today && monthOf(exam.date) === startMonth,
+    )?.date ??
+    exams.find((exam) => exam.date >= today)?.date ??
+    today;
   const day = selected ?? upcoming;
   const firstDay =
     exams.length > 0 && exams[0].date < today ? exams[0].date : today;
@@ -407,20 +421,11 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     exams.length > 0 && exams[exams.length - 1].date > today
       ? exams[exams.length - 1].date
       : today;
-  const shownMonth = month ?? monthOf(praesidium ? upcoming : day);
+  const shownMonth = month ?? (selected ? monthOf(selected) : startMonth);
   const pick = (date: string) => {
     setSelected(date);
     setMonth(monthOf(date));
   };
-  const own = (
-    <Link
-      href={PLANNER_BLOCK}
-      className="flex items-center justify-between border-t border-border pt-3 text-body font-semibold text-fg hover:underline"
-    >
-      {t("Je eigen examens", "Your own exams")}
-      <ChevronRight className="size-4 text-fg-muted" aria-hidden="true" />
-    </Link>
-  );
 
   return (
     <>
@@ -453,15 +458,6 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
             onMonth={setMonth}
             onSelect={setSheetDay}
           />
-          <Card className="grid gap-3">
-            <Hint>
-              {t(
-                "Klik een dag om te zien wie er examen heeft, per post.",
-                "Click a day to see who has an exam, by post.",
-              )}
-            </Hint>
-            {own}
-          </Card>
           <DaySheet
             open={sheetDay !== null}
             exams={sheetDay ? (byDay.get(sheetDay) ?? []) : []}
@@ -485,7 +481,6 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
           colorOf={colorOf}
           onSelect={setSelected}
           onWished={markWished}
-          footer={own}
         />
       ) : (
         <>
@@ -530,23 +525,6 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
                 onWished={markWished}
               />
             ))}
-            {(() => {
-              const next = exams.find((exam) => exam.date > day)?.date;
-              return next ? (
-                <button
-                  type="button"
-                  onClick={() => pick(next)}
-                  className="flex w-fit items-center gap-0.5 py-1 text-small font-semibold text-page-title hover:underline"
-                >
-                  {t(
-                    `Volgende: ${dayLabel(next, today).toLowerCase()}`,
-                    `Next: ${dayLabel(next, today).toLowerCase()}`,
-                  )}
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                </button>
-              ) : null;
-            })()}
-            {own}
           </Card>
         </>
       )}
@@ -617,6 +595,38 @@ const weekdayShort = (date: string) =>
     .format(new Date(`${date}T12:00:00Z`))
     .replace(/\./g, "");
 const monthOf = (date: string) => `${date.slice(0, 7)}-01`;
+/**
+ * The month the calendar shows first: that of the exam period (January from October to January,
+ * June from March to June), not the month of today, which usually holds a single exam. If nobody
+ * has an exam then, or it is another time of the year, the busiest month from today on.
+ */
+function examPeriodMonth(exams: AppStudyExam[], today: string): string {
+  const [year, number] = today.split("-").map(Number);
+  const period =
+    number >= 10
+      ? `${year + 1}-01-01`
+      : number === 1
+        ? `${year}-01-01`
+        : number >= 3 && number <= 6
+          ? `${year}-06-01`
+          : null;
+  const ahead = exams.filter((exam) => exam.date >= today);
+  if (period && ahead.some((exam) => monthOf(exam.date) === period))
+    return period;
+  const counts = new Map<string, number>();
+  for (const exam of ahead)
+    counts.set(monthOf(exam.date), (counts.get(monthOf(exam.date)) ?? 0) + 1);
+  let best = monthOf(today);
+  let most = 0;
+  for (const [key, count] of counts) {
+    if (count > most || (count === most && key < best)) {
+      best = key;
+      most = count;
+    }
+  }
+  return best;
+}
+
 const addMonths = (month: string, count: number) => {
   const [year, number] = month.split("-").map(Number);
   return new Date(Date.UTC(year, number - 1 + count, 1, 12))
@@ -917,7 +927,6 @@ function WeekAgenda({
   colorOf,
   onSelect,
   onWished,
-  footer,
 }: {
   first: string;
   last: string;
@@ -928,12 +937,42 @@ function WeekAgenda({
   colorOf: Map<string, string>;
   onSelect: (day: string) => void;
   onWished: (id: string) => void;
-  footer: ReactNode;
 }) {
-  const [monday, setMonday] = useState(() => mondayOf(selected));
-  const week = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
-  const canPrev = monday > mondayOf(first);
-  const canNext = monday < mondayOf(last);
+  // Every week from the first exam to the last is a page in the strip: you scroll through them,
+  // and the agenda below follows the week in view.
+  const mondays = useMemo(() => {
+    const list: string[] = [];
+    for (
+      let start = mondayOf(first);
+      start <= mondayOf(last);
+      start = addDays(start, 7)
+    )
+      list.push(start);
+    return list;
+  }, [first, last]);
+  const [index, setIndex] = useState(() =>
+    Math.max(0, mondays.indexOf(mondayOf(selected))),
+  );
+  const strip = useRef<HTMLDivElement>(null);
+  const monday = mondays[Math.min(index, mondays.length - 1)];
+  const week = Array.from({ length: 7 }, (_, day) => addDays(monday, day));
+  const canPrev = index > 0;
+  const canNext = index < mondays.length - 1;
+  const go = (next: number) => {
+    setIndex(next);
+    const element = strip.current;
+    if (element)
+      element.scrollTo({
+        left: next * element.clientWidth,
+        behavior: "smooth",
+      });
+  };
+  // Open on the chosen week, without an animation.
+  useEffect(() => {
+    const element = strip.current;
+    if (element) element.scrollLeft = index * element.clientWidth;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const parts: { from: string; to: string; list: AppStudyExam[] }[] = [];
   for (const date of week) {
     const list = byDay.get(date) ?? [];
@@ -958,7 +997,7 @@ function WeekAgenda({
             type="button"
             aria-label={t("Vorige week", "Previous week")}
             disabled={!canPrev}
-            onClick={() => setMonday(addDays(monday, -7))}
+            onClick={() => go(index - 1)}
             className={arrow}
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
@@ -967,49 +1006,67 @@ function WeekAgenda({
             type="button"
             aria-label={t("Volgende week", "Next week")}
             disabled={!canNext}
-            onClick={() => setMonday(addDays(monday, 7))}
+            onClick={() => go(index + 1)}
             className={arrow}
           >
             <ChevronRight className="size-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-1">
-          {week.map((date) => {
-            const list = byDay.get(date) ?? [];
-            const isSelected = date === selected;
-            return (
-              <button
-                key={date}
-                type="button"
-                aria-label={`${dayLabel(date, today)}, ${dayList(list, memberOf)}`}
-                aria-pressed={isSelected}
-                onClick={() => onSelect(date)}
-                className="flex flex-col items-center gap-1"
-              >
-                <span className="text-caption font-semibold text-fg-muted uppercase">
-                  {weekdayShort(date)}
-                </span>
-                <span
-                  className={cn(
-                    "flex size-8 items-center justify-center rounded-full text-body font-bold",
-                    date === today && "border-[1.5px] border-page-title",
-                    isSelected && "border-0 bg-vtk-navy text-vtk-yellow",
-                  )}
-                >
-                  {Number(date.slice(8, 10))}
-                </span>
-                <span className="flex h-1.5 gap-[3px]">
-                  {list.slice(0, 3).map((exam) => (
-                    <span
-                      key={exam.id}
-                      className="size-1.5 rounded-full"
-                      style={{ background: colorOf.get(exam.userId) }}
-                    />
-                  ))}
-                </span>
-              </button>
-            );
-          })}
+        <div
+          ref={strip}
+          className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            if (element.clientWidth === 0) return;
+            const next = Math.round(element.scrollLeft / element.clientWidth);
+            if (next !== index) setIndex(next);
+          }}
+        >
+          {mondays.map((start) => (
+            <div
+              key={start}
+              className="grid w-full shrink-0 snap-start grid-cols-7 gap-1"
+            >
+              {Array.from({ length: 7 }, (_, day) => addDays(start, day)).map(
+                (date) => {
+                  const list = byDay.get(date) ?? [];
+                  const isSelected = date === selected;
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      aria-label={`${dayLabel(date, today)}, ${dayList(list, memberOf)}`}
+                      aria-pressed={isSelected}
+                      onClick={() => onSelect(date)}
+                      className="flex flex-col items-center gap-1"
+                    >
+                      <span className="text-caption font-semibold text-fg-muted uppercase">
+                        {weekdayShort(date)}
+                      </span>
+                      <span
+                        className={cn(
+                          "flex size-8 items-center justify-center rounded-full text-body font-bold",
+                          date === today && "border-[1.5px] border-page-title",
+                          isSelected && "border-0 bg-vtk-navy text-vtk-yellow",
+                        )}
+                      >
+                        {Number(date.slice(8, 10))}
+                      </span>
+                      <span className="flex h-1.5 gap-[3px]">
+                        {list.slice(0, 3).map((exam) => (
+                          <span
+                            key={exam.id}
+                            className="size-1.5 rounded-full"
+                            style={{ background: colorOf.get(exam.userId) }}
+                          />
+                        ))}
+                      </span>
+                    </button>
+                  );
+                },
+              )}
+            </div>
+          ))}
         </div>
       </div>
       <div className="grid px-4 pb-4">
@@ -1055,7 +1112,6 @@ function WeekAgenda({
             </div>
           ),
         )}
-        <div className="pt-1">{footer}</div>
       </div>
     </Card>
   );
