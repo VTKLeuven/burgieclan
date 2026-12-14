@@ -1207,7 +1207,8 @@ function ExamRow({
         <div className="truncate text-body font-semibold text-fg">
           {nameOf(member)}
         </div>
-        <div className="truncate text-small text-fg-muted">
+        {/* A long course name wraps instead of being cut off (the app scrolls it). */}
+        <div className="text-small break-words text-fg-muted">
           {examLine(exam)}
         </div>
       </div>

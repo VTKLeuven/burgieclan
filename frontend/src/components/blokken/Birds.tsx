@@ -1,6 +1,6 @@
 'use client';
 
-import { Info } from 'lucide-react';
+import { ChevronDown, Info } from 'lucide-react';
 import { useState } from 'react';
 import { Pixel, Sheet } from './Art';
 import { formatSpan, formatTime, perLanguage, t } from './lib/lang';
@@ -48,12 +48,9 @@ export function birdLabel(bird: FigureKey | null | undefined): string | null {
     return null;
 }
 
-const TILES: Record<Bird, string> = {
-    haan: PIXEL.tiles.yellow,
-    uil: PIXEL.tiles.periwinkle,
-    specht: PIXEL.tiles.rose,
-    zwaluw: PIXEL.tiles.sky,
-};
+/** One tile behind every bird (14 December 2026): four colours read as four kinds of things, while they are four of the same. */
+const TILE = PIXEL.tiles.sky;
+const TILES: Record<Bird, string> = { haan: TILE, uil: TILE, specht: TILE, zwaluw: TILE };
 
 /** The bird as a picture, at its true proportions in a square of `size`. */
 export function BirdImage({ bird, size }: { bird: FigureKey; size: number }) {
@@ -82,10 +79,12 @@ export function InfoButton({ title, text }: { title: string; text: string }) {
     );
 }
 
-/** Who is which bird today, as rows. Nothing when there is none yet. */
+/** Who is which bird today, as rows. Nothing when there is none yet. Closed by default (14 December 2026): one line with the birds there are, and a click shows who. */
 export function BirdsCard({ group }: { group: AppStudyGroup }) {
+    const [open, setOpen] = useState(false);
     const birds = group.birds;
     if (!birds || !BIRDS.some((bird) => holderOf(birds, bird))) return null;
+    const present = BIRDS.filter((bird) => holderOf(birds, bird));
     const hints = BIRD_HINTS();
     const nameOf = (userId: string) => {
         const member = group.members.find((entry) => entry.userId === userId);
@@ -93,7 +92,20 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
     };
     return (
         <ul className="vtk-list">
-            {birds.early ? (
+            <li className="vtk-list-row">
+                <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="flex min-h-12 w-full items-center gap-3 text-left">
+                    <span className="flex gap-1">
+                        {present.map((bird) => (
+                            <span key={bird} className="flex size-8 items-center justify-center rounded-[10px]" style={{ background: TILE }}>
+                                <BirdImage bird={bird} size={22} />
+                            </span>
+                        ))}
+                    </span>
+                    <span className="flex-1 text-body font-semibold text-fg">{t('De vogels van vandaag', "Today's birds")}</span>
+                    <ChevronDown className={open ? 'size-5 rotate-180 text-fg-muted' : 'size-5 text-fg-muted'} aria-hidden="true" />
+                </button>
+            </li>
+            {!open ? null : birds.early ? (
                 <Row
                     bird="haan"
                     info={hints.haan}
@@ -101,7 +113,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
                     value={t(`${nameOf(birds.early.userId)}, om ${formatTime(birds.early.at)}`, `${nameOf(birds.early.userId)}, at ${formatTime(birds.early.at)}`)}
                 />
             ) : null}
-            {birds.goal ? (
+            {open && birds.goal ? (
                 <Row
                     bird="zwaluw"
                     info={hints.zwaluw}
@@ -109,7 +121,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
                     value={t(`${nameOf(birds.goal.userId)}, om ${formatTime(birds.goal.at)}`, `${nameOf(birds.goal.userId)}, at ${formatTime(birds.goal.at)}`)}
                 />
             ) : null}
-            {birds.long ? (
+            {open && birds.long ? (
                 <Row
                     bird="specht"
                     info={hints.specht}
@@ -117,7 +129,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
                     value={`${nameOf(birds.long.userId)}, ${formatSpan(birds.long.seconds)}`}
                 />
             ) : null}
-            {birds.late ? (
+            {open && birds.late ? (
                 <Row
                     bird="uil"
                     info={hints.uil}
