@@ -10,6 +10,7 @@ use App\Entity\User;
 use App\Repository\ExamRepository;
 use App\Service\Collab\CollabServerClient;
 use App\Service\Collab\CollabServerException;
+use App\Service\CoursePartsPruner;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
@@ -29,11 +30,21 @@ class CourseCrudController extends AbstractCrudController
         private readonly ExamRepository $exams,
         private readonly CollabServerClient $collab,
         private readonly LoggerInterface $logger,
+        private readonly CoursePartsPruner $coursePartsPruner,
     ) {}
 
     public static function getEntityFqcn(): string
     {
         return Course::class;
+    }
+
+    public function updateEntity(EntityManagerInterface $entityManager, $entityInstance): void
+    {
+        parent::updateEntity($entityManager, $entityInstance);
+
+        if ($entityInstance instanceof Course) {
+            $this->coursePartsPruner->pruneForCourse($entityInstance);
+        }
     }
 
     public function deleteEntity(EntityManagerInterface $entityManager, object $entityInstance): void

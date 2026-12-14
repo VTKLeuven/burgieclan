@@ -17,6 +17,9 @@ doctrine:
     orm:
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
         auto_mapping: true
+        dql:
+            string_functions:
+                JSONB_CONTAINS: App\Doctrine\Dql\JsonbContainsFunction
         mappings:
             App:
                 is_bundle: false

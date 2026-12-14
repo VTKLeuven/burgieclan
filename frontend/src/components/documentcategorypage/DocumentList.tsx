@@ -71,10 +71,14 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
     // "2024 - 2025", which sorts correctly as a string; files without a year come last.
     const [sort, setSort] = useState<DocumentSortOptions>({ field: 'year', direction: 'desc' });
     const [selectedDocuments, setSelectedDocuments] = useState<Document[]>([]);
-    const [selectedPart, setSelectedPart] = useState<string | null>(null);
     const [ownTotal, setOwnTotal] = useState<number | null>(null);
     const [olderTotals, setOlderTotals] = useState<Record<number, number>>({});
     const scopeKey = `${course?.id ?? ''}:${category?.id ?? ''}`;
+    const [selectedPartState, setSelectedPartState] = useState<{ scopeKey: string; part: string | null }>({
+        scopeKey,
+        part: null,
+    });
+    const selectedPart = selectedPartState.scopeKey === scopeKey ? selectedPartState.part : null;
     const [tagsState, setTagsState] = useState<{ scopeKey: string; bySection: Record<string, Tag[]> }>({
         scopeKey,
         bySection: {},
@@ -99,6 +103,18 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
         hasActiveTagFilterRef.current = hasActiveTagFilter;
     }, [hasActiveTagFilter]);
 
+    const hasAnyFilter = Boolean(
+        filters.name
+        || filters.year
+        || filters.creator
+        || hasActiveTagFilter
+        || selectedPart !== null,
+    );
+    const hasAnyFilterRef = useRef(hasAnyFilter);
+    useEffect(() => {
+        hasAnyFilterRef.current = hasAnyFilter;
+    }, [hasAnyFilter]);
+
     const courseParts = useMemo(() => course?.parts ?? [], [course?.parts]);
     // Hide the part filter tabs until at least one document in this folder is tagged with a part;
     // UploadForm still offers the part picker whenever course.parts is configured.
@@ -110,7 +126,7 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
     const activePart = hasTaggedParts && selectedPart && courseParts.includes(selectedPart) ? selectedPart : null;
 
     const handlePartChange = (part: string | null) => {
-        setSelectedPart(part);
+        setSelectedPartState({ scopeKey, part });
         setSelectedDocuments([]);
     };
 
@@ -156,12 +172,16 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
     );
 
     const reportSectionParts = useCallback((sectionKey: string, parts: string[]) => {
+        if (hasAnyFilterRef.current) {
+            return;
+        }
         setPartsState((prev) => {
             const base = prev.scopeKey === scopeKey ? prev.bySection : {};
-            if (sameStringList(base[sectionKey], parts)) {
+            const merged = Array.from(new Set([...(base[sectionKey] ?? []), ...parts]));
+            if (sameStringList(base[sectionKey], merged)) {
                 return prev.scopeKey === scopeKey ? prev : { scopeKey, bySection: base };
             }
-            return { scopeKey, bySection: { ...base, [sectionKey]: parts } };
+            return { scopeKey, bySection: { ...base, [sectionKey]: merged } };
         });
     }, [scopeKey]);
 

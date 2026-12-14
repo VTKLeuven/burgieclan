@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 export type CommentRowProps = {
     comment: CourseComment;
     courseParts?: string[];
+    readOnly?: boolean;
     /** Called with the comment as it is after an accepted edit. */
     onUpdate?: (comment: CourseComment) => void;
     /** Called once the backend has accepted the deletion. */
@@ -30,16 +31,19 @@ export type CommentRowProps = {
 const CommentRow: React.FC<CommentRowProps> = ({
     comment,
     courseParts = [],
+    readOnly = false,
     onUpdate,
     onDelete,
 }) => {
     const { user } = useUser();
     const isOwnComment = !!(user && comment.creator?.id === user.id);
 
+    const validInitialParts = (comment.parts ?? []).filter((part) => courseParts.includes(part));
+
     const [isEditing, setIsEditing] = useState(false);
     const [editContent, setEditContent] = useState(comment.content ?? '');
     const [editAnonymous, setEditAnonymous] = useState(comment.anonymous ?? false);
-    const [editParts, setEditParts] = useState<string[]>(comment.parts ?? []);
+    const [editParts, setEditParts] = useState<string[]>(validInitialParts);
     const [editIsSubmitting, setEditIsSubmitting] = useState(false);
     const editTextareaRef = useRef<HTMLTextAreaElement>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -53,7 +57,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
     const handleEditClick = () => {
         setEditContent(comment.content ?? '');
         setEditAnonymous(comment.anonymous ?? false);
-        setEditParts(comment.parts ?? []);
+        setEditParts((comment.parts ?? []).filter((part) => courseParts.includes(part)));
         setIsEditing(true);
         // Set textarea height to fit content after state updates
         setTimeout(() => {
@@ -69,7 +73,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
         setIsEditing(false);
         setEditContent(comment.content ?? '');
         setEditAnonymous(comment.anonymous ?? false);
-        setEditParts(comment.parts ?? []);
+        setEditParts((comment.parts ?? []).filter((part) => courseParts.includes(part)));
     };
 
     // Handle content change in edit textarea
@@ -128,7 +132,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
     const commentParts = comment.parts ?? [];
     const coversAllParts = Boolean(
         commentParts.length > 0
-        && courseParts.length > 0
+        && courseParts.length > 1
         && courseParts.every((part) => commentParts.includes(part)),
     );
 
@@ -231,7 +235,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
 
             {/* Right-side controls (desktop only) */}
             <div className="hidden sm:flex items-center gap-2.5 shrink-0 pt-0.5 ml-auto">
-                <CommentActions onEdit={handleEditClick} onDelete={handleDeleteClick} show={isOwnComment && !isEditing} />
+                <CommentActions onEdit={handleEditClick} onDelete={handleDeleteClick} show={isOwnComment && !isEditing && !readOnly} />
                 <VoteButton
                     type="course_comment"
                     objectId={comment.id}
@@ -251,7 +255,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
                     size="small"
                     className="bg-surface"
                 />
-                <CommentActions onEdit={handleEditClick} onDelete={handleDeleteClick} show={isOwnComment && !isEditing} isMobile />
+                <CommentActions onEdit={handleEditClick} onDelete={handleDeleteClick} show={isOwnComment && !isEditing && !readOnly} isMobile />
             </div>
 
             <Dialog

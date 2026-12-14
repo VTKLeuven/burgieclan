@@ -141,9 +141,20 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
     const [userOpen, setUserOpen] = useState<boolean | null>(null);
     const open = !collapsible || (userOpen ?? openByDefault);
 
-    // The page belongs to one filter and order: another one makes page 3 of the old result
-    // meaningless, so a page chosen for a different query reads as page 1.
-    const queryKey = JSON.stringify([filters, sort]);
+    // The page belongs to one filter, part, and order: changing any of them makes page 3 of the
+    // old result meaningless, so a page chosen for a different query reads as page 1.
+    const effectiveFilters = useMemo(
+        () => (selectedPart ? { ...filters, part: selectedPart } : filters),
+        [filters, selectedPart],
+    );
+    const hasNonPartFilter = Boolean(
+        filters.name
+        || filters.year
+        || filters.creator
+        || (filters.tagIds?.length ?? 0) > 0
+        || (filters.tagNames?.length ?? 0) > 0,
+    );
+    const queryKey = JSON.stringify([effectiveFilters, sort]);
     const [pageState, setPageState] = useState({ queryKey, page: 1 });
     const page = pageState.queryKey === queryKey ? pageState.page : 1;
     const setPage = (next: number) => setPageState({ queryKey, page: next });
@@ -154,7 +165,7 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
         courses,
         category,
         false,
-        filters,
+        effectiveFilters,
         sort,
         false,
     );
@@ -169,10 +180,7 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
         () => (courses.length > 1 ? dedupeBySeafileFile(documents, courses[0].id) : documents),
         [documents, courses],
     );
-    const shown = useMemo(
-        () => (selectedPart !== null ? deduped.filter((doc) => doc.parts?.includes(selectedPart)) : deduped),
-        [deduped, selectedPart],
-    );
+    const shown = deduped;
 
     useEffect(() => {
         if (!loading && onTags) {
@@ -189,7 +197,9 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
     }, [loading, shown, onTags]);
 
     useEffect(() => {
-        if (!loading && onParts) {
+        // Report tagged parts only from unfiltered queries so active search/tag/part filters
+        // never wipe out the part tab bar.
+        if (!loading && onParts && selectedPart === null && !hasNonPartFilter) {
             const parts: string[] = [];
             for (const doc of deduped) {
                 for (const part of doc.parts ?? []) {
@@ -200,12 +210,10 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
             }
             onParts(parts);
         }
-    }, [loading, deduped, onParts]);
+    }, [loading, deduped, onParts, selectedPart, hasNonPartFilter]);
     // The server counts every row; the copies hidden above are not files the reader will see.
     // Exact while everything fits on one page, which is the common case for a single folder.
-    const shownTotal = selectedPart !== null
-        ? shown.length
-        : totalItems - (documents.length - deduped.length);
+    const shownTotal = totalItems - (documents.length - deduped.length);
     const courseParts = courses[0]?.parts;
     const groups = useMemo(
         () => (sort.field === 'year' ? groupByYear(shown) : [{ year: null, documents: shown }]),
@@ -258,7 +266,7 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
                                 courseBadge={courses.length > 1 && document.course?.id !== courses[0].id
                                     ? document.course?.code
                                     : undefined}
-                                courseParts={courseParts}
+                                courseParts={document.course?.parts ?? courseParts}
                             />
                         ))}
                     </div>

@@ -89,6 +89,7 @@ type CourseCommentListProps = {
     courseId: number;
     courseParts?: string[];
     activePart?: string | null;
+    onSelectPart?: (part: string | null) => void;
     onCommentAdded?: (newComment: CourseComment) => void;
     onCommentUpdated?: (comment: CourseComment) => void;
     onCommentDeleted?: (commentId: number) => void;
@@ -108,6 +109,7 @@ const CourseCommentList = ({
     courseId,
     courseParts = [],
     activePart = null,
+    onSelectPart,
     onCommentAdded,
     onCommentUpdated,
     onCommentDeleted,
@@ -192,11 +194,15 @@ const CourseCommentList = ({
             const newComment = convertToCourseComment(res);
             // Insert where the server would have put it - at the end of its academic year -
             // instead of at the top, so the optimistic list matches the next page load.
-            if (!activePart || (newComment.parts?.includes(activePart) ?? false)) {
+            const visibleUnderActivePart = !activePart || (newComment.parts?.includes(activePart) ?? false);
+            if (visibleUnderActivePart) {
                 setComments((prev) => insertInServerOrder(prev, newComment));
             }
             if (onCommentAdded) {
                 onCommentAdded(newComment);
+            }
+            if (!visibleUnderActivePart) {
+                onSelectPart?.(newComment.parts?.[0] ?? null);
             }
 
             // Reset form on success
@@ -451,6 +457,7 @@ const CourseCommentList = ({
                                                 key={comment.id}
                                                 comment={comment}
                                                 courseParts={courseParts}
+                                                readOnly={readOnly}
                                                 onUpdate={handleUpdateComment}
                                                 onDelete={handleDeleteComment}
                                             />

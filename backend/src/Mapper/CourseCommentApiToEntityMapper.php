@@ -76,16 +76,26 @@ class CourseCommentApiToEntityMapper implements MapperInterface
                 ]
             )
         );
-        $to->setParts($from->parts);
+        $previousParts = $to->getId() !== null ? $to->getParts() : [];
+        $to->setParts($from->parts ?? []);
 
         $allowedParts = $to->getCourse()->getParts();
+        $prunedParts = [];
         foreach ($to->getParts() as $part) {
-            if (!in_array($part, $allowedParts, true)) {
-                throw new UnprocessableEntityHttpException(
-                    sprintf('Invalid course part "%s" for course %s.', $part, $to->getCourse()->getCode())
-                );
+            if (in_array($part, $allowedParts, true)) {
+                $prunedParts[] = $part;
+                continue;
             }
+            // If a course part was removed after this comment was created, silently drop the
+            // already-stored orphan so editing the comment text does not brick with 422.
+            if (in_array($part, $previousParts, true)) {
+                continue;
+            }
+            throw new UnprocessableEntityHttpException(
+                sprintf('Invalid course part "%s" for course %s.', $part, $to->getCourse()->getCode())
+            );
         }
+        $to->setParts($prunedParts);
 
         return $to;
     }

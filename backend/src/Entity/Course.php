@@ -65,7 +65,7 @@ class Course extends BaseEntity
     /**
      * @var string[]
      */
-    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    #[ORM\Column(type: Types::JSONB, options: ['default' => '[]'])]
     private array $parts = [];
 
     #[ORM\Column(type: Types::STRING, length: 7)]
@@ -239,7 +239,19 @@ class Course extends BaseEntity
             array_unique(
                 array_filter(
                     array_map(
-                        static fn(mixed $part): string => is_string($part) ? trim($part) : '',
+                        static function (mixed $part): string {
+                            if (!is_string($part)) {
+                                return '';
+                            }
+                            $clean = trim(str_replace("\u{00A0}", ' ', $part));
+                            if ($clean !== '' && class_exists(\Normalizer::class)) {
+                                $normalized = \Normalizer::normalize($clean, \Normalizer::FORM_C);
+                                if (is_string($normalized)) {
+                                    $clean = $normalized;
+                                }
+                            }
+                            return $clean;
+                        },
                         $parts ?? []
                     ),
                     static fn(string $part): bool => $part !== ''
