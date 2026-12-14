@@ -159,6 +159,10 @@ export const editStudySitting = (id: string, startedAt: string, endedAt: string)
 export const chooseStopwatchBuilding = (id: string, building: string) =>
     call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { building });
 
+/** After a timer or pomodoro, make a second building of your extra time; `null` gives the time back. */
+export const chooseOvertimeBuilding = (id: string, building: string | null) =>
+    call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { overtime: building });
+
 export const deleteStudySitting = (id: string) => call<AppStudySittingChange>('DELETE', `/sessies/${encodeURIComponent(id)}`);
 
 export const fetchStudyCollection = () => call<AppStudyCollection>('GET', '/verzameling');

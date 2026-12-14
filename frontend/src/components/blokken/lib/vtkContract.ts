@@ -2415,6 +2415,14 @@ export type AppStudyPause = { from: string; to: string };
  * 2026): elk gebouw dat niet langer duurt dan je zat en dat niet dicht is (`NOT_REACHED`).
  * Een stopwatch krijgt geen muntjes voor het uitzitten, dus de muntjes blijven gelijk.
  * Bij een timer of pomodoro lag het gebouw vast (`NOT_STOPWATCH`).
+ *
+ * Met `{ overtime }` maak je na een timer of pomodoro van je overuren een tweede gebouw
+ * (december 2026): wat je langer zat dan het gebouw duurde, wordt elk gebouw dat niet langer
+ * duurt (`NOT_REACHED` als het niet past of dicht is). Nog eens kiezen vervangt het, `null`
+ * zet de tijd terug bij het eerste. Het levert geen bakstenen op: die kreeg je al voor de
+ * tijd. `NO_OVERTIME`: een stopwatch (die kiest zelf), of een werf die niet af raakte. Een
+ * keer inkorten of een ander begin en einde geven, zet de overuren terug bij het eerste
+ * gebouw; weggooien neemt ze mee. `building` is dan het gebouw uit je overuren.
  */
 export type AppStudySittingChange = { seconds: number; coinsLost: number; coins: number; building?: string };
 export const STUDY_SITTING_ERRORS = [
@@ -2425,6 +2433,7 @@ export const STUDY_SITTING_ERRORS = [
   "NOT_REACHED",
   "OVERLAP",
   "BAD_RANGE",
+  "NO_OVERTIME",
 ] as const;
 export type AppStudySittingErrorCode = (typeof STUDY_SITTING_ERRORS)[number];
 
