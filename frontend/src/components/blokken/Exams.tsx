@@ -710,136 +710,106 @@ function MonthCalendar({
   ];
   const canPrev = month > monthOf(first);
   const canNext = month < monthOf(last);
-  const arrow =
-    "flex size-8 items-center justify-center rounded-full bg-surface-hover text-page-title disabled:opacity-30";
-
+  // The same calendar as your own block in the planner (`study-planner/block/BlockCalendar.tsx`):
+  // bordered days, today in the info colour, the chosen day with a primary border. Under a day a
+  // bar per exam, split per group member; in the praesidium the count instead.
   return (
-    <Card className="grid gap-1 p-3!">
-      <div className="flex items-center gap-1.5 px-1 pb-2">
-        <span className="flex-1 text-h4 font-bold text-fg">
-          {monthTitle(month)}
-        </span>
+    <Card className="grid gap-1.5 p-3!">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={t("Vorige maand", "Previous month")}
+            disabled={!canPrev}
+            onClick={() => onMonth(addMonths(month, -1))}
+            className="vtk-icon-button disabled:opacity-30"
+          >
+            <ChevronLeft className="size-[18px]" aria-hidden="true" />
+          </button>
+          <h3 className="m-0 min-w-36 text-center text-title font-semibold text-fg first-letter:uppercase">
+            {monthTitle(month)}
+          </h3>
+          <button
+            type="button"
+            aria-label={t("Volgende maand", "Next month")}
+            disabled={!canNext}
+            onClick={() => onMonth(addMonths(month, 1))}
+            className="vtk-icon-button disabled:opacity-30"
+          >
+            <ChevronRight className="size-[18px]" aria-hidden="true" />
+          </button>
+        </div>
         {counts ? (
-          <span className="mr-1 text-small text-fg-muted">
-            {countLabel(total)}
-          </span>
+          <span className="text-small text-fg-muted">{countLabel(total)}</span>
         ) : null}
-        <button
-          type="button"
-          aria-label={t("Vorige maand", "Previous month")}
-          disabled={!canPrev}
-          onClick={() => onMonth(addMonths(month, -1))}
-          className={arrow}
-        >
-          <ChevronLeft className="size-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label={t("Volgende maand", "Next month")}
-          disabled={!canNext}
-          onClick={() => onMonth(addMonths(month, 1))}
-          className={arrow}
-        >
-          <ChevronRight className="size-4" aria-hidden="true" />
-        </button>
       </div>
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1.5">
         {weeks[0].map((date) => (
           <div
             key={date}
-            className="text-center text-caption font-semibold text-fg-muted uppercase"
+            className="px-1.5 text-caption font-medium text-fg-muted"
           >
             {weekdayShort(date)}
           </div>
         ))}
-      </div>
-      {weeks.map((week) => (
-        <div key={week[0]} className="grid grid-cols-7 gap-1">
-          {week.map((date) => {
-            const list = byDay.get(date) ?? [];
-            const outside = date < month || date > end;
-            const isSelected = date === selected;
-            const label = `${dayLabel(date, today)}, ${dayList(list, memberOf)}`;
-            return counts ? (
-              <button
-                key={date}
-                type="button"
-                aria-label={label}
-                aria-pressed={isSelected}
-                title={label}
-                onClick={() => onSelect(date)}
+        {weeks.flat().map((date) => {
+          const list = byDay.get(date) ?? [];
+          const outside = date < month || date > end;
+          const isSelected = date === selected;
+          const isToday = date === today;
+          const label = `${dayLabel(date, today)}, ${dayList(list, memberOf)}`;
+          return (
+            <button
+              key={date}
+              type="button"
+              aria-label={label}
+              aria-pressed={isSelected}
+              title={label}
+              onClick={() => onSelect(date)}
+              className={cn(
+                "flex min-h-16 min-w-0 flex-col gap-1.5 rounded-control border border-border bg-surface p-1.5 text-left transition-colors hover:border-border-strong",
+                isSelected && "border-2 border-primary",
+                !isSelected && isToday && "border-2 border-focus bg-info-bg",
+                outside && "opacity-50",
+              )}
+            >
+              <span
                 className={cn(
-                  "flex h-14 flex-col items-center justify-center gap-1 rounded-lg hover:bg-surface-hover",
-                  isSelected && "border-2 border-page-title bg-surface-hover",
+                  "px-0.5 text-caption tabular",
+                  isToday
+                    ? "font-bold text-info-text"
+                    : "font-medium text-fg-secondary",
                 )}
               >
+                {Number(date.slice(8, 10))}
+              </span>
+              {list.length === 0 ? null : counts ? (
                 <span
                   className={cn(
-                    "text-caption",
-                    outside ? "text-fg-muted opacity-60" : "text-fg-secondary",
-                    date === today && "font-bold text-page-title underline",
+                    "flex h-5 w-fit min-w-6 items-center justify-center rounded-full px-1.5 text-caption font-bold",
+                    heatClass(list.length),
                   )}
                 >
-                  {Number(date.slice(8, 10))}
+                  {list.length}
                 </span>
-                {list.length > 0 ? (
-                  <span
-                    className={cn(
-                      "flex h-5 min-w-6 items-center justify-center rounded-full px-1.5 text-caption font-bold",
-                      heatClass(list.length),
-                      outside && "opacity-45",
-                    )}
-                  >
-                    {list.length}
-                  </span>
-                ) : (
-                  <span className="h-5" />
-                )}
-              </button>
-            ) : (
-              <button
-                key={date}
-                type="button"
-                aria-label={label}
-                aria-pressed={isSelected}
-                title={label}
-                onClick={() => onSelect(date)}
-                className="flex h-14 flex-col items-center gap-1 border-t border-border pt-1 hover:bg-surface-hover"
-              >
+              ) : (
                 <span
-                  className={cn(
-                    "flex size-8 items-center justify-center rounded-full text-body",
-                    list.length > 0 && "font-bold",
-                    outside && "text-fg-muted opacity-60",
-                    date === today && "border-[1.5px] border-page-title",
-                    isSelected &&
-                      "border-0 bg-vtk-navy font-bold text-vtk-yellow opacity-100",
-                  )}
+                  aria-hidden="true"
+                  className="flex h-[5px] gap-0.5 px-0.5"
                 >
-                  {Number(date.slice(8, 10))}
-                </span>
-                <span className="flex h-1.5 items-center gap-[3px]">
-                  {list.slice(0, 3).map((exam) => (
+                  {list.slice(0, 4).map((exam) => (
                     <span
                       key={exam.id}
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        outside && "opacity-45",
-                      )}
+                      className="h-[5px] flex-1 rounded-full"
                       style={{ background: colorOf.get(exam.userId) }}
                     />
                   ))}
-                  {list.length > 3 ? (
-                    <span className="text-[9px] leading-none font-bold text-fg-muted">
-                      +
-                    </span>
-                  ) : null}
                 </span>
-              </button>
-            );
-          })}
-        </div>
-      ))}
+              )}
+            </button>
+          );
+        })}
+      </div>
       {!counts && people.length > 0 ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pt-2">
           {people.map((userId) => (
@@ -848,7 +818,7 @@ function MonthCalendar({
               className="flex items-center gap-1.5 text-small text-fg-secondary"
             >
               <span
-                className="size-2 rounded-full"
+                className="h-[5px] w-3.5 rounded-full"
                 style={{ background: colorOf.get(userId) }}
               />
               {nameOf(memberOf.get(userId))}
