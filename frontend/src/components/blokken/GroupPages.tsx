@@ -10,6 +10,7 @@ import { Card, CardTitle, Confirm, Fact, Hint, MemberAvatar, SectionHeading, Seg
 import { BirdsCard, birdsOf } from './Birds';
 import { useBlokken } from './BlokkenShell';
 import { useFestivity } from './Feest';
+import { GroupExams } from './Exams';
 import { GroupPhotoCard } from './Figure';
 import { BarCard, RowsCard } from './Charts';
 import { groupErrorText, rememberGroup } from './groups';
@@ -222,6 +223,9 @@ export function GroupPage({ id }: { id: string }) {
                     {t('Vraag pauze', 'Suggest a break')}
                 </button>
             ) : null}
+
+            {/* Who has an exam when, and wishing luck (December 2026). */}
+            <GroupExams group={group} />
 
             <SectionHeading>{t('Wat jullie bouwden', 'What you built')}</SectionHeading>
             <div

@@ -29,6 +29,7 @@ import { canChooseLandmark, currentLandmark, LandmarkPicker, landmarkTitle } fro
 import { AvatarStack } from './Members';
 import { SubjectPicker, SubjectsEditor, TaskList, useTimetable } from './Subjects';
 import { Door, ShowcaseTiles } from './Tiles';
+import { NextExamCard, useMyExams } from './Exams';
 import { AVATARS, EARNED_HOW } from './lib/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
 import { liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
@@ -63,6 +64,7 @@ export default function StartPage() {
     const [landmarkOpen, setLandmarkOpen] = useState(false);
     const session = overview.session;
     const city = useBlokResource('stad:week:0', () => fetchStudyCity('week', 0));
+    const exams = useMyExams();
     const collection = useBlokResource('verzameling', fetchStudyCollection);
     const timetable = useTimetable();
 
@@ -167,6 +169,8 @@ export default function StartPage() {
                 />
             </div>
             <ShowcaseTiles overview={overview} collection={collection.data} />
+            {/* Your next exam, or the question to fill them in (December 2026): under the tiles, above your landmark. */}
+            {!session && exams ? <NextExamCard exams={exams} /> : null}
             {/* Whoever builds a landmark sees it here, under the tiles; without one the question is above, in `Start`. */}
             {!session && landmark ? <LandmarkPill landmark={landmark} onClick={() => setLandmarkOpen(true)} /> : null}
             <Sheet open={landmarkOpen} title={landmarkTitle()} onClose={() => setLandmarkOpen(false)} size="xl">

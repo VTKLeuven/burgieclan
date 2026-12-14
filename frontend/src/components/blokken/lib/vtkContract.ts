@@ -1318,6 +1318,8 @@ export const APP_NOTIFICATION_TOPICS = [
   // zetten, want daar zit je vanzelf in. Enkel het praesidium krijgt deze te zien. Een bezoek
   // valt er niet onder: dat volgt enkel `study.visit`, ook uit de praesidiumgroep.
   { topic: "study.praesidium", defaultOn: true },
+  // Een groepsgenoot wenst je succes voor een examen (`lib/app-api/studyExams.ts`).
+  { topic: "study.luck", defaultOn: true },
   // Een vriend daagt je uit, of speelde jouw uitdaging (`lib/spel/duels.ts`).
   { topic: "spel.duel", defaultOn: true },
 ] as const;
@@ -2524,6 +2526,77 @@ export type AppStudyGroupBuild = {
 /** Zoveel gebouwen staan er hoogstens op het eiland van een groep. */
 export const STUDY_GROUP_CITY_MAX = 120;
 
+// -----------------------------------------------------------------------------
+// Examens in Samen blokken (december 2026)
+// -----------------------------------------------------------------------------
+
+/**
+ * Je examens komen uit je blokkalender (Kalender › Planning › Blok, op Burgieclan). vtk.be
+ * houdt er een kopie van bij telkens je planning langskomt, zodat je groepen ze zien:
+ * enkel het vak, de dag en het uur, en enkel zolang `shareExams` aan staat (standaard wel).
+ * Een examendag telt als vrije dag: je reeks loopt door zonder dat je hem koopt.
+ */
+
+/** Wie een examen heeft, met wat de app nodig heeft om zijn avatar te tekenen. */
+export type AppStudyPerson = Pick<AppStudyMemberState, "userId" | "name" | "avatarUrl" | "avatar" | "look" | "drawing">;
+
+/** Eén examen. `id` is die van vtk.be; daarmee wens je succes. */
+export type AppStudyExam = {
+  id: string;
+  userId: string;
+  subject: string;
+  /** `yyyy-mm-dd`. */
+  date: string;
+  /** "HH:MM", of null zonder uur. */
+  time: string | null;
+  /** Jij wenste al succes (altijd `false` bij je eigen examen). */
+  wished: boolean;
+  /** Enkel bij je eigen examen: hoeveel mensen je succes wensten. */
+  wishes?: number;
+};
+
+/**
+ * `GET /studeren/groepen/:id/examens`: de examens van de groep van `STUDY_EXAMS_BACK_DAYS`
+ * dagen terug tot `STUDY_EXAMS_AHEAD_DAYS` vooruit, oudste eerst. Wie zijn examens niet
+ * deelt, staat er niet in, jezelf ook niet: je ziet wat de groep ziet (`shareExams`).
+ */
+export type AppStudyGroupExams = {
+  today: string;
+  exams: AppStudyExam[];
+  shareExams: boolean;
+};
+export const STUDY_EXAMS_BACK_DAYS = 14;
+export const STUDY_EXAMS_AHEAD_DAYS = 120;
+
+/** Wie je succes wenste; `message` null is het standaardbericht. */
+export type AppStudyExamWish = { userId: string; name: string; message: string | null; at: string };
+
+/**
+ * `GET /studeren/examens`, voor Home: de examens van je groepsgenoten vandaag en morgen
+ * (wie in twee groepen met je zit, één keer), en je eigen examens van vandaag en morgen
+ * met wie je succes wenste. `PUT /studeren/examens` met `{ share }` zet het delen aan of uit
+ * en geeft dit opnieuw terug.
+ */
+export type AppStudyExamsSoon = {
+  today: string;
+  others: (AppStudyExam & { person: AppStudyPerson; groupName: string })[];
+  mine: (AppStudyExam & { from: AppStudyExamWish[] })[];
+  shareExams: boolean;
+};
+
+/**
+ * `PUT /studeren/examens/kopie` met `{ exams: AppPlanningExam[] }`: de Blokken-tab van
+ * Burgieclan stuurt je eigen examens door, want wie ze enkel daar invult, laat zijn planning
+ * nooit langs vtk.be komen. De app hoeft dit niet: die laadt de planning via vtk.be.
+ */
+/** `POST /studeren/examens/succes`: zonder `message` het standaardbericht, met het klavertje. */
+export type AppStudyExamWishInput = { examId: string; message?: string | null };
+export const STUDY_EXAM_MESSAGE_MAX = 140;
+export const STUDY_EXAM_WISH_ERRORS = ["NOT_FOUND", "OWN_EXAM", "EXAM_OVER", "ALREADY_WISHED"] as const;
+export type AppStudyExamWishErrorCode = (typeof STUDY_EXAM_WISH_ERRORS)[number];
+/** `sent`: of de melding vertrok (niet als de ander ze uitzette of de app niet heeft). */
+export type AppStudyExamWishResult = { sent: boolean };
+
 export const STUDY_ACHIEVEMENTS = ["first", "cba10", "week25", "early5", "streak14", "all", "hours", "visits"] as const;
 export type AppStudyAchievementKey = (typeof STUDY_ACHIEVEMENTS)[number];
 
@@ -2879,6 +2952,11 @@ export type AppStudyOverview = {
   weeklyGoalMinutes?: number | null;
   /** Je vrije dagen vanaf de laatste zeven dagen (`yyyy-mm-dd`). */
   freeDays?: string[];
+  /**
+   * Je examendagen vanaf de laatste zeven dagen (december 2026). Ze staan ook in
+   * `freeDays`, want een examendag breekt je reeks niet; hier om ze "examen" te noemen.
+   */
+  examDays?: string[];
   /**
    * Het grote bouwwerk waar je naartoe studeert, en de stand van alle vier, de lopende
    * sessie meegeteld. `null` = je koos er geen, of wat je koos is af. Ontbreekt bij een

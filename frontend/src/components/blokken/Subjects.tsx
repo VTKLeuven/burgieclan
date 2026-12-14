@@ -16,11 +16,27 @@ import { STUDY_MAX_TASKS, type AppStudyTask } from './lib/vtkContract';
  * Your timetable's courses, so you do not have to type them again: the study planner of Burgieclan
  * itself (in the app this is the same planner, passed on by vtk.be). Without one, an empty list.
  */
+let asking: Promise<unknown> | null = null;
+
+/**
+ * The study planner, asked once for everyone on the page that needs it at the same moment (the
+ * timetable here, your exams in `Exams.tsx`): it may first sync the timetable, which is slow.
+ */
+export function fetchPlannerOnce(): Promise<unknown> {
+    if (!asking) {
+        asking = ApiClient('GET', apiEndpoints.studyPlanner());
+        asking.finally(() => {
+            asking = null;
+        }).catch(() => {});
+    }
+    return asking;
+}
+
 export function useTimetable(): Timetable | null {
     const [timetable, setTimetable] = useState<Timetable | null>(null);
     useEffect(() => {
         let live = true;
-        ApiClient('GET', apiEndpoints.studyPlanner()).then(
+        fetchPlannerOnce().then(
             (result: unknown) => {
                 if (!live || !result || isErrorResponse(result)) return;
                 const planner = convertToStudyPlanner(result);

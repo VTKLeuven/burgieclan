@@ -398,18 +398,20 @@ function YourWeek({ overview, onChange }: { overview: AppStudyOverview; onChange
             <div className="mt-4 flex h-28 gap-2">
                 {overview.week.map((day, index) => {
                     const free = overview.freeDays?.includes(day.date) ?? false;
+                    // An exam day is also free (your streak does not break), but is called that.
+                    const exam = overview.examDays?.includes(day.date) ?? false;
                     const label = dayName.format(new Date(`${day.date}T12:00:00Z`));
                     return (
                         <div
                             key={day.date}
                             className="flex flex-1 flex-col gap-1"
                             role="img"
-                            aria-label={`${label}, ${formatSpan(day.seconds)}${day.goalMet ? t(', doel gehaald', ', goal reached') : free ? t(', vrij', ', day off') : ''}`}
+                            aria-label={`${label}, ${formatSpan(day.seconds)}${day.goalMet ? t(', doel gehaald', ', goal reached') : exam ? t(', examen', ', exam') : free ? t(', vrij', ', day off') : ''}`}
                         >
                             <div className="flex flex-1 flex-col justify-end overflow-hidden rounded-lg bg-surface-muted">
                                 <div className={cn('rounded-lg', day.goalMet ? 'bg-vtk-yellow' : 'bg-primary')} style={{ height: `${Math.round((day.seconds / best) * 100)}%` }} />
                             </div>
-                            <span className={cn('text-center text-caption', index === today ? 'font-bold text-page-title' : 'text-fg-muted')}>{free ? t('vrij', 'off') : label}</span>
+                            <span className={cn('text-center text-caption', index === today ? 'font-bold text-page-title' : 'text-fg-muted')}>{exam ? t('examen', 'exam') : free ? t('vrij', 'off') : label}</span>
                         </div>
                     );
                 })}

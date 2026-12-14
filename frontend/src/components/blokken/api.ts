@@ -6,6 +6,8 @@ import { captureException } from '@sentry/nextjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { blokLanguage, t } from './lib/lang';
 import type {
+    AppStudyExamWishResult,
+    AppStudyGroupExams,
     AppStudyBreakRequest,
     AppStudyCity,
     AppStudyCityPeriod,
@@ -287,3 +289,24 @@ export const OVERVIEW_KEY = 'overview';
 export function rememberOverview(overview: AppStudyOverview): void {
     memory.set(OVERVIEW_KEY, { data: overview, at: Date.now() });
 }
+
+// -----------------------------------------------------------------------------
+// Exams in the group (December 2026)
+// -----------------------------------------------------------------------------
+
+/** Who in the group has an exam when, from two weeks ago (`AppStudyGroupExams`). */
+export const fetchStudyGroupExams = (groupId: string) => call<AppStudyGroupExams>('GET', `/groepen/${encodeURIComponent(groupId)}/examens`);
+
+/** Good luck, with the clover; with `message`, your own words instead. Once per exam per person. */
+export const wishExamLuck = (examId: string, message: string | null) =>
+    call<AppStudyExamWishResult>('POST', '/examens/succes', message ? { examId, message } : { examId });
+
+/** Whether your groups see your exams (on by default). */
+export const setShareExams = (share: boolean) => call<unknown>('PUT', '/examens', { share });
+
+/**
+ * Your own exams as the block planner of Burgieclan holds them, for vtk.be's copy: whoever fills
+ * them in only here never lets their planning pass through vtk.be, and their group would not see them.
+ */
+export const copyExams = (exams: { id: string; subject: string; subjectLabel: string; date: string; time: string | null }[]) =>
+    call<{ count: number }>('PUT', '/examens/kopie', { exams });
