@@ -34,7 +34,13 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
     const { t, i18n } = useTranslation();
     const { user } = useUser();
     const { request } = useApi();
-    const { anonymous: examAnonymous, getCommentDraft, setCommentDraft } = useExamEditor();
+    const {
+        anonymous: examAnonymous,
+        editable,
+        onToggleAnonymous,
+        getCommentDraft,
+        setCommentDraft,
+    } = useExamEditor();
     const anonymous = examAnonymous ?? Boolean(user?.defaultAnonymous);
     const [comments, setComments] = useState<ExamQuestionComment[] | null>(null);
     const [loadError, setLoadError] = useState(false);
@@ -169,9 +175,21 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="grid gap-0.5">
-                        <span className="vtk-help">
-                            {anonymous ? t('exam.discussion.as-anonymous') : t('exam.discussion.as-named')}
-                        </span>
+                        {!editable && user && onToggleAnonymous ? (
+                            <label className="inline-flex cursor-pointer items-center gap-2 text-caption text-fg-secondary">
+                                <input
+                                    type="checkbox"
+                                    className="size-3.5 accent-[var(--color-primary)]"
+                                    checked={anonymous}
+                                    onChange={(event) => onToggleAnonymous(event.target.checked)}
+                                />
+                                <span>{t('exam.discussion.comment-anonymously')}</span>
+                            </label>
+                        ) : (
+                            <span className="vtk-help">
+                                {anonymous ? t('exam.discussion.as-anonymous') : t('exam.discussion.as-named')}
+                            </span>
+                        )}
                         <span className="vtk-help">{t('exam.discussion.hint')}</span>
                     </div>
                     <button type="submit" className="vtk-button vtk-button-sm" disabled={posting || draft.trim() === ''}>

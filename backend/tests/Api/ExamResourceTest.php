@@ -2,9 +2,8 @@
 
 namespace App\Tests\Api;
 
-use App\Constants\Feature;
-use App\Constants\AcademicYear;
 use App\Constants\ExamPeriod;
+use App\Constants\Feature;
 use App\Entity\CollabDocument;
 use App\Entity\CollabDocumentRevision;
 use App\Entity\Course;
@@ -18,6 +17,7 @@ use App\Repository\CollabDocumentRevisionRepository;
 use App\Repository\ExamRepository;
 use App\Service\Collab\CollabRequestSignature;
 use App\Service\Collab\CollabServerClient;
+use App\Validator\NewExam;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -45,10 +45,29 @@ class ExamResourceTest extends ApiTestCase
         ],
     ];
 
-    /** Last year's January exams: always started, whatever today is. */
+    /** Current exam academic year (rolls over on 1 October); January is always started. */
+    private static function currentYear(): string
+    {
+        return ExamPeriod::currentAcademicYear();
+    }
+
+    /** An academic year relative to ExamPeriod::currentAcademicYear(). */
+    private static function offsetYear(int $delta): string
+    {
+        $startYear = ExamPeriod::secondCalendarYear(self::currentYear()) - 1 + $delta;
+
+        return sprintf('%d - %d', $startYear, $startYear + 1);
+    }
+
+    /** Previous exam academic year: always started, allowed only for moderators to backfill. */
     private static function lastYear(): string
     {
-        return AcademicYear::format(AcademicYear::currentStartYear() - 1);
+        return self::offsetYear(-1);
+    }
+
+    private static function nextYear(): string
+    {
+        return self::offsetYear(1);
     }
 
     /**
@@ -100,18 +119,19 @@ class ExamResourceTest extends ApiTestCase
     public function testStartingAReconstruction(): void
     {
         $course = CourseFactory::createOne();
+        $year = self::currentYear();
 
         $response = $this->start(
             [
             'course' => '/api/courses/' . $course->getId(),
-            'academicYear' => self::lastYear(),
-            'period' => 'june',
+            'academicYear' => $year,
+            'period' => 'january',
             ]
         )
             ->assertStatus(201)
             ->assertJsonMatches('course."@id"', '/api/courses/' . $course->getId())
-            ->assertJsonMatches('academicYear', self::lastYear())
-            ->assertJsonMatches('period', 'june')
+            ->assertJsonMatches('academicYear', $year)
+            ->assertJsonMatches('period', 'january')
             ->assertJsonMatches('questionCount', 0)
             ->json()
             ->decoded();
@@ -119,38 +139,97 @@ class ExamResourceTest extends ApiTestCase
         $id = (int) basename($response['@id']);
         $this->assertSame('exam-' . $id, $response['documentName']);
 
-        // Last year's June exams ended long ago, so it gets two weeks from now instead.
         $editableUntil = new DateTimeImmutable($response['editableUntil']);
+        $expectedUntil = Exam::defaultEditableUntil(ExamPeriod::JANUARY, $year);
         $this->assertTrue($response['editable']);
-        $this->assertGreaterThan(new DateTimeImmutable('+13 days'), $editableUntil);
-        $this->assertLessThanOrEqual(new DateTimeImmutable('+14 days'), $editableUntil);
+        $this->assertLessThanOrEqual(10, abs($editableUntil->getTimestamp() - $expectedUntil->getTimestamp()));
 
         $exam = self::getContainer()->get(ExamRepository::class)->find($id);
         $this->assertNotNull($exam?->getCreator());
     }
 
-    public function testAPeriodThatHasNotStartedCannotBeStarted(): void
+    public function testRegularUsersCanOnlyStartCurrentAcademicYear(): void
     {
         $course = CourseFactory::createOne();
-        $nextYear = AcademicYear::format(AcademicYear::currentStartYear() + 1);
 
-        $this->start(['course' => '/api/courses/' . $course->getId(), 'academicYear' => $nextYear, 'period' => 'january'])
+        foreach ([self::lastYear(), self::nextYear()] as $disallowedYear) {
+            $this->start(
+                [
+                'course' => '/api/courses/' . $course->getId(),
+                'academicYear' => $disallowedYear,
+                'period' => 'january',
+                ]
+            )
+                ->assertStatus(422)
+                ->assertJsonMatches('length(violations)', 1)
+                ->assertJsonMatches('violations[0].propertyPath', 'academicYear')
+                ->assertJsonMatches('violations[0].code', NewExam::NOT_CURRENT_YEAR);
+        }
+    }
+
+    public function testModeratorsCanBackfillPastYearsButNotFutureOrPre2000(): void
+    {
+        $course = CourseFactory::createOne();
+        UserFactory::createOne(
+            ['username' => 'mod-backfill', 'plainPassword' => 'password', 'roles' => [User::ROLE_MODERATOR]]
+        );
+        $moderatorToken = $this->getToken('mod-backfill', 'password');
+
+        $this->startWith(
+            $this->browser(),
+            ['course' => '/api/courses/' . $course->getId(), 'academicYear' => self::lastYear(), 'period' => 'june'],
+            $moderatorToken
+        )
+            ->assertStatus(201)
+            ->assertJsonMatches('academicYear', self::lastYear())
+            ->assertJsonMatches('period', 'june');
+
+        // Future years still fail on period (not started).
+        $this->startWith(
+            $this->browser(),
+            ['course' => '/api/courses/' . $course->getId(), 'academicYear' => self::nextYear(), 'period' => 'january'],
+            $moderatorToken
+        )
             ->assertStatus(422)
-            ->assertJsonMatches('violations[0].propertyPath', 'period');
+            ->assertJsonMatches('violations[0].propertyPath', 'period')
+            ->assertJsonMatches('violations[0].code', NewExam::NOT_STARTED);
+
+        // Pre-2000 years remain rejected even for moderators.
+        $this->startWith(
+            $this->browser(),
+            ['course' => '/api/courses/' . $course->getId(), 'academicYear' => '1999 - 2000', 'period' => 'june'],
+            $moderatorToken
+        )
+            ->assertStatus(422)
+            ->assertJsonMatches('length(violations)', 1)
+            ->assertJsonMatches('violations[0].propertyPath', 'academicYear')
+            ->assertJsonMatches('violations[0].code', NewExam::TOO_OLD);
     }
 
     public function testThereIsOneReconstructionPerExam(): void
     {
         $course = CourseFactory::createOne();
-        $json = ['course' => '/api/courses/' . $course->getId(), 'academicYear' => self::lastYear(), 'period' => 'august'];
+        $json = [
+            'course' => '/api/courses/' . $course->getId(),
+            'academicYear' => self::currentYear(),
+            'period' => 'january',
+        ];
 
         $this->start($json)->assertStatus(201);
         $this->start($json)
             ->assertStatus(422)
             ->assertJsonMatches('violations[0].propertyPath', 'period');
 
-        // Another period of the same year is a different exam.
-        $this->start(['period' => 'june'] + $json)->assertStatus(201);
+        // Another period of the same year is a different exam (tested via moderator on last year
+        // so both August and June are guaranteed to have started regardless of the date).
+        UserFactory::createOne(
+            ['username' => 'mod-periods', 'plainPassword' => 'password', 'roles' => [User::ROLE_MODERATOR]]
+        );
+        $moderatorToken = $this->getToken('mod-periods', 'password');
+        $lastYearBase = ['course' => '/api/courses/' . $course->getId(), 'academicYear' => self::lastYear()];
+
+        $this->startWith($this->browser(), $lastYearBase + ['period' => 'august'], $moderatorToken)->assertStatus(201);
+        $this->startWith($this->browser(), $lastYearBase + ['period' => 'june'], $moderatorToken)->assertStatus(201);
     }
 
     public function testMalformedRequestsAreRejected(): void
@@ -158,12 +237,12 @@ class ExamResourceTest extends ApiTestCase
         $course = CourseFactory::createOne();
         $iri = '/api/courses/' . $course->getId();
 
-        $this->start(['course' => $iri, 'academicYear' => self::lastYear(), 'period' => 'march'])->assertStatus(422);
-        $this->start(['course' => $iri, 'academicYear' => '2024-2025', 'period' => 'june'])->assertStatus(422);
-        $this->start(['academicYear' => self::lastYear(), 'period' => 'june'])->assertStatus(422);
-        $this->start(['course' => [], 'academicYear' => self::lastYear(), 'period' => 'june'])->assertStatus(422);
+        $this->start(['course' => $iri, 'academicYear' => self::currentYear(), 'period' => 'march'])->assertStatus(422);
+        $this->start(['course' => $iri, 'academicYear' => '2024-2025', 'period' => 'january'])->assertStatus(422);
+        $this->start(['academicYear' => self::currentYear(), 'period' => 'january'])->assertStatus(422);
+        $this->start(['course' => [], 'academicYear' => self::currentYear(), 'period' => 'january'])->assertStatus(422);
         $this->start(
-            ['course' => $iri, 'academicYear' => self::lastYear(), 'period' => 'june', 'copiedFrom' => []]
+            ['course' => $iri, 'academicYear' => self::currentYear(), 'period' => 'january', 'copiedFrom' => []]
         )->assertStatus(422);
     }
 
@@ -176,25 +255,17 @@ class ExamResourceTest extends ApiTestCase
             ->assertStatus(422)
             ->assertJsonMatches('length(violations)', 1)
             ->assertJsonMatches('violations[0].propertyPath', 'academicYear');
-
-        $tooOld = ['course' => '/api/courses/' . $course->getId(), 'academicYear' => '0000 - 0001', 'period' => 'june'];
-        $this->start($tooOld)
-            ->assertStatus(422)
-            ->assertJsonMatches('length(violations)', 1)
-            ->assertJsonMatches('violations[0].propertyPath', 'academicYear');
     }
 
     public function testStartingIsLimitedPerUserExceptForModerators(): void
     {
         $exams = [];
-        foreach (CourseFactory::createMany(2) as $course) {
-            foreach (ExamPeriod::cases() as $period) {
-                $exams[] = [
-                    'course' => '/api/courses/' . $course->getId(),
-                    'academicYear' => self::lastYear(),
-                    'period' => $period->value,
-                ];
-            }
+        foreach (CourseFactory::createMany(6) as $course) {
+            $exams[] = [
+                'course' => '/api/courses/' . $course->getId(),
+                'academicYear' => self::currentYear(),
+                'period' => ExamPeriod::JANUARY->value,
+            ];
         }
 
         UserFactory::createOne(
@@ -302,8 +373,8 @@ class ExamResourceTest extends ApiTestCase
             $browser,
             [
             'course' => '/api/courses/' . $course->getId(),
-            'academicYear' => self::lastYear(),
-            'period' => 'june',
+            'academicYear' => self::currentYear(),
+            'period' => 'january',
             'copiedFrom' => '/api/exams/' . $january->getId(),
             ]
         )
@@ -336,8 +407,8 @@ class ExamResourceTest extends ApiTestCase
         $response = $this->start(
             [
             'course' => '/api/courses/' . $course->getId(),
-            'academicYear' => self::lastYear(),
-            'period' => 'june',
+            'academicYear' => self::currentYear(),
+            'period' => 'january',
             'copiedFrom' => '/api/exams/' . $january->getId(),
             ]
         )
@@ -361,13 +432,13 @@ class ExamResourceTest extends ApiTestCase
     public function testCopyingAnExamThatIsStillEmptyStartsEmpty(): void
     {
         $course = CourseFactory::createOne();
-        $january = ExamFactory::createOne(['course' => $course]);
+        $january = ExamFactory::createOne(['course' => $course, 'academicYear' => self::lastYear()]);
 
         $this->start(
             [
             'course' => '/api/courses/' . $course->getId(),
-            'academicYear' => self::lastYear(),
-            'period' => 'june',
+            'academicYear' => self::currentYear(),
+            'period' => 'january',
             'copiedFrom' => '/api/exams/' . $january->getId(),
             ]
         )
@@ -383,8 +454,8 @@ class ExamResourceTest extends ApiTestCase
         $this->start(
             [
             'course' => '/api/courses/' . $course->getId(),
-            'academicYear' => self::lastYear(),
-            'period' => 'june',
+            'academicYear' => self::currentYear(),
+            'period' => 'january',
             'copiedFrom' => '/api/exams/' . $other->getId(),
             ]
         )

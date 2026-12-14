@@ -2,12 +2,18 @@
 
 import type { QuestionDeletion } from '@/components/exam/DeleteQuestionDialog';
 import type { QuestionDiscussion } from '@/components/exam/useQuestionDiscussion';
-import type { ExamSitting } from '@/types/entities';
+import type { Exam, ExamSitting } from '@/types/entities';
 import { createContext, useContext } from 'react';
 
 export interface ExamEditorContextValue {
     /** The exam shown; images fetch their links through it (examImageLinks). */
     examId: number | null;
+    /** Course owning this exam, for cross-exam reference links and wiki jumps. */
+    courseId?: number;
+    /** The exam currently displayed (used to exclude self-references and resolve relative years). */
+    currentExam?: Exam | null;
+    /** Sibling exams of the same course (newest first), for cross-exam reference resolution. */
+    siblingExams?: Exam[];
     /** The days the exam was given on; each question marks which of them it came up on. */
     sittings: ExamSitting[];
     /** The day currently filtered to, or null when viewing all questions. */
@@ -16,6 +22,8 @@ export interface ExamEditorContextValue {
     editable: boolean;
     /** Whether the current user posts new comments (and shows their cursor) anonymously on this exam. */
     anonymous?: boolean;
+    /** Updates whether the current user posts comments anonymously on this exam. */
+    onToggleAnonymous?: (next: boolean) => void;
     /** Omit `id="q-{uid}"` anchors while a hidden editor is mounting before sync. */
     suppressAnchors?: boolean;
     /**

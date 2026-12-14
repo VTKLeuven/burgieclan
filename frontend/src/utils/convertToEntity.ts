@@ -16,6 +16,8 @@ import {
     type DocumentComment,
     type DocumentView,
     type Exam,
+    type ExamBundle,
+    type ExamBundleImage,
     EXCHANGE_TOPICS,
     type ExchangeDestination,
     type ExchangeDestinationDetail,
@@ -157,7 +159,8 @@ export function convertToCourse(course: unknown): Course {
         documentCounts: asCountMap(data.documentCounts),
         relatedDocumentCounts: asCountMap(data.relatedDocumentCounts),
         documentCount: typeof data.documentCount === 'number' ? data.documentCount : undefined,
-        commentCount: typeof data.commentCount === 'number' ? data.commentCount : undefined
+        commentCount: typeof data.commentCount === 'number' ? data.commentCount : undefined,
+        examCount: typeof data.examCount === 'number' ? data.examCount : undefined
     };
 }
 
@@ -390,24 +393,47 @@ function convertToCopiedFromSummary(value: unknown): Exam['copiedFrom'] {
     return { id, academicYear, period };
 }
 
+function resolveImageUrl(url: string): string {
+    if (/^https?:\/\//i.test(url)) {
+        return url;
+    }
+    const base = process.env.NEXT_PUBLIC_BACKEND_URL;
+    if (!base) {
+        return url;
+    }
+    try {
+        return new URL(url, base).toString();
+    } catch {
+        return url;
+    }
+}
+
 export function convertToExam(exam: unknown): Exam {
     const data = toRecord(exam, 'Exam');
     const period = EXAM_PERIODS.find((candidate) => candidate === data.period);
-    if (!period || typeof data.academicYear !== 'string' || typeof data.documentName !== 'string') {
-        throw new Error('Exam: expected academicYear, period and documentName');
+    if (!period || typeof data.academicYear !== 'string') {
+        throw new Error('Exam: expected academicYear and period');
     }
 
+    const id = parseId(data['@id'] ?? data.id);
+    const documentName = typeof data.documentName === 'string' ? data.documentName : `exam-${id}`;
+    const copiedFrom = convertToCopiedFromSummary(data.copiedFromSummary ?? data.copiedFrom);
+    const courseId = typeof data.courseId === 'number' ? data.courseId : relatedId(data.course);
+    const copiedFromId = typeof data.copiedFromId === 'number'
+        ? data.copiedFromId
+        : (relatedId(data.copiedFrom) ?? copiedFrom?.id);
+
     return {
-        id: parseId(data['@id']),
-        courseId: relatedId(data.course),
+        id,
+        courseId,
         academicYear: data.academicYear,
         period,
         editableUntil: parseDate(data.editableUntil),
         editable: data.editable === true,
-        documentName: data.documentName,
+        documentName,
         questionCount: typeof data.questionCount === 'number' ? data.questionCount : 0,
-        copiedFromId: relatedId(data.copiedFrom),
-        copiedFrom: convertToCopiedFromSummary(data.copiedFromSummary),
+        copiedFromId,
+        copiedFrom,
         content: data.content !== null && typeof data.content === 'object' ? data.content as Exam['content'] : null,
         sittings: (asArray(data.sittings) ?? [])
             .map(convertToExamSitting)
@@ -415,6 +441,35 @@ export function convertToExam(exam: unknown): Exam {
         createdAt: parseDate(data.createdAt),
         updatedAt: parseDate(data.updatedAt),
     };
+}
+
+/** GET /api/courses/{id}/exams/bundle: all exams with full content + batch image links. */
+export function convertToExamBundle(data: unknown): ExamBundle {
+    const record = toRecord(data, 'ExamBundle');
+    const exams = records(record.exams).map(convertToExam);
+    const images: Record<string, ExamBundleImage> = {};
+
+    const rawImages = record.images;
+    if (rawImages && typeof rawImages === 'object' && !Array.isArray(rawImages)) {
+        for (const [uuid, value] of Object.entries(rawImages as ApiRecord)) {
+            if (!value || typeof value !== 'object') {
+                continue;
+            }
+            const entry = value as ApiRecord;
+            if (entry.removed === true) {
+                images[uuid] = { removed: true };
+            } else if (typeof entry.url === 'string') {
+                images[uuid] = {
+                    url: resolveImageUrl(entry.url),
+                    ...(typeof entry.width === 'number' ? { width: entry.width } : {}),
+                    ...(typeof entry.height === 'number' ? { height: entry.height } : {}),
+                    removed: false,
+                };
+            }
+        }
+    }
+
+    return { exams, images };
 }
 
 export function convertToCourseComment(comment: unknown): CourseComment {

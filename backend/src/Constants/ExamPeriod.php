@@ -3,6 +3,7 @@
 namespace App\Constants;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use InvalidArgumentException;
 
 /**
@@ -14,15 +15,37 @@ use InvalidArgumentException;
  * lock date of a single exam when the default does not fit.
  *
  * All three periods fall in the second calendar year of the academic year, so the January exams
- * of "2025 - 2026" are those of January 2026. January may be started a little before New Year,
- * for the odd exam that comes before the Christmas break is over.
+ * of "2025 - 2026" are those of January 2026. January opens on 1 October (start of semester 1)
+ * and June opens on 1 March (once January exams are finished and semester 2 is underway) so
+ * midterms and early exams held during the semester can be reconstructed right away.
  */
 enum ExamPeriod: string
 {
+    private const TIMEZONE = 'Europe/Brussels';
+
     case JANUARY = 'january';
     case JUNE = 'june';
     /** The resits, which run from mid-August into September. */
     case AUGUST = 'august';
+
+    /**
+     * The academic year that new exam reconstructions belong to, rolling over on 1 October
+     * (Europe/Brussels).
+     *
+     * This intentionally differs from {@see AcademicYear::current()} (which rolls over on the
+     * last Monday of September): August/September resits end around 15 September and stay editable
+     * for two weeks (until 29 September), so rolling over on 1 October keeps resit creation open
+     * through 30 September before switching to the new academic year's January exams.
+     */
+    public static function currentAcademicYear(?DateTimeImmutable $now = null): string
+    {
+        $instant = self::inBrussels($now);
+        $year = (int) $instant->format('Y');
+        $month = (int) $instant->format('n');
+        $startYear = $month >= 10 ? $year : $year - 1;
+
+        return sprintf('%d - %d', $startYear, $startYear + 1);
+    }
 
     /**
      * The periods in the order they happen within one academic year.
@@ -35,21 +58,25 @@ enum ExamPeriod: string
     }
 
     /**
-     * Roughly when this period begins, e.g. 20 May 2026 for the June exams of "2025 - 2026".
+     * When a reconstruction for this period may be started, e.g. 1 October 2025 for January and
+     * 1 March 2026 for June of "2025 - 2026".
      */
     public function startsOn(string $academicYear): DateTimeImmutable
     {
         $year = self::secondCalendarYear($academicYear);
 
         return match ($this) {
-            self::JANUARY => self::date($year - 1, 12, 15),
-            self::JUNE => self::date($year, 5, 20),
-            self::AUGUST => self::date($year, 8, 10),
+            self::JANUARY => self::brusselsDate($year - 1, 10, 1),
+            self::JUNE => self::brusselsDate($year, 3, 1),
+            self::AUGUST => self::brusselsDate($year, 8, 1),
         };
     }
 
     /**
      * Roughly when this period is over, e.g. 7 July 2026 for the June exams of "2025 - 2026".
+     *
+     * Kept in the application's default timezone so Exam::$editableUntil round-trips cleanly
+     * through Doctrine's timezone-less DATETIME_IMMUTABLE column.
      */
     public function endsOn(string $academicYear): DateTimeImmutable
     {
@@ -64,7 +91,7 @@ enum ExamPeriod: string
 
     public function hasStarted(string $academicYear, ?DateTimeImmutable $now = null): bool
     {
-        return ($now ?? new DateTimeImmutable()) >= $this->startsOn($academicYear);
+        return self::inBrussels($now) >= $this->startsOn($academicYear);
     }
 
     /**
@@ -82,6 +109,20 @@ enum ExamPeriod: string
         }
 
         return (int) $matches[2];
+    }
+
+    private static function inBrussels(?DateTimeImmutable $now = null): DateTimeImmutable
+    {
+        $tz = new DateTimeZone(self::TIMEZONE);
+
+        return null === $now ? new DateTimeImmutable('now', $tz) : $now->setTimezone($tz);
+    }
+
+    private static function brusselsDate(int $year, int $month, int $day): DateTimeImmutable
+    {
+        return (new DateTimeImmutable('today', new DateTimeZone(self::TIMEZONE)))
+            ->setDate($year, $month, $day)
+            ->setTime(0, 0);
     }
 
     private static function date(int $year, int $month, int $day): DateTimeImmutable

@@ -7,8 +7,9 @@ import { HydraCollection, useApi } from "@/hooks/useApi";
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Course, DocumentCategory } from "@/types/entities";
 import { convertToDocumentCategory } from "@/utils/convertToEntity";
-import { FolderOpen } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useCourseUiState } from '@/utils/courseUiState';
+import { ChevronsDownUp, ChevronsUpDown, FolderOpen } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiEndpoints } from '@/utils/apiEndpoints';
 
@@ -26,10 +27,11 @@ export default function DocumentSections({ course, documentCounts }: DocumentSec
         const preloaded = readPreloadedApi(categoriesEndpoint) as HydraCollection<unknown> | undefined;
         return preloaded?.['hydra:member'].map(convertToDocumentCategory) ?? [];
     });
-    const [showEmpty, setShowEmpty] = useState(false);
-    // Keyed by course and folder, so every tab remembers which of its folders were open.
-    const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
-    const [selectedTabId, setSelectedTabId] = useState<number | null>(null);
+    // Persisted per course so returning from a document or exam keeps the open folders and tab.
+    const { state: uiState, patch } = useCourseUiState(course.id);
+    const showEmpty = uiState.showEmptyDocs;
+    const selectedTabId = uiState.docTabId;
+    const openKeys = useMemo(() => new Set(uiState.openDocFolders), [uiState.openDocFolders]);
 
     const { request, loading } = useApi<HydraCollection<unknown>>();
 
@@ -81,13 +83,62 @@ export default function DocumentSections({ course, documentCounts }: DocumentSec
         ? documentCategories
         : documentCategories.filter((category) => totalFor(category) > 0);
 
-    const toggleCategory = (key: string) => {
-        setOpenKeys((previous) => {
-            const next = new Set(previous);
-            if (next.has(key)) next.delete(key); else next.add(key);
-            return next;
+    // Expand all targets visible non-empty folders; when showEmpty is on and every visible
+    // folder is empty, fall back to expanding all visible folders.
+    const nonEmptyVisible = visibleCategories.filter((category) => !hasCounts || totalFor(category) > 0);
+    const expandableCategories = nonEmptyVisible.length > 0 ? nonEmptyVisible : visibleCategories;
+    const expandableKeys = listedCourse
+        ? expandableCategories.map((category) => `${listedCourse.id}:${category.id}`)
+        : [];
+    const allExpanded = expandableKeys.length > 0 && expandableKeys.every((key) => openKeys.has(key));
+
+    const toggleCategory = useCallback((key: string) => {
+        patch((previous) => {
+            const exists = previous.openDocFolders.includes(key);
+            return {
+                openDocFolders: exists
+                    ? previous.openDocFolders.filter((item) => item !== key)
+                    : [...previous.openDocFolders, key],
+            };
+        });
+    }, [patch]);
+
+    const handleSelectTab = useCallback((id: number) => {
+        patch({ docTabId: id });
+    }, [patch]);
+
+    const handleToggleShowEmpty = useCallback(() => {
+        patch((previous) => ({ showEmptyDocs: !previous.showEmptyDocs }));
+    }, [patch]);
+
+    const handleToggleExpandAll = () => {
+        if (!listedCourse || expandableKeys.length === 0) return;
+        const prefix = `${listedCourse.id}:`;
+        patch((previous) => {
+            const next = new Set(previous.openDocFolders);
+            const currentlyAllExpanded = expandableKeys.every((key) => next.has(key));
+            if (currentlyAllExpanded) {
+                return {
+                    openDocFolders: previous.openDocFolders.filter((key) => !key.startsWith(prefix)),
+                };
+            }
+            for (const key of expandableKeys) {
+                next.add(key);
+            }
+            return { openDocFolders: Array.from(next) };
         });
     };
+
+    const listedCourseId = listedCourse?.id;
+    const toggleHandlers = useMemo(() => {
+        const map = new Map<string, () => void>();
+        if (listedCourseId === undefined) return map;
+        for (const category of documentCategories) {
+            const key = `${listedCourseId}:${category.id}`;
+            map.set(key, () => toggleCategory(key));
+        }
+        return map;
+    }, [documentCategories, listedCourseId, toggleCategory]);
 
     let body;
     if (loading) {
@@ -112,13 +163,47 @@ export default function DocumentSections({ course, documentCounts }: DocumentSec
                             relatedCount={relatedCountFor(category)}
                             onlyThisCourse={tabbed}
                             open={openKeys.has(key)}
-                            onToggle={() => toggleCategory(key)}
+                            onToggle={toggleHandlers.get(key) ?? (() => toggleCategory(key))}
                         />
                     );
                 })}
             </div>
         );
     }
+
+    const showExpandAll = !loading && Boolean(listedCourse && expandableKeys.length > 0);
+    const showEmptyToggle = !loading && Boolean(listedCourse && emptyCategories.length > 0);
+    const headerAction = showExpandAll || showEmptyToggle ? (
+        <>
+            {showExpandAll && (
+                <button
+                    type="button"
+                    onClick={handleToggleExpandAll}
+                    aria-expanded={allExpanded}
+                    className="vtk-button vtk-button-sm vtk-button-ghost"
+                >
+                    {allExpanded
+                        ? <ChevronsDownUp className="size-3.5" aria-hidden="true" />
+                        : <ChevronsUpDown className="size-3.5" aria-hidden="true" />}
+                    {allExpanded
+                        ? t('course-page.collapse-all-categories')
+                        : t('course-page.expand-all-categories')}
+                </button>
+            )}
+            {showEmptyToggle && (
+                <button
+                    type="button"
+                    onClick={handleToggleShowEmpty}
+                    aria-expanded={showEmpty}
+                    className="vtk-button vtk-button-sm vtk-button-ghost"
+                >
+                    {showEmpty
+                        ? t('course-page.hide-empty-categories')
+                        : t('course-page.show-empty-categories', { count: emptyCategories.length })}
+                </button>
+            )}
+        </>
+    ) : undefined;
 
     return (
         <section aria-labelledby="documents-heading">
@@ -127,22 +212,11 @@ export default function DocumentSections({ course, documentCounts }: DocumentSec
                 icon={<FolderOpen />}
                 title={t('course-page.files')}
                 count={documentCounts !== undefined ? ownTotal : undefined}
-                action={listedCourse && emptyCategories.length > 0 && (
-                    <button
-                        type="button"
-                        onClick={() => setShowEmpty((previous) => !previous)}
-                        aria-expanded={showEmpty}
-                        className="vtk-button vtk-button-sm vtk-button-ghost"
-                    >
-                        {showEmpty
-                            ? t('course-page.hide-empty-categories')
-                            : t('course-page.show-empty-categories', { count: emptyCategories.length })}
-                    </button>
-                )}
+                action={headerAction}
             />
             {tabbed ? (
                 <>
-                    <CodeTabs tabs={tabs} activeId={activeTab.id} onSelect={setSelectedTabId} kind="documents" panelId={panelId} />
+                    <CodeTabs tabs={tabs} activeId={activeTab.id} onSelect={handleSelectTab} kind="documents" panelId={panelId} />
                     <div
                         key={activeTab.id}
                         id={panelId}

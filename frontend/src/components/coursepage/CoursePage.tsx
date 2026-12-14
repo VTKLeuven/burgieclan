@@ -178,7 +178,7 @@ export default function CoursePage() {
 
                     <div className="mt-8 grid gap-10">
                         <DocumentSections course={course} documentCounts={course.documentCounts} />
-                        {examsEnabled && <ExamSection courseId={course.id} />}
+                        {examsEnabled && <ExamSection course={course} />}
                         <CommentCategories
                             comments={course.courseComments ?? []}
                             courseId={course.id}

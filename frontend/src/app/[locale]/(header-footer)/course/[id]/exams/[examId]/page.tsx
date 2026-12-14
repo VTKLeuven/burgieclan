@@ -40,6 +40,7 @@ export default async function Page({ params }: { params: Params }) {
         seedApi([
             apiEndpoints.course(courseId),
             apiEndpoints.coursePaths(courseId),
+            apiEndpoints.courseExams(courseId),
             apiEndpoints.exam(validExamId),
         ]),
         curriculumTreeOpen(),

@@ -108,10 +108,14 @@ interface ThreadUiState {
 }
 
 function LiveExam({
+    exam,
+    courseId,
+    siblingExams,
     session,
     readOnly,
     hidden,
     anonymous,
+    onToggleAnonymous,
     discussion,
     selectedSittingId,
     onSelectSitting,
@@ -119,10 +123,14 @@ function LiveExam({
     onActiveSittingChange,
     onExportSourceChange,
 }: {
+    exam: Exam;
+    courseId?: number;
+    siblingExams?: Exam[];
     session: CollabSession;
     readOnly: boolean;
     hidden: boolean;
     anonymous: boolean;
+    onToggleAnonymous?: (next: boolean) => void;
     discussion: QuestionDiscussion;
     selectedSittingId: string | null;
     onSelectSitting: (next: string | null | ((current: string | null) => string | null)) => void;
@@ -488,16 +496,33 @@ function LiveExam({
     const context = useMemo(
         () => ({
             examId: discussion.examId,
+            courseId,
+            currentExam: exam,
+            siblingExams,
             sittings,
             activeSittingId,
             editable,
             anonymous,
+            onToggleAnonymous,
             suppressAnchors: hidden,
             discussion,
             requestQuestionDelete,
             ...threadUi,
         }),
-        [sittings, activeSittingId, editable, anonymous, hidden, discussion, requestQuestionDelete, threadUi],
+        [
+            exam,
+            courseId,
+            siblingExams,
+            sittings,
+            activeSittingId,
+            editable,
+            anonymous,
+            onToggleAnonymous,
+            hidden,
+            discussion,
+            requestQuestionDelete,
+            threadUi,
+        ],
     );
 
     const sittingLabels = useMemo(
@@ -845,31 +870,83 @@ function useScrollToLinkedQuestion(ready: boolean, documentName: string) {
     }, [ready, documentName]);
 }
 
-/**
- * An exam reconstruction, edited live by everyone who has it open.
- *
- * The stored copy is shown until the live document has loaded, so the page is readable at once,
- * and stays when the collab server cannot be reached. Whether you may edit is up to the server:
- * a locked exam comes back as a read-only connection.
- */
-export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange, onExportSourceChange }: {
+interface ExamEditorSharedProps {
     exam: Exam;
-    /** Called with whether the connection is read-only, whenever the server (re)decides it. */
-    onAccessChange?: (readOnly: boolean) => void;
-    /** Called with the selected exam day's label (or null when showing all questions). */
+    courseId?: number;
+    siblingExams?: Exam[];
+    anonymous: boolean;
+    selectedSittingId: string | null;
+    onSelectSitting: (next: string | null | ((current: string | null) => string | null)) => void;
+    threadUi: ThreadUiState;
     onActiveSittingChange?: (label: string | null) => void;
-    /** Registers a getter returning the live document and sitting filter for PDF export. */
     onExportSourceChange?: (getter: (() => ExamPdfSource) | null) => void;
+}
+
+/**
+ * Locked reconstructions skip the WebSocket collab session completely: they render immediately
+ * from the stored copy with zero flicker, no status bar noise, and full comments/confirmations.
+ */
+function LockedExamEditor({
+    exam,
+    courseId,
+    siblingExams,
+    anonymous,
+    selectedSittingId,
+    onSelectSitting,
+    threadUi,
+    onActiveSittingChange,
+    onExportSourceChange,
+}: ExamEditorSharedProps) {
+    const { user } = useUser();
+    const discussion = useQuestionDiscussion(exam.id, null);
+
+    const toggleAnonymous = useCallback((next: boolean) => {
+        if (!user) {
+            return;
+        }
+        writeExamAnonymousOverride(user.id, exam.id, next);
+    }, [user, exam.id]);
+
+    useScrollToLinkedQuestion(true, exam.documentName);
+
+    return (
+        <div className="grid gap-4 print:block">
+            <ExamReadOnly
+                exam={exam}
+                courseId={courseId}
+                siblingExams={siblingExams}
+                anonymous={anonymous}
+                onToggleAnonymous={user ? toggleAnonymous : undefined}
+                discussion={discussion}
+                selectedSittingId={selectedSittingId}
+                onSelectSitting={onSelectSitting}
+                threadUi={threadUi}
+                onActiveSittingChange={onActiveSittingChange}
+                onExportSourceChange={onExportSourceChange}
+            />
+        </div>
+    );
+}
+
+function EditableExamEditor({
+    exam,
+    courseId,
+    siblingExams,
+    anonymous,
+    anonymousOverride,
+    selectedSittingId,
+    onSelectSitting,
+    threadUi,
+    onAccessChange,
+    onActiveSittingChange,
+    onExportSourceChange,
+}: ExamEditorSharedProps & {
+    anonymousOverride: boolean | null;
+    onAccessChange?: (readOnly: boolean) => void;
 }) {
     const { t } = useTranslation();
     const { user } = useUser();
     const { showToast } = useToast();
-    const anonymousOverride = useSyncExternalStore(
-        subscribeExamAnonymous,
-        () => readExamAnonymousOverride(user?.id, exam.id),
-        () => null,
-    );
-    const anonymous = anonymousOverride ?? Boolean(user?.defaultAnonymous);
     const {
         session,
         status,
@@ -883,15 +960,6 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
         reconnect,
     } = useCollabSession(exam.documentName, anonymousOverride, t('exam.editor.unsynced-leave'));
     const discussion = useQuestionDiscussion(exam.id, activity);
-    const [selectedSittingId, setSelectedSittingId] = useState<string | null>(null);
-    const [openThreads, setOpenThreads] = useState<Set<string>>(() => new Set());
-    const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
-
-    useEffect(() => {
-        const showAll = () => setSelectedSittingId(null);
-        window.addEventListener(SHOW_ALL_SITTINGS_EVENT, showAll);
-        return () => window.removeEventListener(SHOW_ALL_SITTINGS_EVENT, showAll);
-    }, []);
 
     useEffect(() => {
         if (messageTooLargeCount > 0) {
@@ -904,29 +972,6 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
             showToast(t('exam.editor.discarded-on-lock'), 'error');
         }
     }, [discardedOnLockCount, showToast, t]);
-
-    const threadUi = useMemo<ThreadUiState>(() => ({
-        isThreadOpen: (uid) => openThreads.has(uid),
-        toggleThread: (uid) => setOpenThreads((previous) => {
-            const next = new Set(previous);
-            if (next.has(uid)) {
-                next.delete(uid);
-            } else {
-                next.add(uid);
-            }
-            return next;
-        }),
-        getCommentDraft: (uid) => commentDrafts[uid] ?? '',
-        setCommentDraft: (uid, value) => setCommentDrafts((previous) => {
-            if (value === '' && !(uid in previous)) {
-                return previous;
-            }
-            if (previous[uid] === value) {
-                return previous;
-            }
-            return { ...previous, [uid]: value };
-        }),
-    }), [openThreads, commentDrafts]);
 
     const refused = status === 'denied' || status === 'unavailable';
     const appliedOverrideRef = useRef<boolean | null>(anonymousOverride);
@@ -941,7 +986,7 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
         }
     }, [anonymousOverride, refused, reconnect]);
 
-    const toggleAnonymous = (next: boolean) => {
+    const toggleAnonymous = useCallback((next: boolean) => {
         if (!user) {
             return;
         }
@@ -950,7 +995,7 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
         if (!refused) {
             reconnect(next);
         }
-    };
+    }, [user, exam.id, refused, reconnect]);
 
     const accessKnown = status === 'connected';
     useEffect(() => {
@@ -993,13 +1038,17 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
 
             {session && !refused && (
                 <LiveExam
+                    exam={exam}
+                    courseId={courseId}
+                    siblingExams={siblingExams}
                     session={session}
                     readOnly={readOnly}
                     hidden={!synced}
                     anonymous={anonymous}
+                    onToggleAnonymous={user ? toggleAnonymous : undefined}
                     discussion={discussion}
                     selectedSittingId={selectedSittingId}
-                    onSelectSitting={setSelectedSittingId}
+                    onSelectSitting={onSelectSitting}
                     threadUi={threadUi}
                     onActiveSittingChange={onActiveSittingChange}
                     onExportSourceChange={onExportSourceChange}
@@ -1008,15 +1057,118 @@ export default function ExamEditor({ exam, onAccessChange, onActiveSittingChange
             {!live && (
                 <ExamReadOnly
                     exam={exam}
+                    courseId={courseId}
+                    siblingExams={siblingExams}
                     anonymous={anonymous}
+                    onToggleAnonymous={user ? toggleAnonymous : undefined}
                     discussion={discussion}
                     selectedSittingId={selectedSittingId}
-                    onSelectSitting={setSelectedSittingId}
+                    onSelectSitting={onSelectSitting}
                     threadUi={threadUi}
                     onActiveSittingChange={onActiveSittingChange}
                     onExportSourceChange={onExportSourceChange}
                 />
             )}
         </div>
+    );
+}
+
+/**
+ * An exam reconstruction, edited live by everyone who has it open.
+ *
+ * Open reconstructions show the stored copy until the live document has loaded, so the page is
+ * readable at once, and keep it when the collab server cannot be reached. Locked reconstructions
+ * render directly from the stored copy without opening a live socket.
+ */
+export default function ExamEditor({
+    exam,
+    courseId,
+    siblingExams,
+    onAccessChange,
+    onActiveSittingChange,
+    onExportSourceChange,
+}: {
+    exam: Exam;
+    /** Course owning this exam (used for cross-exam reference peeks and links). */
+    courseId?: number;
+    /** Sibling exams of the same course (newest first), for cross-exam reference resolution. */
+    siblingExams?: Exam[];
+    /** Called with whether the connection is read-only, whenever the server (re)decides it. */
+    onAccessChange?: (readOnly: boolean) => void;
+    /** Called with the selected exam day's label (or null when showing all questions). */
+    onActiveSittingChange?: (label: string | null) => void;
+    /** Registers a getter returning the live document and sitting filter for PDF export. */
+    onExportSourceChange?: (getter: (() => ExamPdfSource) | null) => void;
+}) {
+    const { user } = useUser();
+    const anonymousOverride = useSyncExternalStore(
+        subscribeExamAnonymous,
+        () => readExamAnonymousOverride(user?.id, exam.id),
+        () => null,
+    );
+    const anonymous = anonymousOverride ?? Boolean(user?.defaultAnonymous);
+    const [selectedSittingId, setSelectedSittingId] = useState<string | null>(null);
+    const [openThreads, setOpenThreads] = useState<Set<string>>(() => new Set());
+    const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+
+    useEffect(() => {
+        const showAll = () => setSelectedSittingId(null);
+        window.addEventListener(SHOW_ALL_SITTINGS_EVENT, showAll);
+        return () => window.removeEventListener(SHOW_ALL_SITTINGS_EVENT, showAll);
+    }, []);
+
+    const threadUi = useMemo<ThreadUiState>(() => ({
+        isThreadOpen: (uid) => openThreads.has(uid),
+        toggleThread: (uid) => setOpenThreads((previous) => {
+            const next = new Set(previous);
+            if (next.has(uid)) {
+                next.delete(uid);
+            } else {
+                next.add(uid);
+            }
+            return next;
+        }),
+        getCommentDraft: (uid) => commentDrafts[uid] ?? '',
+        setCommentDraft: (uid, value) => setCommentDrafts((previous) => {
+            if (value === '' && !(uid in previous)) {
+                return previous;
+            }
+            if (previous[uid] === value) {
+                return previous;
+            }
+            return { ...previous, [uid]: value };
+        }),
+    }), [openThreads, commentDrafts]);
+
+    if (!exam.editable) {
+        return (
+            <LockedExamEditor
+                exam={exam}
+                courseId={courseId}
+                siblingExams={siblingExams}
+                anonymous={anonymous}
+                selectedSittingId={selectedSittingId}
+                onSelectSitting={setSelectedSittingId}
+                threadUi={threadUi}
+                onActiveSittingChange={onActiveSittingChange}
+                onExportSourceChange={onExportSourceChange}
+            />
+        );
+    }
+
+    return (
+        <EditableExamEditor
+            exam={exam}
+            courseId={courseId}
+            siblingExams={siblingExams}
+            anonymous={anonymous}
+            anonymousOverride={anonymousOverride}
+            selectedSittingId={selectedSittingId}
+            onSelectSitting={setSelectedSittingId}
+            threadUi={threadUi}
+            onAccessChange={onAccessChange}
+            onActiveSittingChange={onActiveSittingChange}
+            onExportSourceChange={onExportSourceChange}
+        />
     );
 }

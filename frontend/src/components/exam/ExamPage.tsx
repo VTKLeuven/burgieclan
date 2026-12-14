@@ -6,20 +6,21 @@ import ExamEditor from '@/components/exam/ExamEditor';
 import type { ExamPdfSource, GeneratedExamPdf } from '@/components/exam/examPdf';
 import ExamPdfPreviewDialog from '@/components/exam/ExamPdfPreviewDialog';
 import Loading from '@/components/loading/LoadingPage';
+import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import CurriculumPageHeader from '@/components/ui/DynamicBreadcrumb';
 import PageHead from '@/components/ui/PageHead';
 import { useToast } from '@/components/ui/Toast';
-import { useApi } from '@/hooks/useApi';
+import { type HydraCollection, useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Course, Exam } from '@/types/entities';
 import { apiEndpoints } from '@/utils/apiEndpoints';
 import { convertToCourse, convertToExam } from '@/utils/convertToEntity';
 import { courseTitle } from '@/utils/courseName';
-import { examCalendarYear } from '@/utils/examPeriods';
-import { Copy, Download, Eye, Loader, Lock, NotebookPen, PencilLine } from 'lucide-react';
+import { compareExamsNewestFirst } from '@/utils/examPeriods';
+import { ChevronLeft, ChevronRight, Copy, Download, Eye, Layers, Loader, Lock, NotebookPen, PencilLine } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { useParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -32,6 +33,7 @@ export default function ExamPage() {
     const examId = Number(params.examId);
     const courseEndpoint = apiEndpoints.course(courseId);
     const examEndpoint = apiEndpoints.exam(examId);
+    const courseExamsEndpoint = apiEndpoints.courseExams(courseId);
     const { t, i18n } = useTranslation();
 
     const [exam, setExam] = useState<Exam | null>(() => {
@@ -42,11 +44,20 @@ export default function ExamPage() {
         const preloaded = readPreloadedApi(courseEndpoint);
         return preloaded ? convertToCourse(preloaded) : null;
     });
+    const [siblingExamsState, setSiblingExamsState] = useState<{ courseId: number; exams: Exam[] } | null>(() => {
+        const preloaded = readPreloadedApi(courseExamsEndpoint) as HydraCollection<unknown> | undefined;
+        const members = preloaded?.['hydra:member'];
+        return Array.isArray(members)
+            ? { courseId, exams: members.map(convertToExam).sort(compareExamsNewestFirst) }
+            : null;
+    });
     const examApi = useApi();
     const courseApi = useApi();
+    const siblingExamsApi = useApi<HydraCollection<unknown>>();
     const { showToast } = useToast();
     const requestExam = examApi.request;
     const requestCourse = courseApi.request;
+    const requestSiblingExams = siblingExamsApi.request;
     // Bumped when a moderator locks or reopens the exam while it is open here.
     const [examVersion, setExamVersion] = useState(0);
     const [activeSittingLabel, setActiveSittingLabel] = useState<string | null>(null);
@@ -102,6 +113,27 @@ export default function ExamPage() {
         return () => { cancelled = true; };
     }, [course?.id, courseEndpoint, courseId, requestCourse]);
 
+    useEffect(() => {
+        if (siblingExamsState?.courseId === courseId) return;
+        let cancelled = false;
+        requestSiblingExams('GET', courseExamsEndpoint).then((data) => {
+            if (cancelled || !data) return;
+            const members = data['hydra:member'];
+            if (Array.isArray(members)) {
+                setSiblingExamsState({
+                    courseId,
+                    exams: members.map(convertToExam).sort(compareExamsNewestFirst),
+                });
+            }
+        });
+        return () => { cancelled = true; };
+    }, [courseExamsEndpoint, courseId, requestSiblingExams, siblingExamsState?.courseId]);
+
+    const siblingExams = useMemo(
+        () => (siblingExamsState?.courseId === courseId ? siblingExamsState.exams : []),
+        [siblingExamsState, courseId],
+    );
+
     const activeExam = exam?.id === examId ? exam : null;
     const activeCourse = course?.id === courseId ? course : null;
     useEffect(() => {
@@ -111,7 +143,7 @@ export default function ExamPage() {
     usePublishCurriculumLocation({ course: activeCourse ?? undefined });
 
     const courseName = courseTitle(activeCourse);
-    const title = activeExam ? t(`exam.name.${activeExam.period}`, { year: examCalendarYear(activeExam.academicYear) }) : '';
+    const title = activeExam ? t(`exam.name.${activeExam.period}`, { year: activeExam.academicYear }) : '';
     const pageTitle = title && courseName ? `${title} · ${courseName} | Burgieclan` : '';
 
     useEffect(() => {
@@ -237,18 +269,35 @@ export default function ExamPage() {
         ? t('exam.pdf.save-sitting', { label: activeSittingLabel })
         : t('exam.pdf.save');
     const copiedFromName = activeExam.copiedFrom
-        ? t(`exam.name.${activeExam.copiedFrom.period}`, { year: examCalendarYear(activeExam.copiedFrom.academicYear) })
+        ? t(`exam.name.${activeExam.copiedFrom.period}`, { year: activeExam.copiedFrom.academicYear })
         : null;
     const copiedFromLabel = copiedFromName
         ? t('exam.page.copied-from-named', { exam: copiedFromName })
         : t('exam.page.copied-from');
 
+    const siblingIndex = siblingExams.findIndex((item) => item.id === activeExam.id);
+    const newerExam = siblingIndex > 0 ? siblingExams[siblingIndex - 1] : null;
+    const olderExam = siblingIndex >= 0 && siblingIndex < siblingExams.length - 1 ? siblingExams[siblingIndex + 1] : null;
+
     return (
         <>
         <CurriculumPageHeader
-            extraCrumbs={title ? [{ label: title }] : undefined}
+            extraCrumbs={title ? [
+                { label: t('exam.section.title'), href: `/course/${activeCourse.id}/exams` },
+                { label: title },
+            ] : undefined}
             actions={
                 <>
+                    <ApiPrefetchLink
+                        href={`/course/${activeCourse.id}/exams`}
+                        apiEndpoints={apiEndpoints.courseExamsBundle(activeCourse.id)}
+                        className="vtk-button vtk-button-sm vtk-button-ghost"
+                        title={t('exam.page.all-exams')}
+                        aria-label={t('exam.page.all-exams')}
+                    >
+                        <Layers className="size-4" aria-hidden="true" />
+                        <span className="hidden sm:inline">{t('exam.page.all-exams')}</span>
+                    </ApiPrefetchLink>
                     <button
                         type="button"
                         onClick={() => void handlePreviewPdf()}
@@ -290,7 +339,6 @@ export default function ExamPage() {
                 }
             >
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-fg-secondary print:mt-2">
-                    <span className="vtk-badge vtk-badge-muted tabular">{activeExam.academicYear}</span>
                     {activeSittingLabel && (
                         <span className="exam-chip exam-chip--day hidden print:inline-flex">
                             {activeSittingLabel}
@@ -318,22 +366,74 @@ export default function ExamPage() {
                 </div>
             </PageHead>
 
-            <p className="m-0 mt-6 max-w-[70ch] text-body text-fg-muted print:hidden">
-                {activeExam.editable ? t('exam.page.intro') : t('exam.page.intro-locked')}
-            </p>
+            {activeExam.editable && (
+                <p className="m-0 mt-6 max-w-[70ch] text-body text-fg-muted print:hidden">
+                    {t('exam.page.intro')}
+                </p>
+            )}
 
-            <div className="mt-5 print:mt-4 print:border-t print:border-border">
+            <div className={activeExam.editable ? 'mt-5 print:mt-4 print:border-t print:border-border' : 'mt-4 print:mt-4 print:border-t print:border-border'}>
                 <ExamEditor
+                    key={activeExam.id}
                     exam={activeExam}
+                    courseId={activeCourse.id}
+                    siblingExams={siblingExams}
                     onAccessChange={handleAccessChange}
                     onActiveSittingChange={setActiveSittingLabel}
                     onExportSourceChange={registerExportSource}
                 />
             </div>
 
-            <p className="vtk-help mt-6 max-w-[70ch] print:hidden">
-                {activeExam.editable ? t('exam.page.privacy') : t('exam.page.privacy-locked')}
-            </p>
+            {activeExam.editable && (
+                <p className="vtk-help mt-6 max-w-[70ch] print:hidden">
+                    {t('exam.page.privacy')}
+                </p>
+            )}
+
+            {(olderExam || newerExam) && (
+                <nav
+                    aria-label={t('exam.page.sibling-nav')}
+                    className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 print:hidden"
+                >
+                    {olderExam ? (
+                        <ApiPrefetchLink
+                            href={`/course/${activeCourse.id}/exams/${olderExam.id}`}
+                            apiEndpoints={apiEndpoints.exam(olderExam.id)}
+                            className="group inline-flex min-w-0 items-center gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-surface-hover"
+                        >
+                            <ChevronLeft
+                                className="size-4 shrink-0 text-icon transition-transform group-hover:-translate-x-0.5"
+                                aria-hidden="true"
+                            />
+                            <span className="grid min-w-0">
+                                <span className="text-caption text-fg-muted">{t('exam.page.older')}</span>
+                                <span className="truncate text-small font-medium text-fg">
+                                    {t(`exam.name.${olderExam.period}`, { year: olderExam.academicYear })}
+                                </span>
+                            </span>
+                        </ApiPrefetchLink>
+                    ) : <span />}
+
+                    {newerExam && (
+                        <ApiPrefetchLink
+                            href={`/course/${activeCourse.id}/exams/${newerExam.id}`}
+                            apiEndpoints={apiEndpoints.exam(newerExam.id)}
+                            className="group ml-auto inline-flex min-w-0 items-center gap-2 rounded-control px-2 py-1.5 text-right transition-colors hover:bg-surface-hover"
+                        >
+                            <span className="grid min-w-0">
+                                <span className="text-caption text-fg-muted">{t('exam.page.newer')}</span>
+                                <span className="truncate text-small font-medium text-fg">
+                                    {t(`exam.name.${newerExam.period}`, { year: newerExam.academicYear })}
+                                </span>
+                            </span>
+                            <ChevronRight
+                                className="size-4 shrink-0 text-icon transition-transform group-hover:translate-x-0.5"
+                                aria-hidden="true"
+                            />
+                        </ApiPrefetchLink>
+                    )}
+                </nav>
+            )}
         </div>
 
         <ExamPdfPreviewDialog

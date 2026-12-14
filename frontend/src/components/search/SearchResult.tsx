@@ -3,7 +3,6 @@ import { Course, Document, ExamQuestionSearchHit, Module, Program } from "@/type
 import clsx from "clsx";
 import { useTranslation } from 'react-i18next';
 import { courseTitle, matchedAlternateTitle } from '@/utils/courseName';
-import { examCalendarYear } from '@/utils/examPeriods';
 import { curriculumHref } from '@/components/curriculum/curriculumLinks';
 import { preloadApi } from '@/hooks/useApi';
 import { useRouter } from 'next/navigation';
@@ -91,7 +90,7 @@ export function ExamQuestionSearchResult({ hit, query }: { hit: ExamQuestionSear
     const page = `/course/${hit.course.id}/exams/${hit.examId}`;
     const course = courseTitle(hit.course) || hit.course.code;
     const alt = matchedAlternateTitle(hit.course, query);
-    const exam = t(`exam.name.${hit.period}`, { year: examCalendarYear(hit.academicYear) });
+    const exam = t(`exam.name.${hit.period}`, { year: hit.academicYear });
 
     return <ComboboxOption
         value={{ redirect: `${page}#q-${encodeURIComponent(hit.uid)}` }}

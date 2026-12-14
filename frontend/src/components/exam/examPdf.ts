@@ -1,7 +1,8 @@
 'use client';
 
 import { apiGet, isErrorResponse } from '@/hooks/useApi';
-import type { ExamSitting } from '@/types/entities';
+import type { ExamBundleImage, ExamSitting } from '@/types/entities';
+import { examCalendarYear } from '@/utils/examPeriods';
 import type { JSONContent } from '@tiptap/react';
 import { jsPDF } from 'jspdf';
 import { svg2pdf } from 'svg2pdf.js';
@@ -60,6 +61,27 @@ export interface ExamPdfOptions {
     academicYear: string;
     source: ExamPdfSource;
     labels: ExamPdfLabels;
+}
+
+export interface ExamBundlePdfItem {
+    examId: number;
+    title: string;
+    academicYear: string;
+    source: ExamPdfSource;
+}
+
+export interface ExamBundlePdfOptions {
+    courseName: string;
+    courseCode?: string;
+    items: ExamBundlePdfItem[];
+    /** Optional pre-fetched batch images from /api/courses/{id}/exams/bundle to avoid N requests. */
+    preloadedImages?: Record<string, ExamBundleImage>;
+    labels: ExamPdfLabels & {
+        examsCount: (count: number) => string;
+        contentsHeading: string;
+    };
+    /** Optional callback for progress (e.g. 1..N). */
+    onProgress?: (completed: number, total: number) => void;
 }
 
 export interface GeneratedExamPdf {
@@ -158,9 +180,18 @@ interface LoadedFonts {
     unicodeNative: boolean;
 }
 
-async function loadLatexFonts(doc: jsPDF, content: JSONContent | null | undefined): Promise<LoadedFonts> {
+async function loadLatexFonts(
+    doc: jsPDF,
+    content: JSONContent | null | undefined | Array<JSONContent | null | undefined>,
+): Promise<LoadedFonts> {
     const needed: NeededFonts = { bolditalic: false, mono: false };
-    scanNeededFonts(content, needed);
+    if (Array.isArray(content)) {
+        for (const item of content) {
+            scanNeededFonts(item, needed);
+        }
+    } else {
+        scanNeededFonts(content, needed);
+    }
 
     const [normal, bold, italic, bolditalic, mono] = await Promise.all([
         fetchFontBase64('normal'),
@@ -262,6 +293,15 @@ export function examPdfFilename(courseName: string, title: string, sittingLabel?
         .replace(/\s+/g, ' ')
         .trim();
     return `${safe || 'exam-reconstruction'}.pdf`;
+}
+
+export function examBundlePdfFilename(courseName: string, count: number): string {
+    const raw = count > 0 ? `${courseName} - ${count} exams` : `${courseName} - exams`;
+    const safe = raw
+        .replace(/[<>:"/\\|?*\x00-\x1f]+/g, '-')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return `${safe || 'exam-reconstructions'}.pdf`;
 }
 
 // Lazily initialized MathJax SVG renderer (expensive font setup is reused across builds, while
@@ -431,6 +471,38 @@ async function decodeImageForPdf(url: string): Promise<PreparedImage> {
     }
 }
 
+function resolvePdfImageUrl(url: string): string {
+    if (/^https?:\/\//i.test(url)) {
+        return url;
+    }
+    const base = process.env.NEXT_PUBLIC_BACKEND_URL;
+    if (!base) {
+        return url;
+    }
+    try {
+        return new URL(url, base).toString();
+    } catch {
+        return url;
+    }
+}
+
+async function mapWithConcurrency<T>(
+    items: T[],
+    concurrency: number,
+    worker: (item: T) => Promise<void>,
+): Promise<void> {
+    if (items.length === 0) return;
+    let nextIndex = 0;
+    const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+        while (nextIndex < items.length) {
+            const current = nextIndex;
+            nextIndex += 1;
+            await worker(items[current]);
+        }
+    });
+    await Promise.all(workers);
+}
+
 async function fetchExamImages(examId: number, content: JSONContent | null | undefined): Promise<Map<string, PreparedImage>> {
     const uuids = new Set<string>();
     collectImageUuids(content, uuids);
@@ -447,21 +519,106 @@ async function fetchExamImages(examId: number, content: JSONContent | null | und
         apiImages = null;
     }
 
-    await Promise.all(
-        Array.from(uuids).map(async (uuid) => {
-            const entry = apiImages?.[uuid];
+    await mapWithConcurrency(Array.from(uuids), 6, async (uuid) => {
+        const entry = apiImages?.[uuid];
+        if (entry?.removed === true) {
+            map.set(uuid, { status: 'removed' });
+            return;
+        }
+        if (typeof entry?.url === 'string') {
+            map.set(uuid, await decodeImageForPdf(resolvePdfImageUrl(entry.url)));
+            return;
+        }
+        map.set(uuid, { status: 'unavailable' });
+    });
+
+    return map;
+}
+
+async function prepareBundleImages(
+    items: Array<{ examId: number; visibleDoc: JSONContent }>,
+    preloadedImages?: Record<string, ExamBundleImage>,
+): Promise<Map<string, PreparedImage>> {
+    const map = new Map<string, PreparedImage>();
+    const allUuids = new Set<string>();
+    const missingByExam = new Map<number, Set<string>>();
+
+    for (const item of items) {
+        const itemUuids = new Set<string>();
+        collectImageUuids(item.visibleDoc, itemUuids);
+        for (const uuid of itemUuids) {
+            allUuids.add(uuid);
+            if (!preloadedImages || !(uuid in preloadedImages)) {
+                let set = missingByExam.get(item.examId);
+                if (!set) {
+                    set = new Set<string>();
+                    missingByExam.set(item.examId, set);
+                }
+                set.add(uuid);
+            }
+        }
+    }
+
+    if (allUuids.size === 0) {
+        return map;
+    }
+
+    const toDecode: Array<{ uuid: string; url: string }> = [];
+    const queued = new Set<string>();
+
+    // First consume all preloaded batch image entries without any extra API requests.
+    if (preloadedImages) {
+        for (const uuid of allUuids) {
+            if (!(uuid in preloadedImages)) continue;
+            const entry = preloadedImages[uuid];
+            if (entry.removed) {
+                map.set(uuid, { status: 'removed' });
+            } else if (typeof entry.url === 'string') {
+                queued.add(uuid);
+                toDecode.push({ uuid, url: resolvePdfImageUrl(entry.url) });
+            } else {
+                map.set(uuid, { status: 'unavailable' });
+            }
+        }
+    }
+
+    // Fetch per-exam /image-urls ONLY for UUIDs not already covered by preloadedImages.
+    if (missingByExam.size > 0) {
+        const fetchedByUuid = new Map<string, { url?: unknown; removed?: unknown }>();
+        await mapWithConcurrency(Array.from(missingByExam.entries()), 4, async ([examId, uuids]) => {
+            try {
+                const result = await apiGet(`/api/exams/${examId}/image-urls`);
+                if (isErrorResponse(result)) return;
+                const apiImages = (result as { images?: ApiImages } | null)?.images ?? null;
+                if (!apiImages) return;
+                for (const uuid of uuids) {
+                    const entry = apiImages[uuid];
+                    if (entry && !fetchedByUuid.has(uuid)) {
+                        fetchedByUuid.set(uuid, entry);
+                    }
+                }
+            } catch {
+                // Leave missing entries as unavailable below.
+            }
+        });
+
+        for (const uuid of allUuids) {
+            if (map.has(uuid) || queued.has(uuid)) continue;
+            const entry = fetchedByUuid.get(uuid);
             if (entry?.removed === true) {
                 map.set(uuid, { status: 'removed' });
-                return;
+            } else if (typeof entry?.url === 'string') {
+                queued.add(uuid);
+                toDecode.push({ uuid, url: resolvePdfImageUrl(entry.url) });
+            } else {
+                map.set(uuid, { status: 'unavailable' });
             }
-            if (typeof entry?.url === 'string') {
-                const resolved = new URL(entry.url, process.env.NEXT_PUBLIC_BACKEND_URL).toString();
-                map.set(uuid, await decodeImageForPdf(resolved));
-                return;
-            }
-            map.set(uuid, { status: 'unavailable' });
-        }),
-    );
+        }
+    }
+
+    await mapWithConcurrency(toDecode, 6, async ({ uuid, url }) => {
+        map.set(uuid, await decodeImageForPdf(url));
+    });
 
     return map;
 }
@@ -506,6 +663,39 @@ type InlineToken =
     | { kind: 'math'; rendered: RenderedMath; widthMm: number }
     | { kind: 'break' };
 
+interface WriterConfig {
+    courseName: string;
+    courseCode?: string;
+    headerRight: string;
+    pdfTitle: string;
+    pdfSubject: string;
+    labels: ExamPdfLabels;
+}
+
+interface PreparedBundleItem {
+    item: ExamBundlePdfItem;
+    visibleNodes: JSONContent[];
+    visibleDoc: JSONContent;
+    questionCount: number;
+}
+
+function formatBundleYearRange(items: ExamBundlePdfItem[]): string | null {
+    const academicYears = Array.from(
+        new Set(items.map((item) => item.academicYear.trim()).filter(Boolean)),
+    );
+    if (academicYears.length === 0) return null;
+    if (academicYears.length === 1) return academicYears[0];
+
+    const calendarYears = academicYears
+        .map((year) => examCalendarYear(year))
+        .filter((year) => Number.isFinite(year) && year > 0);
+    if (calendarYears.length === 0) return academicYears[0];
+
+    const minYear = Math.min(...calendarYears);
+    const maxYear = Math.max(...calendarYears);
+    return minYear === maxYear ? academicYears[0] : `${minYear}–${maxYear}`;
+}
+
 class LatexExamPdfWriter {
     private y = MARGIN_TOP;
     private page = 1;
@@ -513,12 +703,12 @@ class LatexExamPdfWriter {
     constructor(
         private readonly doc: jsPDF,
         private readonly fonts: LoadedFonts,
-        private readonly options: ExamPdfOptions,
+        private readonly config: WriterConfig,
         private readonly images: Map<string, PreparedImage>,
     ) {
         this.doc.setProperties({
-            title: `${options.courseName} - ${options.title}`,
-            subject: options.academicYear,
+            title: config.pdfTitle,
+            subject: config.pdfSubject,
             creator: 'Burgieclan',
         });
     }
@@ -574,12 +764,24 @@ class LatexExamPdfWriter {
         }
     }
 
+    private drawDoubleRule() {
+        // Classic LaTeX double horizontal rule (\hrule height 1pt \kern 2.5pt \hrule height 0.4pt).
+        this.y += 4.5;
+        this.doc.setDrawColor(...COLOR_RULE);
+        this.doc.setLineWidth(0.35);
+        this.doc.line(MARGIN_X, this.y, PAGE_W - MARGIN_X, this.y);
+        this.y += 0.9;
+        this.doc.setLineWidth(0.14);
+        this.doc.line(MARGIN_X, this.y, PAGE_W - MARGIN_X, this.y);
+        this.y += 8.5;
+    }
+
     /**
      * Classic centered LaTeX `\maketitle` / `exam` header: course code kicker, bold Computer Modern
      * course title, exam period subtitle, italic metadata line, and crisp double `\hrule`.
      */
-    private drawLatexTitleBlock(questionCount: number) {
-        const { courseCode, courseName, title, academicYear, source, labels } = this.options;
+    private drawLatexTitleBlock(options: ExamPdfOptions, questionCount: number) {
+        const { courseCode, courseName, title, academicYear, source, labels } = options;
         const centerX = PAGE_W / 2;
 
         if (courseCode) {
@@ -610,22 +812,155 @@ class LatexExamPdfWriter {
         // Academic year & question count (centered, 10pt italic).
         this.y += 0.5;
         this.setSerif('italic', 10, COLOR_MUTED);
-        const metaParts = [academicYear];
+        const metaParts: string[] = [];
+        if (academicYear && !title.includes(academicYear)) {
+            metaParts.push(academicYear);
+        }
         if (questionCount > 0) {
             metaParts.push(labels.questionsCount(questionCount));
         }
-        this.doc.text(this.text(metaParts.join('  ·  ')), centerX, this.y, { align: 'center' });
+        if (metaParts.length > 0) {
+            this.doc.text(this.text(metaParts.join('  ·  ')), centerX, this.y, { align: 'center' });
+        }
 
-        // Classic LaTeX double horizontal rule (\hrule height 1pt \kern 2.5pt \hrule height 0.4pt).
-        this.y += 4.5;
+        this.drawDoubleRule();
+    }
+
+    /**
+     * Classic LaTeX cover header for a multi-exam bundle: course code kicker, bold course title,
+     * italic subtitle with exam count, year range, and total question count, and double `\hrule`.
+     */
+    private drawBundleTitleBlock(options: ExamBundlePdfOptions, yearRange: string | null, totalQuestions: number) {
+        const { courseCode, courseName, items, labels } = options;
+        const centerX = PAGE_W / 2;
+
+        if (courseCode) {
+            this.setSerif('normal', 9.5, COLOR_MUTED);
+            this.doc.text(this.text(courseCode.toUpperCase()), centerX, this.y, { align: 'center' });
+            this.y += 7;
+        }
+
+        this.setSerif('bold', 16.5, COLOR_BLACK);
+        const wrappedCourse = this.doc.splitTextToSize(this.text(courseName), CONTENT_W) as string[];
+        for (const line of wrappedCourse) {
+            this.doc.text(line, centerX, this.y, { align: 'center' });
+            this.y += 6.8;
+        }
+
+        this.y += 0.8;
+        this.setSerif('italic', 10.5, COLOR_MUTED);
+        const subtitleParts: string[] = [labels.examsCount(items.length)];
+        if (yearRange) {
+            subtitleParts.push(yearRange);
+        }
+        if (totalQuestions > 0) {
+            subtitleParts.push(labels.questionsCount(totalQuestions));
+        }
+        const wrappedSubtitle = this.doc.splitTextToSize(this.text(subtitleParts.join('  ·  ')), CONTENT_W) as string[];
+        for (const line of wrappedSubtitle) {
+            this.doc.text(line, centerX, this.y, { align: 'center' });
+            this.y += 4.8;
+        }
+
+        this.drawDoubleRule();
+    }
+
+    /** Compact LaTeX-style Table of Contents for bundles of 3+ exams. */
+    private drawBundleTableOfContents(
+        preparedItems: PreparedBundleItem[],
+        labels: ExamBundlePdfOptions['labels'],
+    ) {
+        this.ensureSpace(18);
+        this.setSerif('bold', 11, COLOR_BLACK);
+        this.doc.text(this.text(labels.contentsHeading), MARGIN_X, this.y);
+        this.y += 5.5;
+
+        for (let i = 0; i < preparedItems.length; i++) {
+            const { item, questionCount } = preparedItems[i];
+            this.ensureSpace(5.4);
+
+            const countText = this.text(labels.questionsCount(questionCount));
+            this.setSerif('italic', 9, COLOR_MUTED);
+            const countW = this.doc.getTextWidth(countText);
+
+            const sittingSuffix = item.source.activeSitting ? ` — ${item.source.activeSitting.label}` : '';
+            const rawLabel = `${i + 1}.  ${item.title}${sittingSuffix}`;
+            const maxLeftW = Math.max(40, CONTENT_W - countW - 8);
+            this.setSerif('normal', 9.5, COLOR_BLACK);
+            const leftText = this.truncateLine(rawLabel, maxLeftW);
+            const leftW = this.doc.getTextWidth(leftText);
+
+            this.doc.text(leftText, MARGIN_X, this.y);
+
+            // Subtle dot leader between title and question count when space allows.
+            const leaderStart = MARGIN_X + leftW + 2.5;
+            const leaderEnd = PAGE_W - MARGIN_X - countW - 2.5;
+            if (leaderEnd - leaderStart > 8) {
+                this.setSerif('normal', 9, COLOR_RULE_LIGHT);
+                const dotW = Math.max(1.8, this.doc.getTextWidth('. '));
+                const dots = Math.floor((leaderEnd - leaderStart) / dotW);
+                if (dots > 1) {
+                    this.doc.text('. '.repeat(dots).trimEnd(), leaderStart, this.y);
+                }
+            }
+
+            this.setSerif('italic', 9, COLOR_MUTED);
+            this.doc.text(countText, PAGE_W - MARGIN_X, this.y, { align: 'right' });
+            this.y += 4.8;
+        }
+
+        this.y += 2;
+        this.doc.setDrawColor(...COLOR_RULE_LIGHT);
+        this.doc.setLineWidth(0.16);
+        this.doc.line(MARGIN_X, this.y, PAGE_W - MARGIN_X, this.y);
+        this.y += 7;
+    }
+
+    /** Bold 13.5pt exam section banner + academic year + hairline rule, protected against orphaning. */
+    private drawExamSectionBanner(item: ExamBundlePdfItem, isFirst: boolean) {
+        if (!isFirst) {
+            this.y += 7.5;
+        }
+        // Keep the exam section header together with the start of Question 1.
+        this.ensureSpace(34);
+
+        const bannerTitle = item.source.activeSitting
+            ? `${item.title} — ${item.source.activeSitting.label}`
+            : item.title;
+        const yearText = item.academicYear && !bannerTitle.includes(item.academicYear)
+            ? this.text(item.academicYear)
+            : '';
+
+        this.setSerif('italic', 10, COLOR_MUTED);
+        const yearW = yearText ? this.doc.getTextWidth(yearText) : 0;
+        const inlineYear = yearText !== '' && yearW <= CONTENT_W * 0.35;
+
+        this.setSerif('bold', 13.5, COLOR_BLACK);
+        const maxTitleW = inlineYear ? Math.max(60, CONTENT_W - yearW - 6) : CONTENT_W;
+        const wrappedTitle = this.doc.splitTextToSize(this.text(bannerTitle), maxTitleW) as string[];
+
+        const baselineStart = this.y + 4.2;
+        for (let i = 0; i < wrappedTitle.length; i++) {
+            const lineBaseline = baselineStart + i * 5.8;
+            this.setSerif('bold', 13.5, COLOR_BLACK);
+            this.doc.text(wrappedTitle[i], MARGIN_X, lineBaseline);
+            if (i === 0 && inlineYear) {
+                this.setSerif('italic', 10, COLOR_MUTED);
+                this.doc.text(yearText, PAGE_W - MARGIN_X, lineBaseline, { align: 'right' });
+            }
+        }
+
+        this.y += wrappedTitle.length * 5.8 + 1.2;
+        if (yearText !== '' && !inlineYear) {
+            this.setSerif('italic', 10, COLOR_MUTED);
+            this.doc.text(yearText, MARGIN_X, this.y + 2.5);
+            this.y += 4.6;
+        }
+
         this.doc.setDrawColor(...COLOR_RULE);
-        this.doc.setLineWidth(0.35);
+        this.doc.setLineWidth(0.24);
         this.doc.line(MARGIN_X, this.y, PAGE_W - MARGIN_X, this.y);
-        this.y += 0.9;
-        this.doc.setLineWidth(0.14);
-        this.doc.line(MARGIN_X, this.y, PAGE_W - MARGIN_X, this.y);
-
-        this.y += 8.5;
+        this.y += 5.5;
     }
 
     private tokenizeInline(
@@ -916,8 +1251,8 @@ class LatexExamPdfWriter {
         const prepared = uuid ? this.images.get(uuid) : undefined;
         if (!prepared || prepared.status !== 'ready') {
             const message = prepared?.status === 'removed'
-                ? this.options.labels.imageRemoved
-                : this.options.labels.imageUnavailable;
+                ? this.config.labels.imageRemoved
+                : this.config.labels.imageUnavailable;
             const boxH = 10;
             this.ensureSpace(boxH + 3);
             this.doc.setDrawColor(...COLOR_RULE_LIGHT);
@@ -1148,8 +1483,9 @@ class LatexExamPdfWriter {
         node: JSONContent,
         number: number,
         isFirst: boolean,
+        source: ExamPdfSource,
     ) {
-        const { source, labels } = this.options;
+        const { labels } = this.config;
         const title = typeof node.attrs?.title === 'string' ? node.attrs.title.trim() : '';
         const marked: string[] = Array.isArray(node.attrs?.sittings) ? node.attrs.sittings : [];
         const activeId = source.activeSitting?.id ?? null;
@@ -1201,6 +1537,30 @@ class LatexExamPdfWriter {
         await this.renderBlocks(node.content, MARGIN_X, CONTENT_W);
     }
 
+    private async renderDocumentNodes(visibleNodes: JSONContent[], source: ExamPdfSource) {
+        if (visibleNodes.length === 0) {
+            this.ensureSpace(8);
+            this.setSerif('italic', BODY_PT, COLOR_MUTED);
+            this.doc.text(this.text(this.config.labels.empty), PAGE_W / 2, this.y + 4, { align: 'center' });
+            this.y += 8;
+            return;
+        }
+
+        let questionNumber = 0;
+        for (let i = 0; i < visibleNodes.length; i++) {
+            const node = visibleNodes[i];
+            if (node.type === 'examQuestion') {
+                questionNumber += 1;
+                await this.renderQuestion(node, questionNumber, i === 0, source);
+            } else {
+                if (i > 0 && visibleNodes[i - 1].type === 'examQuestion') {
+                    this.y += 4;
+                }
+                await this.renderBlocks([node], MARGIN_X, CONTENT_W);
+            }
+        }
+    }
+
     private truncateLine(value: string, maxWidth: number): string {
         const clean = this.text(value);
         if (this.doc.getTextWidth(clean) <= maxWidth) {
@@ -1217,7 +1577,7 @@ class LatexExamPdfWriter {
     /** Classic LaTeX `fancyhdr`: italic running header on pages 2+ with thin `\headrule`, centered page number at bottom. */
     private drawRunningHeadersAndFooters() {
         const total = this.doc.getNumberOfPages();
-        const { courseName, title, labels } = this.options;
+        const { courseName, headerRight, labels } = this.config;
 
         for (let p = 1; p <= total; p++) {
             this.doc.setPage(p);
@@ -1225,7 +1585,7 @@ class LatexExamPdfWriter {
             if (p > 1) {
                 this.setSerif('italic', 9, COLOR_MUTED);
                 this.doc.text(this.truncateLine(courseName, CONTENT_W * 0.55), MARGIN_X, 15);
-                this.doc.text(this.truncateLine(title, CONTENT_W * 0.42), PAGE_W - MARGIN_X, 15, { align: 'right' });
+                this.doc.text(this.truncateLine(headerRight, CONTENT_W * 0.42), PAGE_W - MARGIN_X, 15, { align: 'right' });
 
                 this.doc.setDrawColor(...COLOR_RULE_LIGHT);
                 this.doc.setLineWidth(0.16);
@@ -1243,28 +1603,40 @@ class LatexExamPdfWriter {
         }
     }
 
-    async build(visibleNodes: JSONContent[]): Promise<GeneratedExamPdf> {
-        const { source, labels, courseName, title } = this.options;
-
+    async buildSingle(options: ExamPdfOptions, visibleNodes: JSONContent[]): Promise<GeneratedExamPdf> {
         const questionCount = visibleNodes.filter((node) => node.type === 'examQuestion').length;
-        this.drawLatexTitleBlock(questionCount);
+        this.drawLatexTitleBlock(options, questionCount);
+        await this.renderDocumentNodes(visibleNodes, options.source);
+        this.drawRunningHeadersAndFooters();
+        const blob = this.doc.output('blob');
+        return {
+            blob,
+            filename: examPdfFilename(options.courseName, options.title, options.source.activeSitting?.label),
+            pageCount: this.doc.getNumberOfPages(),
+        };
+    }
 
-        if (visibleNodes.length === 0) {
+    async buildBundle(
+        options: ExamBundlePdfOptions,
+        preparedItems: PreparedBundleItem[],
+        yearRange: string | null,
+    ): Promise<GeneratedExamPdf> {
+        const totalQuestions = preparedItems.reduce((sum, entry) => sum + entry.questionCount, 0);
+        this.drawBundleTitleBlock(options, yearRange, totalQuestions);
+
+        if (preparedItems.length === 0) {
             this.setSerif('italic', BODY_PT, COLOR_MUTED);
-            this.doc.text(this.text(labels.empty), PAGE_W / 2, this.y + 4, { align: 'center' });
+            this.doc.text(this.text(options.labels.empty), PAGE_W / 2, this.y + 4, { align: 'center' });
         } else {
-            let questionNumber = 0;
-            for (let i = 0; i < visibleNodes.length; i++) {
-                const node = visibleNodes[i];
-                if (node.type === 'examQuestion') {
-                    questionNumber += 1;
-                    await this.renderQuestion(node, questionNumber, i === 0);
-                } else {
-                    if (i > 0 && visibleNodes[i - 1].type === 'examQuestion') {
-                        this.y += 4;
-                    }
-                    await this.renderBlocks([node], MARGIN_X, CONTENT_W);
-                }
+            if (preparedItems.length >= 3) {
+                this.drawBundleTableOfContents(preparedItems, options.labels);
+            }
+
+            for (let i = 0; i < preparedItems.length; i++) {
+                const { item, visibleNodes } = preparedItems[i];
+                this.drawExamSectionBanner(item, i === 0);
+                await this.renderDocumentNodes(visibleNodes, item.source);
+                options.onProgress?.(i + 1, preparedItems.length);
             }
         }
 
@@ -1272,7 +1644,7 @@ class LatexExamPdfWriter {
         const blob = this.doc.output('blob');
         return {
             blob,
-            filename: examPdfFilename(courseName, title, source.activeSitting?.label),
+            filename: examBundlePdfFilename(options.courseName, options.items.length),
             pageCount: this.doc.getNumberOfPages(),
         };
     }
@@ -1300,8 +1672,61 @@ export async function generateExamPdf(options: ExamPdfOptions): Promise<Generate
         loadLatexFonts(doc, visibleDoc),
         fetchExamImages(options.examId, visibleDoc),
     ]);
-    const writer = new LatexExamPdfWriter(doc, fonts, options, images);
-    return writer.build(visibleNodes);
+    const writer = new LatexExamPdfWriter(
+        doc,
+        fonts,
+        {
+            courseName: options.courseName,
+            courseCode: options.courseCode,
+            headerRight: options.title,
+            pdfTitle: `${options.courseName} - ${options.title}`,
+            pdfSubject: options.academicYear,
+            labels: options.labels,
+        },
+        images,
+    );
+    return writer.buildSingle(options, visibleNodes);
+}
+
+export async function generateExamBundlePdf(options: ExamBundlePdfOptions): Promise<GeneratedExamPdf> {
+    resetMathConverter();
+    const preparedItems: PreparedBundleItem[] = options.items.map((item) => {
+        const visibleNodes = visiblePdfNodes(item.source);
+        return {
+            item,
+            visibleNodes,
+            visibleDoc: { type: 'doc', content: visibleNodes },
+            questionCount: visibleNodes.filter((node) => node.type === 'examQuestion').length,
+        };
+    });
+
+    const yearRange = formatBundleYearRange(options.items);
+    const examsCountLabel = options.labels.examsCount(options.items.length);
+    const headerRight = yearRange ? `${examsCountLabel} · ${yearRange}` : examsCountLabel;
+
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+    const [fonts, images] = await Promise.all([
+        loadLatexFonts(doc, preparedItems.map((entry) => entry.visibleDoc)),
+        prepareBundleImages(
+            preparedItems.map((entry) => ({ examId: entry.item.examId, visibleDoc: entry.visibleDoc })),
+            options.preloadedImages,
+        ),
+    ]);
+
+    const writer = new LatexExamPdfWriter(
+        doc,
+        fonts,
+        {
+            courseName: options.courseName,
+            courseCode: options.courseCode,
+            headerRight,
+            pdfTitle: `${options.courseName} - ${examsCountLabel}`,
+            pdfSubject: yearRange ?? examsCountLabel,
+            labels: options.labels,
+        },
+        images,
+    );
+    return writer.buildBundle(options, preparedItems, yearRange);
 }
 
 export function downloadPdfBlob(blob: Blob, filename: string) {

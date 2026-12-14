@@ -4,9 +4,11 @@ namespace App\Validator;
 
 use App\ApiResource\ExamApi;
 use App\Constants\ExamPeriod;
+use App\Entity\User;
 use App\Repository\CourseRepository;
 use App\Repository\ExamRepository;
 use InvalidArgumentException;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -16,6 +18,7 @@ class NewExamValidator extends ConstraintValidator
     public function __construct(
         private readonly CourseRepository $courses,
         private readonly ExamRepository $exams,
+        private readonly Security $security,
     ) {}
 
     public function validate(mixed $value, Constraint $constraint): void
@@ -47,9 +50,21 @@ class NewExamValidator extends ConstraintValidator
         }
 
         // The field's own Regex reports anything that is not "#### - ####" at all.
+        $isModerator = $this->security->isGranted(User::ROLE_MODERATOR);
         try {
             $secondYear = ExamPeriod::secondCalendarYear($value->academicYear);
-            if ($secondYear - 1 < 2000) {
+            if (!$isModerator) {
+                $currentYear = ExamPeriod::currentAcademicYear();
+                if ($value->academicYear !== $currentYear) {
+                    $this->context->buildViolation($constraint->notCurrentYearMessage)
+                        ->setParameter('{{ year }}', $currentYear)
+                        ->atPath('academicYear')
+                        ->setCode(NewExam::NOT_CURRENT_YEAR)
+                        ->addViolation();
+
+                    return;
+                }
+            } elseif ($secondYear - 1 < 2000) {
                 $this->context->buildViolation($constraint->tooOldMessage)
                     ->atPath('academicYear')
                     ->setCode(NewExam::TOO_OLD)

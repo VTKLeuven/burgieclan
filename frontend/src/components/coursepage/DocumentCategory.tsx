@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import type { Course, DocumentCategory as DocumentCategoryEntity } from '@/types/entities';
 import { categoryPageCourseEndpoint } from '@/utils/courseEndpoints';
 import { ArrowUpRight, ChevronRight, Folder, FolderOpen } from "lucide-react";
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { useTranslation } from "react-i18next";
 
 interface DocumentCategoryProps {
@@ -27,7 +27,7 @@ interface DocumentCategoryProps {
  * with the same filter, sort and selection as the folder's own page, which stays one click away
  * for a link to share or a view with more room.
  */
-export default function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyThisCourse = false, open, onToggle }: DocumentCategoryProps) {
+function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyThisCourse = false, open, onToggle }: DocumentCategoryProps) {
     const { t, i18n } = useTranslation();
     const regionId = useId();
     const href = `/course/${course.id}/documents/category/${category.id}`;
@@ -51,15 +51,21 @@ export default function DocumentCategory({ category, course, count = 0, relatedC
                 onClick={onToggle}
                 aria-expanded={open}
                 aria-controls={regionId}
-                className="vtk-list-row group w-full text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                className="vtk-list-row group w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
             >
                 <ChevronRight
-                    className={cn('size-4 shrink-0 text-fg-placeholder transition-transform duration-150 group-hover:text-icon', open && 'rotate-90')}
+                    className={cn(
+                        'size-4 shrink-0 text-fg-placeholder transition-transform duration-150 group-hover:text-icon',
+                        open && 'rotate-90 text-icon',
+                    )}
                     aria-hidden="true"
                 />
-                <FolderIcon className="size-4 shrink-0 text-icon" aria-hidden="true" />
+                <FolderIcon
+                    className={cn('size-4 shrink-0 transition-colors duration-150', open ? 'text-icon-strong' : 'text-icon')}
+                    aria-hidden="true"
+                />
                 <span className="min-w-0 flex-1 truncate text-body font-medium text-fg">{category.name}</span>
-                <span className={`shrink-0 text-small tabular ${isEmpty ? 'text-fg-placeholder' : 'text-fg-muted'}`}>
+                <span className={cn('shrink-0 text-small tabular', isEmpty ? 'text-fg-placeholder' : 'text-fg-muted')}>
                     {countLabel}
                 </span>
             </button>
@@ -88,3 +94,5 @@ export default function DocumentCategory({ category, course, count = 0, relatedC
         </div>
     );
 }
+
+export default memo(DocumentCategory);

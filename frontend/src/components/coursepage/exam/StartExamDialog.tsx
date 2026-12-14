@@ -1,12 +1,19 @@
 'use client'
 
+import { useUser } from '@/components/UserContext';
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog';
 import Select from '@/components/ui/Select';
 import { useApi } from '@/hooks/useApi';
 import type { Exam, ExamPeriod } from '@/types/entities';
 import { convertToExam } from '@/utils/convertToEntity';
 import type { ApiError } from '@/utils/error/apiError';
-import { academicYearsWithExams, currentExamPeriod, EXAM_PERIODS, examCalendarYear, periodHasStarted } from '@/utils/examPeriods';
+import {
+    academicYearsWithExams,
+    currentExamAcademicYear,
+    currentExamPeriod,
+    EXAM_PERIODS,
+    periodHasStarted,
+} from '@/utils/examPeriods';
 import Link, { localizedHref } from '@/components/ui/Link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -71,17 +78,21 @@ interface StartExamDialogProps {
 }
 
 /**
- * Starts a reconstruction: pick the academic year and exam period, optionally start from a copy
- * of another reconstruction of this course (for when June reused January's exam). A period that
- * has not started yet cannot be picked, and one that already has a reconstruction opens it directly.
+ * Starts a reconstruction for the current academic year (or any past year for moderators),
+ * optionally starting from a copy of another reconstruction of this course (for when June reused
+ * January's exam). A period that has not started yet cannot be picked, and one that already has a
+ * reconstruction opens it directly.
  */
 export default function StartExamDialog({ isOpen, onClose, courseId, exams, onReload }: StartExamDialogProps) {
     const { t, i18n } = useTranslation();
+    const { isAdmin } = useUser();
     const router = useRouter();
-    const years = useMemo(() => academicYearsWithExams(YEARS_OFFERED), []);
+    const currentYear = currentExamAcademicYear();
+    const years = useMemo(() => (isAdmin ? academicYearsWithExams(YEARS_OFFERED) : [currentYear]), [isAdmin, currentYear]);
     const copyableExams = useMemo(() => exams.filter((exam) => exam.questionCount > 0), [exams]);
-    const [academicYear, setAcademicYear] = useState(years[0]);
-    const [period, setPeriod] = useState<ExamPeriod | null>(() => defaultPeriodFor(years[0], exams));
+    const [selectedYear, setSelectedYear] = useState(currentYear);
+    const academicYear = isAdmin ? selectedYear : currentYear;
+    const [period, setPeriod] = useState<ExamPeriod | null>(() => defaultPeriodFor(currentYear, exams));
     const [copyExisting, setCopyExisting] = useState(false);
     const [copyFrom, setCopyFrom] = useState(() => (copyableExams[0] ? String(copyableExams[0].id) : ''));
     const [submitErrorKey, setSubmitErrorKey] = useState<SubmitErrorKey | null>(null);
@@ -91,13 +102,13 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams, onRe
     useEffect(() => {
         if (!isOpen) {
             // eslint-disable-next-line react-hooks/set-state-in-effect
-            setAcademicYear(years[0]);
-            setPeriod(defaultPeriodFor(years[0], exams));
+            setSelectedYear(currentYear);
+            setPeriod(defaultPeriodFor(currentYear, exams));
             setCopyExisting(false);
             setCopyFrom(copyableExams[0] ? String(copyableExams[0].id) : '');
             setSubmitErrorKey(null);
         }
-    }, [isOpen, years, exams, copyableExams]);
+    }, [isOpen, currentYear, exams, copyableExams]);
 
     useEffect(() => {
         if (!error || error === handledError.current) {
@@ -171,22 +182,31 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams, onRe
     return (
         <Dialog isOpen={isOpen} onClose={onClose} size="xl">
             <form onSubmit={submit}>
-                <DialogTitle>{t('exam.start.title')}</DialogTitle>
+                <DialogTitle className="flex flex-wrap items-center gap-2.5">
+                    <span>{t('exam.start.title')}</span>
+                    {!isAdmin && (
+                        <span className="vtk-badge vtk-badge-muted font-normal tabular">
+                            {academicYear}
+                        </span>
+                    )}
+                </DialogTitle>
                 <DialogBody className="grid gap-5">
                     <p className="m-0 text-body leading-relaxed text-fg-muted">{t('exam.start.description')}</p>
 
-                    <label className="vtk-field">
-                        <span className="vtk-field-label">{t('exam.start.year')}</span>
-                        <Select
-                            value={academicYear}
-                            onChange={(year) => {
-                                setAcademicYear(year);
-                                setPeriod(defaultPeriodFor(year, exams));
-                                setSubmitErrorKey(null);
-                            }}
-                            options={years.map((year) => ({ value: year, label: year }))}
-                        />
-                    </label>
+                    {isAdmin && (
+                        <label className="vtk-field">
+                            <span className="vtk-field-label">{t('exam.start.year')}</span>
+                            <Select
+                                value={academicYear}
+                                onChange={(year) => {
+                                    setSelectedYear(year);
+                                    setPeriod(defaultPeriodFor(year, exams));
+                                    setSubmitErrorKey(null);
+                                }}
+                                options={years.map((year) => ({ value: year, label: year }))}
+                            />
+                        </label>
+                    )}
 
                     <fieldset className="vtk-field m-0 border-0 p-0">
                         <legend className="vtk-field-label mb-2">{t('exam.start.period')}</legend>
@@ -217,7 +237,7 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams, onRe
                                                     setSubmitErrorKey(null);
                                                 }}
                                             />
-                                            {t(`exam.period.${candidate}`)} {examCalendarYear(academicYear)}
+                                            {t(`exam.period.${candidate}`)}
                                         </span>
                                         <span className="text-caption text-fg-muted">
                                             {!started ? t('exam.start.not-started') : taken ? t('exam.start.exists') : t(`exam.start.hint.${candidate}`)}
@@ -262,7 +282,7 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams, onRe
                                         onChange={setCopyFrom}
                                         options={copyableExams.map((exam) => ({
                                             value: String(exam.id),
-                                            label: `${t(`exam.name.${exam.period}`, { year: examCalendarYear(exam.academicYear) })} (${t('exam.section.questions', { count: exam.questionCount })})`,
+                                            label: `${t(`exam.name.${exam.period}`, { year: exam.academicYear })} (${t('exam.section.questions', { count: exam.questionCount })})`,
                                         }))}
                                     />
                                     <span className="vtk-help">{t('exam.start.copy-help')}</span>

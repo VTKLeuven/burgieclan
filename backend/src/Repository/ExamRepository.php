@@ -67,6 +67,79 @@ class ExamRepository extends ServiceEntityRepository
     }
 
     /**
+     * Reconstructions for a course (optionally filtered to a list of exam IDs), newest first
+     * (academic year DESC, august > june > january, id DESC), eagerly loading `copiedFrom` so
+     * callers avoid N+1 queries.
+     *
+     * @param list<int>|null $ids
+     *
+     * @return list<Exam>
+     */
+    public function findForCourse(Course $course, ?array $ids = null): array
+    {
+        if ([] === $ids) {
+            return [];
+        }
+
+        $qb = $this->createQueryBuilder('e')
+            ->addSelect('c')
+            ->leftJoin('e.copiedFrom', 'c')
+            ->addSelect(
+                'CASE WHEN e.period = :august THEN 3'
+                . ' WHEN e.period = :june THEN 2'
+                . ' WHEN e.period = :january THEN 1'
+                . ' ELSE 0 END AS HIDDEN periodOrder'
+            )
+            ->where('e.course = :course')
+            ->setParameter('course', $course)
+            ->setParameter('august', ExamPeriod::AUGUST)
+            ->setParameter('june', ExamPeriod::JUNE)
+            ->setParameter('january', ExamPeriod::JANUARY)
+            ->orderBy('e.academicYear', 'DESC')
+            ->addOrderBy('periodOrder', 'DESC')
+            ->addOrderBy('e.id', 'DESC');
+
+        if (null !== $ids) {
+            $qb->andWhere('e.id IN (:ids)')
+                ->setParameter('ids', $ids);
+        }
+
+        /** @var list<Exam> $result */
+        $result = $qb->getQuery()->getResult();
+
+        return $result;
+    }
+
+    /**
+     * Exam reconstruction totals for a set of courses, as courseId => count, in one query.
+     *
+     * @param Course[] $courses
+     *
+     * @return array<int, int>
+     */
+    public function countForCourses(array $courses): array
+    {
+        if ([] === $courses) {
+            return [];
+        }
+
+        $rows = $this->createQueryBuilder('e')
+            ->select('IDENTITY(e.course) AS courseId, COUNT(e.id) AS examCount')
+            ->andWhere('e.course IN (:courses)')
+            ->setParameter('courses', $courses)
+            ->groupBy('e.course')
+            ->getQuery()
+            ->getArrayResult();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(int) $row['courseId']] = (int) $row['examCount'];
+        }
+
+        return $counts;
+    }
+
+    /**
      * Document names ("exam-{id}") of reconstructions that are still open for live editing.
      *
      * @return list<string>

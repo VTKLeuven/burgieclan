@@ -6,7 +6,7 @@ import type { Exam } from '@/types/entities';
 import { convertToExam } from '@/utils/convertToEntity';
 import { STORAGE_KEYS } from '@/utils/cookieNames';
 import { courseTitle } from '@/utils/courseName';
-import { currentExamPeriod, examCalendarYear } from '@/utils/examPeriods';
+import { currentExamPeriod } from '@/utils/examPeriods';
 import { NotebookPen, X } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { useEffect, useMemo, useState } from 'react';
@@ -92,7 +92,7 @@ export const ExamPrompt = () => {
         setDismissed(next);
     };
 
-    const examName = t(`exam.name.${current.period}`, { year: examCalendarYear(current.academicYear) });
+    const examName = t(`exam.name.${current.period}`, { year: current.academicYear });
 
     return (
         <section aria-labelledby="exam-prompt-heading">

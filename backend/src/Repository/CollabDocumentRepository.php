@@ -69,6 +69,39 @@ class CollabDocumentRepository extends ServiceEntityRepository
     }
 
     /**
+     * Loads only content + fields for multiple documents in one query (never the binary Yjs state
+     * BLOB), keyed by document name.
+     *
+     * @param list<string> $names
+     *
+     * @return array<string, array{content: array<string, mixed>|null, fields: array<string, mixed>|null}>
+     */
+    public function findContentAndFieldsByNames(array $names): array
+    {
+        if ([] === $names) {
+            return [];
+        }
+
+        /** @var list<array{name: string, content: array<string, mixed>|null, fields: array<string, mixed>|null}> $rows */
+        $rows = $this->createQueryBuilder('d')
+            ->select('d.name, d.content, d.fields')
+            ->where('d.name IN (:names)')
+            ->setParameter('names', array_values(array_unique($names)))
+            ->getQuery()
+            ->getArrayResult();
+
+        $byName = [];
+        foreach ($rows as $row) {
+            $byName[$row['name']] = [
+                'content' => $row['content'],
+                'fields' => $row['fields'],
+            ];
+        }
+
+        return $byName;
+    }
+
+    /**
      * Loads the admin detail summary without hydrating the binary Yjs state BLOB.
      *
      * @return array{

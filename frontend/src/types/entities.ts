@@ -44,6 +44,8 @@ export interface Course extends BaseEntity {
     documentCount?: number;
     /** Subject evaluations on a related course; only set on related courses of a course detail. */
     commentCount?: number;
+    /** Exam reconstructions on a related course; only set on related courses of a course detail. */
+    examCount?: number;
 }
 
 
@@ -73,6 +75,15 @@ export interface Exam extends BaseEntity {
     /** The last stored copy of the questions as TipTap JSON (single exam only). */
     content?: JSONContent | null;
     sittings: ExamSitting[];
+}
+
+export type ExamBundleImage =
+    | { url: string; width?: number; height?: number; removed?: false }
+    | { removed: true };
+
+export interface ExamBundle {
+    exams: Exam[];
+    images: Record<string, ExamBundleImage>;
 }
 
 /**

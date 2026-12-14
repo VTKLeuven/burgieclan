@@ -167,6 +167,36 @@ class ExamImageRepository extends ServiceEntityRepository
     }
 
     /**
+     * Images a viewer of a course's exam bundle may receive links for: only images belonging to
+     * $course whose UUID is referenced in one of the loaded documents.
+     *
+     * @param list<string> $referencedUuids
+     *
+     * @return ExamImage[]
+     */
+    public function findVisibleForCourse(Course $course, array $referencedUuids): array
+    {
+        $uuids = array_values(array_unique(array_filter($referencedUuids, ExamImage::isValidUuid(...))));
+        if ([] === $uuids) {
+            return [];
+        }
+
+        /** @var ExamImage[] $result */
+        $result = $this->createQueryBuilder('i')
+            ->join('i.exam', 'e')
+            ->where('e.course = :course')
+            ->andWhere('i.uuid IN (:uuids)')
+            ->setParameter('course', $course)
+            ->setParameter('uuids', $uuids)
+            ->orderBy('i.createdAt', 'DESC')
+            ->addOrderBy('i.id', 'DESC')
+            ->getQuery()
+            ->getResult();
+
+        return $result;
+    }
+
+    /**
      * @return list<string>
      */
     public function fileNamesForExam(Exam $exam): array

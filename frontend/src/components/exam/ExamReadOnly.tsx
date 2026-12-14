@@ -20,7 +20,10 @@ import { useTranslation } from 'react-i18next';
  */
 export default function ExamReadOnly({
     exam,
+    courseId,
+    siblingExams,
     anonymous,
+    onToggleAnonymous,
     discussion = null,
     selectedSittingId: controlledSittingId,
     onSelectSitting,
@@ -29,7 +32,10 @@ export default function ExamReadOnly({
     onExportSourceChange,
 }: {
     exam: Exam;
+    courseId?: number;
+    siblingExams?: Exam[];
     anonymous?: boolean;
+    onToggleAnonymous?: (next: boolean) => void;
     discussion?: QuestionDiscussion | null;
     selectedSittingId?: string | null;
     onSelectSitting?: (id: string | null) => void;
@@ -87,8 +93,20 @@ export default function ExamReadOnly({
     );
 
     const context = useMemo(
-        () => ({ examId: exam.id, sittings: exam.sittings, activeSittingId, editable: false, anonymous, discussion, ...threadUi }),
-        [exam.id, exam.sittings, activeSittingId, anonymous, discussion, threadUi],
+        () => ({
+            examId: exam.id,
+            courseId,
+            currentExam: exam,
+            siblingExams,
+            sittings: exam.sittings,
+            activeSittingId,
+            editable: false,
+            anonymous,
+            onToggleAnonymous,
+            discussion,
+            ...threadUi,
+        }),
+        [exam, courseId, siblingExams, activeSittingId, anonymous, onToggleAnonymous, discussion, threadUi],
     );
 
     return (

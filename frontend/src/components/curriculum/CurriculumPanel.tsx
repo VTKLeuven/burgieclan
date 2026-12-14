@@ -2,6 +2,7 @@
 
 import { useCurriculumLocation } from '@/components/curriculum/CurriculumLocationContext';
 import { curriculumHref } from '@/components/curriculum/curriculumLinks';
+import { useFeature } from '@/components/FeaturesContext';
 import ResizeHandle from '@/components/layout/ResizeHandle';
 import SlideColumn from '@/components/layout/SlideColumn';
 import { TreeSkeleton } from '@/components/loading/LoadingPage';
@@ -21,12 +22,13 @@ import { HydraCollection, readPreloadedApi, useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
 import { useSiblingDocuments } from '@/hooks/useSiblingDocuments';
 import { cn } from '@/lib/utils';
-import type { Course, Document, DocumentCategory, Module, Program } from '@/types/entities';
+import type { Course, Document, DocumentCategory, Exam, Module, Program } from '@/types/entities';
 import { apiEndpoints } from '@/utils/apiEndpoints';
-import { convertToDocumentCategory, convertToModule, convertToProgram } from '@/utils/convertToEntity';
+import { convertToDocumentCategory, convertToExam, convertToModule, convertToProgram } from '@/utils/convertToEntity';
 import { courseTitle, matchedAlternateTitle } from '@/utils/courseName';
 import { rememberBranch } from '@/utils/curriculumBranch';
 import { treeProgramName } from '@/utils/curriculumLabels';
+import { compareExamsNewestFirst } from '@/utils/examPeriods';
 import {
     BookOpen,
     Check,
@@ -37,9 +39,11 @@ import {
     Folder,
     GraduationCap,
     LoaderCircle,
+    NotebookPen,
     Search,
     X,
 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categoryPageCourseEndpoint } from '@/utils/courseEndpoints';
@@ -81,6 +85,19 @@ const moduleKey = (id: number): NodeKey => `m${id}`;
 const courseKey = (id: number): NodeKey => `c${id}`;
 const categoryKey = (id: number): NodeKey => `k${id}`;
 const documentKey = (id: number): NodeKey => `d${id}`;
+const examsKey = (courseId: number): NodeKey => `ex${courseId}`;
+const examItemKey = (id: number): NodeKey => `e${id}`;
+
+/** Matches `/course/{id}/exams` or `/course/{id}/exams/{examId}` with an optional locale prefix. */
+function parseExamRoute(pathname: string | null): { courseId: number; examId: number | null } | null {
+    if (!pathname) return null;
+    const match = pathname.match(/\/course\/(\d+)\/exams(?:\/(\d+))?(?:\/)?$/);
+    if (!match) return null;
+    return {
+        courseId: Number(match[1]),
+        examId: match[2] ? Number(match[2]) : null,
+    };
+}
 
 interface ModuleChildren {
     modules: Module[];
@@ -303,6 +320,9 @@ function cachedModuleChildren(id: number): ModuleChildren | undefined {
 function ProgramTree({ programId }: { programId: number }) {
     const { t, i18n } = useTranslation();
     const { request } = useApi<unknown>();
+    const examsEnabled = useFeature('exam_reconstructions');
+    const pathname = usePathname();
+    const examRoute = useMemo(() => parseExamRoute(pathname), [pathname]);
     const { module: currentModule, course, category, document: currentDocument, activePath } = useCurriculumLocation();
 
     const [programModules, setProgramModules] = useState<Record<number, Module[]>>({});
@@ -363,14 +383,17 @@ function ProgramTree({ programId }: { programId: number }) {
     // programme that node is in: arriving at a course from a search still shows its semester
     // and the courses next to it.
     const onBranch = activePath?.program.id === programId;
+    const onCourseExamRoute = examsEnabled && course !== undefined && examRoute?.courseId === course.id;
     const branchKeys = useMemo(() => {
         if (!onBranch || !activePath) return [];
         const keys = activePath.modules.map((node) => moduleKey(node.id));
         if (course) keys.push(courseKey(course.id));
         // On a document its folder opens too, listing the files beside it.
         if (course && category && currentDocument) keys.push(categoryKey(category.id));
+        // On an exam page (single exam or all-exams wiki), expand the course's exams node too.
+        if (course && onCourseExamRoute) keys.push(examsKey(course.id));
         return keys;
-    }, [onBranch, activePath, course, category, currentDocument]);
+    }, [onBranch, activePath, course, category, currentDocument, onCourseExamRoute]);
 
     const branchSignature = branchKeys.join('|');
     // Before paint, so the branch is drawn open on the frame the page arrives in, not folded shut
@@ -410,8 +433,14 @@ function ProgramTree({ programId }: { programId: number }) {
         currentDocument ? course?.id : undefined,
         currentDocument ? category?.id : undefined,
     );
+    // Exam reconstructions for the active course only, fetched lazily when the feature is on.
+    const courseExams = useCourseExams(examsEnabled ? course?.id : undefined);
 
-    const activeKey: NodeKey | null = currentDocument ? documentKey(currentDocument.id)
+    const activeKey: NodeKey | null = onCourseExamRoute
+        ? (examRoute?.examId !== null && examRoute?.examId !== undefined
+            ? examItemKey(examRoute.examId)
+            : examsKey(course.id))
+        : currentDocument ? documentKey(currentDocument.id)
         : category ? categoryKey(category.id)
         : course ? courseKey(course.id)
         : currentModule ? moduleKey(currentModule.id)
@@ -474,7 +503,7 @@ function ProgramTree({ programId }: { programId: number }) {
                     apiEndpoints={[`/api/courses/${node.id}`, `/api/document_categories?lang=${i18n.language}`]}
                     depth={depth}
                     icon={<BookOpen aria-hidden="true" />}
-                    expandable={isCurrent && categories.length > 0}
+                    expandable={isCurrent && (categories.length > 0 || examsEnabled)}
                     open={isOpen}
                     active={activeKey === key}
                     onToggle={() => toggle(key)}
@@ -520,6 +549,40 @@ function ProgramTree({ programId }: { programId: number }) {
                                 </li>
                             );
                         })}
+                        {examsEnabled && (() => {
+                            const exKey = examsKey(node.id);
+                            const examsHref = `/course/${node.id}/exams`;
+                            const hasExams = courseExams.exams.length > 0;
+                            const examsOpen = hasExams && expanded.has(exKey);
+                            return (
+                                <li key={exKey}>
+                                    <TreeRow
+                                        label={t('exam.section.title')}
+                                        href={examsHref}
+                                        apiEndpoints={apiEndpoints.courseExamsBundle(node.id)}
+                                        depth={depth + 1}
+                                        icon={<NotebookPen aria-hidden="true" />}
+                                        expandable={hasExams || (onCourseExamRoute && courseExams.loading)}
+                                        open={examsOpen}
+                                        loading={onCourseExamRoute && courseExams.loading && !hasExams}
+                                        active={activeKey === exKey}
+                                        muted={courseExams.loaded && !hasExams}
+                                        count={hasExams ? courseExams.exams.length : undefined}
+                                        onToggle={() => toggle(exKey)}
+                                    />
+                                    {examsOpen && (
+                                        <CourseExamsList
+                                            courseId={node.id}
+                                            exams={courseExams.exams}
+                                            currentExamId={onCourseExamRoute ? (examRoute?.examId ?? null) : null}
+                                            allExamsHref={examsHref}
+                                            depth={depth + 2}
+                                            activeKey={activeKey}
+                                        />
+                                    )}
+                                </li>
+                            );
+                        })()}
                     </ul>
                 )}
             </li>
@@ -576,6 +639,58 @@ function FolderDocuments({
                         style={{ paddingLeft: iconLeft(Math.min(depth, MAX_INDENT)) }}
                     >
                         {t('shell.show_all', { count: documents.length })}
+                    </ApiPrefetchLink>
+                </li>
+            )}
+        </ul>
+    );
+}
+
+/**
+ * The exam reconstructions of the active course, windowed around the exam being read (matching
+ * `FolderDocuments`) with a link to the all-exams wiki view when there are more.
+ */
+function CourseExamsList({
+    courseId, exams, currentExamId, allExamsHref, depth, activeKey,
+}: {
+    courseId: number;
+    exams: Exam[];
+    currentExamId: number | null;
+    allExamsHref: string;
+    depth: number;
+    activeKey: NodeKey | null;
+}) {
+    const { t } = useTranslation();
+    const index = currentExamId !== null
+        ? Math.max(0, exams.findIndex((exam) => exam.id === currentExamId))
+        : 0;
+    const start = Math.max(0, Math.min(index - Math.floor(FOLDER_WINDOW / 2), exams.length - FOLDER_WINDOW));
+    const shown = exams.slice(start, start + FOLDER_WINDOW);
+
+    return (
+        <ul className="m-0 flex list-none flex-col gap-0.5 p-0 pt-0.5">
+            {shown.map((exam) => (
+                <li key={examItemKey(exam.id)}>
+                    <TreeRow
+                        label={`${t(`exam.period.${exam.period}`)} · ${exam.academicYear}`}
+                        href={`/course/${courseId}/exams/${exam.id}`}
+                        apiEndpoints={apiEndpoints.exam(exam.id)}
+                        depth={depth}
+                        icon={<FileText aria-hidden="true" />}
+                        active={activeKey === examItemKey(exam.id)}
+                        count={exam.questionCount > 0 ? exam.questionCount : undefined}
+                    />
+                </li>
+            ))}
+            {exams.length > shown.length && (
+                <li>
+                    <ApiPrefetchLink
+                        href={allExamsHref}
+                        apiEndpoints={apiEndpoints.courseExamsBundle(courseId)}
+                        className="flex h-7 items-center rounded-[8px] pr-2 text-caption font-medium text-fg-muted hover:bg-sidebar-hover hover:text-fg"
+                        style={{ paddingLeft: iconLeft(Math.min(depth, MAX_INDENT)) }}
+                    >
+                        {t('shell.show_all', { count: exams.length })}
                     </ApiPrefetchLink>
                 </li>
             )}
@@ -823,4 +938,46 @@ function useDocumentCategories(enabled: boolean): DocumentCategory[] {
     }, [enabled, language, request]);
 
     return categories;
+}
+
+/** The active course's exam reconstructions, newest first, fetched lazily when enabled. */
+function useCourseExams(courseId?: number) {
+    const readPreloadedApi = usePreloadedApi();
+    const { request } = useApi<HydraCollection<unknown>>();
+    const url = courseId !== undefined ? apiEndpoints.courseExams(courseId) : null;
+    const [loaded, setLoaded] = useState<{ url: string; exams: Exam[] } | null>(null);
+
+    const preloaded = useMemo(() => {
+        if (!url) return null;
+        const members = (readPreloadedApi(url) as HydraCollection<unknown> | undefined)?.['hydra:member'];
+        return Array.isArray(members) ? members.map(convertToExam).sort(compareExamsNewestFirst) : null;
+    }, [url, readPreloadedApi]);
+
+    useEffect(() => {
+        if (!url) return;
+
+        let cancelled = false;
+        void (async () => {
+            const response = await request('GET', url);
+            if (cancelled) return;
+            const members = response?.['hydra:member'];
+            setLoaded({
+                url,
+                exams: Array.isArray(members)
+                    ? members.map(convertToExam).sort(compareExamsNewestFirst)
+                    : [],
+            });
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [url, request]);
+
+    const current = loaded && loaded.url === url ? loaded.exams : null;
+    return {
+        exams: current ?? preloaded ?? [],
+        loaded: current !== null || preloaded !== null,
+        loading: url !== null && current === null && preloaded === null,
+    };
 }

@@ -10,7 +10,7 @@ import StarRating from '@/components/coursepage/comment/StarRating';
 import { CommentCategory, CourseComment, SectionRating } from '@/types/entities';
 import { convertToCourseComment } from '@/utils/convertToEntity';
 import { ChevronRight, Info, MessageSquarePlus, Send } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -101,6 +101,9 @@ type CourseCommentListProps = {
      * are there to read, but rating happens on the course they belong to.
      */
     readOnly?: boolean;
+    /** Optional controlled expanded state; falls back to local state when omitted. */
+    expanded?: boolean;
+    onExpandedChange?: (next: boolean) => void;
 };
 
 const CourseCommentList = ({
@@ -116,8 +119,12 @@ const CourseCommentList = ({
     rating,
     recentYearCount = 0,
     readOnly = false,
+    expanded: controlledExpanded,
+    onExpandedChange,
 }: CourseCommentListProps) => {
     const { user } = useUser();
+    const contentId = useId();
+    const anonymousCheckboxId = useId();
 
     const [comments, setComments] = useState<CourseComment[]>(initialComments);
     const [prevInitialComments, setPrevInitialComments] = useState<CourseComment[]>(initialComments);
@@ -127,7 +134,14 @@ const CourseCommentList = ({
         setComments(initialComments);
     }
 
-    const [expanded, setExpanded] = useState(false);
+    const [uncontrolledExpanded, setUncontrolledExpanded] = useState(false);
+    const expanded = controlledExpanded ?? uncontrolledExpanded;
+    const setExpanded = (next: boolean) => {
+        if (controlledExpanded === undefined) {
+            setUncontrolledExpanded(next);
+        }
+        onExpandedChange?.(next);
+    };
     const [showOlder, setShowOlder] = useState(false);
     const [ownRating, setOwnRating] = useState<number | null>(rating?.currentUserRating ?? null);
     const [prevRating, setPrevRating] = useState<SectionRating | undefined>(rating);
@@ -287,6 +301,7 @@ const CourseCommentList = ({
                 role="button"
                 tabIndex={0}
                 aria-expanded={expanded}
+                aria-controls={contentId}
                 className={`relative z-20 flex min-h-12 cursor-pointer items-center gap-2.5 px-4 py-2 transition-colors hover:bg-surface-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus group-first/category:rounded-t-[11px] ${expanded ? '' : 'group-last/category:rounded-b-[11px]'}`}
                 onClick={() => setExpanded(!expanded)}
                 onKeyDown={(e) => {
@@ -340,6 +355,7 @@ const CourseCommentList = ({
 
             {/* Collapsible Content */}
             <div
+                id={contentId}
                 inert={!expanded}
                 className={`grid transition-all duration-300 ease-in-out ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
             >
@@ -401,7 +417,7 @@ const CourseCommentList = ({
                                 <div className="flex flex-wrap items-center justify-end gap-3">
                                     {/* Anonymous checkbox */}
                                     <Checkbox
-                                        id="anonymous-comment"
+                                        id={anonymousCheckboxId}
                                         label={t('course-page.comments.dialog.anonymous')}
                                         checked={formAnonymous}
                                         onChange={(e) => setFormAnonymous(e.target.checked)}

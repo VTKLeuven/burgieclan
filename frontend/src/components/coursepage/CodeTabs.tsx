@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next';
 
 type Relation = 'predecessors' | 'successors' | 'equivalents';
-type Kind = 'documents' | 'evaluations';
+type Kind = 'documents' | 'evaluations' | 'exams';
 
 export type CodeTab = {
     id: number;
@@ -46,7 +46,13 @@ export function codeTabs(course: Course, kind: Kind, ownCount: number): CodeTab[
     const related: CodeTab[] = [];
     for (const { key, of } of RELATIONS) {
         for (const other of of(course) ?? []) {
-            const count = (kind === 'documents' ? other.documentCount : other.commentCount) ?? 0;
+            const count = (
+                kind === 'documents'
+                    ? other.documentCount
+                    : kind === 'evaluations'
+                        ? other.commentCount
+                        : other.examCount
+            ) ?? 0;
             if (count === 0 || seen.has(other.id)) continue;
             seen.add(other.id);
             related.push({ id: other.id, code: other.code ?? courseTitle(other) ?? String(other.id), count, relation: key, course: other });

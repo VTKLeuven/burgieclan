@@ -11,6 +11,7 @@ use App\Entity\CourseComment;
 use App\Entity\Module;
 use App\Repository\CourseCommentRepository;
 use App\Repository\DocumentRepository;
+use App\Repository\ExamRepository;
 use Symfonycasts\MicroMapper\AsMapper;
 use Symfonycasts\MicroMapper\MicroMapperInterface;
 
@@ -21,6 +22,7 @@ class CourseEntityToApiMapper extends BaseEntityToApiMapper
         private readonly MicroMapperInterface $microMapper,
         private readonly DocumentRepository $documentRepository,
         private readonly CourseCommentRepository $courseCommentRepository,
+        private readonly ExamRepository $examRepository,
     ) {}
 
     public function load(object $from, string $toClass, array $context): object
@@ -136,9 +138,10 @@ class CourseEntityToApiMapper extends BaseEntityToApiMapper
 
         $counts = $this->documentRepository->countPublishedForCourses($courses);
         $commentCounts = $this->courseCommentRepository->countForCourses($courses);
+        $examCounts = $this->examRepository->countForCourses($courses);
 
         return array_map(
-            function (Course $course) use ($counts, $commentCounts): CourseApi {
+            function (Course $course) use ($counts, $commentCounts, $examCounts): CourseApi {
                 /** @var CourseApi $dto */
                 $dto = $this->microMapper->map(
                     $course,
@@ -154,6 +157,7 @@ class CourseEntityToApiMapper extends BaseEntityToApiMapper
                 );
                 $dto->documentCount = $counts[$course->getId()] ?? 0;
                 $dto->commentCount = $commentCounts[$course->getId()] ?? 0;
+                $dto->examCount = $examCounts[$course->getId()] ?? 0;
 
                 return $dto;
             },

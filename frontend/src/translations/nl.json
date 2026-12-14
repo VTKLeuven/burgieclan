@@ -249,6 +249,8 @@
             "year-unknown": "Jaar onbekend",
             "show-older": "Toon oudere reacties ({{count}})",
             "hide-older": "Verberg oudere reacties",
+            "expand-all": "Alles uitklappen",
+            "collapse-all": "Alles inklappen",
             "all-parts": "Alles",
             "full-course": "Volledig vak",
             "filter-by-part": "Filter op vakonderdeel",
@@ -293,6 +295,7 @@
             "documents_other": "{{count}} documenten",
             "tabs-documents": "Documenten per vakcode",
             "tabs-evaluations": "Vakevaluaties per vakcode",
+            "tabs-exams": "Examenreconstructies per vakcode",
             "open-course": "Open vakpagina",
             "load-error": "Het materiaal van {{code}} kon niet geladen worden. Je vindt het nog op de vakpagina.",
             "short": {
@@ -303,6 +306,8 @@
         },
         "show-empty-categories": "Toon lege mappen ({{count}})",
         "hide-empty-categories": "Verberg lege mappen",
+        "expand-all-categories": "Alles uitklappen",
+        "collapse-all-categories": "Alles inklappen",
         "no-documents-yet": "Er staan nog geen documenten bij dit vak.",
         "placement": {
             "other_one": "Ook in 1 andere richting",
@@ -671,14 +676,14 @@
         "cancel": "Annuleren",
         "you": "Jij",
         "period": {
-            "january": "Januari",
-            "june": "Juni",
-            "august": "Augustus"
+            "january": "Sem 1",
+            "june": "Sem 2",
+            "august": "Herexamen"
         },
         "name": {
-            "january": "Examen januari {{year}}",
-            "june": "Examen juni {{year}}",
-            "august": "Herexamen augustus {{year}}"
+            "january": "Sem 1 ({{year}})",
+            "june": "Sem 2 ({{year}})",
+            "august": "Herexamen ({{year}})"
         },
         "section": {
             "title": "Examenreconstructies",
@@ -697,9 +702,9 @@
             "year": "Academiejaar",
             "period": "Examenperiode",
             "hint": {
-                "january": "Eerste semester",
-                "june": "Tweede semester",
-                "august": "Herexamens aug./sept."
+                "january": "1e semester (okt. – jan.)",
+                "june": "2e semester (mrt. – jun.)",
+                "august": "Herexamens (aug. – sept.)"
             },
             "not-started": "Nog niet begonnen",
             "exists": "Bestaat al",
@@ -722,7 +727,11 @@
             "intro": "Iedereen die het examen aflegde, kan hier tegelijk de vragen reconstrueren. Voeg de dagen of reeksen toe waarop het examen doorging en duid bij elke vraag aan waar ze gevraagd werd.",
             "intro-locked": "Deze reconstructie is vergrendeld en alleen nog te lezen. Je kan wel nog reacties plaatsen of aanduiden welke vragen jij kreeg.",
             "privacy": "Vink bovenaan \"Anoniem\" aan (of stel het in op je account) om hier onder een schuilnaam zoals \"Anonieme Pinguïn\" te verschijnen. Elke wijziging wordt bijgehouden; moderatoren kunnen eerdere versies terugzetten.",
-            "privacy-locked": "Vink bovenaan \"Anoniem\" aan (of stel het in op je account) om onder een schuilnaam zoals \"Anonieme Pinguïn\" te reageren."
+            "privacy-locked": "Vink bovenaan \"Anoniem\" aan (of stel het in op je account) om onder een schuilnaam zoals \"Anonieme Pinguïn\" te reageren.",
+            "all-exams": "Alle examens",
+            "older": "Ouder",
+            "newer": "Nieuwer",
+            "sibling-nav": "Andere examens van dit vak"
         },
         "pdf": {
             "preview": "Voorbeeld als PDF",
@@ -735,7 +744,17 @@
             "pages_one": "1 pagina",
             "pages_other": "{{count}} pagina's",
             "page-of": "Pagina {{page}} / {{total}}",
-            "error": "De PDF kon niet aangemaakt worden. Probeer het opnieuw."
+            "error": "De PDF kon niet aangemaakt worden. Probeer het opnieuw.",
+            "contents": "Inhoud",
+            "exams-count_one": "1 examen",
+            "exams-count_other": "{{count}} examens",
+            "download-all": "Alle examens als PDF downloaden",
+            "download-one": "{{exam}} als PDF downloaden",
+            "download-selected_one": "1 geselecteerd examen als PDF downloaden",
+            "download-selected_other": "{{count}} geselecteerde examens als PDF downloaden",
+            "preview-all": "Voorbeeld van alle examens als PDF",
+            "preview-selected_one": "Voorbeeld van 1 geselecteerd examen als PDF",
+            "preview-selected_other": "Voorbeeld van {{count}} geselecteerde examens als PDF"
         },
         "editor": {
             "label": "Examenvragen",
@@ -821,6 +840,7 @@
             "new": "Nieuwe reactie",
             "as-anonymous": "Je reageert anoniem, onder dezelfde naam als je cursor in dit examen.",
             "as-named": "Je reageert onder je eigen naam. Vink bovenaan \"Anoniem\" aan om anoniem te reageren.",
+            "comment-anonymously": "Anoniem reageren",
             "post": "Plaatsen",
             "edit": "Bewerken",
             "save": "Opslaan",
@@ -863,6 +883,61 @@
                 "undo": "Toch niet? Met Ctrl/⌘ + Z in de vragen zet je hem terug.",
                 "submit": "Dag verwijderen"
             }
+        },
+        "references": {
+            "peek": "Bekijken",
+            "hide": "Verbergen",
+            "peek-exam": "Voorbeeld van {{exam}} tonen",
+            "hide-peek": "Voorbeeld van {{exam}} verbergen",
+            "open": "Openen",
+            "open-exam": "{{exam}} openen",
+            "open-full": "Volledig examen openen",
+            "close-peek": "Voorbeeld sluiten",
+            "loading": "Examen laden…",
+            "load-error": "Dit examen kon niet geladen worden.",
+            "question-short": "vr. {{number}}",
+            "view-in-all-exams": "Bekijk in alle examens"
+        },
+        "view": {
+            "label": "Weergave van examens",
+            "grid": "Per jaar",
+            "list": "Lijst",
+            "wiki": "Alle vragen"
+        },
+        "grid": {
+            "select-year": "Alle examens van {{year}} selecteren",
+            "select-exam": "{{exam}} selecteren",
+            "show-older_one": "Toon 1 ouder jaar ({{exams}})",
+            "show-older_other": "Toon {{count}} oudere jaren ({{exams}})",
+            "hide-older": "Verberg oudere jaren"
+        },
+        "selection": {
+            "select-all": "Alles selecteren",
+            "deselect-all": "Alles deselecteren",
+            "count_one": "1 geselecteerd",
+            "count_other": "{{count}} geselecteerd",
+            "clear": "Selectie wissen"
+        },
+        "wiki": {
+            "filter-placeholder": "Filter vragen op trefwoord…",
+            "filter-clear": "Filter wissen",
+            "filter-matches": "{{questions}} in {{exams}}",
+            "filter-empty": "Geen vragen gevonden voor \"{{query}}\".",
+            "showing-matched": "{{shown}} van {{total}} vragen overeenkomstig",
+            "show-whole-exam": "Volledig examen tonen",
+            "sort-label": "Volgorde van examens",
+            "sort-newest": "Nieuwste eerst",
+            "sort-oldest": "Oudste eerst",
+            "jump-to-year": "Ga naar academiejaar",
+            "open-full-page": "Volledige pagina",
+            "open-exam": "Openen",
+            "edit-exam": "Openen / bewerken",
+            "load-error": "De examenvragen konden niet geladen worden.",
+            "retry": "Probeer opnieuw",
+            "crumb": "Alle examens",
+            "page-title": "Alle examens",
+            "meta-title": "Alle examens",
+            "meta-description": "Lees alle examenreconstructies van dit vak op één pagina of exporteer ze als PDF."
         }
     },
     "shell": {

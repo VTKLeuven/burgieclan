@@ -1589,10 +1589,6 @@
       @apply px-4 pt-1 pb-3;
     }
 
-    .exam-question__foot {
-      @apply flex flex-wrap items-center gap-2 px-4 pt-0 pb-3 select-none;
-    }
-
     /* A question opened from a link (#q-{uid}, e.g. a search result) lights up for a moment. */
     .exam-question__inner--linked {
       animation: exam-question-linked 2.5s ease-out;
@@ -1738,7 +1734,6 @@
 
   .exam-editor .exam-question__handle,
   .exam-editor .exam-question__tools,
-  .exam-editor .exam-question__foot,
   .exam-editor .exam-image__actions {
     display: none;
   }

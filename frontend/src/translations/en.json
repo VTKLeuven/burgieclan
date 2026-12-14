@@ -249,6 +249,8 @@
             "year-unknown": "Year unknown",
             "show-older": "Show older comments ({{count}})",
             "hide-older": "Hide older comments",
+            "expand-all": "Expand all",
+            "collapse-all": "Collapse all",
             "all-parts": "All",
             "full-course": "Full course",
             "filter-by-part": "Filter by course part",
@@ -293,6 +295,7 @@
             "documents_other": "{{count}} documents",
             "tabs-documents": "Documents per course code",
             "tabs-evaluations": "Subject evaluations per course code",
+            "tabs-exams": "Exam reconstructions per course code",
             "open-course": "Open course page",
             "load-error": "The material of {{code}} could not be loaded. Its course page still has it.",
             "short": {
@@ -303,6 +306,8 @@
         },
         "show-empty-categories": "Show empty folders ({{count}})",
         "hide-empty-categories": "Hide empty folders",
+        "expand-all-categories": "Expand all",
+        "collapse-all-categories": "Collapse all",
         "no-documents-yet": "This course has no documents yet.",
         "placement": {
             "other_one": "Also in 1 other programme",
@@ -671,14 +676,14 @@
         "cancel": "Cancel",
         "you": "You",
         "period": {
-            "january": "January",
-            "june": "June",
-            "august": "August"
+            "january": "Sem 1",
+            "june": "Sem 2",
+            "august": "Retake"
         },
         "name": {
-            "january": "January {{year}} exam",
-            "june": "June {{year}} exam",
-            "august": "August {{year}} resit"
+            "january": "Sem 1 ({{year}})",
+            "june": "Sem 2 ({{year}})",
+            "august": "Retake ({{year}})"
         },
         "section": {
             "title": "Exam reconstructions",
@@ -697,9 +702,9 @@
             "year": "Academic year",
             "period": "Exam period",
             "hint": {
-                "january": "First semester",
-                "june": "Second semester",
-                "august": "Resits Aug/Sept"
+                "january": "Semester 1 (Oct – Jan)",
+                "june": "Semester 2 (Mar – Jun)",
+                "august": "Retakes (Aug – Sept)"
             },
             "not-started": "Not started yet",
             "exists": "Already exists",
@@ -722,7 +727,11 @@
             "intro": "Everyone who took this exam can rebuild its questions here at the same time. Add the days or series the exam was held on, and mark on each question where it came up.",
             "intro-locked": "This reconstruction is locked and read only. You can still leave comments or mark which questions you had.",
             "privacy": "Check \"Anonymous\" at the top (or set it on your account) to appear here under a pseudonym such as \"Anonieme Pinguïn\". Every change is kept; moderators can restore earlier versions.",
-            "privacy-locked": "Check \"Anonymous\" at the top (or set it on your account) to comment under a pseudonym such as \"Anonieme Pinguïn\"."
+            "privacy-locked": "Check \"Anonymous\" at the top (or set it on your account) to comment under a pseudonym such as \"Anonieme Pinguïn\".",
+            "all-exams": "All exams",
+            "older": "Older",
+            "newer": "Newer",
+            "sibling-nav": "Other exams for this course"
         },
         "pdf": {
             "preview": "Preview as PDF",
@@ -735,7 +744,17 @@
             "pages_one": "1 page",
             "pages_other": "{{count}} pages",
             "page-of": "Page {{page}} / {{total}}",
-            "error": "Could not generate the PDF. Please try again."
+            "error": "Could not generate the PDF. Please try again.",
+            "contents": "Contents",
+            "exams-count_one": "1 exam",
+            "exams-count_other": "{{count}} exams",
+            "download-all": "Download all exams as PDF",
+            "download-one": "Download {{exam}} as PDF",
+            "download-selected_one": "Download 1 selected exam as PDF",
+            "download-selected_other": "Download {{count}} selected exams as PDF",
+            "preview-all": "Preview all exams as PDF",
+            "preview-selected_one": "Preview 1 selected exam as PDF",
+            "preview-selected_other": "Preview {{count}} selected exams as PDF"
         },
         "editor": {
             "label": "Exam questions",
@@ -821,6 +840,7 @@
             "new": "New comment",
             "as-anonymous": "You comment anonymously, under the same name as your cursor in this exam.",
             "as-named": "You comment under your own name. Check \"Anonymous\" at the top to comment anonymously.",
+            "comment-anonymously": "Comment anonymously",
             "post": "Post",
             "edit": "Edit",
             "save": "Save",
@@ -863,6 +883,61 @@
                 "undo": "Changed your mind afterwards? Ctrl/⌘ + Z in the questions brings it back.",
                 "submit": "Remove day"
             }
+        },
+        "references": {
+            "peek": "Peek",
+            "hide": "Hide",
+            "peek-exam": "Preview {{exam}}",
+            "hide-peek": "Hide preview of {{exam}}",
+            "open": "Open",
+            "open-exam": "Open {{exam}}",
+            "open-full": "Open full exam",
+            "close-peek": "Close preview",
+            "loading": "Loading exam…",
+            "load-error": "Could not load this exam.",
+            "question-short": "Q{{number}}",
+            "view-in-all-exams": "View in all exams"
+        },
+        "view": {
+            "label": "Exam view",
+            "grid": "By year",
+            "list": "List",
+            "wiki": "All questions"
+        },
+        "grid": {
+            "select-year": "Select all exams from {{year}}",
+            "select-exam": "Select {{exam}}",
+            "show-older_one": "Show 1 older year ({{exams}})",
+            "show-older_other": "Show {{count}} older years ({{exams}})",
+            "hide-older": "Hide older years"
+        },
+        "selection": {
+            "select-all": "Select all",
+            "deselect-all": "Deselect all",
+            "count_one": "1 selected",
+            "count_other": "{{count}} selected",
+            "clear": "Clear selection"
+        },
+        "wiki": {
+            "filter-placeholder": "Filter questions by keyword…",
+            "filter-clear": "Clear filter",
+            "filter-matches": "{{questions}} in {{exams}}",
+            "filter-empty": "No questions found for \"{{query}}\".",
+            "showing-matched": "Showing {{shown}} of {{total}} matching questions",
+            "show-whole-exam": "Show whole exam",
+            "sort-label": "Exam order",
+            "sort-newest": "Newest first",
+            "sort-oldest": "Oldest first",
+            "jump-to-year": "Jump to academic year",
+            "open-full-page": "Open full page",
+            "open-exam": "Open",
+            "edit-exam": "Open / Edit",
+            "load-error": "The exam questions could not be loaded.",
+            "retry": "Try again",
+            "crumb": "All exams",
+            "page-title": "All exams",
+            "meta-title": "All exams",
+            "meta-description": "Read all exam reconstructions for this course on one page or export them as PDF."
         }
     },
     "shell": {
