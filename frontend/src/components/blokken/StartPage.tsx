@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Lock, Pause, Play, SkipForward, Square, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
+    chooseOvertimeBuilding,
     chooseStopwatchBuilding,
     fetchStudyCity,
     fetchStudyCollection,
@@ -654,7 +655,52 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
 
 // ── Finished ────────────────────────────────────────────────────────────────
 
-/** After stopping: what you built, the bricks line by line, and your tasks to tick off. */
+/** Buildings to choose from, as tiles side by side: after a stopwatch, or for your extra time. */
+function BuildingChoice({
+    options,
+    value,
+    saving,
+    theme,
+    onPick,
+}: {
+    options: string[];
+    value: string | null;
+    saving: boolean;
+    theme: string;
+    onPick: (key: string) => void;
+}) {
+    return (
+        <div role="radiogroup" className="flex gap-2 overflow-x-auto pb-1">
+            {options.map((key) => {
+                const active = key === value;
+                return (
+                    <button
+                        key={key}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        aria-label={`${buildingName(key)}, ${formatSpan(minutesOf(key) * 60)}`}
+                        disabled={saving}
+                        onClick={() => onPick(key)}
+                        className={cn(
+                            'flex w-26 shrink-0 flex-col items-center gap-0.5 rounded-card border-2 bg-surface-muted p-2',
+                            active ? 'border-page-title' : 'border-transparent hover:bg-surface-hover',
+                        )}
+                    >
+                        <BuildingImage building={key} width={72} look={{ theme, night: false }} />
+                        <span className="w-full truncate text-center text-small font-semibold text-fg">{buildingName(key)}</span>
+                        <span className="text-caption text-fg-muted">{formatSpan(minutesOf(key) * 60)}</span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+/**
+ * After stopping: what you built, the bricks line by line, and your tasks to tick off. Who stayed
+ * longer than a timer or pomodoro chooses what that extra time becomes, as after a stopwatch.
+ */
 function Done({
     result,
     stopwatch,
@@ -675,6 +721,7 @@ function Done({
     const { showToast } = useToast();
     const [tasks, setTasks] = useState(result.tasks ?? []);
     const [chosen, setChosen] = useState<string | null>(null);
+    const [extra, setExtra] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     if (!result.build) return null;
     const build = chosen ? { ...result.build, building: chosen, completed: true } : result.build;
@@ -684,6 +731,28 @@ function Done({
               .map((entry) => entry.key)
               .reverse()
         : [];
+    // After a finished timer or pomodoro: what the time after the end can still become.
+    const overtime = !stopwatch && build.completed ? build.seconds - minutesOf(build.building) * 60 : 0;
+    const spare =
+        overtime > 0
+            ? STUDY_BUILDINGS.filter((entry) => entry.minutes * 60 <= overtime + 10 && !locked.includes(entry.key))
+                  .map((entry) => entry.key)
+                  .reverse()
+            : [];
+    const chooseExtra = (key: string) => {
+        if (saving) return;
+        const previous = extra;
+        // Tapping the same one again gives the time back to the first building.
+        const next = key === extra ? null : key;
+        setExtra(next);
+        setSaving(true);
+        chooseOvertimeBuilding(build.id, next)
+            .catch((error: unknown) => {
+                setExtra(previous);
+                showToast(messageFor(error), 'error');
+            })
+            .finally(() => setSaving(false));
+    };
     const choose = (key: string) => {
         if (key === build.building || saving) return;
         const previous = chosen;
@@ -757,30 +826,24 @@ function Done({
                             `With a stopwatch you choose what ${formatSpan(build.seconds)} becomes: anything that takes no longer. Your bricks stay the same.`,
                         )}
                     </p>
-                    <div role="radiogroup" className="flex gap-2 overflow-x-auto pb-1">
-                        {reachable.map((key) => {
-                            const active = key === build.building;
-                            return (
-                                <button
-                                    key={key}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={active}
-                                    aria-label={`${buildingName(key)}, ${formatSpan(minutesOf(key) * 60)}`}
-                                    disabled={saving}
-                                    onClick={() => choose(key)}
-                                    className={cn(
-                                        'flex w-26 shrink-0 flex-col items-center gap-0.5 rounded-card border-2 bg-surface-muted p-2',
-                                        active ? 'border-page-title' : 'border-transparent hover:bg-surface-hover',
-                                    )}
-                                >
-                                    <BuildingImage building={key} width={72} look={{ theme, night: false }} />
-                                    <span className="w-full truncate text-center text-small font-semibold text-fg">{buildingName(key)}</span>
-                                    <span className="text-caption text-fg-muted">{formatSpan(minutesOf(key) * 60)}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
+                    <BuildingChoice options={reachable} value={build.building} saving={saving} theme={theme} onPick={choose} />
+                </div>
+            ) : null}
+            {spare.length > 0 ? (
+                <div className="grid gap-2">
+                    <CardTitle className="text-center">{t(`Je zat ${formatSpan(overtime)} langer`, `You stayed ${formatSpan(overtime)} longer`)}</CardTitle>
+                    <p className="m-0 text-center text-small text-fg-muted">
+                        {extra
+                            ? t(
+                                  `Je overuren worden ${buildingName(extra)}, als tweede gebouw op je eiland. Klik nog eens om de tijd terug te geven aan ${name}.`,
+                                  `Your extra time becomes ${buildingName(extra)}, a second building on your island. Click it again to give the time back to ${name}.`,
+                              )
+                            : t(
+                                  'Maak er nog een gebouw van: alles wat niet langer duurt. Je bakstenen blijven gelijk.',
+                                  'Make it another building: anything that takes no longer. Your bricks stay the same.',
+                              )}
+                    </p>
+                    <BuildingChoice options={spare} value={extra} saving={saving} theme={theme} onPick={chooseExtra} />
                 </div>
             ) : null}
             {fact ? <p className="m-0 text-center text-body font-semibold text-fg">{fact}</p> : null}

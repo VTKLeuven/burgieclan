@@ -12,6 +12,8 @@ import type {
     AppStudyCollection,
     AppStudyFestivityResponse,
     AppStudyGroupBoard,
+    AppStudyGroupCity,
+    AppStudyGroupCityPeriod,
     AppStudyLandmarkKey,
     AppStudyMemberIsland,
     AppStudyMemberStats,
@@ -139,6 +141,10 @@ export const fetchStudyStats = (period: AppStudyCityPeriod, back: number) =>
 export const fetchStudyGroupBoard = (groupId: string, period: AppStudyGroupBoard['period'], back: number) =>
     call<AppStudyGroupBoard>('GET', `/groepen/${encodeURIComponent(groupId)}/stand`, undefined, { periode: period, terug: back });
 
+/** What the group built in a day, week, month or the running period; `back` 1 is the previous one. */
+export const fetchStudyGroupCity = (groupId: string, period: AppStudyGroupCityPeriod, back: number) =>
+    call<AppStudyGroupCity>('GET', `/groepen/${encodeURIComponent(groupId)}/eiland`, undefined, { periode: period, terug: back });
+
 export const fetchStudyMemberStats = (groupId: string, userId: string, period: AppStudyMemberStats['period'], back: number) =>
     call<AppStudyMemberStats>('GET', `/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}`, undefined, {
         periode: period,
@@ -152,6 +158,10 @@ export const editStudySitting = (id: string, startedAt: string, endedAt: string)
 /** After a stopwatch, choose the building yourself, out of what takes no longer than you sat. */
 export const chooseStopwatchBuilding = (id: string, building: string) =>
     call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { building });
+
+/** After a timer or pomodoro, make a second building of your extra time; `null` gives the time back. */
+export const chooseOvertimeBuilding = (id: string, building: string | null) =>
+    call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { overtime: building });
 
 export const deleteStudySitting = (id: string) => call<AppStudySittingChange>('DELETE', `/sessies/${encodeURIComponent(id)}`);
 

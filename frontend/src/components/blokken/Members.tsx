@@ -206,7 +206,7 @@ type Row = { key: string; name: string; sub: string | null; mine: boolean; secon
 const POST_PREVIEW = 5;
 /** A post in the sheet, with the times of the period you clicked in. */
 type PickedPost = { standing: PostStanding; seconds: Map<string, number>; now: boolean };
-type Scope = 'dag' | 'week' | 'maand' | 'period';
+export type Scope = 'dag' | 'week' | 'maand' | 'period';
 
 /**
  * The leaderboard of a group: day, week, month or the semester (the exams), per person and in the
@@ -219,11 +219,14 @@ export function GroupBoard({
     period,
     onRemove,
     onOpen,
+    onPeriod,
 }: {
     group: AppStudyGroup;
     period: AppStudyPeriod | null;
     onRemove?: (member: AppStudyMemberState) => void;
     onOpen: (member: AppStudyMemberState) => void;
+    /** Which period is open, so the island of the group follows it. */
+    onPeriod?: (scope: Scope, back: number) => void;
 }) {
     const [scope, setScope] = useState<Scope>('dag');
     const [back, setBack] = useState(0);
@@ -232,6 +235,9 @@ export function GroupBoard({
     const [menu, setMenu] = useState<AppStudyMemberState | null>(null);
     const [picked, setPicked] = useState<PickedPost | null>(null);
     const nudges = useNudges(group);
+    useEffect(() => {
+        onPeriod?.(scope, scope === 'period' ? 0 : back);
+    }, [scope, back, onPeriod]);
     const posts = group.posts ?? [];
     const podium = useLoaded(podiumReady, loadPodium, posts.length > 0);
     const asked = scope === 'period' ? 'week' : scope;

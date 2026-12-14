@@ -2415,6 +2415,14 @@ export type AppStudyPause = { from: string; to: string };
  * 2026): elk gebouw dat niet langer duurt dan je zat en dat niet dicht is (`NOT_REACHED`).
  * Een stopwatch krijgt geen muntjes voor het uitzitten, dus de muntjes blijven gelijk.
  * Bij een timer of pomodoro lag het gebouw vast (`NOT_STOPWATCH`).
+ *
+ * Met `{ overtime }` maak je na een timer of pomodoro van je overuren een tweede gebouw
+ * (december 2026): wat je langer zat dan het gebouw duurde, wordt elk gebouw dat niet langer
+ * duurt (`NOT_REACHED` als het niet past of dicht is). Nog eens kiezen vervangt het, `null`
+ * zet de tijd terug bij het eerste. Het levert geen bakstenen op: die kreeg je al voor de
+ * tijd. `NO_OVERTIME`: een stopwatch (die kiest zelf), of een werf die niet af raakte. Een
+ * keer inkorten of een ander begin en einde geven, zet de overuren terug bij het eerste
+ * gebouw; weggooien neemt ze mee. `building` is dan het gebouw uit je overuren.
  */
 export type AppStudySittingChange = { seconds: number; coinsLost: number; coins: number; building?: string };
 export const STUDY_SITTING_ERRORS = [
@@ -2425,6 +2433,7 @@ export const STUDY_SITTING_ERRORS = [
   "NOT_REACHED",
   "OVERLAP",
   "BAD_RANGE",
+  "NO_OVERTIME",
 ] as const;
 export type AppStudySittingErrorCode = (typeof STUDY_SITTING_ERRORS)[number];
 
@@ -2482,6 +2491,38 @@ export type AppStudyGroupBoard = {
   /** Enkel in de praesidiumgroep: het gemiddelde per lid van elke post. */
   posts: { slug: string; averageSeconds: number }[];
 };
+
+/**
+ * `GET /studeren/groepen/:id/eiland?periode=dag|week|maand|periode&terug=`: wat de groep in
+ * die periode bouwde, voor het eiland van de groep (december 2026). Tot dan stond daar enkel
+ * wat iemand op dat moment bouwde, en verdween een gebouw zodra het af was. `periode` is het
+ * lopende semester of de lopende blok (`AppStudyOverview.period`), altijd met `terug=0`.
+ */
+export type AppStudyGroupCityPeriod = "dag" | "week" | "maand" | "periode";
+export type AppStudyGroupCity = {
+  period: AppStudyGroupCityPeriod;
+  back: number;
+  from: string;
+  to: string;
+  /** Verder terug dan de groep bestaat, is er niets. */
+  hasOlder: boolean;
+  /** Hoeveel gebouwen er in die periode waren; in `builds` staan er hoogstens `STUDY_GROUP_CITY_MAX`. */
+  total: number;
+  /** Oudste eerst. Zijn het er te veel, dan vallen de oudste weg, nooit een werf van nu. */
+  builds: AppStudyGroupBuild[];
+};
+export type AppStudyGroupBuild = {
+  id: string;
+  userId: string;
+  building: string;
+  /** Netto seconden aan dit gebouw, bij een werf van nu tot nu. */
+  seconds: number;
+  completed: boolean;
+  /** Er wordt nu aan gebouwd: een werf. Niet af en niet `live` is een ruïne. */
+  live: boolean;
+};
+/** Zoveel gebouwen staan er hoogstens op het eiland van een groep. */
+export const STUDY_GROUP_CITY_MAX = 120;
 
 export const STUDY_ACHIEVEMENTS = ["first", "cba10", "week25", "early5", "streak14", "all", "hours", "visits"] as const;
 export type AppStudyAchievementKey = (typeof STUDY_ACHIEVEMENTS)[number];
