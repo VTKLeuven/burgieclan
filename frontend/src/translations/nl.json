@@ -582,7 +582,8 @@
             "edit": "Klik op een formule om ze aan te passen, of gebruik de Σ-knop om er een in te voegen.",
             "katex_overview": "Voor een overzicht van de ondersteunde functies, zie de ",
             "katex_doc": "documentatie van KaTeX",
-            "katex_end": " de onderliggende LaTeX-interpreter."
+            "katex_end": " de onderliggende LaTeX-interpreter.",
+            "shortcuts_exam": "Sneltoetsen: Ctrl/⌘ + Shift + Enter voegt een nieuwe vraag in, $$ + Enter opent een blokformule, en ``` start een codeblok. Ook in reacties bij vragen kan je $...$ en $$...$$ gebruiken."
         },
         "info_button": "Info",
         "toolbar": {
@@ -591,12 +592,14 @@
             "italic": "Cursief",
             "strike": "Doorhalen",
             "code": "Code",
+            "code_block": "Codeblok",
             "heading1": "Kop 1",
             "heading2": "Kop 2",
             "bullet_list": "Opsommingslijst",
             "ordered_list": "Genummerde lijst",
             "undo": "Ongedaan maken",
-            "redo": "Opnieuw uitvoeren"
+            "redo": "Opnieuw uitvoeren",
+            "add_question": "Vraag"
         },
         "math": {
             "insert": "Formule invoegen",
@@ -657,6 +660,7 @@
         },
         "people_here_one": "Enkel jij bent hier",
         "people_here_other": "{{count}} mensen hier",
+        "people_list_label": "Wie is hier",
         "read_only": "Alleen lezen"
     },
     "exam": {
@@ -707,19 +711,27 @@
             "submit": "Starten",
             "submitting": "Starten…",
             "rate-limited": "Je hebt vandaag al veel reconstructies gestart. Probeer het later opnieuw, of vraag het aan een moderator.",
+            "already-exists-race": "Iemand anders heeft deze reconstructie net gestart. Je kan ze nu openen.",
             "error": "De reconstructie kon niet gestart worden. Probeer het opnieuw."
         },
         "page": {
             "editable-until": "Iedereen kan dit bewerken tot {{date}}",
             "locked": "Vergrendeld: alleen lezen. Een moderator kan het heropenen.",
             "copied-from": "Begonnen als kopie van een ander examen",
-            "intro": "Iedereen die het examen aflegde, kan hier tegelijk de vragen reconstrueren. Voeg de dagen toe waarop het examen doorging en duid bij elke vraag aan op welke dagen ze gevraagd werd.",
-            "privacy": "Is je account anoniem ingesteld, dan zien anderen je hier onder een schuilnaam zoals \"Anonieme Pinguïn\". Elke wijziging wordt bijgehouden; moderatoren kunnen eerdere versies terugzetten."
+            "copied-from-named": "Begonnen als kopie van {{exam}}",
+            "intro": "Iedereen die het examen aflegde, kan hier tegelijk de vragen reconstrueren. Voeg de dagen of reeksen toe waarop het examen doorging en duid bij elke vraag aan waar ze gevraagd werd.",
+            "intro-locked": "Deze reconstructie is vergrendeld en alleen nog te lezen. Je kan wel nog reacties plaatsen of aanduiden welke vragen jij kreeg.",
+            "privacy": "Vink bovenaan \"Anoniem\" aan (of stel het in op je account) om hier onder een schuilnaam zoals \"Anonieme Pinguïn\" te verschijnen. Elke wijziging wordt bijgehouden; moderatoren kunnen eerdere versies terugzetten.",
+            "privacy-locked": "Vink bovenaan \"Anoniem\" aan (of stel het in op je account) om onder een schuilnaam zoals \"Anonieme Pinguïn\" te reageren."
         },
         "pdf": {
             "preview": "Voorbeeld als PDF",
+            "preview-sitting": "Voorbeeld als PDF ({{label}})",
+            "preview-short": "PDF-voorbeeld",
             "preview-title": "PDF-voorbeeld",
             "save": "Opslaan als PDF",
+            "save-sitting": "Opslaan als PDF ({{label}})",
+            "save-short": "PDF",
             "pages_one": "1 pagina",
             "pages_other": "{{count}} pagina's",
             "page-of": "Pagina {{page}} / {{total}}",
@@ -728,16 +740,24 @@
         "editor": {
             "label": "Examenvragen",
             "empty": "Nog geen vragen.",
+            "placeholder-empty": "Begin meteen te typen voor vraag 1, gebruik $...$ voor formules of plak een afbeelding…",
+            "placeholder-question": "Typ de examenvraag… (LaTeX met $...$, afbeeldingen via plakken of slepen)",
+            "placeholder-text-block": "Algemene opmerking of tussentitel, bv. Deel 2: Oefeningen…",
             "add-question": "Vraag toevoegen",
             "add-text-block": "Tekstblok toevoegen",
+            "add-text-block-help": "Voeg een tussentitel of algemene opmerking buiten de vragen toe (bv. Deel 2: Oefeningen)",
             "shortcut": "Of Ctrl/⌘ + Shift + Enter om een vraag in te voegen na de vraag waarin je typt.",
             "stored-copy": "Je ziet de laatst opgeslagen versie.",
             "too-large": "Deze reconstructie is te groot geworden om nog te bewerken. Een moderator kan een eerdere versie terugzetten.",
             "paste-too-large": "De geplakte tekst is te groot in één keer. Plak hem in kleinere delen.",
             "message-too-large": "Die bewerking was te groot om op te slaan en werd ongedaan gemaakt.",
+            "discarded-on-lock": "Dit examen werd vergrendeld. Niet-opgeslagen wijzigingen konden niet meer verstuurd worden.",
+            "unsynced-leave": "Je hebt nog niet-opgeslagen wijzigingen. Weet je zeker dat je deze pagina wilt verlaten?",
+            "drop-images": "Laat los om afbeelding(en) toe te voegen",
+            "undo": "Ongedaan maken",
             "anonymous": "Anoniem",
-            "anonymous-scope": "(alleen voor dit examen)",
-            "anonymous-help": "Toon een schuilnaam op je cursor en bij nieuwe reacties voor dit examen."
+            "anonymous-help": "Toon een schuilnaam op je cursor en bij nieuwe reacties voor dit examen.",
+            "anonymous-help-locked": "Toon een schuilnaam bij nieuwe reacties voor dit examen."
         },
         "question": {
             "label": "Vraag",
@@ -752,6 +772,9 @@
             "up": "Vraag omhoog",
             "down": "Vraag omlaag",
             "delete": "Vraag verwijderen",
+            "copy-link": "Link naar vraag kopiëren",
+            "link-copied": "Link naar vraag gekopieerd",
+            "removed-from-day": "Weggehaald bij {{label}}",
             "delete-confirm": {
                 "title": "{{label}} verwijderen?",
                 "body": "Deze vraag wordt voor iedereen uit de reconstructie verwijderd.",
@@ -767,7 +790,9 @@
         "images": {
             "add": "Afbeelding toevoegen",
             "zoom": "Afbeelding vergroten",
+            "open-new-tab": "Open in nieuw tabblad",
             "delete": "Afbeelding verwijderen",
+            "deleted": "Afbeelding verwijderd",
             "uploading": "Afbeelding uploaden…",
             "removed": "Afbeelding verwijderd door een moderator",
             "unavailable": "Deze afbeelding kan niet getoond worden",
@@ -792,6 +817,7 @@
             "loading": "Reacties laden…",
             "empty": "Nog geen reacties. Vraag naar het antwoord, of vul aan wat je nog weet.",
             "placeholder": "Bespreek het antwoord, of vul aan wat je nog weet",
+            "hint": "Tip: gebruik $...$ voor formules · Ctrl/⌘ + Enter om te plaatsen",
             "new": "Nieuwe reactie",
             "as-anonymous": "Je reageert anoniem, onder dezelfde naam als je cursor in dit examen.",
             "as-named": "Je reageert onder je eigen naam. Vink bovenaan \"Anoniem\" aan om anoniem te reageren.",
@@ -800,6 +826,7 @@
             "save": "Opslaan",
             "delete": "Verwijderen",
             "delete-confirm": "Deze reactie verwijderen?",
+            "retry": "Opnieuw proberen",
             "rate-limited": "Je gaat wat snel. Probeer het over een paar minuten opnieuw.",
             "error": "Dat lukte niet. Probeer het opnieuw."
         },
@@ -808,9 +835,12 @@
             "all": "Alle vragen",
             "empty": "Nog geen vragen aangeduid voor {{label}}.",
             "new": "Nieuwe examendag",
-            "placeholder": "bv. ma 20 jan of mondeling dag 2",
+            "placeholder": "bv. ma 20 jan, mondeling dag 2 of reeks A",
             "add": "Dag toevoegen",
             "add-first": "Examendag toevoegen",
+            "added": "Examendag \"{{label}}\" toegevoegd",
+            "filter-banner": "Gefilterd op {{label}} · {{shown}} van {{total}} vragen",
+            "show-all": "Toon alle vragen",
             "rename": "{{label}} hernoemen",
             "remove": "{{label}} verwijderen",
             "duplicate": "Er bestaat al een dag met die naam.",
@@ -818,7 +848,10 @@
                 "open": "Bestaande vraag overnemen",
                 "title": "Vraag overnemen naar {{label}}",
                 "description": "Kies een vraag die ook op {{label}} werd gesteld. De vraag zelf, de afbeeldingen en de reacties blijven gedeeld.",
+                "search": "Zoek een vraag…",
+                "no-matches": "Geen overeenkomende vragen gevonden.",
                 "pick": "Overnemen",
+                "added": "Toegevoegd aan {{label}}",
                 "empty-question": "(Lege vraag)",
                 "image-only_one": "1 afbeelding",
                 "image-only_other": "{{count}} afbeeldingen"

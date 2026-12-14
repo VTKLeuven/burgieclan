@@ -2,7 +2,7 @@
 
 import { ExamEditorContext } from '@/components/exam/ExamContext';
 import type { ExamPdfSource } from '@/components/exam/examPdf';
-import { countQuestionsWithSitting } from '@/components/exam/ExamQuestion';
+import { countQuestionsBySitting } from '@/components/exam/ExamQuestion';
 import type { QuestionDiscussion } from '@/components/exam/useQuestionDiscussion';
 import { examExtensions } from '@/components/exam/extensions';
 import SittingsBar from '@/components/exam/SittingsBar';
@@ -77,8 +77,13 @@ export default function ExamReadOnly({
         },
     }, [exam.content]);
 
+    const counts = useMemo(
+        () => (editor ? countQuestionsBySitting(editor.state.doc) : null),
+        [editor],
+    );
+
     const sittingEmpty = Boolean(
-        activeSittingId && editor && countQuestionsWithSitting(editor.state.doc, activeSittingId) === 0,
+        activeSittingId && counts && (counts.bySitting[activeSittingId] ?? 0) === 0,
     );
 
     const context = useMemo(
@@ -93,6 +98,8 @@ export default function ExamReadOnly({
                     sittings={exam.sittings}
                     editable={false}
                     activeSittingId={activeSittingId}
+                    countsBySitting={counts?.bySitting}
+                    totalQuestions={counts?.total}
                     onSelect={setSelectedSittingId}
                 />
                 <div
@@ -103,6 +110,24 @@ export default function ExamReadOnly({
                 >
                     {hasContent ? (
                         <>
+                            {activeSitting && !sittingEmpty && counts && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-card border-b border-border bg-surface-muted px-4 py-2 text-small text-fg-secondary print:hidden">
+                                    <span>
+                                        {t('exam.sittings.filter-banner', {
+                                            label: activeSitting.label,
+                                            shown: counts.bySitting[activeSitting.id] ?? 0,
+                                            total: counts.total,
+                                        })}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="vtk-button vtk-button-sm vtk-button-ghost"
+                                        onClick={() => setSelectedSittingId(null)}
+                                    >
+                                        {t('exam.sittings.show-all')}
+                                    </button>
+                                </div>
+                            )}
                             <EditorContent
                                 editor={editor}
                                 className={clsx(sittingEmpty && activeSitting && 'hidden')}

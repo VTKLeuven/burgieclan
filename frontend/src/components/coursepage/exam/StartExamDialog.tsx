@@ -5,13 +5,60 @@ import Select from '@/components/ui/Select';
 import { useApi } from '@/hooks/useApi';
 import type { Exam, ExamPeriod } from '@/types/entities';
 import { convertToExam } from '@/utils/convertToEntity';
-import { academicYearsWithExams, EXAM_PERIODS, examCalendarYear, periodHasStarted } from '@/utils/examPeriods';
+import type { ApiError } from '@/utils/error/apiError';
+import { academicYearsWithExams, currentExamPeriod, EXAM_PERIODS, examCalendarYear, periodHasStarted } from '@/utils/examPeriods';
 import Link, { localizedHref } from '@/components/ui/Link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const YEARS_OFFERED = 8;
+
+type SubmitErrorKey = 'rate-limited' | 'already-exists-race' | 'error';
+
+/**
+ * Picks the period most likely to be started for `year`:
+ * 1. The currently running exam period, if it belongs to `year`, has started, and is not taken.
+ * 2. Otherwise, the single started-and-available period in `year`, if there is exactly one.
+ */
+function defaultPeriodFor(year: string, exams: Exam[]): ExamPeriod | null {
+    const taken = (candidate: ExamPeriod) =>
+        exams.some((exam) => exam.academicYear === year && exam.period === candidate);
+
+    const current = currentExamPeriod();
+    if (current && current.academicYear === year && periodHasStarted(current.period, year) && !taken(current.period)) {
+        return current.period;
+    }
+
+    const available = EXAM_PERIODS.filter(
+        (candidate) => periodHasStarted(candidate, year) && !taken(candidate)
+    );
+    return available.length === 1 ? available[0] : null;
+}
+
+function isAlreadyExistsError(error: ApiError): boolean {
+    if (error.status === 409) {
+        return true;
+    }
+    if (error.status !== 422) {
+        return false;
+    }
+    const message = error.message.toLowerCase();
+    if (message.includes('already') || message.includes('exists') || error.message.includes('ALREADY_EXISTS')) {
+        return true;
+    }
+    if ('violations' in error && Array.isArray(error.violations)) {
+        return error.violations.some((violation: unknown) => {
+            if (violation === null || typeof violation !== 'object') {
+                return false;
+            }
+            const record = violation as { code?: unknown; message?: unknown };
+            return record.code === 'ALREADY_EXISTS'
+                || (typeof record.message === 'string' && /already|exists/i.test(record.message));
+        });
+    }
+    return false;
+}
 
 interface StartExamDialogProps {
     isOpen: boolean;
@@ -19,56 +66,95 @@ interface StartExamDialogProps {
     courseId: number;
     /** The reconstructions this course already has. */
     exams: Exam[];
+    /** Refreshes the course's reconstructions, e.g. after a race condition reveals a new one. */
+    onReload?: () => void;
 }
 
 /**
  * Starts a reconstruction: pick the academic year and exam period, optionally start from a copy
  * of another reconstruction of this course (for when June reused January's exam). A period that
- * has not started yet cannot be picked, and one that already has a reconstruction links to it.
+ * has not started yet cannot be picked, and one that already has a reconstruction opens it directly.
  */
-export default function StartExamDialog({ isOpen, onClose, courseId, exams }: StartExamDialogProps) {
+export default function StartExamDialog({ isOpen, onClose, courseId, exams, onReload }: StartExamDialogProps) {
     const { t, i18n } = useTranslation();
     const router = useRouter();
     const years = useMemo(() => academicYearsWithExams(YEARS_OFFERED), []);
+    const copyableExams = useMemo(() => exams.filter((exam) => exam.questionCount > 0), [exams]);
     const [academicYear, setAcademicYear] = useState(years[0]);
-    const [period, setPeriod] = useState<ExamPeriod | null>(null);
+    const [period, setPeriod] = useState<ExamPeriod | null>(() => defaultPeriodFor(years[0], exams));
     const [copyExisting, setCopyExisting] = useState(false);
-    const [copyFrom, setCopyFrom] = useState(() => (exams[0] ? String(exams[0].id) : ''));
-    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [copyFrom, setCopyFrom] = useState(() => (copyableExams[0] ? String(copyableExams[0].id) : ''));
+    const [submitErrorKey, setSubmitErrorKey] = useState<SubmitErrorKey | null>(null);
     const { request, loading, error } = useApi();
+    const handledError = useRef<ApiError | null>(null);
 
     useEffect(() => {
         if (!isOpen) {
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setAcademicYear(years[0]);
-            setPeriod(null);
+            setPeriod(defaultPeriodFor(years[0], exams));
             setCopyExisting(false);
-            setCopyFrom(exams[0] ? String(exams[0].id) : '');
-            setSubmitError(null);
+            setCopyFrom(copyableExams[0] ? String(copyableExams[0].id) : '');
+            setSubmitErrorKey(null);
         }
-    }, [isOpen, years, exams]);
+    }, [isOpen, years, exams, copyableExams]);
 
     useEffect(() => {
-        if (!isOpen || !error) {
+        if (!error || error === handledError.current) {
             return;
         }
+        handledError.current = error;
+
+        const alreadyExists = isAlreadyExistsError(error);
+        if (alreadyExists) {
+            onReload?.();
+        }
+        if (!isOpen) {
+            return;
+        }
+
+        let nextError: SubmitErrorKey = 'error';
+        if (error.status === 429) {
+            nextError = 'rate-limited';
+        } else if (alreadyExists) {
+            nextError = 'already-exists-race';
+        }
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSubmitError(error.status === 429 ? t('exam.start.rate-limited') : t('exam.start.error'));
-    }, [isOpen, error, t]);
+        setSubmitErrorKey(nextError);
+    }, [isOpen, error, onReload]);
 
     const existing = (candidate: ExamPeriod) =>
         exams.find((exam) => exam.academicYear === academicYear && exam.period === candidate);
 
-    const chosenExists = period !== null && existing(period) !== undefined;
+    const existingExam = period !== null ? existing(period) : undefined;
+    const chosenExists = existingExam !== undefined;
     const chosenStarted = period !== null && periodHasStarted(period, academicYear);
-    const selectedCopyId = copyExisting ? (copyFrom || (exams[0] ? String(exams[0].id) : '')) : '';
+    const fallbackCopyId = copyableExams[0] ? String(copyableExams[0].id) : '';
+    const validCopyFrom = copyableExams.some((exam) => String(exam.id) === copyFrom) ? copyFrom : fallbackCopyId;
+    const selectedCopyId = copyExisting && !chosenExists ? validCopyFrom : '';
+
+    const submitError = submitErrorKey === 'rate-limited'
+        ? t('exam.start.rate-limited')
+        : submitErrorKey === 'already-exists-race'
+            ? t('exam.start.already-exists-race')
+            : submitErrorKey === 'error'
+                ? t('exam.start.error')
+                : null;
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
-        if (period === null || chosenExists || !chosenStarted) {
+        if (period === null) {
             return;
         }
-        setSubmitError(null);
+        if (existingExam) {
+            onClose();
+            router.push(localizedHref(`/course/${courseId}/exams/${existingExam.id}`, i18n.language));
+            return;
+        }
+        if (!chosenStarted) {
+            return;
+        }
+        setSubmitErrorKey(null);
 
         const created = await request('POST', '/api/exams', {
             course: `/api/courses/${courseId}`,
@@ -77,6 +163,7 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
             ...(selectedCopyId !== '' ? { copiedFrom: `/api/exams/${selectedCopyId}` } : {}),
         });
         if (created) {
+            onClose();
             router.push(localizedHref(`/course/${courseId}/exams/${convertToExam(created).id}`, i18n.language));
         }
     };
@@ -94,7 +181,8 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                             value={academicYear}
                             onChange={(year) => {
                                 setAcademicYear(year);
-                                setPeriod(null);
+                                setPeriod(defaultPeriodFor(year, exams));
+                                setSubmitErrorKey(null);
                             }}
                             options={years.map((year) => ({ value: year, label: year }))}
                         />
@@ -124,7 +212,10 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                                                 value={candidate}
                                                 checked={period === candidate}
                                                 disabled={!started}
-                                                onChange={() => setPeriod(candidate)}
+                                                onChange={() => {
+                                                    setPeriod(candidate);
+                                                    setSubmitErrorKey(null);
+                                                }}
                                             />
                                             {t(`exam.period.${candidate}`)} {examCalendarYear(academicYear)}
                                         </span>
@@ -137,16 +228,16 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                         </div>
                     </fieldset>
 
-                    {period !== null && chosenExists && (
+                    {existingExam && (
                         <p className="m-0 text-body text-fg-secondary">
                             {t('exam.start.exists-long')}{' '}
-                            <Link href={`/course/${courseId}/exams/${existing(period)?.id}`} className="vtk-link" onClick={onClose}>
+                            <Link href={`/course/${courseId}/exams/${existingExam.id}`} className="vtk-link" onClick={onClose}>
                                 {t('exam.start.open-existing')}
                             </Link>
                         </p>
                     )}
 
-                    {exams.length > 0 && !chosenExists && (
+                    {copyableExams.length > 0 && !chosenExists && (
                         <div className="grid gap-3">
                             <label className="flex cursor-pointer items-center gap-2 text-small text-fg-secondary">
                                 <input
@@ -156,8 +247,8 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                                     onChange={(event) => {
                                         const checked = event.target.checked;
                                         setCopyExisting(checked);
-                                        if (checked && copyFrom === '' && exams[0]) {
-                                            setCopyFrom(String(exams[0].id));
+                                        if (checked && copyFrom === '' && copyableExams[0]) {
+                                            setCopyFrom(String(copyableExams[0].id));
                                         }
                                     }}
                                 />
@@ -169,7 +260,7 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                                     <Select
                                         value={selectedCopyId}
                                         onChange={setCopyFrom}
-                                        options={exams.map((exam) => ({
+                                        options={copyableExams.map((exam) => ({
                                             value: String(exam.id),
                                             label: `${t(`exam.name.${exam.period}`, { year: examCalendarYear(exam.academicYear) })} (${t('exam.section.questions', { count: exam.questionCount })})`,
                                         }))}
@@ -193,9 +284,13 @@ export default function StartExamDialog({ isOpen, onClose, courseId, exams }: St
                     <button
                         type="submit"
                         className="vtk-button vtk-button-primary"
-                        disabled={loading || period === null || chosenExists || !chosenStarted}
+                        disabled={loading || period === null || (!chosenExists && !chosenStarted)}
                     >
-                        {loading ? t('exam.start.submitting') : t('exam.start.submit')}
+                        {chosenExists
+                            ? t('exam.start.open-existing')
+                            : loading
+                                ? t('exam.start.submitting')
+                                : t('exam.start.submit')}
                     </button>
                 </DialogActions>
             </form>

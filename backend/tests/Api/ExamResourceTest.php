@@ -350,6 +350,12 @@ class ExamResourceTest extends ApiTestCase
         $copy = self::getContainer()->get(CollabDocumentRepository::class)->findOneByName($response['documentName']);
         $this->assertSame("yjs\x00state", $copy?->getState());
         $this->assertSame(self::QUESTIONS, $copy->getContent());
+
+        $this->get($response['@id'])
+            ->assertStatus(200)
+            ->assertJsonMatches('copiedFromSummary.id', $january->getId())
+            ->assertJsonMatches('copiedFromSummary.academicYear', self::lastYear())
+            ->assertJsonMatches('copiedFromSummary.period', ExamPeriod::JANUARY->value);
     }
 
     public function testCopyingAnExamThatIsStillEmptyStartsEmpty(): void

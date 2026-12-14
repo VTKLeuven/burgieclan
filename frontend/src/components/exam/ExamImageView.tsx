@@ -3,9 +3,10 @@
 import { useExamEditor } from '@/components/exam/ExamContext';
 import { useExamImageLink } from '@/components/exam/examImageLinks';
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog';
+import { useToast } from '@/components/ui/Toast';
 import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react';
 import clsx from 'clsx';
-import { Maximize2, Trash2 } from 'lucide-react';
+import { ExternalLink, Maximize2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,14 +14,37 @@ import { useTranslation } from 'react-i18next';
  * How an uploaded image looks: the image itself once its link is in, otherwise a box of the same
  * shape saying it is loading, was removed by a moderator, or cannot be shown.
  */
-export default function ExamImageView({ node, selected, deleteNode }: ReactNodeViewProps) {
+export default function ExamImageView({ node, editor, selected, deleteNode }: ReactNodeViewProps) {
     const { t } = useTranslation();
+    const { showToast } = useToast();
     const { examId, editable } = useExamEditor();
     const [zoomed, setZoomed] = useState(false);
     const uuid = typeof node.attrs.uuid === 'string' ? node.attrs.uuid : null;
     const width = typeof node.attrs.width === 'number' ? node.attrs.width : undefined;
     const height = typeof node.attrs.height === 'number' ? node.attrs.height : undefined;
     const { link, retry } = useExamImageLink(examId, uuid);
+
+    const handleDelete = () => {
+        const wasReady = link.status === 'ready';
+        deleteNode();
+        window.requestAnimationFrame(() => {
+            if (!editor.isDestroyed) {
+                editor.commands.focus();
+            }
+        });
+        if (wasReady) {
+            showToast(t('exam.images.deleted'), 'success', {
+                action: {
+                    label: t('exam.editor.undo'),
+                    onClick: () => {
+                        if (!editor.isDestroyed) {
+                            editor.chain().focus().undo().run();
+                        }
+                    },
+                },
+            });
+        }
+    };
 
     return (
         <NodeViewWrapper className={clsx('exam-image', selected && 'is-selected')} data-drag-handle="">
@@ -55,7 +79,7 @@ export default function ExamImageView({ node, selected, deleteNode }: ReactNodeV
                             {editable && (
                                 <button
                                     type="button"
-                                    onClick={() => deleteNode()}
+                                    onClick={handleDelete}
                                     aria-label={t('exam.images.delete')}
                                     title={t('exam.images.delete')}
                                 >
@@ -78,6 +102,15 @@ export default function ExamImageView({ node, selected, deleteNode }: ReactNodeV
                             />
                         </DialogBody>
                         <DialogActions>
+                            <a
+                                href={link.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="vtk-button vtk-button-sm vtk-button-ghost"
+                            >
+                                <ExternalLink className="size-4" aria-hidden="true" />
+                                {t('exam.images.open-new-tab')}
+                            </a>
                             <button type="button" className="vtk-button vtk-button-sm" onClick={() => setZoomed(false)}>
                                 {t('dialog.close')}
                             </button>
@@ -95,7 +128,7 @@ export default function ExamImageView({ node, selected, deleteNode }: ReactNodeV
                         <button
                             type="button"
                             onMouseDown={(event) => event.stopPropagation()}
-                            onClick={() => deleteNode()}
+                            onClick={handleDelete}
                             aria-label={t('exam.images.delete')}
                             title={t('exam.images.delete')}
                             className="m-0! rounded-sm p-1 text-fg-muted hover:bg-surface-hover hover:text-fg print:hidden"

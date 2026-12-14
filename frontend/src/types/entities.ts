@@ -68,6 +68,8 @@ export interface Exam extends BaseEntity {
     documentName: string;
     questionCount: number;
     copiedFromId?: number;
+    /** Period and academic year of `copiedFrom` (single exam only). */
+    copiedFrom?: { id: number; academicYear: string; period: ExamPeriod };
     /** The last stored copy of the questions as TipTap JSON (single exam only). */
     content?: JSONContent | null;
     sittings: ExamSitting[];

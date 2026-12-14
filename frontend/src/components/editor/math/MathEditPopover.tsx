@@ -10,12 +10,12 @@ const WIDTH = 380;
 const MARGIN = 8;
 
 /** WIDTH, or less on a screen too narrow for it. */
-function popoverWidth(): number {
-    return Math.min(WIDTH, window.innerWidth - 2 * MARGIN);
+function popoverWidth(viewportWidth: number): number {
+    return Math.min(WIDTH, viewportWidth - 2 * MARGIN);
 }
 
 /** Where to show the popover: just below the formula, or the cursor for a new one. */
-function anchorOf(editor: Editor, target: MathEditTarget): { top: number; left: number } | null {
+function anchorOf(editor: Editor, target: MathEditTarget): { top: number; left: number; maxHeight: number } | null {
     try {
         const element = target.mode === 'edit' ? editor.view.nodeDOM(target.pos) : null;
         const rect = element instanceof HTMLElement
@@ -26,13 +26,27 @@ function anchorOf(editor: Editor, target: MathEditTarget): { top: number; left: 
             })();
         const viewport = window.visualViewport;
         const viewportTop = viewport?.offsetTop ?? 0;
+        const viewportLeft = viewport?.offsetLeft ?? 0;
         const viewportHeight = viewport?.height ?? window.innerHeight;
         const viewportWidth = viewport?.width ?? window.innerWidth;
-        const minTop = Math.max(64, viewportTop + MARGIN);
-        const maxTop = Math.max(minTop, viewportTop + viewportHeight - 250);
+        const availableHeight = Math.max(160, viewportHeight - 2 * MARGIN);
+        const minTop = viewportHeight > 450
+            ? Math.max(64, viewportTop + MARGIN)
+            : viewportTop + MARGIN;
+        const maxTop = Math.max(
+            minTop,
+            viewportTop + viewportHeight - Math.min(280, availableHeight) - MARGIN,
+        );
+        const top = Math.max(minTop, Math.min(rect.bottom + 6, maxTop));
+        const maxHeight = Math.max(160, Math.min(availableHeight, viewportTop + viewportHeight - top - MARGIN));
+        const width = popoverWidth(viewportWidth);
         return {
-            top: Math.max(minTop, Math.min(rect.bottom + 6, maxTop)),
-            left: Math.max(Math.min(rect.left, viewportWidth - popoverWidth() - MARGIN), MARGIN),
+            top,
+            left: Math.max(
+                viewportLeft + MARGIN,
+                Math.min(rect.left, viewportLeft + viewportWidth - width - MARGIN),
+            ),
+            maxHeight,
         };
     } catch {
         return null;
@@ -41,20 +55,28 @@ function anchorOf(editor: Editor, target: MathEditTarget): { top: number; left: 
 
 function Popover({ editor, target }: { editor: Editor; target: MathEditTarget }) {
     const { t } = useTranslation();
-    const [latex, setLatex] = useState(() => mathEditLatex(editor, target));
+    const [initial] = useState(() => ({
+        latex: mathEditLatex(editor, target),
+        isBlock: target.mode === 'edit'
+            ? editor.state.doc.nodeAt(target.pos)?.type.name === 'blockMath'
+            : (() => {
+                try {
+                    return editor.state.doc.resolve(target.pos).parent.textContent.trim() === '';
+                } catch {
+                    return false;
+                }
+            })(),
+    }));
+    const [latex, setLatex] = useState(initial.latex);
     const [anchor, setAnchor] = useState(() => anchorOf(editor, target));
-    const [isBlock, setIsBlock] = useState(() => {
-        if (target.mode === 'edit') {
-            return editor.state.doc.nodeAt(target.pos)?.type.name === 'blockMath';
-        }
-        try {
-            return editor.state.doc.resolve(target.pos).parent.textContent.trim() === '';
-        } catch {
-            return false;
-        }
-    });
+    const [isBlock, setIsBlock] = useState(initial.isBlock);
     const box = useRef<HTMLDivElement>(null);
     const input = useRef<HTMLTextAreaElement>(null);
+    const latestRef = useRef({ latex, isBlock, target });
+
+    useLayoutEffect(() => {
+        latestRef.current = { latex, isBlock, target };
+    }, [latex, isBlock, target]);
 
     const preview = useMemo(() => {
         if (latex.trim() === '') {
@@ -84,16 +106,27 @@ function Popover({ editor, target }: { editor: Editor; target: MathEditTarget })
         };
     }, [editor, target]);
 
-    // A click anywhere else closes it without saving.
+    // A click anywhere else auto-saves edits (without mutating when unchanged or inserting empty).
     useEffect(() => {
-        const close = (event: MouseEvent) => {
-            if (box.current && !box.current.contains(event.target as Node)) {
-                editor.commands.closeMathEditor();
+        const saveOnOutsideClick = (event: MouseEvent) => {
+            if (!box.current || box.current.contains(event.target as Node)) {
+                return;
             }
+            const current = latestRef.current;
+            const trimmed = current.latex.trim();
+            const unchangedEdit = current.target.mode === 'edit'
+                && trimmed === initial.latex.trim()
+                && current.isBlock === initial.isBlock;
+            const emptyInsert = current.target.mode === 'insert' && trimmed === '';
+            if (unchangedEdit || emptyInsert) {
+                editor.commands.closeMathEditor();
+                return;
+            }
+            saveMath(editor, current.target, current.latex, current.isBlock);
         };
-        document.addEventListener('mousedown', close);
-        return () => document.removeEventListener('mousedown', close);
-    }, [editor]);
+        document.addEventListener('mousedown', saveOnOutsideClick);
+        return () => document.removeEventListener('mousedown', saveOnOutsideClick);
+    }, [editor, initial]);
 
     if (!anchor) {
         return null;
@@ -107,6 +140,10 @@ function Popover({ editor, target }: { editor: Editor; target: MathEditTarget })
     };
     const save = () => {
         editor.view.focus();
+        if (target.mode === 'edit' && latex.trim() === initial.latex.trim() && isBlock === initial.isBlock) {
+            editor.chain().focus().closeMathEditor().run();
+            return;
+        }
         saveMath(editor, target, latex, isBlock);
     };
 
@@ -135,24 +172,42 @@ function Popover({ editor, target }: { editor: Editor; target: MathEditTarget })
             ref={box}
             role="dialog"
             aria-label={t(target.mode === 'edit' ? 'editor.math.edit' : 'editor.math.insert')}
-            className="fixed z-50 rounded-card border border-border bg-surface p-3 shadow-popover"
-            style={{ top: anchor.top, left: anchor.left, width: WIDTH, maxWidth: `calc(100vw - ${2 * MARGIN}px)` }}
+            className="fixed z-50 overflow-y-auto rounded-card border border-border bg-surface p-3 shadow-popover"
+            style={{
+                top: anchor.top,
+                left: anchor.left,
+                width: WIDTH,
+                maxWidth: `calc(100vw - ${2 * MARGIN}px)`,
+                maxHeight: anchor.maxHeight,
+            }}
         >
             <div className="flex items-center justify-between">
                 <label className="block text-caption font-medium text-fg-muted" htmlFor="math-edit-latex">
                     {t('editor.math.label')}
                 </label>
-                <div className="flex rounded-chip bg-neutral-150 p-0.5 text-caption">
+                <div
+                    role="group"
+                    aria-label={t('editor.math.label')}
+                    className="flex rounded-chip bg-neutral-150 p-0.5 text-caption"
+                >
                     <button
                         type="button"
-                        onClick={() => setIsBlock(false)}
+                        aria-pressed={!isBlock}
+                        onClick={() => {
+                            setIsBlock(false);
+                            input.current?.focus();
+                        }}
                         className={`rounded-[6px] px-2 py-0.5 transition-colors ${!isBlock ? 'bg-primary font-medium text-on-primary' : 'text-fg-muted hover:text-fg'}`}
                     >
                         {t('editor.math.mode_inline')}
                     </button>
                     <button
                         type="button"
-                        onClick={() => setIsBlock(true)}
+                        aria-pressed={isBlock}
+                        onClick={() => {
+                            setIsBlock(true);
+                            input.current?.focus();
+                        }}
                         className={`rounded-[6px] px-2 py-0.5 transition-colors ${isBlock ? 'bg-primary font-medium text-on-primary' : 'text-fg-muted hover:text-fg'}`}
                     >
                         {t('editor.math.mode_block')}

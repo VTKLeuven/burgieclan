@@ -81,6 +81,15 @@ class ExamApi extends BaseEntityApi
     #[Groups([SerializationGroups::EXAM_GET, SerializationGroups::EXAM_CREATE])]
     public ?ExamApi $copiedFrom = null;
 
+    /**
+     * Period and academic year of `copiedFrom`, so the exam page can name it without a second request.
+     *
+     * @var array{id: int, academicYear: string, period: string}|null
+     */
+    #[ApiProperty(writable: false)]
+    #[Groups([SerializationGroups::EXAM_DETAIL])]
+    public ?array $copiedFromSummary = null;
+
     /** Until when everyone may edit it. After that it is read-only until a moderator reopens it. */
     #[ApiProperty(writable: false)]
     #[Groups([SerializationGroups::EXAM_GET])]

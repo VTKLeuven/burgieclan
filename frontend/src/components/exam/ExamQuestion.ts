@@ -2,6 +2,7 @@ import ExamQuestionView from '@/components/exam/ExamQuestionView';
 import { isChangeOrigin } from '@tiptap/extension-collaboration';
 import { NodeRange, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { mergeAttributes, Node, ReactNodeViewRenderer, type Editor } from '@tiptap/react';
 
 export const EXAM_QUESTION = 'examQuestion';
@@ -37,7 +38,16 @@ declare module '@tiptap/react' {
     }
 }
 
-type ExamQuestionStorage = { activeSittingId: string | null };
+export interface ExamQuestionPlaceholders {
+    emptyDoc: string;
+    emptyQuestion: string;
+    emptyTextBlock: string;
+}
+
+type ExamQuestionStorage = {
+    activeSittingId: string | null;
+    placeholders: ExamQuestionPlaceholders | null;
+};
 
 declare module '@tiptap/core' {
     interface Storage {
@@ -157,6 +167,22 @@ export function countQuestionsWithSitting(doc: ProseMirrorNode, sittingId: strin
     return count;
 }
 
+/** Total number of questions in `doc` and how many are tagged with each sitting id. */
+export function countQuestionsBySitting(doc: ProseMirrorNode): { total: number; bySitting: Record<string, number> } {
+    let total = 0;
+    const bySitting: Record<string, number> = {};
+    doc.forEach((node) => {
+        if (node.type.name !== EXAM_QUESTION) {
+            return;
+        }
+        total++;
+        for (const id of new Set(sittingsOf(node))) {
+            bySitting[id] = (bySitting[id] ?? 0) + 1;
+        }
+    });
+    return { total, bySitting };
+}
+
 /**
  * Whether a question holds no title, no text, and no embedded leaf/atom nodes (images, formulas,
  * horizontal rules). Used to let completely blank cards delete without a confirmation dialog.
@@ -191,8 +217,28 @@ export function questionNumberAt(doc: ProseMirrorNode, pos: number): number {
 }
 
 export function setExamQuestionSittingFilter(editor: Editor, sittingId: string | null) {
-    if (editor.storage.examQuestion) {
-        editor.storage.examQuestion.activeSittingId = sittingId;
+    if (!editor.storage.examQuestion) {
+        return;
+    }
+    if (editor.storage.examQuestion.activeSittingId === sittingId) {
+        return;
+    }
+    editor.storage.examQuestion.activeSittingId = sittingId;
+    if (!editor.isDestroyed) {
+        editor.view.dispatch(editor.state.tr.setMeta('examPlaceholders', true));
+    }
+}
+
+export function setExamQuestionPlaceholders(
+    editor: Editor,
+    placeholders: { emptyDoc: string; emptyQuestion: string; emptyTextBlock: string } | null,
+) {
+    if (!editor.storage.examQuestion) {
+        return;
+    }
+    editor.storage.examQuestion.placeholders = placeholders;
+    if (!editor.isDestroyed) {
+        editor.view.dispatch(editor.state.tr.setMeta('examPlaceholders', true));
     }
 }
 
@@ -228,7 +274,7 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
     draggable: false,
 
     addStorage() {
-        return { activeSittingId: null };
+        return { activeSittingId: null, placeholders: null };
     },
 
     addAttributes() {
@@ -279,7 +325,7 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
             if (!atEdge) {
                 return false;
             }
-            if (selection.$from.depth < 1) {
+            if (selection.$from.depth < 2) {
                 return true;
             }
             const topIndex = selection.$from.index(0);
@@ -340,29 +386,136 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
 
     addProseMirrorPlugins() {
         const type = this.type;
+        const editor = this.editor;
         const storage = this.storage;
+        const firstQuestionKey = new PluginKey<{ shouldWrap: boolean }>('examFirstQuestion');
+        const placeholdersKey = new PluginKey('examPlaceholders');
+
+        const wrapFirstQuestion = (view: EditorView) => {
+            if (view.isDestroyed || !view.editable || view.composing) {
+                return;
+            }
+            const pluginState = firstQuestionKey.getState(view.state);
+            const { doc } = view.state;
+            if (!pluginState?.shouldWrap || isEmptyDocument(doc) || hasExamQuestion(doc)) {
+                return;
+            }
+            const sittings = storage.activeSittingId ? [storage.activeSittingId] : [];
+            view.dispatch(view.state.tr.wrap(
+                new NodeRange(doc.resolve(0), doc.resolve(doc.content.size), 0),
+                [{ type, attrs: { sittings } }],
+            ));
+        };
+
         return [
-            new Plugin({
-                key: new PluginKey('examFirstQuestion'),
+            new Plugin<{ shouldWrap: boolean }>({
+                key: firstQuestionKey,
                 /*
                  * The first thing written into an empty reconstruction becomes question 1: left as
                  * a loose block, it would count as no question, stay out of search, and take no
                  * comments. It is converted as it is written, not when the page opens: everyone
                  * opening a new exam at once would each add an empty question, which Yjs keeps
                  * side by side. Edits from other people are theirs to convert.
+                 *
+                 * Wrapping happens in a microtask from `view.update()` rather than in
+                 * `appendTransaction`: in `@tiptap/y-tiptap`, a text edit does not sync into the
+                 * Yjs fragment until `view.update()`, so appending a structural `wrap` inside the
+                 * same `state.apply()` makes `mapPositionMigration` read unsynced text and throw
+                 * (which aborts the transaction and makes typed letters disappear when the doc
+                 * already holds an empty `<paragraph/>`, e.g. after deleting the last question).
                  */
-                appendTransaction: (transactions, oldState, newState) => {
-                    const written = transactions.some((transaction) => transaction.docChanged && !isChangeOrigin(transaction));
-                    const { doc } = newState;
-                    if (!written || !isEmptyDocument(oldState.doc) || isEmptyDocument(doc) || hasExamQuestion(doc)) {
-                        return null;
-                    }
-
-                    const sittings = storage.activeSittingId ? [storage.activeSittingId] : [];
-                    return newState.tr.wrap(
-                        new NodeRange(doc.resolve(0), doc.resolve(doc.content.size), 0),
-                        [{ type, attrs: { sittings } }],
-                    );
+                state: {
+                    init: () => ({ shouldWrap: false }),
+                    apply: (tr, value, oldState, newState) => {
+                        if (hasExamQuestion(newState.doc) || isEmptyDocument(newState.doc)) {
+                            return value.shouldWrap ? { shouldWrap: false } : value;
+                        }
+                        if (tr.docChanged && !isChangeOrigin(tr) && isEmptyDocument(oldState.doc)) {
+                            return { shouldWrap: true };
+                        }
+                        return value;
+                    },
+                },
+                view: () => {
+                    let scheduled = false;
+                    return {
+                        update(view) {
+                            if (scheduled || view.composing || !firstQuestionKey.getState(view.state)?.shouldWrap) {
+                                return;
+                            }
+                            scheduled = true;
+                            queueMicrotask(() => {
+                                scheduled = false;
+                                wrapFirstQuestion(view);
+                            });
+                        },
+                    };
+                },
+                props: {
+                    handleDOMEvents: {
+                        compositionend(view) {
+                            if (firstQuestionKey.getState(view.state)?.shouldWrap) {
+                                queueMicrotask(() => wrapFirstQuestion(view));
+                            }
+                            return false;
+                        },
+                    },
+                },
+            }),
+            new Plugin({
+                key: placeholdersKey,
+                props: {
+                    decorations(state) {
+                        const placeholders = storage.placeholders;
+                        if (!editor.isEditable || !placeholders) {
+                            return null;
+                        }
+                        const { doc } = state;
+                        const decorations: Decoration[] = [];
+                        if (isEmptyDocument(doc)) {
+                            const first = doc.firstChild;
+                            if (first) {
+                                decorations.push(Decoration.node(0, first.nodeSize, {
+                                    class: 'exam-placeholder',
+                                    'data-placeholder': placeholders.emptyDoc,
+                                }));
+                            }
+                        } else {
+                            const activeSittingId = storage.activeSittingId;
+                            doc.forEach((child, offset) => {
+                                if (
+                                    child.type.name === EXAM_QUESTION
+                                    && isNodeVisibleInSitting(child, activeSittingId)
+                                    && child.childCount === 1
+                                    && child.firstChild?.type.name === 'paragraph'
+                                    && child.firstChild.content.size === 0
+                                ) {
+                                    decorations.push(Decoration.node(
+                                        offset + 1,
+                                        offset + 1 + child.firstChild.nodeSize,
+                                        {
+                                            class: 'exam-placeholder',
+                                            'data-placeholder': placeholders.emptyQuestion,
+                                        },
+                                    ));
+                                } else if (
+                                    activeSittingId === null
+                                    && child.type.name === 'paragraph'
+                                    && child.content.size === 0
+                                ) {
+                                    decorations.push(Decoration.node(
+                                        offset,
+                                        offset + child.nodeSize,
+                                        {
+                                            class: 'exam-placeholder',
+                                            'data-placeholder': placeholders.emptyTextBlock,
+                                        },
+                                    ));
+                                }
+                            });
+                        }
+                        return DecorationSet.create(doc, decorations);
+                    },
                 },
             }),
         ];

@@ -37,6 +37,7 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
     const { anonymous: examAnonymous, getCommentDraft, setCommentDraft } = useExamEditor();
     const anonymous = examAnonymous ?? Boolean(user?.defaultAnonymous);
     const [comments, setComments] = useState<ExamQuestionComment[] | null>(null);
+    const [loadError, setLoadError] = useState(false);
     const [version, setVersion] = useState(0);
     const [localDraft, setLocalDraft] = useState('');
     const [posting, setPosting] = useState(false);
@@ -59,15 +60,15 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
                 return;
             }
             if (!data || isErrorResponse(data)) {
-                setProblem(t('exam.discussion.error'));
-                setComments((previous) => previous ?? []);
+                setLoadError(true);
                 return;
             }
             const members = (data as { 'hydra:member'?: unknown[] })['hydra:member'] ?? [];
+            setLoadError(false);
             setComments(members.map(convertToExamQuestionComment));
         });
         return () => { cancelled = true; };
-    }, [examId, uid, request, version, reloadKey, t]);
+    }, [examId, uid, request, version, reloadKey]);
 
     /** Runs a change, then reloads the thread and the counts. Returns an error message on failure. */
     const change = useCallback(async (method: string, endpoint: string, body?: unknown): Promise<string | null> => {
@@ -108,8 +109,13 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
         }
     };
 
+    const currentYear = new Date().getFullYear();
     const formatDate = (date?: Date) => date?.toLocaleString(i18n.language, {
-        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+        day: 'numeric',
+        month: 'short',
+        ...(date.getFullYear() !== currentYear ? { year: 'numeric' } : {}),
+        hour: '2-digit',
+        minute: '2-digit',
     });
 
     return (
@@ -117,7 +123,24 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
             className={`exam-question__thread${!comments || comments.length === 0 ? ' print:hidden!' : ''}`}
             contentEditable={false}
         >
-            {comments === null && <p className="vtk-help m-0 print:hidden">{t('exam.discussion.loading')}</p>}
+            {comments === null && !loadError && (
+                <p className="vtk-help m-0 print:hidden">{t('exam.discussion.loading')}</p>
+            )}
+            {loadError && (
+                <div className="flex flex-wrap items-center gap-2 print:hidden" role="alert">
+                    <p className="vtk-error-text m-0">{t('exam.discussion.error')}</p>
+                    <button
+                        type="button"
+                        className="vtk-button vtk-button-sm m-0! px-2.5!"
+                        onClick={() => {
+                            setLoadError(false);
+                            setVersion((current) => current + 1);
+                        }}
+                    >
+                        {t('exam.discussion.retry')}
+                    </button>
+                </div>
+            )}
             {comments?.length === 0 && <p className="vtk-help m-0 print:hidden">{t('exam.discussion.empty')}</p>}
             {comments && comments.length > 0 && (
                 <ul className="m-0 grid list-none gap-3 p-0">
@@ -145,9 +168,12 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
                     className="vtk-input min-h-16 text-sm"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="vtk-help">
-                        {anonymous ? t('exam.discussion.as-anonymous') : t('exam.discussion.as-named')}
-                    </span>
+                    <div className="grid gap-0.5">
+                        <span className="vtk-help">
+                            {anonymous ? t('exam.discussion.as-anonymous') : t('exam.discussion.as-named')}
+                        </span>
+                        <span className="vtk-help">{t('exam.discussion.hint')}</span>
+                    </div>
                     <button type="submit" className="vtk-button vtk-button-sm" disabled={posting || draft.trim() === ''}>
                         {t('exam.discussion.post')}
                     </button>
@@ -287,7 +313,7 @@ function ThreadComment({ comment, date, onSave, onDelete }: {
  * Renders `$…$` and `$$…$$` formulas in a plain-text comment with KaTeX, while leaving the
  * surrounding text as plain React strings so arbitrary HTML is never interpreted.
  */
-function renderCommentMath(text: string): ReactNode {
+export function renderCommentMath(text: string): ReactNode {
     if (!text.includes('$')) {
         return text;
     }

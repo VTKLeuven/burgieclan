@@ -17,8 +17,10 @@ import {
     Italic,
     List,
     ListOrdered,
+    Plus,
     Redo2,
     Sigma,
+    SquareCode,
     Strikethrough,
     Undo2
 } from "lucide-react";
@@ -61,6 +63,8 @@ const InfoDialog = ({ isOpen, setIsOpen, showImageHint }: InfoDialogProps) => {
                         <>
                             <br /><br />
                             {t('exam.images.hint')}
+                            <br /><br />
+                            {t('editor.info_dialog.shortcuts_exam')}
                         </>
                     )}
                 </Text>
@@ -84,10 +88,12 @@ const InfoDialog = ({ isOpen, setIsOpen, showImageHint }: InfoDialogProps) => {
 export const Toolbar = ({
     editor,
     onAddImage,
+    onAddQuestion,
     disabled = false,
 }: {
-    editor: TipTapEditor|null;
+    editor: TipTapEditor | null;
     onAddImage?: () => void;
+    onAddQuestion?: () => void;
     disabled?: boolean;
 }) => {
     const { t } = useTranslation();
@@ -102,14 +108,19 @@ export const Toolbar = ({
         return null
     }
 
+    const iconButtonClass = (active: boolean) =>
+        `mx-0! shrink-0 cursor-pointer p-1.5! ${active ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`;
+    const actionButtonClass =
+        'mx-0! shrink-0 cursor-pointer p-1.5! clickable disabled:pointer-events-none disabled:opacity-40';
+
     return (
         <>
         <div
             role="toolbar"
             aria-label={t('editor.toolbar.label')}
-            className="tiptap sticky top-[var(--page-header-height,var(--header-height))] z-[5] flex flex-wrap items-center justify-between gap-2 rounded-t-card border-b border-border bg-surface-muted p-2 print:hidden"
+            className="tiptap sticky top-[var(--page-header-height,var(--header-height))] z-[5] flex items-center justify-between gap-1.5 rounded-t-card border-b border-border bg-surface-muted p-2 print:hidden"
         >
-            <div className="flex flex-wrap items-center">
+            <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible">
                 <button
                     type="button"
                     onClick={() => editor?.chain().focus().toggleBold().run()}
@@ -121,9 +132,9 @@ export const Toolbar = ({
                             .run()
                     }
                     aria-pressed={editor.isActive('bold')}
-                    title={t('editor.toolbar.bold')}
+                    title={`${t('editor.toolbar.bold')} (Ctrl/⌘+B)`}
                     aria-label={t('editor.toolbar.bold')}
-                    className={`${editor.isActive('bold') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
+                    className={iconButtonClass(editor.isActive('bold'))}
                 >
                     <Bold className="icon" aria-hidden="true" />
                 </button>
@@ -138,9 +149,9 @@ export const Toolbar = ({
                             .run()
                     }
                     aria-pressed={editor.isActive('italic')}
-                    title={t('editor.toolbar.italic')}
+                    title={`${t('editor.toolbar.italic')} (Ctrl/⌘+I)`}
                     aria-label={t('editor.toolbar.italic')}
-                    className={`${editor.isActive('italic') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
+                    className={iconButtonClass(editor.isActive('italic'))}
                 >
                     <Italic className="icon" aria-hidden="true" />
                 </button>
@@ -155,9 +166,9 @@ export const Toolbar = ({
                             .run()
                     }
                     aria-pressed={editor.isActive('strike')}
-                    title={t('editor.toolbar.strike')}
+                    title={`${t('editor.toolbar.strike')} (Ctrl/⌘+Shift+S)`}
                     aria-label={t('editor.toolbar.strike')}
-                    className={`${editor.isActive('strike') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
+                    className={iconButtonClass(editor.isActive('strike'))}
                 >
                     <Strikethrough className="icon" aria-hidden="true" />
                 </button>
@@ -172,12 +183,15 @@ export const Toolbar = ({
                             .run()
                     }
                     aria-pressed={editor.isActive('code')}
-                    title={t('editor.toolbar.code')}
+                    title={`${t('editor.toolbar.code')} (Ctrl/⌘+E)`}
                     aria-label={t('editor.toolbar.code')}
-                    className={`${editor.isActive('code') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
+                    className={iconButtonClass(editor.isActive('code'))}
                 >
                     <CodeIcon className="icon" aria-hidden="true" />
                 </button>
+
+                <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />
+
                 <button
                     type="button"
                     onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
@@ -185,7 +199,7 @@ export const Toolbar = ({
                     aria-pressed={editor.isActive('heading', { level: 1 })}
                     title={t('editor.toolbar.heading1')}
                     aria-label={t('editor.toolbar.heading1')}
-                    className={`${editor.isActive('heading', { level: 1 }) ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
+                    className={iconButtonClass(editor.isActive('heading', { level: 1 }))}
                 >
                     <Heading1 className="icon" aria-hidden="true" />
                 </button>
@@ -196,7 +210,7 @@ export const Toolbar = ({
                     aria-pressed={editor.isActive('heading', { level: 2 })}
                     title={t('editor.toolbar.heading2')}
                     aria-label={t('editor.toolbar.heading2')}
-                    className={`${editor.isActive('heading', { level: 2 }) ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
+                    className={iconButtonClass(editor.isActive('heading', { level: 2 }))}
                 >
                     <Heading2 className="icon" aria-hidden="true" />
                 </button>
@@ -207,7 +221,7 @@ export const Toolbar = ({
                     aria-pressed={editor.isActive('bulletList')}
                     title={t('editor.toolbar.bullet_list')}
                     aria-label={t('editor.toolbar.bullet_list')}
-                    className={`${editor.isActive('bulletList') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
+                    className={iconButtonClass(editor.isActive('bulletList'))}
                 >
                     <List className="icon" aria-hidden="true" />
                 </button>
@@ -218,10 +232,30 @@ export const Toolbar = ({
                     aria-pressed={editor.isActive('orderedList')}
                     title={t('editor.toolbar.ordered_list')}
                     aria-label={t('editor.toolbar.ordered_list')}
-                    className={`${editor.isActive('orderedList') ? 'isActive' : 'hover:bg-neutral-150'} disabled:pointer-events-none disabled:opacity-40`}
+                    className={iconButtonClass(editor.isActive('orderedList'))}
                 >
                     <ListOrdered className="icon" aria-hidden="true" />
                 </button>
+                <button
+                    type="button"
+                    onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
+                    disabled={
+                        disabled || !editor.can()
+                            .chain()
+                            .focus()
+                            .toggleCodeBlock()
+                            .run()
+                    }
+                    aria-pressed={editor.isActive('codeBlock')}
+                    title={t('editor.toolbar.code_block')}
+                    aria-label={t('editor.toolbar.code_block')}
+                    className={iconButtonClass(editor.isActive('codeBlock'))}
+                >
+                    <SquareCode className="icon" aria-hidden="true" />
+                </button>
+
+                <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />
+
                 <button
                     type="button"
                     onClick={() => editor?.chain().focus().undo().run()}
@@ -232,9 +266,9 @@ export const Toolbar = ({
                             .undo()
                             .run()
                     }
-                    title={t('editor.toolbar.undo')}
+                    title={`${t('editor.toolbar.undo')} (Ctrl/⌘+Z)`}
                     aria-label={t('editor.toolbar.undo')}
-                    className="p-1 mx-2 clickable disabled:pointer-events-none disabled:opacity-40"
+                    className={actionButtonClass}
                 >
                     <Undo2 className="icon" aria-hidden="true" />
                 </button>
@@ -248,18 +282,21 @@ export const Toolbar = ({
                             .redo()
                             .run()
                     }
-                    title={t('editor.toolbar.redo')}
+                    title={`${t('editor.toolbar.redo')} (Ctrl/⌘+Shift+Z)`}
                     aria-label={t('editor.toolbar.redo')}
-                    className="p-1 mx-2 clickable disabled:pointer-events-none disabled:opacity-40"
+                    className={actionButtonClass}
                 >
                     <Redo2 className="icon" aria-hidden="true" />
                 </button>
+
+                <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />
+
                 <button
                     type="button"
                     // Opens the formula editor (MathEditPopover) for a new formula at the cursor.
                     onClick={() => editor.commands.openMathEditor()}
                     disabled={disabled}
-                    className="p-1 mx-2 clickable disabled:pointer-events-none disabled:opacity-40"
+                    className={actionButtonClass}
                     title={t('editor.math.insert')}
                     aria-label={t('editor.math.insert')}
                 >
@@ -270,18 +307,30 @@ export const Toolbar = ({
                         type="button"
                         onClick={onAddImage}
                         disabled={disabled}
-                        className="p-1 mx-2 clickable disabled:pointer-events-none disabled:opacity-40"
+                        className={actionButtonClass}
                         title={t('exam.images.add')}
                         aria-label={t('exam.images.add')}
                     >
                         <ImagePlus className="icon" aria-hidden="true" />
                     </button>
                 )}
+                {onAddQuestion && (
+                    <button
+                        type="button"
+                        onClick={onAddQuestion}
+                        title={`${t('editor.toolbar.add_question')} (Ctrl/⌘+Shift+Enter)`}
+                        aria-label={t('editor.toolbar.add_question')}
+                        className="vtk-button vtk-button-sm ml-1! mr-0! h-8! shrink-0 rounded-[9px]! px-2.5! py-0!"
+                    >
+                        <Plus className="size-4" aria-hidden="true" />
+                        <span>{t('editor.toolbar.add_question')}</span>
+                    </button>
+                )}
             </div>
-            <div>
+            <div className="shrink-0">
                 <button
                     type="button"
-                    className="clickable"
+                    className={actionButtonClass}
                     onClick={() => setIsInfoOpen(true)}
                     title={t('editor.info_button')}
                     aria-label={t('editor.info_button')}
