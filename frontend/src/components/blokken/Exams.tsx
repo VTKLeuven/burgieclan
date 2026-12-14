@@ -5,7 +5,7 @@ import { useToast } from '@/components/ui/Toast';
 import { isErrorResponse } from '@/hooks/useApi';
 import { cn } from '@/lib/utils';
 import { convertToStudyPlanner } from '@/utils/convertToEntity';
-import { Check, ChevronDown, ChevronRight, MessageCircle, PencilLine, Plus } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, PencilLine, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BlokError, copyExams, fetchStudyGroupExams, messageFor, setShareExams, useBlokResource, wishExamLuck } from './api';
 import { Card, CardTitle, Hint, MemberAvatar, SectionHeading, Segments, Sheet } from './Art';
@@ -22,6 +22,11 @@ import { STUDY_EXAM_MESSAGE_MAX, type AppStudyExam, type AppStudyGroup, type App
  * default, and with Everyone how many per day, with that day's exams per post. What may (who,
  * until when, how often) is decided by vtk.be (`lib/app-api/studyExams.ts`).
  *
+ * Two views each, chosen in the heading and kept in the browser (designs on
+ * https://claude.ai/artifact/16mxCiS7JifxE1ztZW7o4v): a normal group has Month (only the exam weeks,
+ * with who as avatars) or Week (one week, "Noor · 9:00 Algebra" per day in their colour); the
+ * praesidium has Calendar (as before) or List (search, a pill per post, the next ones).
+ *
  * The clover is the only emoji in Blokken, asked for explicitly.
  */
 
@@ -29,7 +34,8 @@ import { STUDY_EXAM_MESSAGE_MAX, type AppStudyExam, type AppStudyGroup, type App
 const PLANNER_BLOCK = '/planner?view=block';
 /** The colours of the courses in the app's block calendar (`COURSE_COLORS`), one per person. */
 const PERSON_COLORS = ['#2477c9', '#129278', '#6b5fd6', '#b98900', '#0e8fb3', '#3e9a45', '#33478f', '#9b4fb0'];
-const LIST_STEP = 6;
+/** Four first, then "Show more": the group page is already long before the group photo. */
+const LIST_STEP = 4;
 const MAX_WEEKS = 10;
 const BARS = 3;
 
@@ -164,6 +170,18 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     const [wished, setWished] = useState<Set<string>>(new Set());
     const [shown, setShown] = useState(LIST_STEP);
     const [sharing, setSharing] = useState<boolean | null>(null);
+    const viewKey = praesidium ? 'blokken:examens-weergave-praesidium' : 'blokken:examens-weergave';
+    // Read on the first render: this card only mounts in the browser, after the group loaded.
+    const [view, setViewState] = useState<ExamView>(() => {
+        const saved = typeof window === 'undefined' ? null : window.localStorage.getItem(viewKey);
+        if (praesidium) return saved === 'lijst' ? 'lijst' : 'kalender';
+        return saved === 'week' ? 'week' : 'maand';
+    });
+    const setView = (next: ExamView) => {
+        setViewState(next);
+        window.localStorage.setItem(viewKey, next);
+        setShown(LIST_STEP);
+    };
 
     const memberOf = useMemo(() => new Map(group.members.map((member) => [member.userId, member])), [group.members]);
     const colorOf = useMemo(() => new Map(group.members.map((member, index) => [member.userId, PERSON_COLORS[index % PERSON_COLORS.length]])), [group.members]);
@@ -178,8 +196,24 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     }, [data, memberOf, praesidium, scope, myPosts, wished]);
 
     const heading = (
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
             <SectionHeading>{t('Examens', 'Exams')}</SectionHeading>
+            <span className="flex-1" />
+            <ViewToggle
+                value={view}
+                options={
+                    praesidium
+                        ? [
+                              { value: 'kalender', label: t('Kalender', 'Calendar') },
+                              { value: 'lijst', label: t('Lijst', 'List') },
+                          ]
+                        : [
+                              { value: 'maand', label: t('Maand', 'Month') },
+                              { value: 'week', label: t('Week', 'Week') },
+                          ]
+                }
+                onChange={setView}
+            />
             <InfoButton
                 title={t('Examens in de groep', 'Exams in the group')}
                 text={t(
@@ -201,11 +235,15 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     const day = selected ?? today;
     const share = sharing ?? data.shareExams;
     const markWished = (id: string) => setWished((previous) => new Set(previous).add(id));
+    const select = (next: string) => {
+        setSelected(next === today ? null : next);
+        setShown(LIST_STEP);
+    };
 
     return (
         <>
             {heading}
-            {praesidium ? (
+            {praesidium && view === 'kalender' ? (
                 <Segments
                     value={scope}
                     options={[
@@ -226,20 +264,24 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
                         {t('Naar je examens', 'Go to your exams')}
                     </Link>
                 </Card>
+            ) : praesidium && view === 'lijst' ? (
+                <PraesidiumList
+                    exams={(data.exams ?? []).filter((exam) => memberOf.has(exam.userId)).map((exam) => (wished.has(exam.id) ? { ...exam, wished: true } : exam))}
+                    today={today}
+                    members={group.members}
+                    memberOf={memberOf}
+                    myPosts={myPosts}
+                    onWished={markWished}
+                />
             ) : (
                 <>
-                    <Calendar
-                        exams={exams}
-                        today={today}
-                        selected={day}
-                        heat={praesidium && scope === 'all'}
-                        memberOf={memberOf}
-                        colorOf={colorOf}
-                        onSelect={(next) => {
-                            setSelected(next === today ? null : next);
-                            setShown(LIST_STEP);
-                        }}
-                    />
+                    {praesidium ? (
+                        <Calendar exams={exams} today={today} selected={day} heat={scope === 'all'} memberOf={memberOf} colorOf={colorOf} onSelect={select} />
+                    ) : view === 'week' ? (
+                        <WeekBars exams={exams} today={today} selected={day} memberOf={memberOf} colorOf={colorOf} onSelect={select} />
+                    ) : (
+                        <MonthAvatars exams={exams} today={today} selected={day} memberOf={memberOf} onSelect={select} />
+                    )}
                     {praesidium && scope === 'all' ? (
                         <DayByPost exams={exams.filter((exam) => exam.date === day)} day={day} today={today} memberOf={memberOf} myPosts={myPosts} onWished={markWished} />
                     ) : (
@@ -277,6 +319,245 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
                 />
                 <span className="text-small text-fg-secondary">{t('Mijn groepen zien mijn examens (vak, dag en uur)', 'My groups see my exams (course, day and time)')}</span>
             </label>
+        </>
+    );
+}
+
+type ExamView = 'maand' | 'week' | 'kalender' | 'lijst';
+
+function ViewToggle({ value, options, onChange }: { value: ExamView; options: { value: ExamView; label: string }[]; onChange: (next: ExamView) => void }) {
+    return (
+        <span className="flex rounded-full bg-white p-0.5 shadow-sm">
+            {options.map((option) => (
+                <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={option.value === value}
+                    onClick={() => onChange(option.value)}
+                    className={cn('h-7 rounded-full px-2.5 text-small font-semibold', option.value === value ? 'bg-vtk-navy text-white' : 'text-fg-secondary hover:text-fg')}
+                >
+                    {option.label}
+                </button>
+            ))}
+        </span>
+    );
+}
+
+function byDayOf(exams: AppStudyExam[]): Map<string, AppStudyExam[]> {
+    const map = new Map<string, AppStudyExam[]>();
+    for (const exam of exams) map.set(exam.date, [...(map.get(exam.date) ?? []), exam]);
+    return map;
+}
+
+const weekdayShort = (date: string) => new Intl.DateTimeFormat(intlLocale(), { timeZone: 'UTC', weekday: 'short' }).format(new Date(`${date}T12:00:00Z`)).replace(/\./g, '');
+
+/** Month: only the weeks from the first exam to the last, with who per day as avatars. */
+function MonthAvatars({
+    exams,
+    today,
+    selected,
+    memberOf,
+    onSelect,
+}: {
+    exams: AppStudyExam[];
+    today: string;
+    selected: string;
+    memberOf: Map<string, AppStudyMemberState>;
+    onSelect: (day: string) => void;
+}) {
+    const byDay = byDayOf(exams);
+    const last = exams[exams.length - 1].date;
+    const weeks: string[][] = [];
+    for (let start = mondayOf(exams[0].date); start <= last && weeks.length < MAX_WEEKS; start = addDays(start, 7)) {
+        weeks.push(Array.from({ length: 7 }, (_, index) => addDays(start, index)));
+    }
+    return (
+        <Card className="grid gap-1 p-2!">
+            <div className="grid grid-cols-7 gap-1">
+                {weeks[0].map((date) => (
+                    <div key={date} className="text-center text-caption font-semibold text-fg-muted">
+                        {weekdayShort(date)}
+                    </div>
+                ))}
+            </div>
+            {weeks.map((week) => (
+                <div key={week[0]} className="grid grid-cols-7 gap-1">
+                    {week.map((date) => {
+                        const list = byDay.get(date) ?? [];
+                        const label = `${dayLabel(date, today)}, ${list.length === 0 ? t('geen examens', 'no exams') : list.map((exam) => `${nameOf(memberOf.get(exam.userId))}: ${examLine(exam)}`).join(', ')}`;
+                        return (
+                            <button
+                                key={date}
+                                type="button"
+                                aria-label={label}
+                                aria-pressed={date === selected}
+                                title={label}
+                                onClick={() => onSelect(date)}
+                                className={cn('flex h-[52px] min-w-0 flex-col items-center gap-1 rounded-xl pt-1', date === selected && 'bg-surface-muted', date < today && 'opacity-45')}
+                            >
+                                <span className={cn('rounded-md px-1 text-caption font-semibold', date === today ? 'bg-vtk-navy text-vtk-yellow' : 'text-fg')}>{Number(date.slice(8, 10))}</span>
+                                <span className="flex items-center">
+                                    {list.slice(0, 3).map((exam, index) => {
+                                        const member = memberOf.get(exam.userId);
+                                        return member ? (
+                                            <span key={exam.id} className={cn('rounded-md border-[1.5px] border-white', index > 0 && '-ml-1.5')}>
+                                                <MemberAvatar member={member} size={16} ring={false} />
+                                            </span>
+                                        ) : null;
+                                    })}
+                                    {list.length > 3 ? <span className="pl-0.5 text-[10px] font-semibold text-fg-muted">+{list.length - 3}</span> : null}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            ))}
+        </Card>
+    );
+}
+
+/** Week: one week at a time, "Noor · 9:00 Algebra" per day in their colour, like a study group's spreadsheet. */
+function WeekBars({
+    exams,
+    today,
+    selected,
+    memberOf,
+    colorOf,
+    onSelect,
+}: {
+    exams: AppStudyExam[];
+    today: string;
+    selected: string;
+    memberOf: Map<string, AppStudyMemberState>;
+    colorOf: Map<string, string>;
+    onSelect: (day: string) => void;
+}) {
+    const byDay = byDayOf(exams);
+    const first = mondayOf(exams[0].date);
+    const last = mondayOf(exams[exams.length - 1].date);
+    const clamp = (monday: string) => (monday < first ? first : monday > last ? last : monday);
+    const [monday, setMonday] = useState(() => clamp(mondayOf(selected)));
+    const week = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+    return (
+        <Card className="grid gap-0 px-3! pt-1!">
+            <div className="flex items-center justify-between">
+                <button type="button" aria-label={t('Vorige week', 'Previous week')} disabled={monday <= first} onClick={() => setMonday(addDays(monday, -7))} className="grid size-11 place-items-center disabled:opacity-30">
+                    <ChevronLeft className="size-5" aria-hidden="true" />
+                </button>
+                <span className="text-body font-semibold text-fg">{t(`${shortDay(week[0])} tot ${shortDay(week[6])}`, `${shortDay(week[0])} to ${shortDay(week[6])}`)}</span>
+                <button type="button" aria-label={t('Volgende week', 'Next week')} disabled={monday >= last} onClick={() => setMonday(addDays(monday, 7))} className="grid size-11 place-items-center disabled:opacity-30">
+                    <ChevronRight className="size-5" aria-hidden="true" />
+                </button>
+            </div>
+            {week.map((date) => {
+                const list = byDay.get(date) ?? [];
+                const strong = date === selected || date === today;
+                return (
+                    <button
+                        key={date}
+                        type="button"
+                        aria-pressed={date === selected}
+                        onClick={() => onSelect(date)}
+                        className={cn('flex min-h-9 gap-2 border-t border-border py-1.5 text-left', date < today && 'opacity-45')}
+                    >
+                        <span className={cn('w-11 shrink-0 pt-1 text-small', strong ? 'font-bold text-page-title' : 'font-medium text-fg-secondary')}>
+                            {weekdayShort(date)} {Number(date.slice(8, 10))}
+                        </span>
+                        <span className="grid min-w-0 flex-1 content-center gap-1">
+                            {list.length === 0 ? (
+                                <span className="text-small text-fg-muted">{t('geen examens', 'no exams')}</span>
+                            ) : (
+                                list.map((exam) => (
+                                    <span key={exam.id} className="truncate rounded-md px-2 py-1 text-small text-white" style={{ background: colorOf.get(exam.userId) }}>
+                                        <b className="font-semibold">{nameOf(memberOf.get(exam.userId))}</b>
+                                        {exam.time ? ` · ${shortTime(exam.time)}` : ''} {exam.subject}
+                                    </span>
+                                ))
+                            )}
+                        </span>
+                    </button>
+                );
+            })}
+        </Card>
+    );
+}
+
+/** The praesidium as a list: search by name, course or post, a pill per post (yours first), the next ones. */
+function PraesidiumList({
+    exams,
+    today,
+    members,
+    memberOf,
+    myPosts,
+    onWished,
+}: {
+    exams: AppStudyExam[];
+    today: string;
+    members: AppStudyMemberState[];
+    memberOf: Map<string, AppStudyMemberState>;
+    myPosts: string[];
+    onWished: (id: string) => void;
+}) {
+    const [query, setQuery] = useState('');
+    const [post, setPost] = useState<string | null>(null);
+    const [shown, setShown] = useState(LIST_STEP);
+    const posts = useMemo(() => {
+        const size = new Map<string, number>();
+        for (const member of members) for (const name of postsOf(member)) size.set(name, (size.get(name) ?? 0) + 1);
+        return [...size.keys()].sort((a, b) => Number(myPosts.includes(b)) - Number(myPosts.includes(a)) || (size.get(b) ?? 0) - (size.get(a) ?? 0) || a.localeCompare(b));
+    }, [members, myPosts]);
+    const needle = query.trim().toLowerCase();
+    const filtered = exams.filter((exam) => {
+        if (exam.date < today) return false;
+        const member = memberOf.get(exam.userId);
+        const memberPosts = postsOf(member);
+        if (post && !memberPosts.includes(post)) return false;
+        return !needle || [member?.name ?? '', exam.subject, ...memberPosts].some((text) => text.toLowerCase().includes(needle));
+    });
+    return (
+        <>
+            <label className="flex h-11 items-center gap-2 rounded-full bg-white px-4 shadow-sm">
+                <Search className="size-4 text-fg-muted" aria-hidden="true" />
+                <input
+                    value={query}
+                    onChange={(event) => {
+                        setQuery(event.target.value);
+                        setShown(LIST_STEP);
+                    }}
+                    placeholder={t('Zoek iemand, een vak of een post', 'Search a person, course or post')}
+                    aria-label={t('Zoek in de examens', 'Search the exams')}
+                    className="min-w-0 flex-1 bg-transparent text-body outline-none"
+                />
+            </label>
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {[null, ...posts].map((name) => (
+                    <button
+                        key={name ?? 'alle'}
+                        type="button"
+                        aria-pressed={name === post}
+                        onClick={() => {
+                            setPost(name);
+                            setShown(LIST_STEP);
+                        }}
+                        className={cn('h-9 shrink-0 rounded-full border px-3 text-small font-semibold', name === post ? 'border-vtk-navy bg-vtk-navy text-white' : 'border-border bg-white text-fg-secondary')}
+                    >
+                        {name ?? t('Alle posten', 'All posts')}
+                    </button>
+                ))}
+            </div>
+            <Card className="grid gap-1">
+                <CardTitle>{t('Eerstvolgende', 'Coming up')}</CardTitle>
+                {filtered.length === 0 ? (
+                    <Hint>{t('Niemand gevonden met een examen vanaf vandaag.', 'Nobody found with an exam from today.')}</Hint>
+                ) : (
+                    <ExamList exams={filtered} shown={shown} today={today} memberOf={memberOf} onWished={onWished} />
+                )}
+                {filtered.length > shown ? (
+                    <button type="button" className="py-2 text-left text-small font-semibold text-page-title hover:underline" onClick={() => setShown((count) => count + LIST_STEP)}>
+                        {t('Toon meer', 'Show more')}
+                    </button>
+                ) : null}
+            </Card>
         </>
     );
 }
