@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { convertToStudyPlanner } from "@/utils/convertToEntity";
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   MessageCircle,
@@ -1675,6 +1676,10 @@ function PersonSheet({
 /**
  * The exams of one group member (December 15, 2026), at the top of their numbers: what the group
  * also sees in the calendar, with the clover. Nothing when they share none.
+ *
+ * In the same shape as your own exams in the app (`CourseTimeline` in `BlokView.tsx`): closed by
+ * default, and open a timeline with the day large on the left and a line in a colour per course, with
+ * the clover and the message on the right.
  */
 export function MemberExams({
   group,
@@ -1687,6 +1692,7 @@ export function MemberExams({
     fetchStudyGroupExams(group.id),
   );
   const [wished, setWished] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState(false);
   const member = group.members.find((entry) => entry.userId === userId);
   const data = resource.data;
   if (!data || !member) return null;
@@ -1703,10 +1709,26 @@ export function MemberExams({
   const upcoming = exams.filter((exam) => exam.date >= today).length;
   const onWished = (id: string) =>
     setWished((previous) => new Set(previous).add(id));
+  // A colour per course, as in your own block; the same course twice keeps its colour.
+  const subjects = [...new Set(exams.map((exam) => exam.subject))];
+  const colorOf = (subject: string) =>
+    PERSON_COLORS[subjects.indexOf(subject) % PERSON_COLORS.length];
+  const month = (date: string) =>
+    new Intl.DateTimeFormat(intlLocale(), { timeZone: "UTC", month: "short" })
+      .format(new Date(`${date}T12:00:00Z`))
+      .replace(/\./g, "");
   return (
-    <Card className="grid gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <CardTitle>{t("Examens", "Exams")}</CardTitle>
+    <Card className="grid gap-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-8 w-full items-center gap-2 text-left"
+      >
+        {/* A heading cannot sit in a button; the same look as `CardTitle`. */}
+        <span className="flex-1 text-body font-semibold text-fg">
+          {t("Examens", "Exams")}
+        </span>
         <span className="text-small text-fg-muted">
           {upcoming === 0
             ? t("Allemaal voorbij", "All done")
@@ -1714,44 +1736,88 @@ export function MemberExams({
               ? t("Nog 1", "1 to go")
               : t(`Nog ${upcoming}`, `${upcoming} to go`)}
         </span>
-      </div>
-      <WishHint
-        exams={exams}
-        today={today}
-        memberOf={new Map([[member.userId, member]])}
-      />
-      {exams.map((exam) => (
-        <div
-          key={exam.id}
+        <ChevronDown
           className={cn(
-            "flex items-center gap-3 py-1",
-            exam.date < today && "opacity-50",
+            "size-5 text-fg-muted transition-transform",
+            open && "rotate-180",
           )}
-        >
-          <span className="flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-surface-muted">
-            <span className="text-[10.5px] font-semibold text-fg-muted uppercase">
-              {weekdayShort(exam.date)}
-            </span>
-            <span className="text-lg leading-none font-bold text-fg">
-              {Number(exam.date.slice(8, 10))}
-            </span>
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-body font-semibold break-words text-fg">
-              {exam.subject}
-            </div>
-            <div className="truncate text-small text-fg-muted">
-              {examWhen(exam, today)}
-            </div>
-          </div>
-          <ExamStatus
-            exam={exam}
-            member={member}
+          aria-hidden="true"
+        />
+      </button>
+      {open ? (
+        <div className="grid pt-4">
+          <WishHint
+            exams={exams}
             today={today}
-            onWished={onWished}
+            memberOf={new Map([[member.userId, member]])}
           />
+          {exams.map((exam, index) => {
+            const past = exam.date < today;
+            const last = index === exams.length - 1;
+            const days = daysBetween(today, exam.date);
+            const distance =
+              days === 0
+                ? t("vandaag", "today")
+                : days === 1
+                  ? t("morgen", "tomorrow")
+                  : t(`over ${days} dagen`, `in ${days} days`);
+            const meta = [
+              past ? shortDay(exam.date) : distance,
+              exam.time ? shortTime(exam.time) : null,
+            ]
+              .filter(Boolean)
+              .join(", ");
+            return (
+              <div key={exam.id} className="flex min-h-[50px] gap-3">
+                <div className="w-[38px] shrink-0 pt-px text-right">
+                  <div
+                    className={cn(
+                      "text-[17px] leading-5 font-semibold tabular-nums",
+                      past ? "text-fg-muted" : "text-fg",
+                    )}
+                  >
+                    {Number(exam.date.slice(8, 10))}
+                  </div>
+                  <div className="text-[11px] leading-[14px] text-fg-muted">
+                    {`${weekdayShort(exam.date)} ${month(exam.date)}`}
+                  </div>
+                </div>
+                <div className="flex w-3 shrink-0 flex-col items-center">
+                  <span
+                    className={cn(
+                      "mt-1 size-3 rounded-full",
+                      past && "opacity-50",
+                    )}
+                    style={{ background: colorOf(exam.subject) }}
+                  />
+                  {last ? null : (
+                    <span className="mt-0.5 w-0.5 flex-1 bg-border" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 pb-3">
+                  <div
+                    className={cn(
+                      "text-body leading-5 font-semibold break-words",
+                      past ? "text-fg-muted" : "text-fg",
+                    )}
+                  >
+                    {exam.subject}
+                  </div>
+                  <div className="text-small text-fg-muted">{meta}</div>
+                </div>
+                <div className="shrink-0 pb-3">
+                  <ExamStatus
+                    exam={exam}
+                    member={member}
+                    today={today}
+                    onWished={onWished}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
-      ))}
+      ) : null}
     </Card>
   );
 }
