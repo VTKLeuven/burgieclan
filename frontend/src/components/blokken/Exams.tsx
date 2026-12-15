@@ -408,13 +408,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
         <ViewToggle
           value={person ? null : scope}
           options={[
-            {
-              value: "all",
-              label: t(
-                `Iedereen (${group.members.length})`,
-                `Everyone (${group.members.length})`,
-              ),
-            },
+            { value: "all", label: t("Iedereen", "Everyone") },
             { value: "post", label: t("Mijn post", "My post") },
           ]}
           onChange={(next) => {
