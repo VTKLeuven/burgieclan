@@ -113,6 +113,8 @@ export function formatDate(iso: string): string {
 
 /** "9:05"; after midnight of the day before "1:30 +1". */
 export function clockText(minutes: number): string {
+    // Until midnight, not "0:00 +1": since December 15, 2026 a day stops there.
+    if (minutes === 1440) return '24:00';
     const day = Math.floor(minutes / 1440);
     const rest = ((minutes % 1440) + 1440) % 1440;
     const text = `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`;
