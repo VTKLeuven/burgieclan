@@ -58,6 +58,8 @@ export const AVATARS = perLanguage((): Record<string, { name: string; image: str
     woerd: { name: t('Wilde eend (man)', 'Mallard (male)'), image: '/images/blokken/avatar-woerd.png' },
     eendvrouw: { name: t('Wilde eend (vrouw)', 'Mallard (female)'), image: '/images/blokken/avatar-eendvrouw.png' },
     panda: { name: 'Panda', image: '/images/blokken/avatar-panda.png' },
+    // A grey cat with a paw print on her belly (15 December 2026), after a student's drawing.
+    meimei: { name: 'Meimei', image: '/images/blokken/avatar-meimei.png' },
     // Wie de panda heeft, kiest welke tekening (12 december 2026, `STUDY_AVATAR_VARIANTS`).
     'panda.bamboe': { name: t('Panda met bamboe', 'Panda with bamboo'), image: '/images/blokken/avatar-panda-bamboe.png' },
     'panda.gluurt': { name: t('Gluurende panda', 'Peeking panda'), image: '/images/blokken/avatar-panda-gluurt.png' },

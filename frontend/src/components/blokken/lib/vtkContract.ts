@@ -1725,6 +1725,8 @@ export const STUDY_AVATARS = [
   { key: "woerd", shelf: "dieren", price: 120 },
   { key: "eendvrouw", shelf: "dieren", price: 120 },
   { key: "panda", shelf: "dieren", price: 150 },
+  // Meimei, een grijze kat met de pootafdruk op haar buik (15 december 2026), op vraag van een student.
+  { key: "meimei", shelf: "dieren", price: 90 },
 ] as const;
 
 /**
