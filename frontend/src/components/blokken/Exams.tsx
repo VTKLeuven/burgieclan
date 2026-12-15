@@ -592,7 +592,12 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
                 )}
               </Hint>
             ) : null}
-            <WishHint exams={dayExams} today={today} side="left" />
+            <WishHint
+              exams={dayExams}
+              today={today}
+              memberOf={memberOf}
+              side="left"
+            />
             {dayExams.map((exam) => (
               <EventRow
                 key={exam.id}
@@ -1132,6 +1137,7 @@ function WeekAgenda({
         <WishHint
           exams={parts.flatMap((part) => part.list)}
           today={today}
+          memberOf={memberOf}
           side="left"
         />
         {parts.map((part) =>
@@ -1227,7 +1233,7 @@ function DaySheet({
           ? t("Niemand heeft die dag examen.", "Nobody has an exam that day.")
           : countLabel(exams.length)}
       </Hint>
-      <WishHint exams={exams} today={today} />
+      <WishHint exams={exams} today={today} memberOf={memberOf} />
       {sorted.map(([post, list]) => (
         <div key={post} className="border-t border-border pt-2">
           <div className="vtk-label">
@@ -1469,10 +1475,12 @@ const canWish = (exam: AppStudyExam, today: string) =>
 function WishHint({
   exams,
   today,
+  memberOf,
   side = "right",
 }: {
   exams: AppStudyExam[];
   today: string;
+  memberOf: Map<string, AppStudyMemberState>;
   side?: "left" | "right";
 }) {
   // On the server nothing is known yet: count it as seen, so the page does not jump.
@@ -1481,7 +1489,10 @@ function WishHint({
     isWishHintSeen,
     () => true,
   );
-  if (seen || !exams.some((exam) => canWish(exam, today))) return null;
+  // The title names whoever has the first buttons below.
+  const first = exams.find((exam) => canWish(exam, today));
+  if (seen || !first) return null;
+  const name = nameOf(memberOf.get(first.userId));
   return (
     <div className="relative mb-2 grid gap-3 rounded-[18px] bg-vtk-navy p-4">
       <div className="flex items-start gap-3">
@@ -1490,12 +1501,12 @@ function WishHint({
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-body font-semibold text-vtk-yellow">
-            {t("Succes wensen", "Wishing luck")}
+            {t(`Wens ${name} succes!`, `Wish ${name} luck!`)}
           </div>
           <p className="m-0 mt-0.5 text-small text-white">
             {t(
-              "Het klavertje wenst iemand in één klik succes; die krijgt het als melding. Met het ballonnetje ernaast schrijf je een eigen berichtje. Het kan één keer per examen, tot het begint.",
-              "The clover wishes someone luck in one click; they get it as a notification. With the speech bubble next to it you write a message of your own. You can do it once per exam, until it starts.",
+              "Het klavertje 4 stuurt een melding naar de persoon dat je hem succes wenst. Je kan ook op het message icoontje klikken om een eigen succes tekstje te sturen. Je kan dit 1 keer doen per examen.",
+              "The four-leaf clover sends the person a notification that you wish them luck. You can also click the message icon to send your own good-luck message. You can do this once per exam.",
             )}
           </p>
         </div>
@@ -1694,7 +1705,11 @@ export function MemberExams({
               : t(`Nog ${upcoming}`, `${upcoming} to go`)}
         </span>
       </div>
-      <WishHint exams={exams} today={today} />
+      <WishHint
+        exams={exams}
+        today={today}
+        memberOf={new Map([[member.userId, member]])}
+      />
       {exams.map((exam) => (
         <div
           key={exam.id}
