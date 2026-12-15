@@ -969,6 +969,7 @@ function EventRow({
           exam={exam}
           member={member}
           today={today}
+          wide
           onWished={onWished}
         />
       </div>
@@ -1298,11 +1299,14 @@ function ExamStatus({
   exam,
   member,
   today,
+  wide = false,
   onWished,
 }: {
   exam: AppStudyExam;
   member: AppStudyMemberState | undefined;
   today: string;
+  /** In the calendar there is room: "You already wished Bram luck!" in full (December 15, 2026). */
+  wide?: boolean;
   onWished: (id: string) => void;
 }) {
   if (exam.wishes !== undefined) {
@@ -1317,8 +1321,13 @@ function ExamStatus({
   if (exam.wished) {
     return (
       <span className="flex items-center gap-1 text-small font-semibold text-success-text">
-        <Check className="size-3.5" aria-hidden="true" />
-        {t("Gewenst", "Wished")}
+        <Check className="size-3.5 shrink-0" aria-hidden="true" />
+        {wide
+          ? t(
+              `Je hebt ${nameOf(member)} al succes gewenst!`,
+              `You already wished ${nameOf(member)} luck!`,
+            )
+          : t("Gewenst", "Wished")}
       </span>
     );
   }
