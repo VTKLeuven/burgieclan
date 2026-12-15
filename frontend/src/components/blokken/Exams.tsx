@@ -41,6 +41,7 @@ import {
   Sheet,
 } from "./Art";
 import { InfoButton } from "./Birds";
+import { Clover } from "./Clover";
 import { fetchPlannerOnce } from "./Subjects";
 import {
   addDays,
@@ -1377,9 +1378,9 @@ function WishButtons({
         aria-label={t(`Wens ${name} succes`, `Wish ${name} good luck`)}
         title={t("Succes wensen", "Wish luck")}
         onClick={() => send(null)}
-        className="flex size-9 items-center justify-center rounded-full bg-vtk-navy text-[17px] hover:opacity-90 disabled:opacity-50"
+        className="flex size-9 items-center justify-center rounded-full bg-vtk-navy hover:opacity-90 disabled:opacity-50"
       >
-        🍀
+        <Clover size={22} />
       </button>
       <button
         type="button"
@@ -1439,7 +1440,7 @@ function WishButtons({
           disabled={busy || text.trim().length === 0}
           onClick={() => send(text.trim())}
         >
-          {t("Stuur 🍀", "Send 🍀")}
+          {t("Stuur", "Send")}
         </button>
       </Sheet>
     </div>
@@ -1505,8 +1506,8 @@ function WishHint({
   return (
     <div className="relative mb-2 grid gap-3 rounded-[18px] bg-vtk-navy p-4">
       <div className="flex items-start gap-3">
-        <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-vtk-yellow text-[17px]">
-          🍀
+        <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-vtk-yellow">
+          <Clover size={22} />
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-body font-semibold text-vtk-yellow">

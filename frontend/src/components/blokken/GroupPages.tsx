@@ -1,5 +1,6 @@
 'use client';
 
+import { Dialog as HeadlessDialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { useToast } from '@/components/ui/Toast';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
@@ -664,6 +665,34 @@ export function GroupSettingsPage({ id }: { id: string }) {
 type MemberPeriod = AppStudyMemberStats['period'];
 
 /**
+ * The avatar at the top; a click shows it large (15 December 2026, as in the app), be it a
+ * photo, a figure, a drawing or an avatar from the shop. A click anywhere or Escape closes it.
+ */
+function AvatarZoom({ member }: { member: AppStudyMemberState }) {
+    // The size is set on opening, so the avatar fits a narrow phone too.
+    const [size, setSize] = useState<number | null>(null);
+    const close = () => setSize(null);
+    return (
+        <>
+            <button
+                type="button"
+                className="shrink-0 cursor-zoom-in rounded-[16px] hover:opacity-85"
+                aria-label={t(`Avatar van ${member.name} in het groot`, `${member.name}'s avatar, enlarged`)}
+                onClick={() => setSize(Math.min(320, window.innerWidth - 48))}
+            >
+                <MemberAvatar member={member} size={52} />
+            </button>
+            <HeadlessDialog open={size !== null} onClose={close} className="relative z-50">
+                <DialogPanel className="fixed inset-0 flex cursor-zoom-out flex-col items-center justify-center gap-4 p-6" style={{ background: 'rgba(0,0,0,0.94)' }} onClick={close}>
+                    <MemberAvatar member={member} size={size ?? 320} ring={false} />
+                    <DialogTitle className="m-0 max-w-full truncate text-title font-semibold text-white">{member.name}</DialogTitle>
+                </DialogPanel>
+            </HeadlessDialog>
+        </>
+    );
+}
+
+/**
  * The numbers of a group member, as you see a friend's in YeolPumTa: when they started and stopped,
  * the longest stretch without a break, every sitting apart, and which apps stayed open with the lock on. vtk.be shows
  * only what also counts on the group's leaderboard, and a hidden course stays hidden.
@@ -681,7 +710,7 @@ export function MemberPage({ groupId, userId }: { groupId: string; userId: strin
         <div className="grid gap-4">
             {member ? (
                 <div className="flex items-center gap-3">
-                    <MemberAvatar member={member} size={52} />
+                    <AvatarZoom member={member} />
                     <div className="min-w-0 flex-1">
                         <h1 className="vtk-page-title m-0 truncate">{member.name}</h1>
                         <p className={cn('m-0 text-small', member.studying ? 'text-success-text' : 'text-fg-muted')}>
