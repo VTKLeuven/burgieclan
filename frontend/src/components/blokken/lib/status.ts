@@ -23,14 +23,33 @@ import { isStudyDrawing } from './vtkContract';
  * within the room between two rows.
  */
 
+/** The pictures in `status.json`, named after the hour at which they came until 15 December 2026. */
 export const STUDY_STATUS_TIERS = [2, 4, 6, 8, 10, 12] as const;
 export type StudyTier = 0 | (typeof STUDY_STATUS_TIERS)[number];
+
+/**
+ * From how many hours today which picture. Until 15 December 2026 that was one every two hours up to
+ * 12; that was too far to reach. Now the tile is on fire at 10 hours, and the flames above (the picture
+ * of 10) are no longer shown. As `STUDY_STATUS_STEPS` in vtk-app.
+ */
+const STUDY_STATUS_STEPS: readonly (readonly [hours: number, tier: StudyTier])[] = [
+    [2, 2],
+    [4, 4],
+    [6, 6],
+    [8, 8],
+    [10, 12],
+];
 
 /** The tier at this many seconds today: nothing up to 2 hours, then a tier every two hours. */
 export function studyTier(seconds: number): StudyTier {
     let tier: StudyTier = 0;
-    for (const from of STUDY_STATUS_TIERS) if (seconds >= from * 3600) tier = from;
+    for (const [hours, step] of STUDY_STATUS_STEPS) if (seconds >= hours * 3600) tier = step;
     return tier;
+}
+
+/** The hour at which a tier starts, for what you say about it ("over 10 hours today"). */
+export function studyTierHours(tier: StudyTier): number {
+    return STUDY_STATUS_STEPS.find(([, step]) => step === tier)?.[0] ?? tier;
 }
 
 type StatusData = {

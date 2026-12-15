@@ -17,7 +17,7 @@ import { getPref, liveLine, nudgeErrorText, presentMembers, setPref, shortNames 
 import { PeriodStepper, rangeText } from './Period';
 import { buildingName } from './lib/buildings';
 import { formatSpan, t } from './lib/lang';
-import { studyTier } from './lib/status';
+import { studyTier, studyTierHours } from './lib/status';
 import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from './lib/vtkContract';
 
 /** The building blocks of a study group: the tile on Blokken and the group page. Ported from `BlokGroep.tsx`. */
@@ -441,8 +441,8 @@ export function GroupBoard({
             {ready && others && !perPost ? (
                 <Hint>
                     {t(
-                        'Gele rand: nu bezig. Vanaf 2 uur vandaag krijg je een gele pixelrand, en om de 2 uur meer: lijnen, vonken, navy en op 12 uur vuur. Het beweegt zolang je bezig bent. Slotje: andere apps op slot. Klik op iemand voor de cijfers; met de knop ernaast moedig je aan wie bezig is, of por je wie dat niet is. Een keer per dag per persoon.',
-                        'Yellow ring: studying now. From 2 hours today you get a yellow pixel border, and more every 2 hours: lines, sparks, navy and fire at 12 hours. It moves while you are studying. Lock: other apps locked. Click someone for their statistics; the button next to them cheers on whoever is studying, or nudges everyone else. Once a day per person.',
+                        'Gele rand: nu bezig. Vanaf 2 uur vandaag krijg je een gele pixelrand, en om de 2 uur meer: lijnen, vonken, navy en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Klik op iemand voor de cijfers; met de knop ernaast moedig je aan wie bezig is, of por je wie dat niet is. Een keer per dag per persoon.',
+                        'Yellow ring: studying now. From 2 hours today you get a yellow pixel border, and more every 2 hours: lines, sparks, navy and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Click someone for their statistics; the button next to them cheers on whoever is studying, or nudges everyone else. Once a day per person.',
                     )}
                 </Hint>
             ) : null}
@@ -560,6 +560,8 @@ function MemberTile({
 }) {
     const live = now && member.studying;
     const paused = now && member.paused;
+    // Whoever is not studying in the running period (a break or not at all) is dimmed (15 December 2026).
+    const idle = now && !live;
     const state = live ? t('nu bezig', 'studying now') : paused ? t('pauze', 'on a break') : null;
     // How long today, round the avatar: only in the running period, as it is about today. Whoever has a
     // tier wears it instead of the ring.
@@ -575,7 +577,7 @@ function MemberTile({
                     formatSpan(seconds),
                     state,
                     live && member.locked ? t('apps op slot', 'apps locked') : null,
-                    tier > 0 ? t(`vandaag al meer dan ${tier} uur`, `over ${tier} hours today`) : null,
+                    tier > 0 ? t(`vandaag al meer dan ${studyTierHours(tier)} uur`, `over ${studyTierHours(tier)} hours today`) : null,
                     birdName,
                 ]
                     .filter(Boolean)
@@ -585,7 +587,8 @@ function MemberTile({
                 <span
                     className={cn(
                         'relative rounded-[30%] p-0.5',
-                        tier > 0 ? paused && 'opacity-60' : live ? 'ring-[3px] ring-vtk-yellow' : paused ? 'ring-[3px] ring-border-strong' : '',
+                        tier > 0 ? null : live ? 'ring-[3px] ring-vtk-yellow' : paused ? 'ring-[3px] ring-border-strong' : '',
+                        idle && 'opacity-60',
                     )}
                 >
                     <MemberAvatar member={member} size={52} ring={false} status={{ tier, live }} />
