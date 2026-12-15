@@ -12,8 +12,17 @@ import {
   MessageCircle,
   PencilLine,
   Plus,
+  Search,
+  UserRound,
+  X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   BlokError,
   copyExams,
@@ -50,8 +59,9 @@ import {
 
 /**
  * Exams in Samen blokken (December 2026), the port of `BlokExamens.tsx` and `src/exams.ts` in the
- * app: an exam calendar per group, with "Succes 🍀" in one click or a message of your own at every
- * exam, and your next exam on Blokken. What may (who, until when, how often) is decided by vtk.be
+ * app: an exam calendar per group, with a round clover to wish luck in one click or a message of your
+ * own at every exam (a navy balloon explains the two once), the exams of one person in either
+ * calendar, and your next exam on Blokken. What may (who, until when, how often) is decided by vtk.be
  * (`lib/app-api/studyExams.ts`).
  *
  * As a real calendar (designs 1, 11 and 13 on https://claude.ai/artifact/3kkSJ9QvqDKwiKHxFRUU77):
@@ -291,6 +301,15 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   const [sheetDay, setSheetDay] = useState<string | null>(null);
   const [wished, setWished] = useState<Set<string>>(new Set());
   const [sharing, setSharing] = useState<boolean | null>(null);
+  // Only the exams of one person (December 15, 2026), in both calendars.
+  const [person, setPersonState] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const setPerson = (next: string | null) => {
+    setPersonState(next);
+    setSelected(null);
+    setMonth(null);
+    setSheetDay(null);
+  };
   // Read on the first render: this card only mounts in the browser, after the group loaded.
   const [view, setViewState] = useState<ExamView>(() =>
     typeof window !== "undefined" &&
@@ -330,6 +349,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
           a.date.localeCompare(b.date) ||
           (a.time ?? "99").localeCompare(b.time ?? "99"),
       );
+    if (person) return all.filter((exam) => exam.userId === person);
     if (!praesidium || scope === "all") return all;
     // My post: whoever shares a post with you, and yourself.
     return all.filter((exam) => {
@@ -338,7 +358,17 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
         member?.isYou || postsOf(member).some((post) => myPosts.includes(post))
       );
     });
-  }, [data, memberOf, praesidium, scope, myPosts, wished]);
+  }, [data, memberOf, praesidium, scope, myPosts, wished, person]);
+  const examCount = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const exam of data?.exams ?? [])
+      if (memberOf.has(exam.userId))
+        map.set(exam.userId, (map.get(exam.userId) ?? 0) + 1);
+    return map;
+  }, [data, memberOf]);
+  const chosen = person ? memberOf.get(person) : undefined;
+  // One person in the praesidium: their lines and the day below, as in a normal group.
+  const counts = praesidium && !person;
 
   const heading = (
     <div className="flex items-center justify-between gap-2">
@@ -351,6 +381,21 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
         )}
       />
       <span className="flex-1" />
+      <button
+        type="button"
+        aria-label={t("Examens van één persoon", "Exams of one person")}
+        title={t("Examens van één persoon", "Exams of one person")}
+        aria-pressed={person !== null}
+        onClick={() => setPicking(true)}
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-full shadow-sm",
+          person !== null
+            ? "bg-vtk-navy text-white"
+            : "bg-white text-page-title hover:bg-surface-hover",
+        )}
+      >
+        <UserRound className="size-4" aria-hidden="true" />
+      </button>
       <Link
         href={PLANNER_BLOCK}
         aria-label={t("Je eigen examens", "Your own exams")}
@@ -361,7 +406,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
       </Link>
       {praesidium ? (
         <ViewToggle
-          value={scope}
+          value={person ? null : scope}
           options={[
             {
               value: "all",
@@ -372,7 +417,10 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
             },
             { value: "post", label: t("Mijn post", "My post") },
           ]}
-          onChange={setScope}
+          onChange={(next) => {
+            setScope(next);
+            if (person) setPerson(null);
+          }}
         />
       ) : (
         <ViewToggle
@@ -427,9 +475,44 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     setMonth(monthOf(date));
   };
 
+  const dayExams = byDay.get(day) ?? [];
   return (
     <>
       {heading}
+      <PersonSheet
+        open={picking}
+        members={group.members.filter((member) => examCount.has(member.userId))}
+        counts={examCount}
+        colorOf={colorOf}
+        praesidium={praesidium}
+        chosen={person}
+        onPick={(next) => {
+          setPerson(next);
+          setPicking(false);
+        }}
+        onClose={() => setPicking(false)}
+      />
+      {chosen ? (
+        <div className="flex w-fit max-w-full items-center gap-2 rounded-full bg-white py-1 pr-2 pl-1 shadow-sm">
+          <MemberAvatar member={chosen} size={26} ring={false} />
+          <span className="truncate text-small font-semibold text-fg">
+            {chosen.isYou
+              ? t("Enkel jouw examens", "Only your exams")
+              : t(
+                  `Enkel de examens van ${firstName(chosen.name)}`,
+                  `Only ${firstName(chosen.name)}'s exams`,
+                )}
+          </span>
+          <button
+            type="button"
+            aria-label={t("Iedereen tonen", "Show everyone")}
+            onClick={() => setPerson(null)}
+            className="flex size-6 items-center justify-center rounded-full text-fg-muted hover:bg-surface-hover"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
       {exams.length === 0 ? (
         <Card className="grid gap-2">
           <CardTitle>{t("Nog geen examens", "No exams yet")}</CardTitle>
@@ -443,7 +526,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
             {t("Naar je examens", "Go to your exams")}
           </Link>
         </Card>
-      ) : praesidium ? (
+      ) : counts ? (
         <>
           <MonthCalendar
             month={shownMonth}
@@ -469,7 +552,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
             onClose={() => setSheetDay(null)}
           />
         </>
-      ) : view === "week" ? (
+      ) : view === "week" && !praesidium ? (
         <WeekAgenda
           key={mondayOf(day)}
           first={firstDay}
@@ -496,17 +579,18 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
             colorOf={colorOf}
             onMonth={setMonth}
             onSelect={pick}
+            onPerson={(userId) => setPerson(person === userId ? null : userId)}
           />
           <Card className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
               <CardTitle>{dayLabel(day, today)}</CardTitle>
-              {(byDay.get(day) ?? []).length > 0 ? (
+              {dayExams.length > 0 ? (
                 <span className="text-small text-fg-muted">
-                  {countLabel((byDay.get(day) ?? []).length)}
+                  {countLabel(dayExams.length)}
                 </span>
               ) : null}
             </div>
-            {(byDay.get(day) ?? []).length === 0 ? (
+            {dayExams.length === 0 ? (
               <Hint>
                 {t(
                   "Niemand heeft die dag examen.",
@@ -514,7 +598,8 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
                 )}
               </Hint>
             ) : null}
-            {(byDay.get(day) ?? []).map((exam) => (
+            <WishHint exams={dayExams} today={today} side="left" />
+            {dayExams.map((exam) => (
               <EventRow
                 key={exam.id}
                 exam={exam}
@@ -557,7 +642,7 @@ function ViewToggle<T extends string>({
   options,
   onChange,
 }: {
-  value: T;
+  value: T | null;
   options: { value: T; label: string }[];
   onChange: (next: T) => void;
 }) {
@@ -684,6 +769,7 @@ function MonthCalendar({
   colorOf,
   onMonth,
   onSelect,
+  onPerson,
 }: {
   month: string;
   first: string;
@@ -696,6 +782,8 @@ function MonthCalendar({
   colorOf: Map<string, string>;
   onMonth: (month: string) => void;
   onSelect: (day: string) => void;
+  /** A click on a name in the legend: only those exams, or everyone again. */
+  onPerson?: (userId: string) => void;
 }) {
   const end = addDays(addMonths(month, 1), -1);
   const weeks: string[][] = [];
@@ -813,16 +901,23 @@ function MonthCalendar({
       {!counts && people.length > 0 ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pt-2">
           {people.map((userId) => (
-            <span
+            <button
               key={userId}
-              className="flex items-center gap-1.5 text-small text-fg-secondary"
+              type="button"
+              disabled={!onPerson}
+              title={t(
+                "Enkel de examens van deze persoon, of weer iedereen",
+                "Only this person's exams, or everyone again",
+              )}
+              onClick={() => onPerson?.(userId)}
+              className="flex items-center gap-1.5 text-small text-fg-secondary hover:text-fg"
             >
               <span
                 className="h-[5px] w-3.5 rounded-full"
                 style={{ background: colorOf.get(userId) }}
               />
               {nameOf(memberOf.get(userId))}
-            </span>
+            </button>
           ))}
         </div>
       ) : null}
@@ -1040,6 +1135,11 @@ function WeekAgenda({
         </div>
       </div>
       <div className="grid px-4 pb-4">
+        <WishHint
+          exams={parts.flatMap((part) => part.list)}
+          today={today}
+          side="left"
+        />
         {parts.map((part) =>
           part.list.length === 0 ? (
             <div
@@ -1133,6 +1233,7 @@ function DaySheet({
           ? t("Niemand heeft die dag examen.", "Nobody has an exam that day.")
           : countLabel(exams.length)}
       </Hint>
+      <WishHint exams={exams} today={today} />
       {sorted.map(([post, list]) => (
         <div key={post} className="border-t border-border pt-2">
           <div className="vtk-label">
@@ -1232,7 +1333,7 @@ function ExamStatus({
   );
 }
 
-/** "Succes 🍀" in one click, and next to it a round button for a message of your own. */
+/** A round clover to wish luck in one click, and next to it a round button for a message of your own. */
 function WishButtons({
   exam,
   name,
@@ -1253,6 +1354,7 @@ function WishButtons({
     wishExamLuck(exam.id, message)
       .then(() => {
         setWriting(false);
+        dismissWishHint();
         onWished(exam.id);
       })
       .catch((error: unknown) => showToast(wishProblem(error), "error"))
@@ -1264,10 +1366,11 @@ function WishButtons({
         type="button"
         disabled={busy}
         aria-label={t(`Wens ${name} succes`, `Wish ${name} good luck`)}
+        title={t("Succes wensen", "Wish luck")}
         onClick={() => send(null)}
-        className="h-9 rounded-full bg-vtk-navy px-3.5 text-small font-semibold text-white hover:opacity-90 disabled:opacity-50"
+        className="flex size-9 items-center justify-center rounded-full bg-vtk-navy text-[17px] hover:opacity-90 disabled:opacity-50"
       >
-        {t("Succes 🍀", "Good luck 🍀")}
+        🍀
       </button>
       <button
         type="button"
@@ -1331,5 +1434,305 @@ function WishButtons({
         </button>
       </Sheet>
     </div>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// The explanation of the two buttons, once
+// -----------------------------------------------------------------------------
+
+/**
+ * Since the clover no longer has "Succes" next to it (December 15, 2026), a navy balloon says once
+ * what the two buttons do, above the first list where you can wish someone luck. Gone after "Got
+ * it" or after your first wish, everywhere at once.
+ */
+const WISH_HINT_KEY = "blokken:wens-uitleg-gezien";
+let wishHintSeen: boolean | null = null;
+const wishHintListeners = new Set<() => void>();
+
+function isWishHintSeen(): boolean {
+  if (wishHintSeen === null)
+    wishHintSeen = window.localStorage.getItem(WISH_HINT_KEY) !== null;
+  return wishHintSeen;
+}
+
+function subscribeWishHint(listener: () => void): () => void {
+  wishHintListeners.add(listener);
+  return () => wishHintListeners.delete(listener);
+}
+
+function dismissWishHint(): void {
+  if (isWishHintSeen()) return;
+  wishHintSeen = true;
+  window.localStorage.setItem(WISH_HINT_KEY, "1");
+  wishHintListeners.forEach((listener) => listener());
+}
+
+/** Whether you can wish luck for this exam now: not yours, not wished yet, not started. */
+const canWish = (exam: AppStudyExam, today: string) =>
+  exam.wishes === undefined && !exam.wished && !examStarted(exam, today);
+
+function WishHint({
+  exams,
+  today,
+  side = "right",
+}: {
+  exams: AppStudyExam[];
+  today: string;
+  side?: "left" | "right";
+}) {
+  // On the server nothing is known yet: count it as seen, so the page does not jump.
+  const seen = useSyncExternalStore(
+    subscribeWishHint,
+    isWishHintSeen,
+    () => true,
+  );
+  if (seen || !exams.some((exam) => canWish(exam, today))) return null;
+  return (
+    <div className="relative mb-2 grid gap-3 rounded-[18px] bg-vtk-navy p-4">
+      <div className="flex items-start gap-3">
+        <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-vtk-yellow text-[17px]">
+          🍀
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-body font-semibold text-vtk-yellow">
+            {t("Succes wensen", "Wishing luck")}
+          </div>
+          <p className="m-0 mt-0.5 text-small text-white">
+            {t(
+              "Het klavertje wenst iemand in één klik succes; die krijgt het als melding. Met het ballonnetje ernaast schrijf je een eigen berichtje. Het kan één keer per examen, tot het begint.",
+              "The clover wishes someone luck in one click; they get it as a notification. With the speech bubble next to it you write a message of your own. You can do it once per exam, until it starts.",
+            )}
+          </p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={dismissWishHint}
+        className="justify-self-end rounded-full bg-vtk-yellow px-4 py-2 text-small font-semibold text-vtk-navy hover:opacity-90"
+      >
+        {t("Begrepen", "Got it")}
+      </button>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute -bottom-1.5 size-3.5 rotate-45 bg-vtk-navy",
+          side === "left" ? "left-16" : "right-12",
+        )}
+      />
+    </div>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// One person
+// -----------------------------------------------------------------------------
+
+/** Whose exams you see: everyone, or one person among those with exams. */
+function PersonSheet({
+  open,
+  members,
+  counts,
+  colorOf,
+  praesidium,
+  chosen,
+  onPick,
+  onClose,
+}: {
+  open: boolean;
+  members: AppStudyMemberState[];
+  counts: Map<string, number>;
+  colorOf: Map<string, string>;
+  praesidium: boolean;
+  chosen: string | null;
+  onPick: (userId: string | null) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const list = members
+    .filter(
+      (member) =>
+        !needle ||
+        member.name.toLowerCase().includes(needle) ||
+        (member.post ?? "").toLowerCase().includes(needle),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.isYou) - Number(a.isYou) || a.name.localeCompare(b.name, "nl"),
+    );
+  const rowClass =
+    "flex w-full items-center gap-3 rounded-lg px-1 py-1.5 text-left hover:bg-surface-hover";
+  return (
+    <Sheet
+      open={open}
+      title={t("Wiens examens?", "Whose exams?")}
+      onClose={onClose}
+      size="sm"
+    >
+      {/* A search field only where the list is long: the praesidium has eighty. */}
+      {members.length > 10 ? (
+        <label className="flex items-center gap-2 rounded-full border border-border px-3">
+          <Search className="size-4 text-fg-muted" aria-hidden="true" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={
+              praesidium
+                ? t("Zoek een naam of post", "Search a name or post")
+                : t("Zoek een naam", "Search a name")
+            }
+            aria-label={t("Zoek een naam", "Search a name")}
+            className="min-w-0 flex-1 bg-transparent py-2 text-body outline-none"
+          />
+        </label>
+      ) : null}
+      <div className="grid max-h-[60vh] gap-0.5 overflow-y-auto">
+        {needle ? null : (
+          <button
+            type="button"
+            aria-pressed={chosen === null}
+            onClick={() => onPick(null)}
+            className={rowClass}
+          >
+            <span className="flex size-9 items-center justify-center rounded-full bg-surface-muted text-page-title">
+              <UserRound className="size-4" aria-hidden="true" />
+            </span>
+            <span className="flex-1 text-body font-semibold text-fg">
+              {t("Iedereen", "Everyone")}
+            </span>
+            {chosen === null ? (
+              <Check className="size-4 text-page-title" aria-hidden="true" />
+            ) : null}
+          </button>
+        )}
+        {list.map((member) => {
+          const amount = countLabel(counts.get(member.userId) ?? 0);
+          return (
+            <button
+              key={member.userId}
+              type="button"
+              aria-pressed={chosen === member.userId}
+              onClick={() => onPick(member.userId)}
+              className={rowClass}
+            >
+              <span className="relative">
+                <MemberAvatar member={member} size={36} ring={false} />
+                {praesidium ? null : (
+                  <span
+                    className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-white"
+                    style={{ background: colorOf.get(member.userId) }}
+                  />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body font-semibold text-fg">
+                  {member.isYou
+                    ? t(`${member.name} (jij)`, `${member.name} (you)`)
+                    : member.name}
+                </span>
+                <span className="block truncate text-small text-fg-muted">
+                  {praesidium && member.post
+                    ? `${member.post}, ${amount}`
+                    : amount}
+                </span>
+              </span>
+              {chosen === member.userId ? (
+                <Check className="size-4 text-page-title" aria-hidden="true" />
+              ) : null}
+            </button>
+          );
+        })}
+        {list.length === 0 ? (
+          <Hint>
+            {t("Niemand gevonden met examens.", "Nobody with exams found.")}
+          </Hint>
+        ) : null}
+      </div>
+    </Sheet>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// The exams of a group member, on their numbers
+// -----------------------------------------------------------------------------
+
+/**
+ * The exams of one group member (December 15, 2026), at the top of their numbers: what the group
+ * also sees in the calendar, with the clover. Nothing when they share none.
+ */
+export function MemberExams({
+  group,
+  userId,
+}: {
+  group: AppStudyGroup;
+  userId: string;
+}) {
+  const resource = useBlokResource(`groep-examens:${group.id}`, () =>
+    fetchStudyGroupExams(group.id),
+  );
+  const [wished, setWished] = useState<Set<string>>(new Set());
+  const member = group.members.find((entry) => entry.userId === userId);
+  const data = resource.data;
+  if (!data || !member) return null;
+  const today = data.today;
+  const exams = data.exams
+    .filter((exam) => exam.userId === userId)
+    .map((exam) => (wished.has(exam.id) ? { ...exam, wished: true } : exam))
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.time ?? "99").localeCompare(b.time ?? "99"),
+    );
+  if (exams.length === 0) return null;
+  const upcoming = exams.filter((exam) => exam.date >= today).length;
+  const onWished = (id: string) =>
+    setWished((previous) => new Set(previous).add(id));
+  return (
+    <Card className="grid gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <CardTitle>{t("Examens", "Exams")}</CardTitle>
+        <span className="text-small text-fg-muted">
+          {upcoming === 0
+            ? t("Allemaal voorbij", "All done")
+            : upcoming === 1
+              ? t("Nog 1", "1 to go")
+              : t(`Nog ${upcoming}`, `${upcoming} to go`)}
+        </span>
+      </div>
+      <WishHint exams={exams} today={today} />
+      {exams.map((exam) => (
+        <div
+          key={exam.id}
+          className={cn(
+            "flex items-center gap-3 py-1",
+            exam.date < today && "opacity-50",
+          )}
+        >
+          <span className="flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-surface-muted">
+            <span className="text-[10.5px] font-semibold text-fg-muted uppercase">
+              {weekdayShort(exam.date)}
+            </span>
+            <span className="text-lg leading-none font-bold text-fg">
+              {Number(exam.date.slice(8, 10))}
+            </span>
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-body font-semibold break-words text-fg">
+              {exam.subject}
+            </div>
+            <div className="truncate text-small text-fg-muted">
+              {examWhen(exam, today)}
+            </div>
+          </div>
+          <ExamStatus
+            exam={exam}
+            member={member}
+            today={today}
+            onWished={onWished}
+          />
+        </div>
+      ))}
+    </Card>
   );
 }

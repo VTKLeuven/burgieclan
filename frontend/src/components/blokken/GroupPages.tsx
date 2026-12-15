@@ -10,7 +10,7 @@ import { Card, CardTitle, Confirm, Fact, Hint, MemberAvatar, SectionHeading, Seg
 import { BirdsCard, birdsOf } from './Birds';
 import { useBlokken } from './BlokkenShell';
 import { useFestivity } from './Feest';
-import { GroupExams } from './Exams';
+import { GroupExams, MemberExams } from './Exams';
 import { GroupPhotoCard } from './Figure';
 import { BarCard, RowsCard } from './Charts';
 import { groupErrorText, rememberGroup } from './groups';
@@ -672,7 +672,8 @@ export function MemberPage({ groupId, userId }: { groupId: string; userId: strin
     const { overview } = useBlokken();
     const [period, setPeriod] = useState<MemberPeriod>('dag');
     const [back, setBack] = useState(0);
-    const member = overview.groups.find((group) => group.id === groupId)?.members.find((entry) => entry.userId === userId) ?? null;
+    const group = overview.groups.find((entry) => entry.id === groupId) ?? null;
+    const member = group?.members.find((entry) => entry.userId === userId) ?? null;
     const resource = useBlokResource(`lid:${groupId}:${userId}:${period}:${back}`, () => fetchStudyMemberStats(groupId, userId, period, back));
     const stats = resource.data;
 
@@ -698,6 +699,9 @@ export function MemberPage({ groupId, userId }: { groupId: string; userId: strin
                     )}
                 </div>
             ) : null}
+
+            {/* Their exams, as the group sees them in the calendar (December 15, 2026). */}
+            {group ? <MemberExams group={group} userId={userId} /> : null}
 
             <Segments
                 label={t('Periode', 'Period')}
