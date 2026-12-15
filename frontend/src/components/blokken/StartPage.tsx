@@ -4,7 +4,7 @@ import Link from '@/components/ui/Link';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Lock, Pause, Play, SkipForward, Square, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     chooseOvertimeBuilding,
     chooseStopwatchBuilding,
@@ -130,6 +130,8 @@ export default function StartPage() {
                     onSkipBreak={() => void call(() => updateStudySession({ action: 'skipBreak' }))}
                     onStop={() => void stop()}
                     onTasks={saveTasks}
+                    timetable={timetable}
+                    onSubject={(subject) => void call(() => updateStudySession({ action: 'heartbeat', subject }))}
                 />
             ) : (
                 <Start
@@ -520,6 +522,8 @@ function Busy({
     onSkipBreak,
     onStop,
     onTasks,
+    timetable,
+    onSubject,
 }: {
     overview: AppStudyOverview;
     session: AppStudySession;
@@ -529,8 +533,29 @@ function Busy({
     onSkipBreak: () => void;
     onStop: () => void;
     onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
+    timetable: ReturnType<typeof useTimetable>;
+    /** Switch course without stopping; the time so far stays with the previous course. */
+    onSubject: (subject: string) => void;
 }) {
     const [asking, setAsking] = useState(false);
+    const [subjectSheet, setSubjectSheet] = useState(false);
+    // The picker reports every letter you type; the course only goes to the server when the sheet closes.
+    const [draft, setDraft] = useState('');
+    const draftRef = useRef('');
+    const subject = session.subject?.trim() ?? '';
+    const chooseDraft = (value: string) => {
+        draftRef.current = value;
+        setDraft(value);
+    };
+    const openSubjects = () => {
+        chooseDraft(subject);
+        setSubjectSheet(true);
+    };
+    const closeSubjects = () => {
+        setSubjectSheet(false);
+        const next = draftRef.current.trim();
+        if (next !== subject) onSubject(next);
+    };
     const [showTasks, setShowTasks] = useState(true);
     const tasks = session.build?.tasks ?? [];
     const night = isNight();
@@ -565,6 +590,16 @@ function Busy({
                         {big}
                     </div>
                     <div className="text-body text-fg-secondary">{line}</div>
+                    <button
+                        type="button"
+                        disabled={busy}
+                        onClick={openSubjects}
+                        aria-label={subject ? t(`Vak: ${subject}. Klik om van vak te wisselen`, `Course: ${subject}. Click to switch course`) : t('Vak kiezen', 'Choose a course')}
+                        className="mx-auto mt-2 flex h-10 max-w-full items-center gap-1.5 rounded-full bg-surface-muted pr-3 pl-4 hover:bg-surface-hover disabled:opacity-60"
+                    >
+                        <span className="truncate text-body font-semibold text-page-title">{subject || t('Vak kiezen', 'Choose a course')}</span>
+                        <ChevronDown className="size-4 text-fg-muted" aria-hidden="true" />
+                    </button>
                 </div>
                 <div className="mx-auto flex w-full max-w-md gap-3">
                     {resting ? (
@@ -604,6 +639,12 @@ function Busy({
                     <p className="m-0 text-center text-small text-fg-muted">{`${group.name}: ${liveLine(group)}`}</p>
                 ) : null}
             </div>
+            <Sheet open={subjectSheet} title={t('Waaraan werk je nu?', 'What are you working on now?')} onClose={closeSubjects} size="md">
+                <p className="m-0 text-small text-fg-muted">
+                    {t('Je gebouw bouwt gewoon verder. De tijd tot nu blijft bij het vorige vak.', 'Your building keeps growing. The time so far stays with the previous course.')}
+                </p>
+                {subjectSheet ? <SubjectPicker value={draft} onChange={chooseDraft} subjects={overview.subjects} timetable={timetable} onDone={closeSubjects} /> : null}
+            </Sheet>
             <Confirm
                 open={asking}
                 title={t('Stoppen?', 'Stop?')}
@@ -624,10 +665,10 @@ function Busy({
     );
 }
 
+/** The course is not in the line: it is the pill underneath, with which you switch. */
 function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: number): { big: string; line: string } {
-    const at = session.subject ? t(`, aan ${session.subject}`, `, on ${session.subject}`) : '';
     if (!live || !session.build) {
-        return { big: shortClock(session.seconds + (session.paused ? 0 : elapsed)), line: session.subject ?? t('Bezig', 'Busy') };
+        return { big: shortClock(session.seconds + (session.paused ? 0 : elapsed)), line: t('Bezig', 'Busy') };
     }
     const target = session.build.targetSeconds;
     const paused = session.paused ? t('Gepauzeerd. ', 'Paused. ') : '';
@@ -640,21 +681,21 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
             line:
                 paused +
                 (next
-                    ? t(`Nog ${left} min tot je ${live.finished ? 'volgende' : 'eerste'} gebouw${at}`, `${left} min to your ${live.finished ? 'next' : 'first'} building${at}`)
-                    : t(`Groter wordt het niet${at}`, `It does not get bigger${at}`)),
+                    ? t(`Nog ${left} min tot je ${live.finished ? 'volgende' : 'eerste'} gebouw`, `${left} min to your ${live.finished ? 'next' : 'first'} building`)
+                    : t(`Groter wordt het niet`, `It does not get bigger`)),
         };
     }
     if (live.finished) {
-        return { big: shortClock(live.seconds), line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt${at}`, `The building is finished. Your time counts until you stop${at}`) };
+        return { big: shortClock(live.seconds), line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`) };
     }
     if (live.pomodoro) {
         const { resting, secondsLeft, round, rounds } = live.pomodoro;
         return {
             big: shortClock(secondsLeft),
-            line: paused + (resting ? t(`Pauze, daarna ronde ${round + 1} van ${rounds}`, `Break, then round ${round + 1} of ${rounds}`) : t(`Ronde ${round} van ${rounds}${at}`, `Round ${round} of ${rounds}${at}`)),
+            line: paused + (resting ? t(`Pauze, daarna ronde ${round + 1} van ${rounds}`, `Break, then round ${round + 1} of ${rounds}`) : t(`Ronde ${round} van ${rounds}`, `Round ${round} of ${rounds}`)),
         };
     }
-    return { big: shortClock(target - live.seconds), line: paused + t(`nog te gaan van ${formatSpan(target)}${at}`, `to go of ${formatSpan(target)}${at}`) };
+    return { big: shortClock(target - live.seconds), line: paused + t(`nog te gaan van ${formatSpan(target)}`, `to go of ${formatSpan(target)}`) };
 }
 
 // ── Finished ────────────────────────────────────────────────────────────────

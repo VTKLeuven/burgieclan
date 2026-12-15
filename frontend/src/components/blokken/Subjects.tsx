@@ -77,6 +77,8 @@ const sectionTitle = (key: SubjectSection['key']) =>
 /**
  * What you work on: a free field for what is not listed, your courses, and your tasks for this session.
  * Your favourites (the star, kept in this browser) first, then the rest per semester, the current one open.
+ * Without `tasks` it is only the course: that is how you switch course while building (`Busy` in StartPage),
+ * where your tasks are already under the clock.
  */
 export function SubjectPicker({
     value,
@@ -92,9 +94,9 @@ export function SubjectPicker({
     onChange: (value: string) => void;
     subjects: string[];
     timetable: Timetable | null;
-    tasks: string[];
-    onTasks: (tasks: string[]) => void;
-    onManage: () => void;
+    tasks?: string[];
+    onTasks?: (tasks: string[]) => void;
+    onManage?: () => void;
     onDone: () => void;
 }) {
     const sections = subjectSections(timetable, subjects, todayInLeuven());
@@ -182,12 +184,20 @@ export function SubjectPicker({
                     </div>
                 );
             })}
-            <p className="vtk-label m-0 mt-2">{t('Wat wil je afwerken?', 'What do you want to finish?')}</p>
-            <TaskInputs tasks={tasks} onChange={onTasks} />
+            {tasks && onTasks ? (
+                <>
+                    <p className="vtk-label m-0 mt-2">{t('Wat wil je afwerken?', 'What do you want to finish?')}</p>
+                    <TaskInputs tasks={tasks} onChange={onTasks} />
+                </>
+            ) : null}
             <div className="mt-1 flex justify-between gap-2">
-                <button type="button" className="vtk-button vtk-button-ghost" onClick={onManage}>
-                    {t('Vakken beheren', 'Manage courses')}
-                </button>
+                {onManage ? (
+                    <button type="button" className="vtk-button vtk-button-ghost" onClick={onManage}>
+                        {t('Vakken beheren', 'Manage courses')}
+                    </button>
+                ) : (
+                    <span />
+                )}
                 <button type="button" className="vtk-button vtk-button-primary" onClick={onDone}>
                     {t('Klaar', 'Done')}
                 </button>
