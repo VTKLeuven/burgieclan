@@ -29,14 +29,14 @@ export type StudyTier = 0 | (typeof STUDY_STATUS_TIERS)[number];
 
 /**
  * From how many hours today which picture. Until 15 December 2026 that was one every two hours up to
- * 12; that was too far to reach. Now the tile is on fire at 10 hours, and the flames above (the picture
- * of 10) are no longer shown. As `STUDY_STATUS_STEPS` in vtk-app.
+ * 12; that was too far to reach. Now every picture moved up two hours (the one of 4 at 2, ..., the tile
+ * on fire at 10) and the spark of 2 hours is no longer shown. As `STUDY_STATUS_STEPS` in vtk-app.
  */
 const STUDY_STATUS_STEPS: readonly (readonly [hours: number, tier: StudyTier])[] = [
-    [2, 2],
-    [4, 4],
-    [6, 6],
-    [8, 8],
+    [2, 4],
+    [4, 6],
+    [6, 8],
+    [8, 10],
     [10, 12],
 ];
 

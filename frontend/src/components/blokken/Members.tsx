@@ -441,8 +441,8 @@ export function GroupBoard({
             {ready && others && !perPost ? (
                 <Hint>
                     {t(
-                        'Gele rand: nu bezig. Vanaf 2 uur vandaag krijg je een gele pixelrand, en om de 2 uur meer: lijnen, vonken, navy en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Klik op iemand voor de cijfers; met de knop ernaast moedig je aan wie bezig is, of por je wie dat niet is. Een keer per dag per persoon.',
-                        'Yellow ring: studying now. From 2 hours today you get a yellow pixel border, and more every 2 hours: lines, sparks, navy and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Click someone for their statistics; the button next to them cheers on whoever is studying, or nudges everyone else. Once a day per person.',
+                        'Gele rand: nu bezig. Vanaf 2 uur vandaag krijg je een gele pixelrand met lijnen, en om de 2 uur meer: vonken, navy, vlammen en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Klik op iemand voor de cijfers; met de knop ernaast moedig je aan wie bezig is, of por je wie dat niet is. Een keer per dag per persoon.',
+                        'Yellow ring: studying now. From 2 hours today you get a yellow pixel border with lines, and more every 2 hours: sparks, navy, flames and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Click someone for their statistics; the button next to them cheers on whoever is studying, or nudges everyone else. Once a day per person.',
                     )}
                 </Hint>
             ) : null}
