@@ -244,13 +244,14 @@
   --divider-raised-width: 1px;
 
   /* Eight hues far apart, in an order where neighbours never look alike (courses get them by exam
-     date, so the next exam is always another colour). No pink: that is "to catch up". Dark enough
+     date, so the next exam is always another colour). No pink: that is "to catch up"; no brown, it
+     looked muddy. Dark enough
      for white text on an exam. */
   --color-course-1: #1d5fd1;
   --color-course-2: #c2510c;
   --color-course-3: #1a8a3c;
   --color-course-4: #7c3aed;
-  --color-course-5: #94690a;
+  --color-course-5: #a3229a;
   --color-course-6: #0f7c8c;
   --color-course-7: #a3372a;
   --color-course-8: #3f4fb8;
@@ -410,7 +411,7 @@
   --color-course-2: #f08a3c;
   --color-course-3: #4cbf6a;
   --color-course-4: #a685f5;
-  --color-course-5: #d9ad2b;
+  --color-course-5: #dd72d2;
   --color-course-6: #3cb8c8;
   --color-course-7: #e0705e;
   --color-course-8: #8190ea;
