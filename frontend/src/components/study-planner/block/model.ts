@@ -6,8 +6,8 @@ import type { CSSProperties } from 'react';
 import type { StudyPlanner, StudyPlannerExam, StudyPlannerSession, StudyPlannerTask } from '@/types/entities';
 import { addDays, daysBetween, mondayOf } from '../time';
 
-/** As many colours as globals.css defines (--color-course-1 … 8). */
-const COURSE_COLOURS = 8;
+/** As many colours as globals.css defines (--color-course-1 … 12). */
+const COURSE_COLOURS = 12;
 
 /** Sets --course for the .plan-course-* classes. */
 export function courseStyle(colour: number): CSSProperties {
