@@ -561,6 +561,9 @@ function Busy({
     const night = isNight();
     const live = liveBuild(session, elapsed);
     const resting = Boolean(live?.pomodoro?.resting) && !session.paused;
+    // If nothing is heard for three hours during a pause, vtk.be closes the session and a
+    // building with a target collapses. Say so, as in vtk-app.
+    const fragile = session.paused && Boolean(session.build?.targetSeconds) && Boolean(live && !live.finished);
     const { big, line } = clockText(session, live, elapsed);
     const group = currentGroup(overview.groups);
 
@@ -618,6 +621,14 @@ function Busy({
                         {t('Stoppen', 'Stop')}
                     </button>
                 </div>
+                {fragile ? (
+                    <p className="text-center text-small text-fg-secondary">
+                        {t(
+                            'Is deze pagina tijdens je pauze langer dan 3 uur dicht, dan stort je werf in.',
+                            'If this page stays closed for more than 3 hours during your break, your site collapses.',
+                        )}
+                    </p>
+                ) : null}
                 <LockNote overview={overview} />
                 {tasks.length > 0 ? (
                     <div className="vtk-list">

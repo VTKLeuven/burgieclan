@@ -320,9 +320,11 @@ export function Hint({ children, className }: { children: ReactNode; className?:
 /** A number with what it is underneath. */
 export function Fact({ label, value }: { label: string; value: string }) {
     return (
-        <div className="min-w-0">
-            <div className="truncate text-title font-semibold tabular-nums text-page-title">{value}</div>
+        // What it is first, then the number, as in vtk-app. Aligned to the bottom, so two numbers
+        // side by side line up even when one label takes two lines.
+        <div className="flex min-w-0 flex-col justify-end">
             <div className="text-small text-fg-muted">{label}</div>
+            <div className="truncate text-title font-semibold tabular-nums text-page-title">{value}</div>
         </div>
     );
 }
