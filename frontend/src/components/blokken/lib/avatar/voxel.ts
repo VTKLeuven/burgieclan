@@ -639,12 +639,16 @@ function gezicht(v: Grid, look: AppStudyLook, H: Head, skin: string, hair: strin
     v.box(iris, f, ez, iris + 2, f + 1, ez + 2, oog);
     v.p(side > 0 ? iris + 1 : iris, f, ez + 1, '#14161C');
     if (vrouw) {
-      // Wimpers: een lijn boven het oog en een vleugel naar buiten.
+      // Wimpers: een lijn boven het oog en een vleugel naar buiten. Achter een bril valt de
+      // vleugel weg: die stak boven het montuur uit, en met de lijn erbij werd de bovenrand een
+      // dikke zwarte balk (16 december 2026, "ik ben precies een brilsmurf").
       for (let lx = ex; lx < ex + 3; lx++) v.p(lx, f, ez + 2, lash);
-      const ox = side > 0 ? ex - 1 : ex + 3;
-      v.voor(ox, ez + 2, H.hy0, f + 1, lash);
-      v.voor(ox, ez + 1, H.hy0, f + 1, lash);
-      v.voor(side > 0 ? ex - 2 : ex + 4, ez + 3, H.hy0, f + 1, lash);
+      if (!look.glasses) {
+        const ox = side > 0 ? ex - 1 : ex + 3;
+        v.voor(ox, ez + 2, H.hy0, f + 1, lash);
+        v.voor(ox, ez + 1, H.hy0, f + 1, lash);
+        v.voor(side > 0 ? ex - 2 : ex + 4, ez + 3, H.hy0, f + 1, lash);
+      }
       v.p(side > 0 ? ex : ex + 2, f, ez - 1, mix(skin, '#E58A92', 0.25));
     }
   }
@@ -1912,8 +1916,25 @@ function bril(v: Grid, H: Head, soort: string) {
     return;
   }
   const kleur =
-    ({ rond: '#8C94A6', recht: '#23262F', dik: '#5A3A24', zon: '#1B1F2A', veiligheid: '#C9D6E3', hartjes: '#D9324A' } as Record<string, string>)[soort] ??
-    '#8C94A6';
+    (
+      {
+        rond: '#8C94A6',
+        recht: '#23262F',
+        dik: '#5A3A24',
+        zon: '#1B1F2A',
+        veiligheid: '#C9D6E3',
+        hartjes: '#D9324A',
+        kattenoog: '#2A2230',
+        halverand: '#2A2D36',
+        schildpad: '#7A4E2D',
+      } as Record<string, string>
+    )[soort] ?? '#8C94A6';
+  // De fijnere monturen (16 december 2026): enkel de bovenrand is donker, de rest een dunne
+  // lichte lijn of niets, zodat het oog niet in een zware doos zit.
+  if (soort === 'kattenoog' || soort === 'halverand' || soort === 'schildpad') {
+    fijnBril(v, H, soort, kleur);
+    return;
+  }
   for (const e of [cx - 5, cx + 2]) {
     if (soort === 'hartjes') {
       const hart = ['x.x.x', 'xxxxx', '.xxx.', '..x..'];
@@ -1948,6 +1969,61 @@ function bril(v: Grid, H: Head, soort: string) {
     for (let x = H.hx1 + 1; x >= H.hx0; x--)
       if (v.g(x, y, ez + 1)) {
         v.p(x, y, ez + 1, kleur);
+        break;
+      }
+  }
+}
+
+/**
+ * Kattenoog, halve rand en schildpad. Een glas is vijf breed en vier hoog zoals de andere;
+ * het verschil zit in wat er van de rand getekend wordt.
+ * - kattenoog: een donkere bovenrand die aan de buitenkant een pixel opwipt, en onderaan een
+ *   lichte, ingekorte rand;
+ * - halve rand: enkel boven donker (zoals een browline), de zijkanten en de onderkant dun zilver;
+ * - schildpad: rond, in bruin met lichtere vlekjes, en zonder hoeken.
+ */
+function fijnBril(v: Grid, H: Head, soort: string, kleur: string) {
+  const { cx, hf: f, ez } = H;
+  const licht = soort === 'kattenoog' ? '#B89AA8' : '#B4BAC6';
+  const vlek = (x: number, z: number) => (h3(x, 3, z) % 3 === 0 ? '#B07A45' : kleur);
+  for (const [e, side] of [
+    [cx - 5, 1],
+    [cx + 2, -1],
+  ] as const) {
+    const buiten = side > 0 ? e - 1 : e + 3;
+    for (let x = e - 1; x <= e + 3; x++)
+      for (let z = ez - 1; z <= ez + 2; z++) {
+        const zijkant = x === e - 1 || x === e + 3;
+        const boven = z === ez + 2;
+        const onder = z === ez - 1;
+        if (!zijkant && !boven && !onder) continue;
+        const hoek = zijkant && (boven || onder);
+        if (soort === 'schildpad') {
+          if (hoek) continue;
+          v.p(x, f, z, vlek(x, z));
+          continue;
+        }
+        if (soort === 'kattenoog') {
+          if (onder && x === buiten) continue;
+          v.p(x, f, z, boven || (zijkant && x === buiten && z === ez + 1) ? kleur : licht);
+          continue;
+        }
+        // Halve rand.
+        if (onder && zijkant) continue;
+        v.p(x, f, z, boven || (zijkant && z === ez + 1) ? kleur : licht);
+      }
+    // De punt van het kattenoog, schuin naar buiten en omhoog.
+    if (soort === 'kattenoog') v.p(buiten - side, f, ez + 3, kleur);
+  }
+  const brug = soort === 'schildpad' ? '#5E3B22' : kleur;
+  v.p(cx - 1, f, ez + 1, brug);
+  v.p(cx, f, ez + 1, brug);
+  const poot = soort === 'schildpad' ? '#5E3B22' : kleur;
+  for (let y = H.cy + 1; y < f; y++) {
+    v.zij(H.hx0 - 1, H.hx1, y, ez + 1, poot);
+    for (let x = H.hx1 + 1; x >= H.hx0; x--)
+      if (v.g(x, y, ez + 1)) {
+        v.p(x, y, ez + 1, poot);
         break;
       }
   }

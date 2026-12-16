@@ -165,6 +165,10 @@ export const chooseStopwatchBuilding = (id: string, building: string) =>
 export const chooseOvertimeBuilding = (id: string, building: string | null) =>
     call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { overtime: building });
 
+/** Give an earlier session a course afterwards; an empty text removes it. */
+export const setStudySittingSubject = (id: string, subject: string) =>
+    call<AppStudySittingChange>('PATCH', `/sessies/${encodeURIComponent(id)}`, { subject });
+
 export const deleteStudySitting = (id: string) => call<AppStudySittingChange>('DELETE', `/sessies/${encodeURIComponent(id)}`);
 
 export const fetchStudyCollection = () => call<AppStudyCollection>('GET', '/verzameling');

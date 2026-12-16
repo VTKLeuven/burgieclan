@@ -1846,7 +1846,7 @@ export const STUDY_LOOK_ITEMS = {
   },
   eyes: { bruin: 0, donker: 0, hazel: 0, groen: 0, blauw: 0, grijs: 0 },
   beard: { stoppels: 0, snor: 0, sik: 0, kort: 0, vol: 0 },
-  glasses: { rond: 0, recht: 0, dik: 0, veiligheid: 40, zon: 60, hartjes: 60, vr: 150 },
+  glasses: { rond: 0, recht: 0, dik: 0, kattenoog: 0, halverand: 0, schildpad: 0, veiligheid: 40, zon: 60, hartjes: 60, vr: 150 },
   top: {
     tshirt_wit: 0,
     tshirt_navy: 0,
@@ -2427,6 +2427,10 @@ export type AppStudyPause = { from: string; to: string };
  * tijd. `NO_OVERTIME`: een stopwatch (die kiest zelf), of een werf die niet af raakte. Een
  * keer inkorten of een ander begin en einde geven, zet de overuren terug bij het eerste
  * gebouw; weggooien neemt ze mee. `building` is dan het gebouw uit je overuren.
+ *
+ * Met `{ subject }` geef je een afgesloten keer achteraf een vak (16 december 2026), of haal
+ * je het weg met een lege tekst. Had een deel van die keer nog geen vak, dan krijgt enkel dat
+ * deel het; had alles er al een, dan wordt het overal dit. Tijd en bakstenen blijven gelijk.
  */
 export type AppStudySittingChange = { seconds: number; coinsLost: number; coins: number; building?: string };
 export const STUDY_SITTING_ERRORS = [

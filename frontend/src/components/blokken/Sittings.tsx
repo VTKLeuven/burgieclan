@@ -3,7 +3,9 @@
 import { useToast } from '@/components/ui/Toast';
 import { ChevronRight, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
-import { BlokError, deleteStudySitting, editStudySitting, messageFor } from './api';
+import { BlokError, deleteStudySitting, editStudySitting, messageFor, setStudySittingSubject } from './api';
+import { useBlokken } from './BlokkenShell';
+import { SubjectPicker, useTimetable } from './Subjects';
 import { Card, CardTitle, Confirm, Hint, SectionHeading, Sheet } from './Art';
 import { buildingName } from './lib/buildings';
 import { addDays, brussels, brusselsInstant, formatSpan, formatTime, intlLocale, shortDay, t } from './lib/lang';
@@ -150,7 +152,7 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
                                         key={sitting.id}
                                         type="button"
                                         disabled={!sitting.endedAt}
-                                        title={sitting.endedAt ? t('Begin en einde aanpassen of verwijderen', 'Change the start and end, or delete') : undefined}
+                                        title={sitting.endedAt ? t('Vak, begin en einde aanpassen of verwijderen', 'Change the course, start and end, or delete') : undefined}
                                         onClick={() => setOpen(sitting)}
                                         className="vtk-list-row vtk-list-row-hover w-full text-left disabled:cursor-default"
                                     >
@@ -169,8 +171,8 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
             ))}
             <Hint>
                 {t(
-                    'Een timer vergeten starten of stoppen? Klik op die keer om het begin en het einde aan te passen, of om ze weg te gooien.',
-                    'Forgot to start or stop a timer? Click that session to change when it started and ended, or to delete it.',
+                    'Een timer vergeten starten of stoppen, of geen vak gekozen? Klik op die keer om het vak, het begin en het einde aan te passen, of om ze weg te gooien.',
+                    'Forgot to start or stop a timer, or to pick a course? Click that session to change its course, when it started and ended, or to delete it.',
                 )}
             </Hint>
             {open ? (
@@ -252,6 +254,12 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
     const [end, setEnd] = useState(last.minutes);
     const [busy, setBusy] = useState(false);
     const [asking, setAsking] = useState(false);
+    // The course, also afterwards (16 December 2026, as in vtk-app: who forgot to pick one could not set it anywhere).
+    const { overview } = useBlokken();
+    const timetable = useTimetable();
+    const [subject, setSubject] = useState(sitting.subject ?? '');
+    const [picking, setPicking] = useState(false);
+    const subjectChanged = subject.trim() !== (sitting.subject ?? '').trim();
     // The moment the sheet opened is enough to refuse an end in the future.
     const [openedAt] = useState(() => Date.now());
 
@@ -268,6 +276,7 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
     const tooLong = result.seconds > MAX_SECONDS && result.seconds > sitting.seconds;
     const empty = start === end;
     const valid = changed && !future && !tooLong && !empty;
+    const canSave = subjectChanged ? !changed || valid : valid;
     const coinsNote = sitting.coins > 0 ? t(' Wat die tijd aan bakstenen opleverde, gaat er ook af.', ' The bricks that time earned are taken off too.') : '';
 
     const run = async (action: () => Promise<{ coinsLost: number }>) => {
@@ -334,6 +343,15 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
                     </div>
                 </div>
                 <div className="vtk-list">
+                    <button type="button" aria-expanded={picking} onClick={() => setPicking((current) => !current)} className="vtk-list-row vtk-list-row-hover w-full justify-between gap-3 text-left">
+                        <span className="text-body text-fg">{t('Vak', 'Course')}</span>
+                        <span className="truncate text-body font-semibold text-page-title">{subject.trim() || t('Kies een vak', 'Pick a course')}</span>
+                    </button>
+                    {picking ? (
+                        <div className="px-4 pb-3">
+                            <SubjectPicker value={subject} onChange={setSubject} subjects={overview.subjects} timetable={timetable} onDone={() => setPicking(false)} />
+                        </div>
+                    ) : null}
                     {field(t('Begonnen', 'Started'), start, setStart)}
                     {field(t('Gestopt', 'Stopped'), end, setEnd, nextDay && !empty ? t('+1 dag', '+1 day') : undefined)}
                 </div>
@@ -346,8 +364,13 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
                     <button
                         type="button"
                         className="vtk-button vtk-button-primary"
-                        disabled={busy || !valid}
-                        onClick={() => void run(() => editStudySitting(sitting.id, from.toISOString(), to.toISOString()))}
+                        disabled={busy || !canSave}
+                        onClick={() =>
+                            void run(async () => {
+                                if (subjectChanged) await setStudySittingSubject(sitting.id, subject.trim());
+                                return changed ? editStudySitting(sitting.id, from.toISOString(), to.toISOString()) : { coinsLost: 0 };
+                            })
+                        }
                     >
                         {t('Bewaren', 'Save')}
                     </button>

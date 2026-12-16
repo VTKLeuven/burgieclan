@@ -12,6 +12,7 @@ import {
     fetchStudyCollection,
     fetchStudyOverview,
     messageFor,
+    setStudySittingSubject,
     setStudySubjects,
     setStudyTasks,
     startStudySession,
@@ -185,6 +186,8 @@ export default function StartPage() {
                     stopwatch={finished.stopwatch}
                     locked={(overview.lockedBuildings ?? []).map((entry) => entry.key)}
                     theme={themeToday(overview.theme)}
+                    subjects={overview.subjects}
+                    timetable={timetable}
                     onTasks={saveTasks}
                     onClose={() => setFinished(null)}
                 />
@@ -715,12 +718,15 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
 function BuildingChoice({
     options,
     value,
+    had,
     saving,
     theme,
     onPick,
 }: {
     options: string[];
     value: string | null;
+    /** How often you already had each building, or null while that is not known. */
+    had: Map<string, number> | null;
     saving: boolean;
     theme: string;
     onPick: (key: string) => void;
@@ -729,13 +735,15 @@ function BuildingChoice({
         <div role="radiogroup" className="flex gap-2 overflow-x-auto pb-1">
             {options.map((key) => {
                 const active = key === value;
+                const count = had ? (had.get(key) ?? 0) : null;
+                const owned = count === null ? null : count === 0 ? t('Nieuw', 'New') : t(`Heb je al ${count}×`, `You have ${count}`);
                 return (
                     <button
                         key={key}
                         type="button"
                         role="radio"
                         aria-checked={active}
-                        aria-label={`${buildingName(key)}, ${formatSpan(minutesOf(key) * 60)}`}
+                        aria-label={[buildingName(key), formatSpan(minutesOf(key) * 60), owned].filter(Boolean).join(', ')}
                         disabled={saving}
                         onClick={() => onPick(key)}
                         className={cn(
@@ -746,6 +754,16 @@ function BuildingChoice({
                         <BuildingImage building={key} width={72} look={{ theme, night: false }} />
                         <span className="w-full truncate text-center text-small font-semibold text-fg">{buildingName(key)}</span>
                         <span className="text-caption text-fg-muted">{formatSpan(minutesOf(key) * 60)}</span>
+                        {owned ? (
+                            <span
+                                className={cn(
+                                    'mt-0.5 rounded-full px-2 text-caption font-semibold',
+                                    count === 0 ? 'bg-page-title text-vtk-yellow' : 'bg-surface text-fg-muted',
+                                )}
+                            >
+                                {owned}
+                            </span>
+                        ) : null}
                     </button>
                 );
             })}
@@ -762,6 +780,8 @@ function Done({
     stopwatch,
     locked,
     theme,
+    subjects,
+    timetable,
     onTasks,
     onClose,
 }: {
@@ -771,6 +791,9 @@ function Done({
     /** Buildings the board locked: you cannot choose those here either. */
     locked: string[];
     theme: string;
+    /** Your courses and timetable, to still pick a course afterwards if you forgot. */
+    subjects: string[];
+    timetable: ReturnType<typeof useTimetable>;
     onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
     onClose: () => void;
 }) {
@@ -779,6 +802,29 @@ function Done({
     const [chosen, setChosen] = useState<string | null>(null);
     const [extra, setExtra] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    // Forgot to pick a course: pick it here (16 December 2026, as in vtk-app). It stays, also after you chose one.
+    const [askSubject] = useState(() => !result.build?.subject?.trim());
+    const [subject, setSubject] = useState(result.build?.subject?.trim() ?? '');
+    const [picking, setPicking] = useState(false);
+    const subjectRef = useRef(subject);
+    const savedSubject = useRef(subject);
+    // How often you already had each building, so a choice shows what is new (a member got the same one twice).
+    const [had, setHad] = useState<Map<string, number> | null>(null);
+    const choosing = stopwatch || Boolean(result.build?.completed);
+    const firstBuilding = result.build?.building ?? null;
+    useEffect(() => {
+        if (!choosing) return;
+        let live = true;
+        fetchStudyCollection()
+            .then((collection) => {
+                // The collection already counts this building, under what vtk.be chose first.
+                if (live) setHad(new Map(collection.buildings.map((entry) => [entry.key, Math.max(0, entry.count - (entry.key === firstBuilding ? 1 : 0))])));
+            })
+            .catch(() => undefined);
+        return () => {
+            live = false;
+        };
+    }, [choosing, firstBuilding]);
     if (!result.build) return null;
     const build = chosen ? { ...result.build, building: chosen, completed: true } : result.build;
     // After a stopwatch: everything that takes no longer than you sat, the biggest first.
@@ -821,6 +867,22 @@ function Done({
             })
             .finally(() => setSaving(false));
     };
+    const pickSubject = (value: string) => {
+        subjectRef.current = value;
+        setSubject(value);
+    };
+    const doneSubject = () => {
+        setPicking(false);
+        const next = subjectRef.current.trim();
+        if (next === savedSubject.current) return;
+        const previous = savedSubject.current;
+        savedSubject.current = next;
+        setStudySittingSubject(build.id, next).catch((error: unknown) => {
+            savedSubject.current = previous;
+            pickSubject(previous);
+            showToast(messageFor(error), 'error');
+        });
+    };
     const name = buildingName(build.building);
     const reward = result.reward;
     const landmark = result.landmark;
@@ -840,7 +902,7 @@ function Done({
         <Sheet open title={build.completed ? t(`Klaar: ${name}`, `Finished: ${name}`) : t('De werf stort in', 'The site collapses')} onClose={onClose} size="lg">
             <p className="m-0 text-body text-fg-secondary">
                 {build.completed
-                    ? `${formatSpan(build.seconds)}${build.subject ? t(` aan ${build.subject}`, ` on ${build.subject}`) : ''}`
+                    ? `${formatSpan(build.seconds)}${subject ? t(` aan ${subject}`, ` on ${subject}`) : ''}`
                     : t(`${name}, ${formatSpan(build.seconds)} van ${formatSpan(minutesOf(build.building) * 60)}`, `${name}, ${formatSpan(build.seconds)} of ${formatSpan(minutesOf(build.building) * 60)}`)}
             </p>
             <div className="flex justify-center rounded-card bg-vtk-yellow/25 py-6">
@@ -873,6 +935,24 @@ function Done({
                     )}
                 </p>
             )}
+            {askSubject ? (
+                <div className="grid gap-2">
+                    <CardTitle className="text-center">{t('Waaraan werkte je?', 'What were you working on?')}</CardTitle>
+                    {picking ? (
+                        <SubjectPicker value={subject} onChange={pickSubject} subjects={subjects} timetable={timetable} onDone={doneSubject} />
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => setPicking(true)}
+                            aria-label={subject ? t(`Vak: ${subject}. Klik om te wijzigen`, `Course: ${subject}. Click to change`) : t('Vak kiezen', 'Choose a course')}
+                            className="mx-auto flex h-10 max-w-full items-center gap-1.5 rounded-full bg-surface-muted pr-3 pl-4 hover:bg-surface-hover"
+                        >
+                            <span className="truncate text-body font-semibold text-page-title">{subject || t('Vak kiezen', 'Choose a course')}</span>
+                            <ChevronDown className="size-4 text-fg-muted" aria-hidden="true" />
+                        </button>
+                    )}
+                </div>
+            ) : null}
             {reachable.length > 1 ? (
                 <div className="grid gap-2">
                     <CardTitle className="text-center">{t('Kies je gebouw', 'Choose your building')}</CardTitle>
@@ -882,7 +962,7 @@ function Done({
                             `With a stopwatch you choose what ${formatSpan(build.seconds)} becomes: anything that takes no longer. Your bricks stay the same.`,
                         )}
                     </p>
-                    <BuildingChoice options={reachable} value={build.building} saving={saving} theme={theme} onPick={choose} />
+                    <BuildingChoice options={reachable} value={build.building} had={had} saving={saving} theme={theme} onPick={choose} />
                 </div>
             ) : null}
             {spare.length > 0 ? (
@@ -899,7 +979,7 @@ function Done({
                                   'Make it another building: anything that takes no longer. Your bricks stay the same.',
                               )}
                     </p>
-                    <BuildingChoice options={spare} value={extra} saving={saving} theme={theme} onPick={chooseExtra} />
+                    <BuildingChoice options={spare} value={extra} had={had} saving={saving} theme={theme} onPick={chooseExtra} />
                 </div>
             ) : null}
             {fact ? <p className="m-0 text-center text-body font-semibold text-fg">{fact}</p> : null}

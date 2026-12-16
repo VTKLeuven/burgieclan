@@ -201,8 +201,9 @@ export function GroupPage({ id }: { id: string }) {
                 </Hint>
             ) : null}
 
-            {/* Asking sixty people who did not sign up for a break is not possible in the praesidium group (nor on vtk.be). */}
-            {!praesidium && group.memberCount > 1 && overview.session && !overview.session.paused ? (
+            {/* Asking sixty people who did not sign up for a break is not possible in the praesidium group. Elsewhere,
+                since 16 December 2026, also when you are not studying or on a pause yourself, as in vtk-app. */}
+            {!praesidium && group.memberCount > 1 ? (
                 <button
                     type="button"
                     className="vtk-button h-11! rounded-full!"
