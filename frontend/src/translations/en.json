@@ -1395,6 +1395,20 @@
                 "title": "Your exams",
                 "count_one": "1 exam",
                 "count_other": "{{count}} exams"
+            },
+            "pdf": {
+                "button": "Download as PDF",
+                "title": "Exam plan",
+                "exams": "Exams",
+                "date": "Date",
+                "day": "Day",
+                "course": "Course",
+                "what": "What",
+                "done": "Done",
+                "exam": "Exam",
+                "free": "Day off",
+                "page": "Page {{page}} of {{total}}",
+                "file": "exam-plan"
             }
         }
     },

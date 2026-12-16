@@ -21,19 +21,19 @@ export default function ExamTimeline({ view, onSelect, onAdd }: { view: BlokView
         new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'nl-BE', { month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace('.', '');
 
     return (
-        <section className="rounded-card border border-border bg-surface px-5 pt-4 pb-2">
+        <section className="rounded-card border border-border bg-surface px-4 py-1">
             <button
                 type="button"
                 aria-expanded={open}
                 onClick={() => setOpen((v) => !v)}
-                className={cn('flex w-full items-center gap-3 text-left', !open && 'pb-2')}
+                className="flex min-h-11 w-full items-center gap-3 text-left"
             >
                 <h3 className="m-0 flex-1 text-title font-semibold text-fg">{t('study_planner.block.timeline.title')}</h3>
                 <span className="text-small text-fg-muted">{t('study_planner.block.timeline.count', { count: planned })}</span>
                 <ChevronDown className={cn('size-5 text-icon transition-transform', open && 'rotate-180')} aria-hidden="true" />
             </button>
             {open && (
-                <ol className="m-0 mt-4 list-none p-0">
+                <ol className="m-0 mt-2 list-none p-0">
                     {view.courses.map((c, index) => {
                         const exam = c.exam;
                         const last = index === view.courses.length - 1;

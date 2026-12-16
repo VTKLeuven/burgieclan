@@ -1395,6 +1395,20 @@
                 "title": "Je examens",
                 "count_one": "1 examen",
                 "count_other": "{{count}} examens"
+            },
+            "pdf": {
+                "button": "Als PDF downloaden",
+                "title": "Examenplanning",
+                "exams": "Examens",
+                "date": "Datum",
+                "day": "Dag",
+                "course": "Vak",
+                "what": "Wat",
+                "done": "Klaar",
+                "exam": "Examen",
+                "free": "Vrije dag",
+                "page": "Pagina {{page}} van {{total}}",
+                "file": "examenplanning"
             }
         }
     },

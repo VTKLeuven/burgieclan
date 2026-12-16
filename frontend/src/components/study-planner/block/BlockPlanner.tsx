@@ -105,7 +105,7 @@ export default function BlockPlanner({ api }: { api: PlannerApi }) {
                 <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
                     <div className="min-w-0">
                         <BlockCalendar view={view} month={month} selected={selected} studiedOn={studiedOn} onMonth={setMonth} onSelect={setSelected} />
-                        <div className="mt-6">
+                        <div className="mt-4">
                             <ExamTimeline
                                 view={view}
                                 onSelect={(date) => {
