@@ -16,7 +16,8 @@ export interface BlokFile {
     about?: string;
     title?: string;
     courses: { name: string; code?: string; id?: number }[];
-    exams: { course: string; date: string; time: string | null }[];
+    /** `duration`: minutes, null for three hours. */
+    exams: { course: string; date: string; time: string | null; duration: number | null }[];
     tasks: { date: string; course: string | null; title: string; done: boolean }[];
     freeDays: string[];
 }
@@ -69,6 +70,14 @@ export function readDate(x: unknown): string | null {
 }
 
 /** "13:00", also "9:00", "13u", "13u30" or "13.30"; null when there is none or it cannot be read. */
+/** How long an exam takes: `duration` in minutes, or `hours`; null when not given or not sensible. */
+export function readDuration(item: Json): number | null {
+    const minutes = Number(text(item.duration ?? item.duur).replace(',', '.'));
+    const hours = Number(text(item.hours ?? item.uren).replace(',', '.'));
+    const value = text(item.duration ?? item.duur) ? Math.round(minutes) : text(item.hours ?? item.uren) ? Math.round(hours * 60) : NaN;
+    return Number.isFinite(value) && value >= 15 && value <= 720 ? value : null;
+}
+
 export function readTime(x: unknown): string | null {
     const m = text(x).match(/^(\d{1,2})(?:[:hu.](\d{2})?)?$/i);
     if (!m) return null;
@@ -122,7 +131,7 @@ export function parseBlokFile(source: string, view: BlokView): { ok: true; parse
         if (!date) return problems.push({ list: listName, index, reason: 'date' });
         if (!c || c === 'long') return problems.push({ list: listName, index, reason: c === 'long' ? 'long' : 'course' });
         if (exams.some((e) => e.date === date && e.subject === c.subject)) return;
-        exams.push({ ...c, date, time: readTime(first(item, 'time', 'start', 'uur')) });
+        exams.push({ ...c, date, time: readTime(first(item, 'time', 'start', 'uur')), duration: readDuration(item) });
     };
     list(data, 'exams', 'examens').forEach((item, i) => (isObject(item) ? addExam(item, i + 1, 'exams') : problems.push({ list: 'exams', index: i + 1, reason: 'not_object' })));
 
@@ -191,7 +200,7 @@ export function exportBlok(state: StudyPlanner, view: BlokView, about: string): 
             for (const t of tasks) note(t.subject, label(t.subject, t.subjectLabel));
             return [...courses.values()];
         })(),
-        exams: exams.map((e) => ({ course: label(e.subject, e.subjectLabel) ?? '', date: e.date, time: e.time })),
+        exams: exams.map((e) => ({ course: label(e.subject, e.subjectLabel) ?? '', date: e.date, time: e.time, duration: e.duration })),
         tasks: tasks.map((t) => {
             const name = label(t.subject, t.subjectLabel);
             return { date: t.date, course: name, title: name && t.title === name ? '' : t.title, done: t.done };
@@ -212,8 +221,8 @@ export function blokTemplate(today: string, about: string, example: { first: str
             { name: example.second, code: '' },
         ],
         exams: [
-            { course: example.first, date: addDays(today, 10), time: '09:00' },
-            { course: example.second, date: addDays(today, 14), time: null },
+            { course: example.first, date: addDays(today, 10), time: '09:00', duration: null },
+            { course: example.second, date: addDays(today, 14), time: null, duration: 120 },
         ],
         tasks: [
             { date: addDays(today, 1), course: example.first, title: 'H1–H3', done: false },

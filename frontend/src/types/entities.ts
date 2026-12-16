@@ -444,6 +444,8 @@ export interface StudyPlannerExam {
     subjectLabel: string;
     date: string;
     time: string | null;
+    /** In minutes; null for the default, three hours (`examMinutes`). */
+    duration: number | null;
 }
 
 /** What someone plans to study on a day; past and not done = to catch up. */
@@ -504,6 +506,8 @@ export interface StudyPlannerExamInput {
     subject: string;
     date: string;
     time: string | null;
+    /** Left out: the backend keeps the one there was. */
+    duration?: number | null;
 }
 
 export interface StudyPlannerTaskInput {

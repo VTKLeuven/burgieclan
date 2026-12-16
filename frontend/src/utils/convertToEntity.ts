@@ -732,6 +732,7 @@ function convertStudyPlannerBlok(data: ApiRecord): StudyPlannerBlok {
             subjectLabel: str(e.subjectLabel),
             date: str(e.date),
             time: strOrNull(e.time),
+            duration: typeof e.duration === 'number' ? e.duration : null,
         })),
         tasks: records(data.tasks).map((t) => ({
             id: str(t.id),

@@ -1244,7 +1244,7 @@
                 "import": "Import",
                 "choose": "Choose a JSON file",
                 "paste": "Or paste the JSON here",
-                "about": "An exam period plan for Burgieclan (Planner, Blok, Import / export). exams: course, date (YYYY-MM-DD) and time (HH:MM, or null). tasks: date, course (or null), title and done. freeDays: dates (YYYY-MM-DD). courses (optional): per course its name and its code on Burgieclan, to link it. Other fields are ignored.",
+                "about": "An exam period plan for Burgieclan (Planner, Blok, Import / export). exams: course, date (YYYY-MM-DD) and time (HH:MM, or null), and optionally duration (minutes, 180 by default). tasks: date, course (or null), title and done. freeDays: dates (YYYY-MM-DD). courses (optional): per course its name and its code on Burgieclan, to link it. Other fields are ignored.",
                 "example_first": "Thermodynamics",
                 "example_second": "Electrical networks",
                 "example_review": "General review",
@@ -1329,7 +1329,8 @@
                 "date": "Date",
                 "time": "Time (optional)",
                 "add": "Add exam",
-                "pick_course": "Pick a course."
+                "pick_course": "Pick a course.",
+                "duration": "Length (hours)"
             },
             "day": {
                 "free": "Day off",

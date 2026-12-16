@@ -6,7 +6,8 @@ import { Check, ChevronLeft, ChevronRight, Flag, GraduationCap, PartyPopper, Plu
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import BlockDayDialog from './block/BlockDayDialog';
-import { buildBlok, courseStyle, type BlokView } from './block/model';
+import { buildBlok, courseStyle, examMinutes, type BlokView } from './block/model';
+import type { StudyPlannerExam } from '@/types/entities';
 import { useVtkStudy } from './block/useVtkStudy';
 import { MANDATORY_MARK, sessionTone, TONE_BLOCK, TONES, typeKey, type SessionTone } from './model';
 import { addDays, isoWeek, longDay, mondayOf, nowInLeuven, weekdayName, weekRange } from './time';
@@ -27,6 +28,8 @@ const SWATCH: Record<SessionTone, string> = {
 };
 
 type Timed = { startMin: number; endMin: number };
+/** An exam of the "Blok" calendar with an hour: in the grid, for its length (three hours unless set). */
+type ExamSlot = Timed & { key: string; date: string; exam: StudyPlannerExam };
 
 interface Placed<T extends Timed> {
     event: T;
@@ -103,6 +106,13 @@ export default function WeekCalendar({
     const vtk = vtkSlots(state.vtkEvents, monday, sunday);
     const vtkTimed = vtk.filter((v) => !v.allDay);
     const vtkAllDay = vtk.filter((v) => v.allDay);
+    const examSlots: ExamSlot[] = state.block.exams
+        .filter((exam) => exam.time && exam.date >= monday && exam.date <= sunday)
+        .map((exam) => {
+            const [h, m] = exam.time!.split(':').map(Number);
+            const startMin = h * 60 + m;
+            return { key: `exam:${exam.id}`, date: exam.date, startMin, endMin: Math.min(24 * 60, startMin + examMinutes(exam)), exam };
+        });
     const blokIn = (d: string) => {
         const day = blok.day(d);
         return day.exams.length > 0 || day.tasks.length > 0 || day.free;
@@ -116,7 +126,7 @@ export default function WeekCalendar({
 
     let minH = 8;
     let maxH = 18;
-    const timed: Timed[] = [...visible, ...vtkTimed];
+    const timed: Timed[] = [...visible, ...vtkTimed, ...examSlots];
     if (timed.length > 0) {
         minH = Math.min(minH, Math.floor(Math.min(...timed.map((e) => e.startMin)) / 60));
         maxH = Math.max(maxH, Math.ceil(Math.max(...timed.map((e) => e.endMin)) / 60));
@@ -290,7 +300,7 @@ export default function WeekCalendar({
                         >
                             <span className="self-center pr-2 text-right text-caption text-fg-placeholder">{t('study_planner.week.blok')}</span>
                             {days.map((d) => (
-                                <BlokCell key={d} date={d} view={blok} api={api} onOpen={() => setBlokDay(d)} />
+                                <BlokCell key={d} date={d} view={blok} api={api} onOpen={() => setBlokDay(d)} untimedExamsOnly />
                             ))}
                         </div>
                     )}
@@ -315,9 +325,10 @@ export default function WeekCalendar({
                                 ))}
                             </div>
                             {days.map((d) => {
-                                const placed = place<StudyPlannerEvent | VtkSlot>([
+                                const placed = place<StudyPlannerEvent | VtkSlot | ExamSlot>([
                                     ...visible.filter((e) => e.date === d),
                                     ...vtkTimed.filter((v) => v.date === d),
+                                    ...examSlots.filter((x) => x.date === d),
                                 ]);
                                 const today = d === now.date;
                                 return (
@@ -338,6 +349,29 @@ export default function WeekCalendar({
                                                 left: `calc(${(lane / lanes) * 100}% + 3px)`,
                                                 width: `calc(${100 / lanes}% - 6px)`,
                                             };
+                                            if ('exam' in item) {
+                                                const course = blok.course(item.exam.subject);
+                                                const name = course?.label ?? item.exam.subjectLabel;
+                                                const end = `${String(Math.floor(item.endMin / 60)).padStart(2, '0')}:${String(item.endMin % 60).padStart(2, '0')}`;
+                                                return (
+                                                    <button
+                                                        key={item.key}
+                                                        type="button"
+                                                        onClick={() => setBlokDay(item.date)}
+                                                        aria-label={`${t('study_planner.block.exam')} ${name}, ${item.exam.time}–${end}`}
+                                                        style={{ ...box, ...courseStyle(course?.colour ?? 0) }}
+                                                        className="plan-course-solid absolute flex flex-col items-stretch justify-start overflow-hidden rounded-[7px] px-2 py-1 text-left transition-[filter] hover:brightness-110"
+                                                    >
+                                                        <span className="flex items-center gap-1 text-caption font-semibold tabular opacity-90">
+                                                            <GraduationCap className="size-3.5" aria-hidden="true" />
+                                                            {item.exam.time}–{end}
+                                                        </span>
+                                                        <span className={cn('mt-0.5 block text-small font-semibold leading-tight', h > 70 ? 'line-clamp-3' : 'line-clamp-2')}>
+                                                            {t('study_planner.block.exam')} {name}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            }
                                             if ('occurrence' in item) {
                                                 return (
                                                     <button
@@ -528,9 +562,23 @@ export default function WeekCalendar({
  * One day of the "Blok" calendar in the week: its exams and tasks in their course's colour, a task
  * ticked off right here, and the rest (adding, changing) in the day's dialog.
  */
-function BlokCell({ date, view, api, onOpen }: { date: string; view: BlokView; api: PlannerApi; onOpen: () => void }) {
+function BlokCell({
+    date,
+    view,
+    api,
+    onOpen,
+    untimedExamsOnly = false,
+}: {
+    date: string;
+    view: BlokView;
+    api: PlannerApi;
+    onOpen: () => void;
+    /** Above the hours: an exam with an hour stands in the grid instead. */
+    untimedExamsOnly?: boolean;
+}) {
     const { t, i18n } = useTranslation();
-    const day = view.day(date);
+    const full = view.day(date);
+    const day = untimedExamsOnly ? { ...full, exams: full.exams.filter((exam) => !exam.time) } : full;
     const label = (key: string | null, fallback: string | null) => view.course(key)?.label ?? fallback ?? '';
     return (
         <div className="flex min-w-0 flex-col gap-1 border-l border-border p-1 max-md:border-l-0 max-md:p-0">

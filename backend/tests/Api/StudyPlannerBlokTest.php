@@ -89,6 +89,29 @@ class StudyPlannerBlokTest extends ApiTestCase
         $this->op(['op' => 'addExam', 'exam' => ['subject' => 'name:Thermo', 'date' => '27-12-2026']], 400);
     }
 
+    public function testExamDuration(): void
+    {
+        $exam = ['subject' => 'name:Thermodynamica', 'date' => self::day(10), 'time' => '09:00'];
+        // Without a duration: null, which means three hours.
+        $state = $this->op(['op' => 'addExam', 'exam' => $exam]);
+        $id = $state['block']['exams'][0]['id'];
+        $this->assertNull($state['block']['exams'][0]['duration']);
+
+        $state = $this->op(['op' => 'updateExam', 'id' => $id, 'exam' => $exam + ['duration' => 150]]);
+        $this->assertSame(150, $state['block']['exams'][0]['duration']);
+
+        // A client that does not know the duration leaves it as it was.
+        $state = $this->op(['op' => 'updateExam', 'id' => $id, 'exam' => ['time' => '13:00'] + $exam]);
+        $this->assertSame(150, $state['block']['exams'][0]['duration']);
+
+        // Three hours is stored as the default.
+        $state = $this->op(['op' => 'updateExam', 'id' => $id, 'exam' => $exam + ['duration' => 180]]);
+        $this->assertNull($state['block']['exams'][0]['duration']);
+
+        $this->op(['op' => 'updateExam', 'id' => $id, 'exam' => $exam + ['duration' => 5]], 400);
+        $this->op(['op' => 'updateExam', 'id' => $id, 'exam' => $exam + ['duration' => '2u']], 400);
+    }
+
     public function testTasksAndCatchingUp(): void
     {
         $state = $this->op(['op' => 'addTask', 'task' => ['date' => self::day(-2), 'subject' => 'name:Lineaire algebra', 'title' => 'H1-H3']]);

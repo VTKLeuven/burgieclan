@@ -105,7 +105,7 @@ class StudyPlannerBlok
 
     /**
      * Everything of the "Blok" calendar, sorted by date: `exams` (id, subject, subjectLabel, date,
-     * time), `tasks` (id, date, subject, subjectLabel, title, done), `freeDays` (dates) and
+     * time, duration: minutes or null for three hours), `tasks` (id, date, subject, subjectLabel, title, done), `freeDays` (dates) and
      * `sessions` (id, date, start, end: ISO 8601, end null while running).
      *
      * @return array{exams: list<array<string, mixed>>, tasks: list<array<string, mixed>>, freeDays: list<string>, sessions: list<array<string, mixed>>}
@@ -129,6 +129,7 @@ class StudyPlannerBlok
                 'subjectLabel' => $e->getSubjectLabel(),
                 'date' => $e->getDate(),
                 'time' => $e->getTime(),
+                'duration' => $e->getDuration(),
                 ],
                 $exams
             ),
@@ -318,7 +319,8 @@ class StudyPlannerBlok
     }
 
     /**
-     * @param array<string, mixed>|null $input {"subject", "date", "time"}
+     * @param array<string, mixed>|null $input {"subject", "date", "time", "duration"}; without
+     *                                    "duration" the one there was stays, for clients that do not know it
      */
     private function fillExam(StudyPlannerExam $exam, ?array $input): void
     {
@@ -332,6 +334,19 @@ class StudyPlannerBlok
             throw new BadRequestHttpException('time must be HH:MM.');
         }
         $exam->fill($subject['key'], $subject['label'], $date, $time);
+        if (array_key_exists('duration', $input)) {
+            $duration = $input['duration'];
+            if (null !== $duration && (!is_int($duration) || $duration < StudyPlannerExam::MIN_DURATION || $duration > StudyPlannerExam::MAX_DURATION)) {
+                throw new BadRequestHttpException(
+                    sprintf(
+                        'duration must be minutes from %d to %d, or null.',
+                        StudyPlannerExam::MIN_DURATION,
+                        StudyPlannerExam::MAX_DURATION
+                    )
+                );
+            }
+            $exam->setDuration(StudyPlannerExam::DEFAULT_DURATION === $duration ? null : $duration);
+        }
     }
 
     /**

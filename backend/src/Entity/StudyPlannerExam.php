@@ -19,6 +19,11 @@ class StudyPlannerExam extends BaseEntity
 {
     public const MAX_PER_USER = 100;
 
+    /** Three hours, the usual length of an exam. */
+    public const DEFAULT_DURATION = 180;
+    public const MIN_DURATION = 15;
+    public const MAX_DURATION = 720;
+
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private User $user;
@@ -36,6 +41,10 @@ class StudyPlannerExam extends BaseEntity
     /** "HH:MM", or null when not known. */
     #[ORM\Column(type: Types::STRING, length: 5, nullable: true)]
     private ?string $time = null;
+
+    /** How long it takes, in minutes; null for the default, DEFAULT_DURATION. */
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $duration = null;
 
     public function __construct(User $user)
     {
@@ -65,6 +74,18 @@ class StudyPlannerExam extends BaseEntity
     public function getTime(): ?string
     {
         return $this->time;
+    }
+
+    public function getDuration(): ?int
+    {
+        return $this->duration;
+    }
+
+    public function setDuration(?int $duration): self
+    {
+        $this->duration = $duration;
+
+        return $this;
     }
 
     /**

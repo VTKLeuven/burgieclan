@@ -24,7 +24,8 @@ use Symfony\Component\Validator\Constraints as Assert;
  * Burgieclan course) or "name:{name}" (any course, by name):
  *
  * - {"op": "addExam", "exam"}, {"op": "updateExam", "id", "exam"}, {"op": "deleteExam", "id"},
- *   where exam = {"subject", "date", "time"}.
+ *   where exam = {"subject", "date", "time", "duration"}; duration is
+ *   in minutes, null for three hours, and left as it was when missing.
  * - {"op": "addTask", "task"}, {"op": "updateTask", "id", "task"}, {"op": "deleteTask", "id"},
  *   {"op": "taskDone", "id", "value"}: what to study on a day, where task = {"date", "subject"
  *   (or null), "title"}.

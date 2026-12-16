@@ -1244,7 +1244,7 @@
                 "import": "Importeren",
                 "choose": "Kies een JSON-bestand",
                 "paste": "Of plak de JSON hier",
-                "about": "Een blok voor Burgieclan (Planner, Blok, Importeren / exporteren). exams: course, date (JJJJ-MM-DD) en time (UU:MM, of null). tasks: date, course (of null), title en done. freeDays: datums (JJJJ-MM-DD). courses (optioneel): per vak de name en de code van het vak op Burgieclan, om het eraan te koppelen. Andere velden worden genegeerd.",
+                "about": "Een blok voor Burgieclan (Planner, Blok, Importeren / exporteren). exams: course, date (JJJJ-MM-DD) en time (UU:MM, of null), en optioneel duration (minuten, standaard 180). tasks: date, course (of null), title en done. freeDays: datums (JJJJ-MM-DD). courses (optioneel): per vak de name en de code van het vak op Burgieclan, om het eraan te koppelen. Andere velden worden genegeerd.",
                 "example_first": "Thermodynamica",
                 "example_second": "Elektrische netwerken",
                 "example_review": "Algemene herhaling",
@@ -1329,7 +1329,8 @@
                 "date": "Datum",
                 "time": "Uur (optioneel)",
                 "add": "Examen toevoegen",
-                "pick_course": "Kies een vak."
+                "pick_course": "Kies een vak.",
+                "duration": "Duur (uren)"
             },
             "day": {
                 "free": "Vrije dag",

@@ -57,6 +57,14 @@ export interface BlokView {
     span: { first: string; last: string } | null;
 }
 
+/** An exam's length when none was given: three hours. */
+export const EXAM_MINUTES = 180;
+
+/** How long an exam takes, in minutes. */
+export function examMinutes(exam: StudyPlannerExam): number {
+    return exam.duration ?? EXAM_MINUTES;
+}
+
 export function courseIdOf(key: string | null): number | null {
     const m = key?.match(/^course:(\d+)$/);
     return m ? Number(m[1]) : null;

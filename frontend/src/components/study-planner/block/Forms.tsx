@@ -6,7 +6,7 @@ import { Plus } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import CoursePicker, { type PickedCourse } from './CoursePicker';
-import type { BlokView } from './model';
+import { EXAM_MINUTES, examMinutes, type BlokView } from './model';
 
 /**
  * Adds a task to a day, or changes one: a course (optional) and what to do for it ("H1-H3").
@@ -177,18 +177,22 @@ export function ExamForm({
     const [course, setCourse] = useState<PickedCourse | null>(exam ? { key: exam.subject, label: exam.subjectLabel } : null);
     const [day, setDay] = useState(exam?.date ?? date);
     const [time, setTime] = useState(exam?.time ?? '');
+    // In hours, as people say it; three unless set otherwise.
+    const [hours, setHours] = useState(String((exam ? examMinutes(exam) : EXAM_MINUTES) / 60));
+    const minutes = Math.round(Number(hours.replace(',', '.')) * 60);
+    const hoursValid = Number.isFinite(minutes) && minutes >= 15 && minutes <= 720;
     const [tried, setTried] = useState(false);
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
         setTried(true);
-        if (!course || !day) return;
-        await onSubmit({ subject: course.key, date: day, time: time || null });
+        if (!course || !day || !hoursValid) return;
+        await onSubmit({ subject: course.key, date: day, time: time || null, duration: minutes === EXAM_MINUTES ? null : minutes });
     };
 
     return (
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
-            <div className="vtk-field min-w-0 sm:col-span-2">
+        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
+            <div className="vtk-field min-w-0 sm:col-span-3">
                 <label htmlFor={`${id}-course`} className="vtk-field-label">
                     {t('study_planner.block.exam_form.course')}
                 </label>
@@ -213,14 +217,31 @@ export function ExamForm({
                 </label>
                 <input id={`${id}-time`} type="time" value={time} onChange={(e) => setTime(e.target.value)} className="vtk-input w-full" />
             </div>
-            {tried && !course && <p className="vtk-error-text m-0 sm:col-span-2">{t('study_planner.block.exam_form.pick_course')}</p>}
-            <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
+            <div className="vtk-field min-w-0">
+                <label htmlFor={`${id}-hours`} className="vtk-field-label">
+                    {t('study_planner.block.exam_form.duration')}
+                </label>
+                <input
+                    id={`${id}-hours`}
+                    type="number"
+                    inputMode="decimal"
+                    min={0.25}
+                    max={12}
+                    step={0.25}
+                    value={hours}
+                    onChange={(e) => setHours(e.target.value)}
+                    aria-invalid={!hoursValid || undefined}
+                    className={cn('vtk-input w-full', !hoursValid && 'border-danger')}
+                />
+            </div>
+            {tried && !course && <p className="vtk-error-text m-0 sm:col-span-3">{t('study_planner.block.exam_form.pick_course')}</p>}
+            <div className="flex flex-wrap justify-end gap-2 sm:col-span-3">
                 {onCancel && (
                     <button type="button" onClick={onCancel} className="vtk-button vtk-button-sm">
                         {t('study_planner.block.cancel')}
                     </button>
                 )}
-                <button type="submit" disabled={busy} className="vtk-button vtk-button-sm vtk-button-primary">
+                <button type="submit" disabled={busy || !hoursValid} className="vtk-button vtk-button-sm vtk-button-primary">
                     {exam ? t('study_planner.block.save') : t('study_planner.block.exam_form.add')}
                 </button>
             </div>
