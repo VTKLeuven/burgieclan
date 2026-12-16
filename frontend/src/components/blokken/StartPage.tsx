@@ -627,8 +627,8 @@ function Busy({
                 {fragile ? (
                     <p className="text-center text-small text-fg-secondary">
                         {t(
-                            'Is deze pagina tijdens je pauze langer dan 3 uur dicht, dan stort je werf in.',
-                            'If this page stays closed for more than 3 hours during your break, your site collapses.',
+                            'Pas op: als je meer dan 3 uur pauzeert stort je werf in!',
+                            'Careful: if you pause for more than 3 hours, your site collapses!',
                         )}
                     </p>
                 ) : null}
