@@ -512,6 +512,15 @@ export interface StudyPlannerTaskInput {
     title: string;
 }
 
+/** A whole "Blok" plan at once (the JSON file of the Blok tab); with `replace` what was there goes first. */
+export interface StudyPlannerBlokImport {
+    replace: boolean;
+    /** `code`: a Burgieclan course's code, which then takes the place of `subject`. */
+    exams: (StudyPlannerExamInput & { code: string | null })[];
+    tasks: (StudyPlannerTaskInput & { done: boolean; code: string | null })[];
+    freeDays: string[];
+}
+
 export interface StudyPlannerItemInput {
     subject: string;
     kind: StudyPlannerItemKind;
@@ -545,6 +554,7 @@ export type StudyPlannerOperation =
     | { op: 'taskDone'; id: string; value: boolean }
     | { op: 'catchUp'; date: string }
     | { op: 'freeDay'; date: string; value: boolean }
+    | { op: 'importBlok'; import: StudyPlannerBlokImport }
     | { op: 'timerStart' }
     | { op: 'timerPause' }
     | { op: 'deleteSession'; id: string };

@@ -120,7 +120,7 @@ Other subsystems:
   `docs/burgieclan-planning.md` in vtk-website-new.
 - **The "Blok" calendar** (the Blok tab of the study planner): exams, what to study each day, free days and a
   study timer, all filled in by the student and stored per user (`StudyPlannerExam`, `StudyPlannerTask`,
-  `StudyPlannerFreeDay`, `StudyPlannerSession`; `StudyPlannerBlok`), so it works without a timetable. Its operations
+  `StudyPlannerFreeDay`, `StudyPlannerSession`; `StudyPlannerBlok`), so it works without a timetable. Shown as a month, a week or a list edited cell by cell like a sheet (`BlockSheet.tsx`). A plan can also be a JSON file (template, export and import: `blokFile.ts`, which also reads a few other field names); the import is one operation, `importBlok`, all or nothing. Its operations
   go through `/api/study_planner/operations` like the rest. For accounts that signed in through VTK the timer is
   "Samen blokken" of the VTK app instead: `VtkStudy` asks `{VTK_URL}/api/burgieclan/v1/studeren` signed with
   `VTK_SERVICE_SECRET`, and the page sends a heartbeat every minute (`/api/vtk_study`). Shared signature vector:

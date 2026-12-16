@@ -243,14 +243,18 @@
   --color-divider-raised: #d9dae0;
   --divider-raised-width: 1px;
 
-  --color-course-1: #2477c9;
-  --color-course-2: #129278;
-  --color-course-3: #6b5fd6;
-  --color-course-4: #b98900;
-  --color-course-5: #0e8fb3;
-  --color-course-6: #3e9a45;
-  --color-course-7: #33478f;
-  --color-course-8: #9b4fb0;
+  /* Eight hues far apart, in an order where neighbours never look alike (courses get them by exam
+     date, so the next exam is always another colour). No pink: that is "to catch up". Dark enough
+     for white text on an exam. */
+  --color-course-1: #1d5fd1;
+  --color-course-2: #c2510c;
+  --color-course-3: #1a8a3c;
+  --color-course-4: #7c3aed;
+  --color-course-5: #94690a;
+  --color-course-6: #0f7c8c;
+  --color-course-7: #a3372a;
+  --color-course-8: #3f4fb8;
+  --color-on-course: #ffffff;
 
   /* Kept for the few places that read them as plain custom properties. */
   --ink: #18181b;
@@ -402,14 +406,15 @@
   --color-plan-catchup-text: #f7a8c9;
   --color-plan-catchup-fill: #e0598f;
 
-  --color-course-1: #4a9be8;
-  --color-course-2: #2bb596;
-  --color-course-3: #8f84f0;
-  --color-course-4: #d9a92a;
-  --color-course-5: #35b2d4;
-  --color-course-6: #5cb862;
-  --color-course-7: #7085d6;
-  --color-course-8: #bb78d1;
+  --color-course-1: #5b9bf0;
+  --color-course-2: #f08a3c;
+  --color-course-3: #4cbf6a;
+  --color-course-4: #a685f5;
+  --color-course-5: #d9ad2b;
+  --color-course-6: #3cb8c8;
+  --color-course-7: #e0705e;
+  --color-course-8: #8190ea;
+  --color-on-course: #16161a;
 
   /* Legacy names. `vtk-ink` was the darkest text and `vtk-paper` the canvas, so a chip that
      paints `bg-vtk-ink text-vtk-paper` simply inverts and still reads. */
@@ -589,6 +594,11 @@
   }
   .plan-course-fill {
     background-color: var(--course);
+  }
+  /* An exam: the course's colour itself, with text that reads on it. */
+  .plan-course-solid {
+    background-color: var(--course);
+    color: var(--color-on-course);
   }
 
   /* ---------------------------------------------------------------------

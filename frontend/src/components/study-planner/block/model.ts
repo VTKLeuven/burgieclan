@@ -53,6 +53,8 @@ export interface BlokView {
     next: { exam: StudyPlannerExam; days: number } | null;
     /** Whether anything was put in the calendar yet. */
     empty: boolean;
+    /** The first and last date with an exam, a task or a free day. */
+    span: { first: string; last: string } | null;
 }
 
 export function courseIdOf(key: string | null): number | null {
@@ -122,7 +124,14 @@ export function buildBlok(state: StudyPlanner): BlokView {
         missed: tasks.filter((t) => !t.done && t.date < today),
         next,
         empty: exams.length === 0 && tasks.length === 0 && freeDays.length === 0,
+        span: spanOf([...exams.map((e) => e.date), ...tasks.map((t) => t.date), ...freeDays]),
     };
+}
+
+function spanOf(dates: string[]): { first: string; last: string } | null {
+    if (dates.length === 0) return null;
+    const sorted = [...dates].sort();
+    return { first: sorted[0], last: sorted[sorted.length - 1] };
 }
 
 /** The weeks of a month's calendar, Monday to Sunday; `month` is "YYYY-MM". */

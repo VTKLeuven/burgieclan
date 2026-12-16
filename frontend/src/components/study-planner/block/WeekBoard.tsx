@@ -80,7 +80,7 @@ export default function WeekBoard({
                                     {studied > 0 && <span className="text-caption tabular text-fg-muted">{duration(studied, locale)}</span>}
                                 </button>
                                 {day.exams.map((exam) => (
-                                    <div key={exam.id} className="rounded-control bg-primary px-2.5 py-2 text-on-primary">
+                                    <div key={exam.id} style={courseStyle(view.course(exam.subject)?.colour ?? 0)} className="plan-course-solid rounded-control px-2.5 py-2">
                                         <div className="text-[10px] tracking-wide uppercase opacity-80">
                                             {t('study_planner.block.exam')}
                                             {exam.time ? ` · ${exam.time}` : ''}

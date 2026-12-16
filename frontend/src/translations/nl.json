@@ -1233,6 +1233,77 @@
             "save": "Opslaan",
             "cancel": "Annuleren",
             "close": "Sluiten",
+            "file": {
+                "button": "Importeren / exporteren",
+                "title": "Importeren en exporteren",
+                "intro": "Je blok kan ook als JSON-bestand. Download de template of je huidige blok, vul het aan buiten Burgieclan en importeer het hier.",
+                "template": "Template downloaden",
+                "export": "Je blok exporteren",
+                "import": "Importeren",
+                "choose": "Kies een JSON-bestand",
+                "paste": "Of plak de JSON hier",
+                "about": "Een blok voor Burgieclan (Planner, Blok, Importeren / exporteren). exams: course, date (JJJJ-MM-DD) en time (UU:MM, of null). tasks: date, course (of null), title en done. freeDays: datums (JJJJ-MM-DD). courses (optioneel): per vak de name en de code van het vak op Burgieclan, om het eraan te koppelen. Andere velden worden genegeerd.",
+                "example_first": "Thermodynamica",
+                "example_second": "Elektrische netwerken",
+                "example_review": "Algemene herhaling",
+                "example_old": "Oude examens",
+                "n_exams_one": "1 examen",
+                "n_exams_other": "{{count}} examens",
+                "n_tasks_one": "1 taak",
+                "n_tasks_other": "{{count}} taken",
+                "n_free_one": "1 vrije dag",
+                "n_free_other": "{{count}} vrije dagen",
+                "course_known": "al in je planner",
+                "course_linked": "gekoppeld via code",
+                "course_new": "nieuw",
+                "problems_one": "1 regel wordt overgeslagen",
+                "problems_other": "{{count}} regels worden overgeslagen",
+                "more_one": "en nog 1",
+                "more_other": "en nog {{count}}",
+                "where": {
+                    "exams": "Examen {{n}}",
+                    "tasks": "Taak {{n}}",
+                    "freeDays": "Vrije dag {{n}}"
+                },
+                "reason": {
+                    "not_object": "geen geldig item",
+                    "date": "datum niet herkend",
+                    "course": "geen vak",
+                    "empty": "geen vak en geen titel",
+                    "long": "te lang"
+                },
+                "mode": "Wat met je huidige blok?",
+                "add": "Toevoegen aan je blok",
+                "add_hint": "Wat er al staat, blijft staan.",
+                "replace": "Je blok vervangen",
+                "replace_hint": "Je huidige examens, taken en vrije dagen worden gewist. Je gemeten studietijd blijft.",
+                "submit": "Importeren",
+                "error": {
+                    "json": "Dit is geen geldige JSON.",
+                    "format": "Dit bestand is geen blok van Burgieclan.",
+                    "version": "Dit bestand is gemaakt voor een nieuwere versie van Burgieclan.",
+                    "empty": "Er staan geen examens, taken of vrije dagen in."
+                }
+            },
+            "sheet": {
+                "hint": "Klik op een cel en typ. Enter gaat naar beneden, Tab naar rechts, Esc maakt ongedaan. Typ in een lege rij om een taak toe te voegen.",
+                "label": "Je blok als lijst",
+                "date": "Datum",
+                "day": "Dag",
+                "course": "Vak",
+                "what": "Wat",
+                "kind": "Soort",
+                "done": "Klaar",
+                "actions": "Acties",
+                "study": "Studie",
+                "course_ghost": "Kies een vak",
+                "show_past": "Eerdere dagen tonen",
+                "hide_past": "Eerdere dagen verbergen",
+                "add_row": "Rij toevoegen op deze dag",
+                "delete_row": "Rij verwijderen",
+                "done_label": "{{task}} gedaan",
+                "cut_off": "De lijst toont maximaal acht maanden. Gebruik de maandweergave voor wat verder ligt."
+            },
             "picker": {
                 "clear": "{{course}} wissen",
                 "searching": "Zoeken…",
@@ -1246,6 +1317,8 @@
                 "date": "Dag",
                 "add": "Toevoegen",
                 "edit": "{{task}} wijzigen",
+                "edit_course": "Ander vak voor {{task}}",
+                "move": "{{task}} naar een andere dag",
                 "delete": "{{task}} verwijderen"
             },
             "exam_form": {
@@ -1261,12 +1334,16 @@
                 "exams": "Examens",
                 "edit_exam": "Examen wijzigen",
                 "delete_exam": "Examen verwijderen",
-                "add_exam": "Examen op deze dag",
+                "add_exam": "Examen toevoegen",
                 "tasks": "Wat wil je doen?",
                 "no_tasks": "Nog niets gepland.",
                 "studied": "Gestudeerd: {{time}}",
                 "running": "nu",
-                "delete_session": "Deze meting verwijderen"
+                "delete_session": "Deze meting verwijderen",
+                "free_note": "Een vrije dag",
+                "free_nothing": "Niets gepland: je neemt vrij.",
+                "add_task": "Taak toevoegen",
+                "done_adding": "Klaar"
             },
             "timer": {
                 "title": "Studietimer",
@@ -1295,7 +1372,8 @@
             },
             "views": {
                 "month": "Maand",
-                "week": "Week"
+                "week": "Week",
+                "list": "Lijst"
             },
             "view_label": "Weergave",
             "legend_done": "gedaan",
@@ -1309,7 +1387,12 @@
             "back_to_today": "Terug naar vandaag",
             "today": "Vandaag",
             "kurt_title": "Een bibplaats nodig?",
-            "kurt_text": "Reserveer via KURT"
+            "kurt_text": "Reserveer via KURT",
+            "timeline": {
+                "title": "Je examens",
+                "count_one": "1 examen",
+                "count_other": "{{count}} examens"
+            }
         }
     },
     "curriculum-panel": {

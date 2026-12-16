@@ -3,7 +3,7 @@
 import { cn } from '@/lib/utils';
 import type { StudyPlannerExam, StudyPlannerExamInput, StudyPlannerTask, StudyPlannerTaskInput } from '@/types/entities';
 import { Plus } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import CoursePicker, { type PickedCourse } from './CoursePicker';
 import type { BlokView } from './model';
@@ -18,6 +18,8 @@ export function TaskForm({
     task,
     withDate = false,
     compact = false,
+    autoFocus = false,
+    cancelLabel,
     busy,
     onSubmit,
     onCancel,
@@ -28,6 +30,9 @@ export function TaskForm({
     withDate?: boolean;
     /** One field under the other, for a narrow column. */
     compact?: boolean;
+    /** Starts in the course field, and goes back to it after each task added: several in a row. */
+    autoFocus?: boolean;
+    cancelLabel?: string;
     busy: boolean;
     onSubmit: (input: StudyPlannerTaskInput) => Promise<boolean>;
     onCancel?: () => void;
@@ -39,6 +44,7 @@ export function TaskForm({
     );
     const [title, setTitle] = useState(task?.title ?? '');
     const [day, setDay] = useState(task?.date ?? date);
+    const titleRef = useRef<HTMLInputElement>(null);
     const ready = Boolean(title.trim() || course) && Boolean(day);
 
     const submit = async (event: FormEvent) => {
@@ -50,72 +56,103 @@ export function TaskForm({
             if (!task) {
                 setTitle('');
                 setCourse(null);
+                requestAnimationFrame(() => document.getElementById(`${id}-course`)?.focus());
             }
         }
     };
 
+    // Picking a course moves on to what to do for it, so a task is typed in one go: course, Enter, title, Enter.
+    const pickCourse = (picked: PickedCourse | null) => {
+        setCourse(picked);
+        if (picked) requestAnimationFrame(() => titleRef.current?.focus());
+    };
+
+    // Sized by the column it sits in, not by the window: the panel beside the month is narrow on any screen.
     return (
-        <form
-            onSubmit={submit}
-            className={cn(
-                'grid gap-2',
-                compact
-                    ? 'grid-cols-[minmax(0,1fr)_auto]'
-                    : withDate
-                      ? 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_150px]'
-                      : 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]',
-            )}
-        >
-            <div className={cn('min-w-0', compact && 'col-span-2')}>
-                <label htmlFor={`${id}-course`} className="sr-only">
-                    {t('study_planner.block.task.course')}
-                </label>
-                <CoursePicker id={`${id}-course`} view={view} value={course} onChange={setCourse} placeholder={t('study_planner.block.task.course_placeholder')} />
-            </div>
-            <div className="min-w-0">
-                <label htmlFor={`${id}-title`} className="sr-only">
-                    {t('study_planner.block.task.title')}
-                </label>
-                <input
-                    id={`${id}-title`}
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    maxLength={300}
-                    placeholder={t('study_planner.block.task.title_placeholder')}
-                    className="vtk-input w-full"
-                />
-            </div>
-            {withDate && (
-                <div className="min-w-0">
-                    <label htmlFor={`${id}-date`} className="sr-only">
-                        {t('study_planner.block.task.date')}
+        <div className="@container">
+            <form
+                onSubmit={submit}
+                className={cn(
+                    'grid gap-2',
+                    compact || !withDate
+                        ? 'grid-cols-[minmax(0,1fr)_auto]'
+                        : 'grid-cols-[minmax(0,1fr)_9.5rem] @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9.5rem]',
+                )}
+            >
+                <div className={cn('min-w-0', compact || !withDate ? 'col-span-2' : 'col-span-2 @xl:col-span-1')}>
+                    <label htmlFor={`${id}-course`} className="sr-only">
+                        {t('study_planner.block.task.course')}
                     </label>
-                    <input id={`${id}-date`} type="date" value={day} onChange={(e) => setDay(e.target.value)} required className="vtk-input w-full" />
+                    <CoursePicker
+                        id={`${id}-course`}
+                        view={view}
+                        value={course}
+                        autoFocus={autoFocus}
+                        onChange={pickCourse}
+                        placeholder={t('study_planner.block.task.course_placeholder')}
+                    />
                 </div>
-            )}
-            {compact ? (
-                <button
-                    type="submit"
-                    disabled={busy || !ready}
-                    aria-label={t('study_planner.block.task.add')}
-                    title={t('study_planner.block.task.add')}
-                    className="vtk-button vtk-button-primary h-full px-3"
-                >
-                    <Plus className="size-4" aria-hidden="true" />
-                </button>
-            ) : (
-                <div className={cn('flex flex-wrap justify-end gap-2', withDate ? 'sm:col-span-3' : 'sm:col-span-2')}>
-                    {onCancel && (
-                        <button type="button" onClick={onCancel} className="vtk-button vtk-button-sm">
-                            {t('study_planner.block.cancel')}
+                <div className={cn('min-w-0', !compact && !withDate && 'col-span-2')}>
+                    <label htmlFor={`${id}-title`} className="sr-only">
+                        {t('study_planner.block.task.title')}
+                    </label>
+                    <input
+                        ref={titleRef}
+                        id={`${id}-title`}
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Escape' && onCancel) {
+                                e.stopPropagation();
+                                onCancel();
+                            }
+                        }}
+                        maxLength={300}
+                        placeholder={t('study_planner.block.task.title_placeholder')}
+                        className="vtk-input w-full"
+                    />
+                </div>
+                {withDate && (
+                    <div className="min-w-0">
+                        <label htmlFor={`${id}-date`} className="sr-only">
+                            {t('study_planner.block.task.date')}
+                        </label>
+                        <input id={`${id}-date`} type="date" value={day} onChange={(e) => setDay(e.target.value)} required className="vtk-input w-full" />
+                    </div>
+                )}
+                {compact ? (
+                    <>
+                        <button
+                            type="submit"
+                            disabled={busy || !ready}
+                            aria-label={t('study_planner.block.task.add')}
+                            title={t('study_planner.block.task.add')}
+                            className="vtk-button vtk-button-primary h-full px-3"
+                        >
+                            <Plus className="size-4" aria-hidden="true" />
                         </button>
-                    )}
-                    <button type="submit" disabled={busy || !ready} className="vtk-button vtk-button-sm vtk-button-primary">
-                        {task ? t('study_planner.block.save') : t('study_planner.block.task.add')}
-                    </button>
-                </div>
-            )}
-        </form>
+                        {onCancel && (
+                            <div className="col-span-2 flex justify-end">
+                                <button type="button" onClick={onCancel} className="vtk-button vtk-button-sm">
+                                    {cancelLabel ?? t('study_planner.block.cancel')}
+                                </button>
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <div className="col-span-full flex flex-wrap justify-end gap-2">
+                        {onCancel && (
+                            <button type="button" onClick={onCancel} className="vtk-button vtk-button-sm">
+                                {t('study_planner.block.cancel')}
+                            </button>
+                        )}
+                        <button type="submit" disabled={busy || !ready} className="vtk-button vtk-button-sm vtk-button-primary">
+                            {task ? t('study_planner.block.save') : t('study_planner.block.task.add')}
+                        </button>
+                    </div>
+                )}
+            </form>
+        </div>
     );
 }
 

@@ -1233,6 +1233,77 @@
             "save": "Save",
             "cancel": "Cancel",
             "close": "Close",
+            "file": {
+                "button": "Import / export",
+                "title": "Import and export",
+                "intro": "Your exam period can also be a JSON file. Download the template or your current plan, fill it in outside Burgieclan and import it here.",
+                "template": "Download template",
+                "export": "Export your plan",
+                "import": "Import",
+                "choose": "Choose a JSON file",
+                "paste": "Or paste the JSON here",
+                "about": "An exam period plan for Burgieclan (Planner, Blok, Import / export). exams: course, date (YYYY-MM-DD) and time (HH:MM, or null). tasks: date, course (or null), title and done. freeDays: dates (YYYY-MM-DD). courses (optional): per course its name and its code on Burgieclan, to link it. Other fields are ignored.",
+                "example_first": "Thermodynamics",
+                "example_second": "Electrical networks",
+                "example_review": "General review",
+                "example_old": "Past exams",
+                "n_exams_one": "1 exam",
+                "n_exams_other": "{{count}} exams",
+                "n_tasks_one": "1 task",
+                "n_tasks_other": "{{count}} tasks",
+                "n_free_one": "1 free day",
+                "n_free_other": "{{count}} free days",
+                "course_known": "already in your planner",
+                "course_linked": "linked by code",
+                "course_new": "new",
+                "problems_one": "1 line is skipped",
+                "problems_other": "{{count}} lines are skipped",
+                "more_one": "and 1 more",
+                "more_other": "and {{count}} more",
+                "where": {
+                    "exams": "Exam {{n}}",
+                    "tasks": "Task {{n}}",
+                    "freeDays": "Free day {{n}}"
+                },
+                "reason": {
+                    "not_object": "not a valid item",
+                    "date": "date not recognised",
+                    "course": "no course",
+                    "empty": "no course and no title",
+                    "long": "too long"
+                },
+                "mode": "What about your current plan?",
+                "add": "Add to your plan",
+                "add_hint": "What is there stays.",
+                "replace": "Replace your plan",
+                "replace_hint": "Your current exams, tasks and free days are deleted. Your timed study stays.",
+                "submit": "Import",
+                "error": {
+                    "json": "This is not valid JSON.",
+                    "format": "This file is not a Burgieclan exam period plan.",
+                    "version": "This file was made for a newer version of Burgieclan.",
+                    "empty": "It holds no exams, tasks or free days."
+                }
+            },
+            "sheet": {
+                "hint": "Click a cell and type. Enter goes down, Tab goes right, Esc undoes. Type in an empty row to add a task.",
+                "label": "Your exam period as a list",
+                "date": "Date",
+                "day": "Day",
+                "course": "Course",
+                "what": "What",
+                "kind": "Type",
+                "done": "Done",
+                "actions": "Actions",
+                "study": "Study",
+                "course_ghost": "Pick a course",
+                "show_past": "Show earlier days",
+                "hide_past": "Hide earlier days",
+                "add_row": "Add a row on this day",
+                "delete_row": "Delete row",
+                "done_label": "{{task}} done",
+                "cut_off": "The list shows up to eight months. Use the month view for anything further ahead."
+            },
             "picker": {
                 "clear": "Clear {{course}}",
                 "searching": "Searching…",
@@ -1246,6 +1317,8 @@
                 "date": "Day",
                 "add": "Add",
                 "edit": "Edit {{task}}",
+                "edit_course": "Another course for {{task}}",
+                "move": "Move {{task}} to another day",
                 "delete": "Delete {{task}}"
             },
             "exam_form": {
@@ -1261,12 +1334,16 @@
                 "exams": "Exams",
                 "edit_exam": "Edit exam",
                 "delete_exam": "Delete exam",
-                "add_exam": "Exam on this day",
+                "add_exam": "Add exam",
                 "tasks": "What do you want to do?",
                 "no_tasks": "Nothing planned yet.",
                 "studied": "Studied: {{time}}",
                 "running": "now",
-                "delete_session": "Delete this stretch"
+                "delete_session": "Delete this stretch",
+                "free_note": "A day off",
+                "free_nothing": "Nothing planned: you take the day off.",
+                "add_task": "Add a task",
+                "done_adding": "Done"
             },
             "timer": {
                 "title": "Study timer",
@@ -1295,7 +1372,8 @@
             },
             "views": {
                 "month": "Month",
-                "week": "Week"
+                "week": "Week",
+                "list": "List"
             },
             "view_label": "View",
             "legend_done": "done",
@@ -1309,7 +1387,12 @@
             "back_to_today": "Back to today",
             "today": "Today",
             "kurt_title": "Need a library seat?",
-            "kurt_text": "Book one in KURT"
+            "kurt_text": "Book one in KURT",
+            "timeline": {
+                "title": "Your exams",
+                "count_one": "1 exam",
+                "count_other": "{{count}} exams"
+            }
         }
     },
     "curriculum-panel": {

@@ -3,27 +3,32 @@
 import { Dialog } from '@/components/ui/Dialog';
 import { cn } from '@/lib/utils';
 import { DialogTitle } from '@headlessui/react';
-import { ArrowRight, ExternalLink, GraduationCap } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowRight, ExternalLink, FileJson } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { dayDistance, mondayOf, shortDay } from '../time';
+import { mondayOf, shortDay } from '../time';
 import type { PlannerApi } from '../useStudyPlanner';
 import BlockCalendar from './BlockCalendar';
 import BlockDayDialog from './BlockDayDialog';
+import BlockSheet from './BlockSheet';
+import BlokFileDialog from './BlokFileDialog';
 import DayDetails from './DayDetails';
+import ExamTimeline from './ExamTimeline';
 import { ExamForm } from './Forms';
-import { buildBlok, courseStyle, KURT_URL, timerTotals } from './model';
+import { buildBlok, KURT_URL, timerTotals } from './model';
 import Timer from './Timer';
 import { useVtkStudy } from './useVtkStudy';
 import WeekBoard from './WeekBoard';
 
-type Layout = 'month' | 'week';
-const LAYOUTS: Layout[] = ['month', 'week'];
+type Layout = 'month' | 'week' | 'list';
+const LAYOUTS: Layout[] = ['month', 'week', 'list'];
+/** The layout last chosen, kept in this browser. */
+const LAYOUT_KEY = 'study-planner.block.layout';
 
 /**
  * The "Blok" tab: a calendar the student fills in themselves. Exams go on their day; each day gets
  * what they want to do for which course, ticked off once done; days can be kept free. A month with
- * the chosen day beside it, or a week as a board. The study timer is "Samen blokken" of the VTK
+ * the chosen day beside it, a week as a board, or a list that reads and types like a sheet. The study timer is "Samen blokken" of the VTK
  * app for accounts that signed in through VTK. Nothing is planned for the student, and no
  * timetable is needed.
  */
@@ -33,12 +38,22 @@ export default function BlockPlanner({ api }: { api: PlannerApi }) {
     const { state, run, busy, error } = api;
     const view = useMemo(() => buildBlok(state), [state]);
     const vtk = useVtkStudy();
-    const [layout, setLayout] = useState<Layout>('month');
+    const [layout, setLayoutState] = useState<Layout>('month');
+    useEffect(() => {
+        const stored = localStorage.getItem(LAYOUT_KEY) as Layout | null;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only there after hydration
+        if (stored && LAYOUTS.includes(stored)) setLayoutState(stored);
+    }, []);
+    const setLayout = (next: Layout) => {
+        setLayoutState(next);
+        localStorage.setItem(LAYOUT_KEY, next);
+    };
     const [selected, setSelected] = useState(state.today);
     const [month, setMonth] = useState(() => state.today.slice(0, 7));
     const [week, setWeek] = useState(() => mondayOf(state.today));
     const [opened, setOpened] = useState<string | null>(null);
     const [addingExam, setAddingExam] = useState(false);
+    const [fileOpen, setFileOpen] = useState(false);
 
     const linked = Boolean(vtk.study?.available);
     const studiedOn = (date: string) =>
@@ -62,12 +77,18 @@ export default function BlockPlanner({ api }: { api: PlannerApi }) {
                             : t('study_planner.block.intro')}
                     </p>
                 </div>
-                <div className="vtk-tabs" role="group" aria-label={t('study_planner.block.view_label')}>
-                    {LAYOUTS.map((key) => (
-                        <button key={key} type="button" aria-pressed={layout === key} onClick={() => setLayout(key)} className={cn('vtk-tab', layout === key && 'is-active')}>
-                            {t(`study_planner.block.views.${key}`)}
-                        </button>
-                    ))}
+                <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => setFileOpen(true)} className="vtk-button vtk-button-sm">
+                        <FileJson className="size-4" aria-hidden="true" />
+                        {t('study_planner.block.file.button')}
+                    </button>
+                    <div className="vtk-tabs" role="group" aria-label={t('study_planner.block.view_label')}>
+                        {LAYOUTS.map((key) => (
+                            <button key={key} type="button" aria-pressed={layout === key} onClick={() => setLayout(key)} className={cn('vtk-tab', layout === key && 'is-active')}>
+                                {t(`study_planner.block.views.${key}`)}
+                            </button>
+                        ))}
+                    </div>
                 </div>
             </div>
 
@@ -87,58 +108,30 @@ export default function BlockPlanner({ api }: { api: PlannerApi }) {
                 <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
                     <div className="min-w-0">
                         <BlockCalendar view={view} month={month} selected={selected} studiedOn={studiedOn} onMonth={setMonth} onSelect={setSelected} />
-                        <ul className="m-0 mt-4 flex list-none flex-wrap gap-2 p-0">
-                                {view.courses.map((c) => (
-                                    <li key={c.key} style={courseStyle(c.colour)}>
-                                        <button
-                                            type="button"
-                                            disabled={!c.exam}
-                                            onClick={() => {
-                                                if (!c.exam) return;
-                                                setSelected(c.exam.date);
-                                                setMonth(c.exam.date.slice(0, 7));
-                                            }}
-                                            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-small hover:bg-surface-hover disabled:cursor-default disabled:hover:bg-surface"
-                                        >
-                                            <span aria-hidden="true" className="plan-course-fill size-2.5 rounded-[3px]" />
-                                            <span className="font-semibold text-fg">{c.label}</span>
-                                            <span className="text-fg-muted">
-                                                {c.exam
-                                                    ? `${shortDay(c.exam.date, locale)}${c.exam.date >= view.today ? ` · ${dayDistance(c.exam.date, view.today, locale)}` : ''}`
-                                                    : t('study_planner.block.no_exam')}
-                                            </span>
-                                            {c.tasks > 0 && <span className="tabular text-fg-muted">· {t('study_planner.block.tasks_ratio', { done: c.done, total: c.tasks })}</span>}
-                                            {c.missed > 0 && <span className="font-medium text-plan-catchup-text">· {t('study_planner.block.n_missed', { count: c.missed })}</span>}
-                                        </button>
-                                    </li>
-                                ))}
-                                <li>
-                                    <button
-                                        type="button"
-                                        onClick={() => setAddingExam(true)}
-                                        className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-border-strong bg-surface px-3 py-1.5 text-small font-medium text-fg hover:bg-surface-hover"
-                                    >
-                                        <GraduationCap className="size-4" aria-hidden="true" />
-                                        {t('study_planner.block.add_exam')}
-                                    </button>
-                                </li>
-                            </ul>
+                        <div className="mt-6">
+                            <ExamTimeline
+                                view={view}
+                                onSelect={(date) => {
+                                    setSelected(date);
+                                    setMonth(date.slice(0, 7));
+                                }}
+                                onAdd={() => setAddingExam(true)}
+                            />
+                        </div>
                     </div>
                     <aside className="vtk-panel min-w-0 p-5 lg:sticky lg:top-4">
-                        <DayDetails key={selected} date={selected} view={view} api={api} vtk={vtk} />
+                        <DayDetails
+                            key={selected}
+                            date={selected}
+                            view={view}
+                            api={api}
+                            vtk={vtk}
+                            onToday={() => {
+                                setSelected(view.today);
+                                setMonth(view.today.slice(0, 7));
+                            }}
+                        />
                         <KurtCard className="mt-5" />
-                        {selected !== view.today && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setSelected(view.today);
-                                    setMonth(view.today.slice(0, 7));
-                                }}
-                                className="vtk-link mt-4 text-small"
-                            >
-                                {t('study_planner.block.back_to_today')}
-                            </button>
-                        )}
                     </aside>
                 </div>
             ) : (
@@ -147,16 +140,21 @@ export default function BlockPlanner({ api }: { api: PlannerApi }) {
                         <Timer sessions={view.day(view.today).sessions} api={api} vtk={vtk} layout="bar" />
                         <KurtCard />
                     </div>
-                    <WeekBoard view={view} api={api} week={week} studiedOn={studiedOn} onWeek={setWeek} onOpen={setOpened} />
+                    {layout === 'week' ? (
+                        <WeekBoard view={view} api={api} week={week} studiedOn={studiedOn} onWeek={setWeek} onOpen={setOpened} />
+                    ) : (
+                        <BlockSheet view={view} api={api} onAddExam={() => setAddingExam(true)} />
+                    )}
                 </div>
             )}
 
-            {error && !opened && !addingExam && (
+            {error && !opened && !addingExam && !fileOpen && (
                 <p role="alert" className="m-0 mt-4 text-body text-danger-text">
                     {error}
                 </p>
             )}
 
+            <BlokFileDialog isOpen={fileOpen} onClose={() => setFileOpen(false)} view={view} api={api} />
             <BlockDayDialog date={opened} view={view} api={api} vtk={vtk} onClose={() => setOpened(null)} />
             <Dialog isOpen={addingExam} onClose={() => setAddingExam(false)} size="lg">
                 <div className="text-left">

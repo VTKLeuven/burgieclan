@@ -1,16 +1,16 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GraduationCap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dayMonth, shortDay, weekdayName } from '../time';
 import { courseStyle, duration, monthWeeks, shiftMonth, type BlokView } from './model';
 
-/** A task as a dot: filled once done, a ring while to do, a raspberry ring when to catch up. */
+/** A task as a dot, as in the VTK app: the course's colour while to do, grey once done, raspberry when to catch up. */
 function dotClass(done: boolean, missed: boolean): string {
-    if (done) return 'plan-course-fill';
-    if (missed) return 'border-2 border-plan-catchup-fill';
-    return 'border-2 border-[var(--course)]';
+    if (done) return 'bg-border-strong';
+    if (missed) return 'bg-plan-catchup-fill';
+    return 'plan-course-fill';
 }
 
 /**
@@ -53,14 +53,14 @@ export default function BlockCalendar({
                 <ul className="m-0 flex list-none flex-wrap items-center gap-x-3.5 gap-y-1 p-0 text-caption text-fg-muted" style={courseStyle(0)}>
                     <li className="inline-flex items-center gap-1.5">
                         <span aria-hidden="true" className="plan-course-fill size-2.5 rounded-full" />
-                        {t('study_planner.block.legend_done')}
-                    </li>
-                    <li className="inline-flex items-center gap-1.5">
-                        <span aria-hidden="true" className="size-2.5 rounded-full border-2 border-[var(--course)]" />
                         {t('study_planner.block.legend_todo')}
                     </li>
                     <li className="inline-flex items-center gap-1.5">
-                        <span aria-hidden="true" className="size-2.5 rounded-full border-2 border-plan-catchup-fill" />
+                        <span aria-hidden="true" className="size-2.5 rounded-full bg-border-strong" />
+                        {t('study_planner.block.legend_done')}
+                    </li>
+                    <li className="inline-flex items-center gap-1.5">
+                        <span aria-hidden="true" className="size-2.5 rounded-full bg-plan-catchup-fill" />
                         {t('study_planner.block.missed')}
                     </li>
                 </ul>
@@ -104,9 +104,13 @@ export default function BlockCalendar({
                                 {studied > 0 && <span className="text-[10px] font-medium tabular text-fg-muted">{duration(studied, locale)}</span>}
                             </span>
                             {day.exams.map((exam) => (
-                                <span key={exam.id} className="truncate rounded-[6px] bg-primary px-1.5 py-0.5 text-[11px] leading-4 font-semibold text-on-primary">
-                                    {view.course(exam.subject)?.label ?? exam.subjectLabel}
-                                    {exam.time ? ` · ${exam.time}` : ''}
+                                <span
+                                    key={exam.id}
+                                    style={courseStyle(view.course(exam.subject)?.colour ?? 0)}
+                                    className="plan-course-solid flex min-w-0 items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11px] leading-4 font-semibold"
+                                >
+                                    <GraduationCap className="size-3 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">{view.course(exam.subject)?.label ?? exam.subjectLabel}</span>
                                 </span>
                             ))}
                             {day.free && <span className="px-0.5 text-[11px] text-fg-muted">{t('study_planner.block.free')}</span>}
@@ -118,7 +122,12 @@ export default function BlockCalendar({
                                             <span
                                                 key={task.id}
                                                 style={courseStyle(course?.colour ?? 7)}
-                                                className={cn('size-2.5 rounded-full', course ? dotClass(task.done, !task.done && date < view.today) : 'bg-neutral-300')}
+                                                className={cn(
+                                                    'size-2.5 rounded-full',
+                                                    course || task.done || (!task.done && date < view.today)
+                                                        ? dotClass(task.done, !task.done && date < view.today)
+                                                        : 'bg-fg-muted',
+                                                )}
                                             />
                                         );
                                     })}

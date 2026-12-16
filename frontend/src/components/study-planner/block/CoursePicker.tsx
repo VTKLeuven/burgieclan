@@ -25,6 +25,11 @@ export default function CoursePicker({
     onChange,
     placeholder,
     invalid,
+    autoFocus,
+    onDismiss,
+    initialQuery = '',
+    floating = false,
+    inputClassName,
 }: {
     id: string;
     view: BlokView;
@@ -32,9 +37,17 @@ export default function CoursePicker({
     onChange: (course: PickedCourse | null) => void;
     placeholder: string;
     invalid?: boolean;
+    autoFocus?: boolean;
+    /** Leaving the field without picking anything (clicking away, Escape): for a picker opened in place. */
+    onDismiss?: (how: 'blur' | 'escape') => void;
+    /** What was typed already, when typing in a cell opened the picker. */
+    initialQuery?: string;
+    /** The list floats over what follows instead of pushing it down (a cell of the list view). */
+    floating?: boolean;
+    inputClassName?: string;
 }) {
     const { t } = useTranslation();
-    const [query, setQuery] = useState('');
+    const [query, setQuery] = useState(initialQuery);
     const [open, setOpen] = useState(false);
     const { courses: found, isSearching } = useCourseSearch(query);
     const typed = query.trim().replace(/\s+/g, ' ');
@@ -48,7 +61,7 @@ export default function CoursePicker({
                     className={cn('size-2.5 shrink-0 rounded-[3px]', own ? 'plan-course-fill' : 'bg-neutral-300')}
                     style={own ? courseStyle(own.colour) : undefined}
                 />
-                <span className="min-w-0 flex-1 text-body text-fg [overflow-wrap:anywhere]">{value.label}</span>
+                <span className="min-w-0 flex-1 text-body break-words text-fg">{value.label}</span>
                 <button
                     type="button"
                     onClick={() => onChange(null)}
@@ -80,27 +93,44 @@ export default function CoursePicker({
                     setQuery(e.target.value);
                     setOpen(true);
                 }}
-                onFocus={() => setOpen(true)}
-                onBlur={() => setOpen(false)}
+                onFocus={(e) => {
+                    setOpen(true);
+                    // Typing on goes after what was typed into the cell.
+                    const end = e.currentTarget.value.length;
+                    e.currentTarget.setSelectionRange(end, end);
+                }}
+                onBlur={() => {
+                    setOpen(false);
+                    onDismiss?.('blur');
+                }}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter' && typed) {
                         e.preventDefault();
                         pick(mine.find((o) => o.label.toLowerCase() === lower) ?? { key: `name:${typed}`, label: typed });
                     }
-                    if (e.key === 'Escape') setOpen(false);
+                    if (e.key === 'Escape' && onDismiss) {
+                        // Only the field closes, not the dialog it may sit in.
+                        e.stopPropagation();
+                        setOpen(false);
+                        onDismiss('escape');
+                    } else if (e.key === 'Escape') setOpen(false);
                 }}
+                autoFocus={autoFocus}
                 maxLength={200}
                 autoComplete="off"
                 placeholder={placeholder}
                 aria-invalid={invalid || undefined}
-                className={cn('vtk-input w-full', invalid && 'border-danger')}
+                className={cn(inputClassName ?? 'vtk-input w-full', invalid && 'border-danger')}
             />
             {open && (mine.length > 0 || typed) && (
                 // In the flow rather than floating: dialogs clip what sticks out of them. mousedown keeps the
                 // focus in the input, so blur does not close the list before the click.
                 <ul
                     onMouseDown={(e) => e.preventDefault()}
-                    className="m-0 mt-1 max-h-64 list-none overflow-y-auto rounded-card border border-border bg-surface p-0 shadow-sm"
+                    className={cn(
+                        'm-0 mt-1 max-h-64 list-none overflow-y-auto rounded-card border border-border bg-surface p-0 shadow-sm',
+                        floating && 'absolute top-full left-0 z-30 w-full min-w-72 shadow-lg',
+                    )}
                 >
                     {mine.map((o) => {
                         const own = view.course(o.key);

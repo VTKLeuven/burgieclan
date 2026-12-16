@@ -1,12 +1,13 @@
 'use client';
 
-import { GraduationCap, Pencil, Trash2, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Check, Coffee, GraduationCap, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState, type ElementType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { longDay } from '../time';
 import type { PlannerApi } from '../useStudyPlanner';
 import { ExamForm, TaskForm } from './Forms';
-import { clockTime, duration, timerTotals, type BlokView } from './model';
+import { clockTime, courseStyle, duration, timerTotals, type BlokView } from './model';
 import TaskList from './TaskList';
 import Timer, { useNow } from './Timer';
 import type { VtkStudyHandle } from './useVtkStudy';
@@ -21,12 +22,15 @@ export default function DayDetails({
     view,
     api,
     vtk,
+    onToday,
     Title = 'h2',
 }: {
     date: string;
     view: BlokView;
     api: PlannerApi;
     vtk: VtkStudyHandle;
+    /** Shows a button back to today, on another day. */
+    onToday?: () => void;
     /** The heading element: the dialog passes its DialogTitle. */
     Title?: ElementType;
 }) {
@@ -34,6 +38,9 @@ export default function DayDetails({
     const locale = i18n.language;
     const { run, busy, error } = api;
     const [examForm, setExamForm] = useState<{ date: string; id: string } | null>(null);
+    // The form to add a task stays closed until asked for, as in the VTK app: two empty fields and a
+    // grey button on every day was more in the way than a help. Once open it stays, for the next task.
+    const [adding, setAdding] = useState(false);
     const day = view.day(date);
     const isToday = date === view.today;
     const linked = Boolean(vtk.study?.available);
@@ -43,26 +50,24 @@ export default function DayDetails({
 
     return (
         <div className="flex flex-col gap-5 text-left">
-            <div>
-                {isToday && <p className="m-0 text-caption font-semibold tracking-wide text-info-text uppercase">{t('study_planner.block.today')}</p>}
-                <Title className="m-0 pr-10 text-title-lg font-semibold text-page-title first-letter:uppercase">{longDay(date, locale)}</Title>
-                <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-body text-fg-secondary">
-                    <input
-                        type="checkbox"
-                        checked={day.free}
-                        disabled={busy}
-                        onChange={(e) => void run({ op: 'freeDay', date, value: e.target.checked })}
-                        className="size-4 accent-primary"
-                    />
-                    {t('study_planner.block.day.free')}
-                </label>
+            <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                    {isToday && <p className="m-0 text-caption font-semibold tracking-wide text-info-text uppercase">{t('study_planner.block.today')}</p>}
+                    <Title className={cn('m-0 text-title-lg font-semibold text-page-title first-letter:uppercase', !onToday && 'pr-10')}>{longDay(date, locale)}</Title>
+                    {day.free && <p className="m-0 mt-0.5 text-body text-fg-muted">{t('study_planner.block.day.free_note')}</p>}
+                </div>
+                {onToday && !isToday && (
+                    <button type="button" onClick={onToday} className="shrink-0 rounded-full bg-surface-muted px-3 py-1.5 text-small font-semibold text-fg hover:bg-surface-hover">
+                        {t('study_planner.block.today')}
+                    </button>
+                )}
             </div>
 
             {isToday && <Timer sessions={day.sessions} api={api} vtk={vtk} />}
 
             {(day.exams.length > 0 || editing === 'new') && (
                 <section>
-                    <h3 className="m-0 mb-2 text-small font-semibold text-fg-muted">{t('study_planner.block.day.exams')}</h3>
+                    <h3 className="m-0 mb-2 text-caption font-semibold tracking-wide text-fg-muted uppercase">{t('study_planner.block.day.exams')}</h3>
                     <ul className="m-0 flex list-none flex-col gap-2 p-0">
                         {day.exams.map((exam) =>
                             editing === exam.id ? (
@@ -81,7 +86,11 @@ export default function DayDetails({
                                     />
                                 </li>
                             ) : (
-                                <li key={exam.id} className="flex items-center gap-3 rounded-control bg-primary px-3 py-2 text-on-primary">
+                                <li
+                                    key={exam.id}
+                                    style={courseStyle(view.course(exam.subject)?.colour ?? 0)}
+                                    className="plan-course-solid flex items-center gap-3 rounded-control px-3 py-2.5"
+                                >
                                     <GraduationCap className="size-4 shrink-0" aria-hidden="true" />
                                     <span className="min-w-0 flex-1 text-body font-semibold">
                                         {view.course(exam.subject)?.label ?? exam.subjectLabel}
@@ -127,14 +136,36 @@ export default function DayDetails({
             )}
 
             <section>
-                <h3 className="m-0 mb-1 text-small font-semibold text-fg-muted">{t('study_planner.block.day.tasks')}</h3>
-                {day.tasks.length === 0 && (
-                    <p className="m-0 mb-2 text-body text-fg-muted">{day.free ? t('study_planner.block.today_free') : t('study_planner.block.day.no_tasks')}</p>
+                <h3 className="m-0 mb-1 text-caption font-semibold tracking-wide text-fg-muted uppercase">{t('study_planner.block.day.tasks')}</h3>
+                {day.tasks.length === 0 && !adding && (
+                    <p className="m-0 mb-2 text-body text-fg-muted">
+                        {day.free ? (isToday ? t('study_planner.block.today_free') : t('study_planner.block.day.free_nothing')) : t('study_planner.block.day.no_tasks')}
+                    </p>
                 )}
                 <TaskList tasks={day.tasks} view={view} api={api} />
-                <div className="mt-3 border-t border-border pt-3">
-                    <TaskForm view={view} date={date} busy={busy} compact onSubmit={(input) => run({ op: 'addTask', task: input })} />
-                </div>
+                {adding ? (
+                    <div className="mt-3 border-t border-border pt-3">
+                        <TaskForm
+                            view={view}
+                            date={date}
+                            busy={busy}
+                            compact
+                            autoFocus
+                            cancelLabel={t('study_planner.block.day.done_adding')}
+                            onCancel={() => setAdding(false)}
+                            onSubmit={(input) => run({ op: 'addTask', task: input })}
+                        />
+                    </div>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => setAdding(true)}
+                        className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-card border-[1.5px] border-dashed border-border-strong text-body font-semibold text-fg hover:bg-surface-hover"
+                    >
+                        <Plus className="size-4" aria-hidden="true" />
+                        {t('study_planner.block.day.add_task')}
+                    </button>
+                )}
             </section>
 
             {!isToday && studied > 0 && (
@@ -164,12 +195,24 @@ export default function DayDetails({
                 </section>
             )}
 
-            {editing === null && (
-                <button type="button" onClick={() => setExamForm({ date, id: 'new' })} className="vtk-button vtk-button-sm self-start">
-                    <GraduationCap className="size-4" aria-hidden="true" />
-                    {t('study_planner.block.day.add_exam')}
+            <div className="flex flex-wrap gap-2">
+                {editing === null && (
+                    <button type="button" onClick={() => setExamForm({ date, id: 'new' })} className="vtk-button vtk-button-sm rounded-full">
+                        <GraduationCap className="size-4" aria-hidden="true" />
+                        {t('study_planner.block.day.add_exam')}
+                    </button>
+                )}
+                <button
+                    type="button"
+                    aria-pressed={day.free}
+                    disabled={busy}
+                    onClick={() => void run({ op: 'freeDay', date, value: !day.free })}
+                    className={cn('vtk-button vtk-button-sm rounded-full', day.free && 'vtk-button-primary')}
+                >
+                    {day.free ? <Check className="size-4" aria-hidden="true" /> : <Coffee className="size-4" aria-hidden="true" />}
+                    {t('study_planner.block.day.free')}
                 </button>
-            )}
+            </div>
             {error && (
                 <p role="alert" className="m-0 text-body text-danger-text">
                     {error}
