@@ -258,7 +258,7 @@ export default function BlockSheet({ view, api, onAddExam }: { view: BlokView; a
 
             {/* Only scrolls sideways on a phone: on a wider screen the course list may float out of the table. */}
             <div className="rounded-card border border-border max-md:overflow-x-auto">
-                <table ref={table} role="grid" aria-label={t('study_planner.block.sheet.label')} className="w-full min-w-[640px] border-separate border-spacing-0 text-body [&>tbody>tr:last-child>td]:border-b-0">
+                <table ref={table} role="grid" aria-label={t('study_planner.block.sheet.label')} className="w-full table-fixed border-separate border-spacing-0 text-body max-md:min-w-[640px] [&>tbody>tr:last-child>td]:border-b-0">
                     <colgroup>
                         <col className="w-[4.5rem]" />
                         <col className="w-12" />
@@ -380,7 +380,7 @@ export default function BlockSheet({ view, api, onAddExam }: { view: BlokView; a
                                                 style={own ? courseStyle(own.colour) : undefined}
                                                 className={cn(
                                                     'inline-flex max-w-full items-center gap-1 rounded-full border py-0.5 pr-1.5 pl-2.5 text-small font-medium',
-                                                    own ? 'plan-course-block' : 'border-border bg-surface-muted text-fg',
+                                                    own ? 'plan-course-solid border-transparent' : 'border-border bg-surface-muted text-fg',
                                                 )}
                                             >
                                                 <span className="truncate">{courseLabel}</span>

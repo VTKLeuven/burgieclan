@@ -1015,7 +1015,9 @@
             "next": "Volgende week",
             "today": "Vandaag",
             "no_sessions": "Geen lessen",
-            "hint": "Klik op een les om ze af te vinken, te verbergen of als verplicht aan te duiden."
+            "hint": "Klik op een les om ze af te vinken, te verbergen of als verplicht aan te duiden.",
+            "blok": "Blok",
+            "blok_open": "Blok op {{day}}: toevoegen of aanpassen"
         },
         "event": {
             "when": "Wanneer",
@@ -1359,16 +1361,17 @@
                 "breaks": "Pauzes",
                 "stop": "Stoppen",
                 "stop_title": "Sluit je sessie af in Samen blokken",
-                "samen": "Telt mee in Samen blokken",
-                "friends_one": "1 van je groep zit nu",
-                "friends_other": "{{count}} van je groep zitten nu",
+                "samen": "Je studietijd telt mee in Samen blokken",
+                "friends_one": "1 groepsgenoot blokt nu ook",
+                "friends_other": "{{count}} groepsgenoten blokken nu ook",
                 "streak_one": "reeks van 1 dag",
                 "streak_other": "reeks van {{count}} dagen",
                 "goal": "{{percent}}% van je dagdoel van {{goal}}",
                 "unreachable": "Samen blokken is even niet bereikbaar.",
                 "now_lower": "nu",
                 "breaks_short": "{{time}} pauze",
-                "paused": "gepauzeerd"
+                "paused": "gepauzeerd",
+                "no_friends": "Niemand van je groep blokt nu"
             },
             "views": {
                 "month": "Maand",

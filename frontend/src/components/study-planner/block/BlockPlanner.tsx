@@ -6,10 +6,9 @@ import { DialogTitle } from '@headlessui/react';
 import { ArrowRight, ExternalLink, FileJson } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { mondayOf, shortDay } from '../time';
+import { shortDay } from '../time';
 import type { PlannerApi } from '../useStudyPlanner';
 import BlockCalendar from './BlockCalendar';
-import BlockDayDialog from './BlockDayDialog';
 import BlockSheet from './BlockSheet';
 import BlokFileDialog from './BlokFileDialog';
 import DayDetails from './DayDetails';
@@ -18,17 +17,17 @@ import { ExamForm } from './Forms';
 import { buildBlok, KURT_URL, timerTotals } from './model';
 import Timer from './Timer';
 import { useVtkStudy } from './useVtkStudy';
-import WeekBoard from './WeekBoard';
 
-type Layout = 'month' | 'week' | 'list';
-const LAYOUTS: Layout[] = ['month', 'week', 'list'];
+// The week is the planner's own Week tab, which shows the Blok calendar's exams and tasks too.
+type Layout = 'month' | 'list';
+const LAYOUTS: Layout[] = ['month', 'list'];
 /** The layout last chosen, kept in this browser. */
 const LAYOUT_KEY = 'study-planner.block.layout';
 
 /**
  * The "Blok" tab: a calendar the student fills in themselves. Exams go on their day; each day gets
  * what they want to do for which course, ticked off once done; days can be kept free. A month with
- * the chosen day beside it, a week as a board, or a list that reads and types like a sheet. The study timer is "Samen blokken" of the VTK
+ * the chosen day beside it, or a list that reads and types like a sheet. The study timer is "Samen blokken" of the VTK
  * app for accounts that signed in through VTK. Nothing is planned for the student, and no
  * timetable is needed.
  */
@@ -50,8 +49,6 @@ export default function BlockPlanner({ api }: { api: PlannerApi }) {
     };
     const [selected, setSelected] = useState(state.today);
     const [month, setMonth] = useState(() => state.today.slice(0, 7));
-    const [week, setWeek] = useState(() => mondayOf(state.today));
-    const [opened, setOpened] = useState<string | null>(null);
     const [addingExam, setAddingExam] = useState(false);
     const [fileOpen, setFileOpen] = useState(false);
 
@@ -140,22 +137,17 @@ export default function BlockPlanner({ api }: { api: PlannerApi }) {
                         <Timer sessions={view.day(view.today).sessions} api={api} vtk={vtk} layout="bar" />
                         <KurtCard />
                     </div>
-                    {layout === 'week' ? (
-                        <WeekBoard view={view} api={api} week={week} studiedOn={studiedOn} onWeek={setWeek} onOpen={setOpened} />
-                    ) : (
-                        <BlockSheet view={view} api={api} onAddExam={() => setAddingExam(true)} />
-                    )}
+                    <BlockSheet view={view} api={api} onAddExam={() => setAddingExam(true)} />
                 </div>
             )}
 
-            {error && !opened && !addingExam && !fileOpen && (
+            {error && !addingExam && !fileOpen && (
                 <p role="alert" className="m-0 mt-4 text-body text-danger-text">
                     {error}
                 </p>
             )}
 
             <BlokFileDialog isOpen={fileOpen} onClose={() => setFileOpen(false)} view={view} api={api} />
-            <BlockDayDialog date={opened} view={view} api={api} vtk={vtk} onClose={() => setOpened(null)} />
             <Dialog isOpen={addingExam} onClose={() => setAddingExam(false)} size="lg">
                 <div className="text-left">
                     <DialogTitle as="h2" className="m-0 mb-4 pr-10 text-title-lg font-semibold text-fg">
@@ -172,7 +164,6 @@ export default function BlockPlanner({ api }: { api: PlannerApi }) {
                                     setAddingExam(false);
                                     setSelected(input.date);
                                     setMonth(input.date.slice(0, 7));
-                                    setWeek(mondayOf(input.date));
                                 }
                                 return ok;
                             }}

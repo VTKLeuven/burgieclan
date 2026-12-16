@@ -118,15 +118,18 @@ export default function Timer({
         </button>
     );
 
+    // Who studies along first, in words of its own; where the time goes, quieter beneath it.
     const samen = linked && (
-        <p className="m-0 flex items-center gap-2 text-small text-fg-secondary">
-            <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', r.friends ? 'bg-success' : 'bg-neutral-300')} />
-            <span>
-                {t('study_planner.block.timer.samen')}
-                {r.friends ? ` · ${t('study_planner.block.timer.friends', { count: r.friends })}` : ''}
-                {r.streak ? ` · ${t('study_planner.block.timer.streak', { count: r.streak })}` : ''}
-            </span>
-        </p>
+        <div className="flex items-start gap-2 text-small">
+            <span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', r.friends ? 'bg-success' : 'bg-neutral-300')} />
+            <p className="m-0 min-w-0">
+                <span className="block font-medium text-fg">
+                    {r.friends ? t('study_planner.block.timer.friends', { count: r.friends }) : t('study_planner.block.timer.no_friends')}
+                    {r.streak ? <span className="font-normal text-fg-muted"> · {t('study_planner.block.timer.streak', { count: r.streak })}</span> : null}
+                </span>
+                <span className="block text-fg-muted">{t('study_planner.block.timer.samen')}</span>
+            </p>
+        </div>
     );
 
     const goal = r.goal ? (

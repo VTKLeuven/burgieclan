@@ -23,12 +23,17 @@ import BlockPlanner from './block/BlockPlanner';
 
 type View = 'week' | 'courses' | 'grid' | 'block';
 const VIEWS: View[] = ['week', 'courses', 'grid', 'block'];
+/** The tab last chosen, kept in this browser: coming back to the planner opens it again. */
+const VIEW_KEY = 'study-planner.view';
 
-/** `view` is null when the address names none: the page then picks one from the planner. */
+/**
+ * `view` is the one the address names, else the one last chosen; null when neither: the page then
+ * picks one from the planner.
+ */
 function initialParams(): { view: View | null; course: string | null; semester: string | null } {
     if (typeof window === 'undefined') return { view: null, course: null, semester: null };
     const params = new URLSearchParams(window.location.search);
-    const view = params.get('view');
+    const view = params.get('view') ?? localStorage.getItem(VIEW_KEY);
     return {
         view: VIEWS.includes(view as View) ? (view as View) : null,
         course: params.get('course'),
@@ -48,7 +53,11 @@ export default function StudyPlannerPage() {
     const handle = useStudyPlanner();
     const { state } = handle;
     const [initial] = useState(initialParams);
-    const [viewChoice, setView] = useState<View | null>(initial.view);
+    const [viewChoice, setViewChoice] = useState<View | null>(initial.view);
+    const setView = (next: View) => {
+        setViewChoice(next);
+        localStorage.setItem(VIEW_KEY, next);
+    };
     // Without a timetable but with something in the "Blok" calendar, that is what there is to see.
     const hasBlok = state ? state.block.exams.length + state.block.tasks.length + state.block.sessions.length > 0 : false;
     const view: View = viewChoice ?? (state && !state.subscribed && hasBlok ? 'block' : 'week');

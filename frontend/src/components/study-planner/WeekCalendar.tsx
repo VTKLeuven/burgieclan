@@ -2,9 +2,12 @@
 
 import { cn } from '@/lib/utils';
 import type { StudyPlannerEvent } from '@/types/entities';
-import { Check, ChevronLeft, ChevronRight, Flag, PartyPopper } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Flag, GraduationCap, PartyPopper, Plus } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import BlockDayDialog from './block/BlockDayDialog';
+import { buildBlok, courseStyle, type BlokView } from './block/model';
+import { useVtkStudy } from './block/useVtkStudy';
 import { MANDATORY_MARK, sessionTone, TONE_BLOCK, TONES, typeKey, type SessionTone } from './model';
 import { addDays, isoWeek, longDay, mondayOf, nowInLeuven, weekdayName, weekRange } from './time';
 import type { PlannerApi } from './useStudyPlanner';
@@ -79,6 +82,10 @@ export default function WeekCalendar({
     const { t, i18n } = useTranslation();
     const locale = i18n.language;
     const { state } = api;
+    // The exams and tasks of the "Blok" calendar sit above the hours: they have a day, not a time.
+    const blok = useMemo(() => buildBlok(state), [state]);
+    const vtkStudy = useVtkStudy();
+    const [blokDay, setBlokDay] = useState<string | null>(null);
     const thisMonday = mondayOf(state.today);
     const [monday, setMonday] = useState(thisMonday);
     const [showHidden, setShowHidden] = useState(false);
@@ -96,8 +103,16 @@ export default function WeekCalendar({
     const vtk = vtkSlots(state.vtkEvents, monday, sunday);
     const vtkTimed = vtk.filter((v) => !v.allDay);
     const vtkAllDay = vtk.filter((v) => v.allDay);
-    const weekend = visible.some((e) => e.date > addDays(monday, 4)) || vtk.some((v) => v.date > addDays(monday, 4));
-    const days = Array.from({ length: weekend ? 7 : 5 }, (_, i) => addDays(monday, i));
+    const blokIn = (d: string) => {
+        const day = blok.day(d);
+        return day.exams.length > 0 || day.tasks.length > 0 || day.free;
+    };
+    const allWeek = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+    const weekend =
+        visible.some((e) => e.date > addDays(monday, 4)) || vtk.some((v) => v.date > addDays(monday, 4)) || allWeek.slice(5).some(blokIn);
+    const days = allWeek.slice(0, weekend ? 7 : 5);
+    // During the exam period the row shows on every day, so a task can be added to any of them.
+    const showBlok = days.some(blokIn) || Boolean(blok.span && blok.span.first <= sunday && blok.span.last >= monday);
 
     let minH = 8;
     let maxH = 18;
@@ -268,6 +283,17 @@ export default function WeekCalendar({
                             ))}
                         </div>
                     )}
+                    {showBlok && (
+                        <div
+                            className="grid overflow-y-hidden border-b border-border [scrollbar-gutter:stable]"
+                            style={{ gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))` }}
+                        >
+                            <span className="self-center pr-2 text-right text-caption text-fg-placeholder">{t('study_planner.week.blok')}</span>
+                            {days.map((d) => (
+                                <BlokCell key={d} date={d} view={blok} api={api} onOpen={() => setBlokDay(d)} />
+                            ))}
+                        </div>
+                    )}
                     <div
                         ref={scroller}
                         className="overflow-y-auto [scrollbar-gutter:stable]"
@@ -402,6 +428,11 @@ export default function WeekCalendar({
                                         <span className="ml-2 text-small font-medium text-fg-muted">{t('study_planner.week.today')}</span>
                                     )}
                                 </h3>
+                                {blokIn(d) && (
+                                    <div className="mt-2">
+                                        <BlokCell date={d} view={blok} api={api} onOpen={() => setBlokDay(d)} />
+                                    </div>
+                                )}
                                 {vtkToday.length > 0 && (
                                     <ul className="m-0 mt-2 list-none space-y-2 p-0">
                                         {vtkToday.map((v) => (
@@ -429,7 +460,7 @@ export default function WeekCalendar({
                                         ))}
                                     </ul>
                                 )}
-                                {list.length === 0 && vtkToday.length === 0 ? (
+                                {list.length === 0 && vtkToday.length === 0 && !blokIn(d) ? (
                                     <p className="m-0 mt-1 text-small text-fg-muted">{t('study_planner.week.no_sessions')}</p>
                                 ) : list.length === 0 ? null : (
                                     <ul className="m-0 mt-2 list-none space-y-2 p-0">
@@ -488,6 +519,75 @@ export default function WeekCalendar({
                 </div>
                 <p className="m-0">{t('study_planner.week.hint')}</p>
             </div>
+            <BlockDayDialog date={blokDay} view={blok} api={api} vtk={vtkStudy} onClose={() => setBlokDay(null)} />
         </section>
+    );
+}
+
+/**
+ * One day of the "Blok" calendar in the week: its exams and tasks in their course's colour, a task
+ * ticked off right here, and the rest (adding, changing) in the day's dialog.
+ */
+function BlokCell({ date, view, api, onOpen }: { date: string; view: BlokView; api: PlannerApi; onOpen: () => void }) {
+    const { t, i18n } = useTranslation();
+    const day = view.day(date);
+    const label = (key: string | null, fallback: string | null) => view.course(key)?.label ?? fallback ?? '';
+    return (
+        <div className="flex min-w-0 flex-col gap-1 border-l border-border p-1 max-md:border-l-0 max-md:p-0">
+            {day.exams.map((exam) => (
+                <button
+                    key={exam.id}
+                    type="button"
+                    onClick={onOpen}
+                    style={courseStyle(view.course(exam.subject)?.colour ?? 0)}
+                    className="plan-course-solid flex min-w-0 items-center gap-1 rounded-[6px] px-2 py-1 text-left text-caption font-semibold hover:brightness-110"
+                >
+                    <GraduationCap className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{label(exam.subject, exam.subjectLabel)}</span>
+                    {exam.time && <span className="ml-auto shrink-0 font-normal tabular opacity-90">{exam.time}</span>}
+                </button>
+            ))}
+            {day.tasks.map((task) => {
+                const course = view.course(task.subject);
+                const name = label(task.subject, task.subjectLabel);
+                const title = name && task.title === name ? '' : task.title;
+                const missed = !task.done && task.date < view.today;
+                return (
+                    <div
+                        key={task.id}
+                        style={course ? courseStyle(course.colour) : undefined}
+                        className={cn(
+                            'flex min-w-0 items-start gap-1.5 rounded-[6px] px-1.5 py-1 text-caption',
+                            course ? 'plan-course-solid' : 'border border-border bg-surface-muted text-fg',
+                            task.done && 'opacity-55',
+                            missed && 'ring-2 ring-plan-catchup-fill ring-inset',
+                        )}
+                    >
+                        <input
+                            type="checkbox"
+                            checked={task.done}
+                            disabled={api.busy}
+                            onChange={(e) => void api.run({ op: 'taskDone', id: task.id, value: e.target.checked })}
+                            aria-label={name && title ? `${name}: ${title}` : name || title}
+                            className="mt-0.5 size-3.5 shrink-0 cursor-pointer accent-white"
+                        />
+                        <button type="button" onClick={onOpen} className={cn('min-w-0 flex-1 text-left leading-snug', task.done && 'line-through')}>
+                            {name && <span className="block truncate font-semibold">{name}</span>}
+                            {title && <span className="block [overflow-wrap:anywhere]">{title}</span>}
+                        </button>
+                    </div>
+                );
+            })}
+            {day.free && day.tasks.length === 0 && <span className="px-1 text-caption text-fg-muted">{t('study_planner.block.free')}</span>}
+            <button
+                type="button"
+                onClick={onOpen}
+                aria-label={t('study_planner.week.blok_open', { day: longDay(date, i18n.language) })}
+                className="flex min-h-6 items-center justify-center rounded-[6px] border border-dashed border-border text-fg-muted hover:border-border-strong hover:text-fg max-md:justify-start max-md:gap-1.5 max-md:border-0 max-md:px-1 max-md:text-small"
+            >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span className="md:sr-only">{t('study_planner.block.day.add_task')}</span>
+            </button>
+        </div>
     );
 }

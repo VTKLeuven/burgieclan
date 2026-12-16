@@ -1015,7 +1015,9 @@
             "next": "Next week",
             "today": "Today",
             "no_sessions": "No sessions",
-            "hint": "Click a session to tick it off, hide it or mark it as mandatory."
+            "hint": "Click a session to tick it off, hide it or mark it as mandatory.",
+            "blok": "Blok",
+            "blok_open": "Exam period on {{day}}: add or change"
         },
         "event": {
             "when": "When",
@@ -1359,16 +1361,17 @@
                 "breaks": "Breaks",
                 "stop": "Stop",
                 "stop_title": "End your session in Samen blokken",
-                "samen": "Counts in Samen blokken",
-                "friends_one": "1 of your group is studying now",
-                "friends_other": "{{count}} of your group are studying now",
+                "samen": "Your study time counts in Samen blokken",
+                "friends_one": "1 groupmate is studying too",
+                "friends_other": "{{count}} groupmates are studying too",
                 "streak_one": "1-day streak",
                 "streak_other": "{{count}}-day streak",
                 "goal": "{{percent}}% of your daily goal of {{goal}}",
                 "unreachable": "Samen blokken cannot be reached right now.",
                 "now_lower": "now",
                 "breaks_short": "{{time}} of breaks",
-                "paused": "paused"
+                "paused": "paused",
+                "no_friends": "Nobody in your group is studying right now"
             },
             "views": {
                 "month": "Month",
