@@ -30,6 +30,11 @@ use Symfony\Component\Validator\Constraints as Assert;
  *   (or null), "title"}.
  * - {"op": "catchUp", "date"}: move every task that is past and not ticked off to that date.
  * - {"op": "freeDay", "date", "value"}: keep a day free, or not.
+ * - {"op": "importBlok", "import"}: a whole plan at once, made outside Burgieclan (the JSON file of
+ *   the Blok tab), where import = {"replace", "exams": [exam + "code"], "tasks": [task + "done",
+ *   "code"], "freeDays": [dates]}. A "code" that is a Burgieclan course's code links to that
+ *   course instead of the subject. With "replace" the exams, tasks and free days there were go
+ *   first; the timer stays. All of it or nothing.
  * - {"op": "timerStart"} / {"op": "timerPause"}: start (or resume) the study timer, pause it;
  *   {"op": "deleteSession", "id"} forgets one timed stretch.
  */
@@ -38,7 +43,7 @@ class StudyPlannerOperationInput
     public const OPS = [
         'done', 'hide', 'mandatory', 'keepOnly', 'addRule', 'removeRule', 'addItem', 'updateItem', 'deleteItem', 'itemDone', 'addVtkEvent', 'removeVtkEvent',
         'addExam', 'updateExam', 'deleteExam', 'addTask', 'updateTask', 'deleteTask', 'taskDone', 'catchUp',
-        'freeDay', 'timerStart', 'timerPause', 'deleteSession',
+        'freeDay', 'importBlok', 'timerStart', 'timerPause', 'deleteSession',
     ];
 
     #[Assert\NotBlank]
@@ -78,4 +83,9 @@ class StudyPlannerOperationInput
     /** "YYYY-MM-DD" */
     #[Assert\Length(max: 10)]
     public ?string $date = null;
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    public ?array $import = null;
 }

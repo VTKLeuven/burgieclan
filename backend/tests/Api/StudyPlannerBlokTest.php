@@ -130,6 +130,44 @@ class StudyPlannerBlokTest extends ApiTestCase
         $this->assertSame([], $state['block']['freeDays']);
     }
 
+    public function testImport(): void
+    {
+        $course = CourseFactory::createOne(['code' => 'H01A1A', 'name' => 'Lineaire algebra']);
+        $this->op(['op' => 'addTask', 'task' => ['date' => self::day(1), 'subject' => null, 'title' => 'Was er al']]);
+        $plan = [
+            'exams' => [
+                ['subject' => 'name:Thermodynamica', 'date' => self::day(10), 'time' => '13:00'],
+                // The code of a Burgieclan course links to it, whatever the name says.
+                ['subject' => 'name:Lin. Alg.', 'code' => 'h01a1a', 'date' => self::day(12), 'time' => null],
+            ],
+            'tasks' => [
+                ['date' => self::day(2), 'subject' => 'name:Thermodynamica', 'title' => 'H1-H3', 'done' => false],
+                ['date' => self::day(3), 'subject' => 'name:Thermodynamica', 'title' => '', 'done' => true],
+            ],
+            'freeDays' => [self::day(5), self::day(5)],
+        ];
+
+        $state = $this->op(['op' => 'importBlok', 'import' => $plan + ['replace' => false]]);
+        $this->assertSame(['Was er al', 'H1-H3', 'Thermodynamica'], array_column($state['block']['tasks'], 'title'));
+        $this->assertTrue($state['block']['tasks'][2]['done']);
+        $this->assertSame('course:' . $course->getId(), $state['block']['exams'][1]['subject']);
+        $this->assertSame('Lineaire algebra', $state['block']['exams'][1]['subjectLabel']);
+        $this->assertSame([self::day(5)], $state['block']['freeDays']);
+
+        // Replacing: what was there goes, the plan comes once.
+        $state = $this->op(['op' => 'importBlok', 'import' => $plan + ['replace' => true]]);
+        $this->assertSame(['H1-H3', 'Thermodynamica'], array_column($state['block']['tasks'], 'title'));
+        $this->assertCount(2, $state['block']['exams']);
+
+        // One wrong item and nothing changes, not even what replacing would have removed.
+        $plan['tasks'][] = ['date' => '16/12/2026', 'subject' => null, 'title' => 'Fout'];
+        $this->op(['op' => 'importBlok', 'import' => $plan + ['replace' => true]], 400);
+        $this->assertStringContainsString('Task 3: date must be YYYY-MM-DD.', $this->client->content());
+        $state = $this->call('GET', '/api/study_planner');
+        $this->assertCount(2, $state['block']['tasks']);
+        $this->assertCount(2, $state['block']['exams']);
+    }
+
     public function testTimer(): void
     {
         $state = $this->op(['op' => 'timerStart']);

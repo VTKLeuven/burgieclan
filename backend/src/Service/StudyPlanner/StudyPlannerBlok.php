@@ -14,6 +14,7 @@ use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
 
 /**
  * The "Blok" calendar of the study planner: the exams someone puts in it, what they plan to study
@@ -29,7 +30,7 @@ class StudyPlannerBlok
     public const OPS = [
         'addExam', 'updateExam', 'deleteExam',
         'addTask', 'updateTask', 'deleteTask', 'taskDone', 'catchUp',
-        'freeDay', 'timerStart', 'timerPause', 'deleteSession',
+        'freeDay', 'importBlok', 'timerStart', 'timerPause', 'deleteSession',
     ];
 
     public const MAX_LABEL = 200;
@@ -81,6 +82,9 @@ class StudyPlannerBlok
                 break;
             case 'freeDay':
                 $this->freeDay($user, $this->date($input->date), true === $input->value);
+                break;
+            case 'importBlok':
+                $this->import($user, $input->import, $now);
                 break;
             case 'timerStart':
                 if (null === $this->running($user)) {
@@ -207,6 +211,99 @@ class StudyPlannerBlok
         foreach ($tasks as $task) {
             assert($task instanceof StudyPlannerTask);
             $task->setDate($date);
+        }
+    }
+
+    /**
+     * A whole plan at once: every exam, task and free day of it, or none when one is wrong.
+     *
+     * @param array<string, mixed>|null $input {"replace", "exams", "tasks", "freeDays"}
+     */
+    private function import(User $user, ?array $input, DateTimeImmutable $now): void
+    {
+        if (null === $input) {
+            throw new BadRequestHttpException('import is required.');
+        }
+        $exams = $this->listOf($input, 'exams');
+        $tasks = $this->listOf($input, 'tasks');
+        $freeDays = array_values(array_unique(array_map(fn (mixed $date): string => $this->date($date), $this->listOf($input, 'freeDays'))));
+
+        $connection = $this->entityManager->getConnection();
+        $connection->beginTransaction();
+        try {
+            if (true === ($input['replace'] ?? false)) {
+                foreach ([StudyPlannerExam::class, StudyPlannerTask::class, StudyPlannerFreeDay::class] as $class) {
+                    $this->entityManager->createQuery(sprintf('DELETE FROM %s x WHERE x.user = :user', $class))->setParameter('user', $user)->execute();
+                }
+            }
+            if ($this->count(StudyPlannerExam::class, $user) + count($exams) > StudyPlannerExam::MAX_PER_USER) {
+                throw new BadRequestHttpException(sprintf('You can have at most %d exams.', StudyPlannerExam::MAX_PER_USER));
+            }
+            if ($this->count(StudyPlannerTask::class, $user) + count($tasks) > StudyPlannerTask::MAX_PER_USER) {
+                throw new BadRequestHttpException(sprintf('You can have at most %d tasks.', StudyPlannerTask::MAX_PER_USER));
+            }
+            foreach ($exams as $i => $item) {
+                $exam = new StudyPlannerExam($user);
+                $this->numbered('Exam', $i, fn () => $this->fillExam($exam, $this->withCode($item)));
+                $this->entityManager->persist($exam);
+            }
+            foreach ($tasks as $i => $item) {
+                $task = new StudyPlannerTask($user);
+                $this->numbered('Task', $i, fn () => $this->fillTask($task, $this->withCode($item)));
+                if (true === ($item['done'] ?? false)) {
+                    $task->setDone(true, $now);
+                }
+                $this->entityManager->persist($task);
+            }
+            foreach ($freeDays as $date) {
+                $this->freeDay($user, $date, true);
+            }
+            $this->entityManager->flush();
+            $connection->commit();
+        } catch (Throwable $e) {
+            $connection->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     *
+     * @return list<mixed>
+     */
+    private function listOf(array $input, string $key): array
+    {
+        $list = $input[$key] ?? [];
+
+        return is_array($list) && array_is_list($list) ? $list : throw new BadRequestHttpException(sprintf('%s must be a list.', $key));
+    }
+
+    /**
+     * An item of an import, whose "code" (when it is a Burgieclan course's) takes the place of its subject.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function withCode(mixed $item): ?array
+    {
+        if (!is_array($item)) {
+            return null;
+        }
+        $code = is_string($item['code'] ?? null) ? strtoupper(trim($item['code'])) : '';
+        $course = '' !== $code && strlen($code) <= 32 ? $this->entityManager->getRepository(Course::class)->findOneBy(['code' => $code]) : null;
+        if ($course instanceof Course) {
+            $item['subject'] = 'course:' . $course->getId();
+        }
+
+        return $item;
+    }
+
+    /** Says which item of an import was wrong: "Task 12: date must be YYYY-MM-DD." */
+    private function numbered(string $what, int $index, callable $fill): void
+    {
+        try {
+            $fill();
+        } catch (BadRequestHttpException $e) {
+            throw new BadRequestHttpException(sprintf('%s %d: %s', $what, $index + 1, $e->getMessage()), $e);
         }
     }
 
