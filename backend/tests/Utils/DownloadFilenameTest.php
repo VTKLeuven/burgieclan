@@ -96,4 +96,26 @@ class DownloadFilenameTest extends TestCase
 
         $this->assertSame('Slides week 2.pdf', DownloadFilename::forDocumentAsPdf($document));
     }
+
+    public function testForFolderSanitizesWindowsAndPathBreakingCharacters(): void
+    {
+        $this->assertSame(
+            'Bouwfysica, deel 2 bouwakoestiek',
+            DownloadFilename::forFolder('Bouwfysica, deel 2: bouwakoestiek')
+        );
+        $this->assertSame(
+            'A-B-C D',
+            DownloadFilename::forFolder('A/B\\C: D?*"<>|...')
+        );
+        $this->assertSame('CON_', DownloadFilename::forFolder('CON'));
+        $this->assertSame('', DownloadFilename::forFolder(null, ''));
+        $this->assertSame('course', DownloadFilename::forFolder('...', 'course'));
+    }
+
+    public function testForUploadStripsDirectoryTraversalAndInvalidCharacters(): void
+    {
+        $this->assertSame('notes.pdf', DownloadFilename::forUpload('../../etc/notes.pdf'));
+        $this->assertSame('Mijn Oefening.pdf', DownloadFilename::forUpload('C:\\temp\\Mijn: Oefening?.PDF'));
+        $this->assertSame('upload', DownloadFilename::forUpload('../..'));
+    }
 }

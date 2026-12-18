@@ -24,6 +24,11 @@ final class DownloadFilename
      */
     private const MAX_LENGTH = 200;
 
+    /**
+     * Windows forbids these bare names (with or without an extension) as files or folders.
+     */
+    private const WINDOWS_RESERVED_PATTERN = '/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i';
+
     public static function forDocument(Document $document): string
     {
         $storedName = (string) $document->getFileName();
@@ -53,6 +58,35 @@ final class DownloadFilename
     }
 
     /**
+     * Sanitizes a single folder name segment (program, module, course, category) for use inside a
+     * ZIP archive so extraction works on Windows, macOS and Linux. Returns $fallback (which may be
+     * empty to omit the segment) when nothing usable remains.
+     */
+    public static function forFolder(?string $name, string $fallback = ''): string
+    {
+        $sanitized = self::sanitize((string) $name);
+
+        return '' !== $sanitized ? $sanitized : $fallback;
+    }
+
+    /**
+     * Sanitizes a client-supplied upload filename into a single safe basename with its extension
+     * preserved, preventing path traversal or invalid filesystem characters in temp paths.
+     */
+    public static function forUpload(string $originalName, string $fallback = 'upload'): string
+    {
+        $basename = basename(str_replace('\\', '/', $originalName));
+        $extension = strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '', pathinfo($basename, PATHINFO_EXTENSION)));
+        $stem = self::sanitize(pathinfo($basename, PATHINFO_FILENAME));
+
+        if ('' === $stem) {
+            $stem = $fallback;
+        }
+
+        return '' !== $extension ? $stem . '.' . $extension : $stem;
+    }
+
+    /**
      * The name for the generated PDF copy of an office document: its usual download name with
      * the office extension swapped for .pdf ("Samenvatting.docx" -> "Samenvatting.pdf").
      */
@@ -69,8 +103,8 @@ final class DownloadFilename
     }
 
     /**
-     * Strips what a filename may not contain: path separators, control characters
-     * and the quoting characters that would break the Content-Disposition header.
+     * Strips what a filename or folder segment may not contain: path separators, control characters,
+     * Windows-forbidden characters, reserved device names, and trailing dots/spaces.
      */
     private static function sanitize(string $name): string
     {
@@ -80,7 +114,11 @@ final class DownloadFilename
         $name = trim($name, " .-");
 
         if (mb_strlen($name) > self::MAX_LENGTH) {
-            $name = rtrim(mb_substr($name, 0, self::MAX_LENGTH));
+            $name = rtrim(mb_substr($name, 0, self::MAX_LENGTH), " .-");
+        }
+
+        if ('' !== $name && preg_match(self::WINDOWS_RESERVED_PATTERN, $name) === 1) {
+            $name .= '_';
         }
 
         return $name;

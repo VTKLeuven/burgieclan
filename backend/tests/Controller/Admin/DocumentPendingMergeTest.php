@@ -256,6 +256,84 @@ class DocumentPendingMergeTest extends WebTestCase
         self::assertSame('%PDF-1.4 Answer Sheet', $extracted2);
     }
 
+    public function testMergeProcessDeduplicatesCaseInsensitiveFilenames(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->moderator());
+
+        $file1 = $this->storeFile('case-upper.pdf', '%PDF-1.4 Upper Content');
+        $file2 = $this->storeFile('case-lower.pdf', '%PDF-1.4 Lower Content');
+
+        $course = CourseFactory::createOne();
+        $category = DocumentCategoryFactory::createOne();
+
+        $doc1 = DocumentFactory::createOne(
+            [
+                'name' => 'Samenvatting',
+                'fileName' => $file1,
+                'under_review' => true,
+                'course' => $course,
+                'category' => $category,
+            ]
+        );
+        $doc2 = DocumentFactory::createOne(
+            [
+                'name' => 'samenvatting',
+                'fileName' => $file2,
+                'under_review' => true,
+                'course' => $course,
+                'category' => $category,
+            ]
+        );
+
+        $url = 'https://localhost/admin/document-pending/merge-confirm?ids[]='
+            . $doc1->getId() . '&ids[]=' . $doc2->getId();
+        $crawler = $client->request('GET', $url);
+        self::assertResponseIsSuccessful();
+
+        $token = $crawler->filter('input[name="_token"]')->attr('value');
+
+        $client->request(
+            'POST',
+            'https://localhost/admin/document-pending/merge-process',
+            [
+                '_token' => $token,
+                'primary_id' => $doc1->getId(),
+                'merge_ids' => [$doc1->getId(), $doc2->getId()],
+                'name' => 'Merged Notes',
+                'course_id' => $course->getId(),
+                'category_id' => $category->getId(),
+                'year' => '2025 - 2026',
+                'approve_immediately' => '0',
+            ]
+        );
+
+        self::assertResponseRedirects('/admin/document-pending');
+
+        /** @var EntityManagerInterface $em */
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $em->clear();
+        $mergedDoc = $em->getRepository(Document::class)->find($doc1->getId());
+        self::assertNotNull($mergedDoc);
+
+        /** @var StorageInterface $storage */
+        $storage = static::getContainer()->get(StorageInterface::class);
+        $stream = $storage->resolveStream($mergedDoc, 'file');
+        self::assertNotNull($stream);
+
+        $tempLocalZip = tempnam(sys_get_temp_dir(), 'test_verify_case_') . '.zip';
+        file_put_contents($tempLocalZip, stream_get_contents($stream));
+        fclose($stream);
+        $this->createdFiles[] = $tempLocalZip;
+
+        $zip = new ZipArchive();
+        self::assertTrue($zip->open($tempLocalZip));
+        self::assertSame(2, $zip->numFiles);
+        self::assertSame('%PDF-1.4 Upper Content', $zip->getFromName('Samenvatting.pdf'));
+        self::assertSame('%PDF-1.4 Lower Content', $zip->getFromName('samenvatting (1).pdf'));
+        $zip->close();
+    }
+
     public function testMergeProcessWithApproveImmediatelyApprovesMergedDocument(): void
     {
         $client = static::createClient();

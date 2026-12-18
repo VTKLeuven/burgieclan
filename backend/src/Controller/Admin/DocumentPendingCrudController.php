@@ -384,11 +384,19 @@ class DocumentPendingCrudController extends DocumentCrudController
     }
 
     /**
+     * Deduplicates ZIP filenames case-insensitively so files never overwrite each other
+     * when extracted on Windows or macOS.
+     *
      * @param list<string> $usedNames
      */
     private function getUniqueZipFilename(string $filename, array $usedNames): string
     {
-        if (!in_array($filename, $usedNames, true)) {
+        $usedLower = [];
+        foreach ($usedNames as $used) {
+            $usedLower[mb_strtolower($used, 'UTF-8')] = true;
+        }
+
+        if (!isset($usedLower[mb_strtolower($filename, 'UTF-8')])) {
             return $filename;
         }
 
@@ -401,7 +409,7 @@ class DocumentPendingCrudController extends DocumentCrudController
                 ? sprintf('%s (%d).%s', $base, $counter, $extension)
                 : sprintf('%s (%d)', $base, $counter);
             $counter++;
-        } while (in_array($candidate, $usedNames, true));
+        } while (isset($usedLower[mb_strtolower($candidate, 'UTF-8')]));
 
         return $candidate;
     }

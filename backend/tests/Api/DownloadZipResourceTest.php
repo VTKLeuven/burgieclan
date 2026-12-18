@@ -200,8 +200,103 @@ class DownloadZipResourceTest extends ApiTestCase
         $this->assertSame("%PDF-1.7\nsecond", $zip->getFromName('Exams/Second Exam.pdf'));
 
         $indexHtml = (string) $zip->getFromName('burgieclan-documents-index.html');
-        $this->assertStringContainsString('href="Exams/First Exam.pdf"', $indexHtml);
-        $this->assertStringContainsString('href="Exams/Second Exam.pdf"', $indexHtml);
+        $this->assertStringContainsString('href="Exams/First%20Exam.pdf"', $indexHtml);
+        $this->assertStringContainsString('href="Exams/Second%20Exam.pdf"', $indexHtml);
+    }
+
+    public function testSanitizesFolderNamesHandlesNullCategoryCaseCollisionsAndHashLinks(): void
+    {
+        $course = CourseFactory::createOne(['name' => 'Bouwfysica, deel 2: bouwakoestiek / deel A...']);
+        $nullEnCategory = DocumentCategoryFactory::createOne(
+            [
+                'name_en' => null,
+                'name_nl' => 'Oefeningen: Reeks 1',
+            ]
+        );
+        $unusableCategory = DocumentCategoryFactory::createOne(
+            [
+                'name_en' => '',
+                'name_nl' => '...',
+            ]
+        );
+
+        $upper = DocumentFactory::createOne(
+            [
+                'name' => 'Samenvatting',
+                'course' => $course,
+                'category' => $nullEnCategory,
+                'file_name' => $this->storeFile('zip-case-upper.pdf', "%PDF-1.7\nupper"),
+                'under_review' => false,
+            ]
+        );
+        DocumentFactory::createOne(
+            [
+                'name' => 'samenvatting',
+                'course' => $course,
+                'category' => $nullEnCategory,
+                'file_name' => $this->storeFile('zip-case-lower.pdf', "%PDF-1.7\nlower"),
+                'under_review' => false,
+            ]
+        );
+        DocumentFactory::createOne(
+            [
+                'name' => 'Oefening #1',
+                'course' => $course,
+                'category' => $unusableCategory,
+                'file_name' => $this->storeFile('zip-hash.pdf', "%PDF-1.7\nhash"),
+                'under_review' => false,
+            ]
+        );
+
+        // Request both the course and one of its documents standalone to verify per-location paths.
+        $zip = $this->downloadZip(
+            [
+                'courses' => ['/api/courses/' . $course->getId()],
+                'documents' => ['/api/documents/' . $upper->getId()],
+            ]
+        );
+
+        $allPaths = [];
+        $seenLowerFiles = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $path = (string) $zip->getNameIndex($i);
+            $this->assertStringStartsNotWith('/', $path, 'ZIP entry must be relative');
+            $this->assertStringNotContainsString('//', $path, 'ZIP entry must not have empty segments');
+            $this->assertDoesNotMatchRegularExpression(
+                '/[:*?"<>|\\\\]/',
+                $path,
+                'ZIP entry must not contain Windows-forbidden characters: ' . $path
+            );
+            $allPaths[] = $path;
+            if (!str_ends_with($path, '/')) {
+                $lower = mb_strtolower($path, 'UTF-8');
+                $this->assertArrayNotHasKey($lower, $seenLowerFiles, 'Case-insensitive collision for ' . $path);
+                $seenLowerFiles[$lower] = true;
+            }
+        }
+
+        $courseDir = 'Bouwfysica, deel 2 bouwakoestiek - deel A';
+        $catDir = 'Oefeningen Reeks 1';
+
+        $this->assertContains($courseDir . '/' . $catDir . '/Samenvatting.pdf', $allPaths);
+        $this->assertContains($courseDir . '/' . $catDir . '/samenvatting_1.pdf', $allPaths);
+        $this->assertContains($courseDir . '/Oefening #1.pdf', $allPaths);
+        $this->assertContains($catDir . '/Samenvatting.pdf', $allPaths);
+
+        $this->assertSame("%PDF-1.7\nupper", $zip->getFromName($courseDir . '/' . $catDir . '/Samenvatting.pdf'));
+        $this->assertSame("%PDF-1.7\nlower", $zip->getFromName($courseDir . '/' . $catDir . '/samenvatting_1.pdf'));
+        $this->assertSame("%PDF-1.7\nhash", $zip->getFromName($courseDir . '/Oefening #1.pdf'));
+
+        $indexHtml = (string) $zip->getFromName('burgieclan-documents-index.html');
+        preg_match_all('/<a href="([^"]+)"/', $indexHtml, $matches);
+        $this->assertNotEmpty($matches[1]);
+        foreach ($matches[1] as $href) {
+            $this->assertStringNotContainsString('#', $href, 'Fragment # must be percent-encoded in href');
+            $decodedHref = htmlspecialchars_decode($href, ENT_QUOTES);
+            $decoded = implode('/', array_map('rawurldecode', explode('/', $decodedHref)));
+            $this->assertContains($decoded, $allPaths, 'Index link must match an actual ZIP entry: ' . $href);
+        }
+        $this->assertStringContainsString('Oefening%20%231.pdf', $indexHtml);
     }
 
     public function testEveryDocumentInAZipCountsAsADownload()

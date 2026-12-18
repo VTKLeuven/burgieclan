@@ -54,17 +54,41 @@ final class DownloadZipController extends AbstractController
      * Bump whenever the zip layout or index format changes, so previously cached zips
      * are rebuilt instead of being served with the old layout.
      */
-    private const FORMAT_VERSION = 2;
+    private const FORMAT_VERSION = 3;
 
     /**
-     * The entry name each document was actually written under inside the zip, by
-     * document id. Filled while adding files, read back when the HTML index is
-     * generated so its links match the entries — including the "_1" suffix the
-     * duplicate handling may have added.
+     * The exact entry path each document was written under inside the zip, keyed by
+     * "$parentDir\0$documentId". Filled while adding files, read back when the HTML index
+     * is generated so its links match the actual archive entries — including any "_1"
+     * deduplication suffix and even when the same document appears in multiple locations.
      *
-     * @var array<int, string>
+     * @var array<string, string>
      */
-    private array $zipEntryNames = [];
+    private array $zipEntryPaths = [];
+
+    /**
+     * Lowercased archive entry paths already written to the zip, preventing case-insensitive
+     * filename collisions when the archive is extracted on Windows or macOS.
+     *
+     * @var array<string, true>
+     */
+    private array $usedEntryPaths = [];
+
+    /**
+     * Resolved sanitized folder paths for programs, modules and courses in the zip being built,
+     * keyed by "$parentDir\0$kind\0$id", so the HTML index uses the exact same paths.
+     *
+     * @var array<string, string>
+     */
+    private array $folderPaths = [];
+
+    /**
+     * Lowercased folder paths already claimed by programs, modules and courses, so sibling
+     * folders whose sanitized names collide case-insensitively never merge unexpectedly.
+     *
+     * @var array<string, true>
+     */
+    private array $usedFolderPaths = [];
 
     /**
      * Local copies of the documents in the zip being built. ZipArchive reads added files
@@ -248,7 +272,7 @@ final class DownloadZipController extends AbstractController
             // A replaced file gets a new stored name (the namer appends a uniqid).
             $document->getFileName(),
             DownloadFilename::forDocument($document),
-            $document->getCategory()->getNameEn(),
+            $this->categoryFolderName($document),
             $document->getYear(),
             $document->getUpdatedAt()->format(DATE_ATOM),
             // A tag change alone need not touch updatedAt, so tags count on their own.
@@ -275,7 +299,10 @@ final class DownloadZipController extends AbstractController
             throw new RuntimeException('Could not create a temporary file for the zip.');
         }
 
-        $this->zipEntryNames = [];
+        $this->zipEntryPaths = [];
+        $this->usedEntryPaths = [];
+        $this->folderPaths = [];
+        $this->usedFolderPaths = [];
 
         try {
             $zip = new ZipArchive();
@@ -329,66 +356,80 @@ final class DownloadZipController extends AbstractController
     private function addProgramsToZip(ZipArchive $zip, array $programs): void
     {
         foreach ($programs as $program) {
-            $programName = $program->getName();
-            $zip->addEmptyDir($programName);
-            $this->addModulesToZip($zip, $program->getModules()->toArray(), $programName);
+            assert($program instanceof Program);
+            $folderName = DownloadFilename::forFolder($program->getName(), 'program-' . $program->getId());
+            $programDir = $this->allocateFolderPath('', $folderName);
+            $this->folderPaths["\0program\0" . $program->getId()] = $programDir;
+            $zip->addEmptyDir($programDir);
+            $this->addModulesToZip($zip, $program->getModules()->toArray(), $programDir);
         }
     }
 
     private function addModulesToZip(ZipArchive $zip, array $modules, string $parentDir): void
     {
         foreach ($modules as $module) {
-            $moduleName = $parentDir ? $parentDir . '/' . $module->getName() : $module->getName();
-            $zip->addEmptyDir($moduleName);
-            $this->addModulesToZip($zip, $module->getModules()->toArray(), $moduleName);
-            $this->addCoursesToZip($zip, $module->getCourses()->toArray(), $moduleName);
+            assert($module instanceof Module);
+            $folderName = DownloadFilename::forFolder($module->getName(), 'module-' . $module->getId());
+            $moduleDir = $this->allocateFolderPath($parentDir, $folderName);
+            $this->folderPaths[$parentDir . "\0module\0" . $module->getId()] = $moduleDir;
+            $zip->addEmptyDir($moduleDir);
+            $this->addModulesToZip($zip, $module->getModules()->toArray(), $moduleDir);
+            $this->addCoursesToZip($zip, $module->getCourses()->toArray(), $moduleDir);
         }
     }
 
     private function addCoursesToZip(ZipArchive $zip, array $courses, string $parentDir): void
     {
         foreach ($courses as $course) {
-            $courseName = $parentDir ? $parentDir . '/' . $course->getName() : $course->getName();
-            $zip->addEmptyDir($courseName);
+            assert($course instanceof Course);
+            $folderName = DownloadFilename::forFolder($course->getName(), 'course-' . $course->getId());
+            $courseDir = $this->allocateFolderPath($parentDir, $folderName);
+            $this->folderPaths[$parentDir . "\0course\0" . $course->getId()] = $courseDir;
+            $zip->addEmptyDir($courseDir);
             $documents = $this->documentRepository->findApprovedByCourseWithFile($course);
-            $this->addDocumentsToZip($zip, $documents, $courseName);
+            $this->addDocumentsToZip($zip, $documents, $courseDir);
         }
     }
 
     private function addDocumentsToZip(ZipArchive $zip, array $documents, string $parentDir): void
     {
+        /** @var array<string, array{folder: string, documents: Document[]}> $documentsByCategory */
         $documentsByCategory = [];
         foreach ($documents as $document) {
             assert($document instanceof Document);
-            $category = (string) $document->getCategory()->getNameEn();
-            if (!isset($documentsByCategory[$category])) {
-                $documentsByCategory[$category] = [];
+            $categoryFolder = $this->categoryFolderName($document);
+            $groupKey = mb_strtolower($categoryFolder, 'UTF-8');
+            if (!isset($documentsByCategory[$groupKey])) {
+                $documentsByCategory[$groupKey] = [
+                    'folder' => $categoryFolder,
+                    'documents' => [],
+                ];
             }
-            $documentsByCategory[$category][] = $document;
+            $documentsByCategory[$groupKey]['documents'][] = $document;
         }
 
-        // Track used filenames within each category to handle duplicates
-        $usedFilenames = [];
-
-        foreach ($documentsByCategory as $category => $categoryDocuments) {
-            $categoryDir = trim($parentDir !== '' ? $parentDir . '/' . $category : $category, '/');
+        foreach ($documentsByCategory as $group) {
+            $categoryFolder = $group['folder'];
+            $categoryDir = trim(
+                $parentDir !== '' && $categoryFolder !== ''
+                    ? $parentDir . '/' . $categoryFolder
+                    : ($parentDir !== '' ? $parentDir : $categoryFolder),
+                '/'
+            );
             if ($categoryDir !== '') {
                 $zip->addEmptyDir($categoryDir);
             }
-            $usedFilenames[$category] = [];
 
-            foreach ($categoryDocuments as $document) {
+            foreach ($group['documents'] as $document) {
                 if ($document->getFileName()) {
                     $tempFile = $this->copyToTempFile($document);
                     if ($tempFile !== null) {
                         // The stored name carries the uniqid the SmartUniqueNamer appended
                         // on upload; inside the zip we want the document's own name.
                         $originalFileName = DownloadFilename::forDocument($document);
-                        $fileNameToUse = $this->getUniqueFileName($originalFileName, $usedFilenames[$category]);
-                        $usedFilenames[$category][] = $fileNameToUse;
-                        $this->zipEntryNames[$document->getId()] = $fileNameToUse;
+                        $entryName = $this->allocateFileEntryPath($categoryDir, $originalFileName);
+                        $this->zipEntryPaths[$parentDir . "\0" . $document->getId()] = $entryName;
 
-                        $entryName = $categoryDir !== '' ? $categoryDir . '/' . $fileNameToUse : $fileNameToUse;
                         $zip->addFile($tempFile, $entryName);
                         // Stored, not deflated: PDFs, images and Office files are compressed
                         // already, so deflating costs CPU time and saves next to nothing.
@@ -434,29 +475,79 @@ final class DownloadZipController extends AbstractController
     }
 
     /**
-     * Ensures a filename is unique by adding a numerical suffix if needed
-     *
-     * @param string $fileName Original filename
-     * @param array $existingFiles List of filenames already in use
-     * @return string Unique filename
+     * Sanitized category folder name for a document, falling back from English to Dutch when
+     * `name_en` is unset or empty, and returning '' if nothing usable remains.
      */
-    private function getUniqueFileName(string $fileName, array $existingFiles): string
+    private function categoryFolderName(Document $document): string
     {
-        if (!in_array($fileName, $existingFiles)) {
-            return $fileName;
+        $category = $document->getCategory();
+        $raw = $category->getNameEn();
+        if (null === $raw || '' === trim($raw)) {
+            $raw = $category->getNameNl();
+        }
+
+        return DownloadFilename::forFolder($raw, '');
+    }
+
+    /**
+     * Allocates a case-insensitively unique folder path beneath $parentDir.
+     */
+    private function allocateFolderPath(string $parentDir, string $folderName): string
+    {
+        $makePath = static fn (string $name): string => $parentDir !== '' ? $parentDir . '/' . $name : $name;
+
+        $candidate = $makePath($folderName);
+        $key = mb_strtolower($candidate, 'UTF-8');
+        if (!isset($this->usedFolderPaths[$key])) {
+            $this->usedFolderPaths[$key] = true;
+
+            return $candidate;
+        }
+
+        $counter = 1;
+        do {
+            $candidate = $makePath("{$folderName}_{$counter}");
+            $key = mb_strtolower($candidate, 'UTF-8');
+            $counter++;
+        } while (isset($this->usedFolderPaths[$key]));
+
+        $this->usedFolderPaths[$key] = true;
+
+        return $candidate;
+    }
+
+    /**
+     * Allocates a case-insensitively unique archive entry path beneath $dir so extracted files
+     * never overwrite each other on Windows or macOS.
+     */
+    private function allocateFileEntryPath(string $dir, string $fileName): string
+    {
+        $makePath = static fn (string $name): string => $dir !== '' ? $dir . '/' . $name : $name;
+
+        $candidate = $makePath($fileName);
+        $key = mb_strtolower($candidate, 'UTF-8');
+        if (!isset($this->usedEntryPaths[$key])) {
+            $this->usedEntryPaths[$key] = true;
+
+            return $candidate;
         }
 
         $pathInfo = pathinfo($fileName);
-        $extension = isset($pathInfo['extension']) ? '.' . $pathInfo['extension'] : '';
+        $extension = isset($pathInfo['extension']) && $pathInfo['extension'] !== ''
+            ? '.' . $pathInfo['extension']
+            : '';
         $baseName = $pathInfo['filename'];
         $counter = 1;
 
-        // Keep incrementing counter until we find an unused filename
-        while (in_array("{$baseName}_{$counter}{$extension}", $existingFiles)) {
+        do {
+            $candidate = $makePath("{$baseName}_{$counter}{$extension}");
+            $key = mb_strtolower($candidate, 'UTF-8');
             $counter++;
-        }
+        } while (isset($this->usedEntryPaths[$key]));
 
-        return "{$baseName}_{$counter}{$extension}";
+        $this->usedEntryPaths[$key] = true;
+
+        return $candidate;
     }
 
     /**
@@ -918,13 +1009,22 @@ final class DownloadZipController extends AbstractController
             return '';
         }
 
-        // Link to the name the file carries inside the zip, not the storage name.
-        $fileName = $this->zipEntryNames[$document->getId()] ?? DownloadFilename::forDocument($document);
-
-        // Create a relative path for the document within the ZIP matching addDocumentsToZip().
-        $categoryName = (string) $document->getCategory()->getNameEn();
-        $categoryDir = trim($parentPath !== '' ? $parentPath . '/' . $categoryName : $categoryName, '/');
-        $filePath = $categoryDir !== '' ? $categoryDir . '/' . $fileName : $fileName;
+        // Link to the exact entry path written into the zip for this location.
+        $filePath = $this->zipEntryPaths[$parentPath . "\0" . $document->getId()] ?? null;
+        if (null === $filePath) {
+            $fallbackName = DownloadFilename::forDocument($document);
+            $categoryFolder = $this->categoryFolderName($document);
+            $categoryDir = trim(
+                $parentPath !== '' && $categoryFolder !== ''
+                    ? $parentPath . '/' . $categoryFolder
+                    : ($parentPath !== '' ? $parentPath : $categoryFolder),
+                '/'
+            );
+            $filePath = $categoryDir !== '' ? $categoryDir . '/' . $fallbackName : $fallbackName;
+        }
+        $fileName = basename($filePath);
+        // Percent-encode each path segment so characters like '#' or '?' do not truncate the link.
+        $encodedHref = implode('/', array_map('rawurlencode', explode('/', $filePath)));
 
         $html = '<div class="document">';
 
@@ -936,8 +1036,9 @@ final class DownloadZipController extends AbstractController
         $fileExt = pathinfo($fileName, PATHINFO_EXTENSION);
 
         $html .= '<div class="document-title">';
-        $html .= '<a href="' . htmlspecialchars($filePath) . '" target="_blank" title="' . htmlspecialchars($fileName) . '">' .
-            htmlspecialchars($displayName);
+        $html .= '<a href="' . htmlspecialchars($encodedHref, ENT_QUOTES) . '" target="_blank" title="'
+            . htmlspecialchars($fileName, ENT_QUOTES) . '">'
+            . htmlspecialchars($displayName);
         // Add file extension directly next to the filename
         if ($fileExt) {
             $html .= '<span class="file-ext">' . htmlspecialchars($fileExt) . '</span>';
@@ -1031,8 +1132,10 @@ final class DownloadZipController extends AbstractController
         $documents = $this->documentRepository->findApprovedByCourseWithFile($course);
         $documentCount = count($documents);
 
-        // Construct the full path for this course
-        $coursePath = $parentPath ? $parentPath . '/' . $course->getName() : $course->getName();
+        // Construct the full path for this course matching addCoursesToZip().
+        $fallbackCourseFolder = DownloadFilename::forFolder($course->getName(), 'course-' . $course->getId());
+        $coursePath = $this->folderPaths[$parentPath . "\0course\0" . $course->getId()]
+            ?? ($parentPath !== '' ? $parentPath . '/' . $fallbackCourseFolder : $fallbackCourseFolder);
 
         // Build course display name with course code if available
         $courseDisplayName = htmlspecialchars($course->getName());
@@ -1048,6 +1151,9 @@ final class DownloadZipController extends AbstractController
         $documentsByCategory = [];
         foreach ($documents as $document) {
             $category = $document->getCategory()->getNameEn();
+            if (null === $category || '' === trim($category)) {
+                $category = $document->getCategory()->getNameNl();
+            }
             if (!isset($documentsByCategory[$category])) {
                 $documentsByCategory[$category] = [];
             }
@@ -1083,8 +1189,10 @@ final class DownloadZipController extends AbstractController
     {
         $moduleId = 'module-' . $module->getId();
 
-        // Construct the full path for this module
-        $modulePath = $parentPath ? $parentPath . '/' . $module->getName() : $module->getName();
+        // Construct the full path for this module matching addModulesToZip().
+        $fallbackModuleFolder = DownloadFilename::forFolder($module->getName(), 'module-' . $module->getId());
+        $modulePath = $this->folderPaths[$parentPath . "\0module\0" . $module->getId()]
+            ?? ($parentPath !== '' ? $parentPath . '/' . $fallbackModuleFolder : $fallbackModuleFolder);
 
         $html = '<div class="section module">
             <h4 data-target="' . $moduleId . '-content">' . htmlspecialchars($module->getName()) . ' <span class="icon">▼</span></h4>
@@ -1116,7 +1224,8 @@ final class DownloadZipController extends AbstractController
     private function renderProgramHTML(Program $program): string
     {
         $programId = 'program-' . $program->getId();
-        $programPath = $program->getName();
+        $programPath = $this->folderPaths["\0program\0" . $program->getId()]
+            ?? DownloadFilename::forFolder($program->getName(), 'program-' . $program->getId());
 
         $html = '<div class="section program">
             <h3 data-target="' . $programId . '-content">' . htmlspecialchars($program->getName()) . ' <span class="icon">▼</span></h3>
