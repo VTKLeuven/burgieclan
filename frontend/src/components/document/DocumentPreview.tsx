@@ -15,14 +15,16 @@ import VoteButton from "@/components/ui/buttons/VoteButton";
 import CurriculumPageHeader from "@/components/ui/DynamicBreadcrumb";
 import FavoriteButton from "@/components/ui/FavoriteButton";
 import { useUser } from "@/components/UserContext";
+import { useToast } from "@/components/ui/Toast";
 import { logDocumentView } from "@/hooks/logDocumentView";
+import { openDocumentInline, useDocumentFileUrl } from "@/hooks/useDocumentFileUrl";
 import { useSiblingDocuments } from "@/hooks/useSiblingDocuments";
 import { useApi } from "@/hooks/useApi";
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Document } from "@/types/entities";
 import { convertToDocument } from "@/utils/convertToEntity";
 import { formatFileSize } from "@/utils/fileSize";
-import { convertsToPdf, inlineUrl, pdfCopyInlineUrl, previewKindFor } from "@/utils/previewableFile";
+import { convertsToPdf, previewKindFor } from "@/utils/previewableFile";
 import { useDocumentAsidePanel } from "@/components/layout/ShellPanels";
 import SlideColumn from "@/components/layout/SlideColumn";
 import { cn } from "@/lib/utils";
@@ -64,6 +66,38 @@ const PDFViewer = dynamic(() => import("@/components/document/pdf/PDFViewer"), {
  */
 const ASIDE_MIN_WIDTH = 1080;
 
+/**
+ * Renders an image document through a short-lived signed URL (matching PDFViewer) so an expired
+ * 1-hour JWT refreshes transparently instead of failing with a raw 401 on `/files/download`.
+ */
+function DocumentImagePreview({ documentId, alt }: { documentId: number; alt?: string }) {
+    const { t } = useTranslation();
+    const { url, failed } = useDocumentFileUrl(documentId, { inline: true });
+
+    if (failed) {
+        return (
+            <div className="vtk-empty flex h-80 w-full items-center justify-center text-center">
+                {t('document.preview-error')}
+            </div>
+        );
+    }
+
+    if (!url) {
+        return <div className="h-80 w-full animate-pulse rounded-[6px] bg-surface" aria-busy="true" />;
+    }
+
+    // Not next/image: the signed link points at storage (or a pre-signed bucket URL) and is
+    // one-off per user, never a candidate for the image optimizer's cache.
+    return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+            src={url}
+            alt={alt ?? ''}
+            className="max-h-[75vh] max-w-full rounded-[6px] object-contain"
+        />
+    );
+}
+
 /** One fact in the line under the title: an icon, then the label in grey and the value in ink. */
 function Fact({ icon, label, children }: { icon: ReactNode; label?: string; children: ReactNode }) {
     return (
@@ -94,6 +128,7 @@ export default function DocumentPreview({ id }: { id: string }) {
     const showAside = roomForAside && asidePanel.open;
 
     const { user } = useUser();
+    const { showToast } = useToast();
     const { documents: siblings, loading: siblingsLoading } = useSiblingDocuments(
         document?.course?.id,
         document?.category?.id,
@@ -164,20 +199,23 @@ export default function DocumentPreview({ id }: { id: string }) {
     const hasPdfCopy = isOfficeFile && document.previewStatus === 'ready';
     const isPdf = previewKind === 'pdf';
     const isImage = previewKind === 'image';
-    // Null when the file is not one the browser can draw, which is also the only case where
-    // the "open in a new tab" control has nothing to point at.
-    const inlineHref = !document.contentUrl
-        ? null
-        : previewKind
-            ? inlineUrl(document.contentUrl)
-            : hasPdfCopy ? pdfCopyInlineUrl(document.contentUrl) : null;
+    const canOpenInline = Boolean(document.contentUrl && (previewKind || hasPdfCopy));
     const locale = currentLocale === 'nl' ? 'nl-BE' : 'en-GB';
+
+    const handleOpenInBrowser = async () => {
+        const result = await openDocumentInline(document.id, !previewKind && hasPdfCopy);
+        if (result && 'error' in result) {
+            const errorMessage = result.error.detail ?? result.error.message ?? 'Download failed';
+            showToast(t('download.download-error', { error: errorMessage }), 'error');
+        }
+    };
 
     const comments = (
         <DocumentCommentSection
             key={document.id}
             documentId={document.id}
-            file={document.contentUrl}
+            file={document.contentUrl && (isPdf || hasPdfCopy) ? document.contentUrl : undefined}
+            pdfCopy={hasPdfCopy}
             displayInline={showAside}
         />
     );
@@ -201,17 +239,16 @@ export default function DocumentPreview({ id }: { id: string }) {
             <DocumentSiblingNav document={document} />
             {!showAside && comments}
             <FavoriteButton itemId={Number(id)} itemType="document" size={18} className="vtk-icon-button" />
-            {inlineHref && (
-                <a
-                    href={inlineHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
+            {canOpenInline && (
+                <button
+                    type="button"
+                    onClick={handleOpenInBrowser}
                     className="vtk-icon-button max-sm:hidden"
                     title={t('document.open-in-browser')}
                     aria-label={t('document.open-in-browser')}
                 >
                     <ExternalLink className="size-[18px]" />
-                </a>
+                </button>
             )}
             {hasPdfCopy && <DownloadPdfCopyButton document={document} disabled={!user} />}
             <DownloadSingleDocumentButton
@@ -348,16 +385,7 @@ export default function DocumentPreview({ id }: { id: string }) {
                         ) : (
                             <div className="flex justify-center overflow-x-auto p-4">
                                 {document.contentUrl && isImage ? (
-                                    // Not next/image: contentUrl points at the backend's download
-                                    // route, which would need a remotePatterns entry per deployment
-                                    // and gains nothing here — the file is authenticated, one-off,
-                                    // and never a candidate for the optimizer's cache.
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img
-                                        src={inlineUrl(document.contentUrl)}
-                                        alt={document.name}
-                                        className="max-h-[75vh] max-w-full rounded-[6px] object-contain"
-                                    />
+                                    <DocumentImagePreview documentId={document.id} alt={document.name} />
                                 ) : (
                                     <div className="vtk-empty flex h-80 w-full items-center justify-center text-center">
                                         {t(

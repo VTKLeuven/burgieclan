@@ -1,8 +1,9 @@
+import { ApiClient } from '@/actions/api';
 import { captureException } from "@sentry/nextjs";
+import { isErrorResponse } from '@/hooks/useApi';
 import { fetchDocumentFileUrl } from '@/hooks/useDocumentFileUrl';
 import { useToast } from '@/components/ui/Toast';
 import type { Document } from '@/types/entities';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -38,7 +39,6 @@ const useDownloadContent = () => {
     const [error, setError] = useState<string | null>(null);
     const { showToast } = useToast();
     const { t } = useTranslation();
-    const router = useRouter();
 
     // Handle download error notifications
     useEffect(() => {
@@ -52,31 +52,6 @@ const useDownloadContent = () => {
             showToast(t('download.download-error', { error }), 'error');
         }
     }, [error, showToast, t]);
-
-    /**
-     * Check if a response indicates JWT expiration and redirect to login if needed
-     * @param response The fetch response to check
-     * @returns true if the JWT is expired and the user was redirected, false otherwise
-     */
-    const handleJwtExpiration = async (response: Response): Promise<boolean> => {
-        if (response.status === 401) {
-            try {
-                const errorData = await response.json();
-                if (errorData.detail?.includes('Expired JWT') || errorData.title?.includes('Expired JWT')) {
-                    // Capture the current URL to redirect back after login
-                    const currentPath = window.location.pathname + window.location.search;
-                    router.push(`/login?redirectTo=${encodeURIComponent(currentPath)}`);
-                    return true;
-                }
-            } catch {
-                // If we can't parse the JSON (e.g., not a JSON response), still handle as 401
-                const currentPath = window.location.pathname + window.location.search;
-                router.push(`/login?redirectTo=${encodeURIComponent(currentPath)}`);
-                return true;
-            }
-        }
-        return false;
-    };
 
     /**
      * Download a single document.
@@ -156,30 +131,25 @@ const useDownloadContent = () => {
                 courses: options.courseIds?.map(id => `/api/courses/${id}`) || [],
             };
 
-            // The backend builds (or reuses) the zip and answers with a short-lived link to it.
-            const response = await fetch(`${backendBaseUrl}/api/zip`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/ld+json',
-                },
-                body: JSON.stringify(payload),
-                credentials: 'include', // This ensures cookies (including JWT) are sent with the request
-            });
-
-            // Check for JWT expiration
-            if (await handleJwtExpiration(response)) {
-                return; // Do nothing because handleJwtExpiration already redirected to login
+            // Route through ApiClient so an expired 1-hour JWT refreshes transparently via the
+            // 30-day refresh token instead of failing with 401 and kicking the user to /login.
+            let result: unknown;
+            try {
+                result = await ApiClient('POST', '/api/zip', payload);
+            } catch {
+                // Login redirect from ApiClient; Next.js carries it out.
+                return;
             }
 
-            if (!response.ok) {
-                throw new Error(`Failed to download: ${response.status} ${response.statusText}`);
+            if (isErrorResponse(result)) {
+                throw new Error(result.error.detail ?? result.error.message ?? 'Download failed');
             }
 
-            if (response.status === 204) {
+            if (result === null) {
                 throw new Error('Nothing to download');
             }
 
-            const { url } = await response.json() as { url?: unknown };
+            const url = (result as { url?: unknown }).url;
             if (typeof url !== 'string') {
                 throw new Error('Unexpected response from the server');
             }

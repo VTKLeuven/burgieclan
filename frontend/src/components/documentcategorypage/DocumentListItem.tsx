@@ -5,8 +5,10 @@ import DownloadButton from '@/components/ui/DownloadButton';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import VoteButton from '@/components/ui/buttons/VoteButton';
+import { useToast } from '@/components/ui/Toast';
+import { openDocumentInline } from '@/hooks/useDocumentFileUrl';
 import type { Document } from '@/types/entities';
-import { convertsToPdf, fileExtensionFor, inlineUrl, pdfCopyInlineUrl, previewKindFor } from '@/utils/previewableFile';
+import { convertsToPdf, fileExtensionFor, previewKindFor } from '@/utils/previewableFile';
 import { ExternalLink, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -30,6 +32,7 @@ const DocumentListItem: React.FC<DocumentListItemProps> = ({
     courseParts,
 }) => {
     const { t, i18n } = useTranslation();
+    const { showToast } = useToast();
 
     const uploader = document.anonymous
         ? t('course-page.documents.anonymous')
@@ -42,13 +45,22 @@ const DocumentListItem: React.FC<DocumentListItemProps> = ({
     // Collection responses carry no mimetype - resolving one means touching the file - but the
     // content URL ends in the stored filename, which is what decides previewability anyway.
     // Office files open their PDF copy once the backend has made it.
-    const inlineHref = !document.contentUrl
-        ? null
-        : previewKindFor(document.contentUrl)
-            ? inlineUrl(document.contentUrl)
-            : document.previewStatus === 'ready' && convertsToPdf(document.contentUrl)
-                ? pdfCopyInlineUrl(document.contentUrl)
-                : null;
+    const hasDirectPreview = Boolean(document.contentUrl && previewKindFor(document.contentUrl));
+    const hasPdfCopy = Boolean(
+        !hasDirectPreview
+        && document.contentUrl
+        && document.previewStatus === 'ready'
+        && convertsToPdf(document.contentUrl)
+    );
+    const canOpenInline = hasDirectPreview || hasPdfCopy;
+
+    const handleOpenInBrowser = async () => {
+        const result = await openDocumentInline(document.id, hasPdfCopy);
+        if (result && 'error' in result) {
+            const errorMessage = result.error.detail ?? result.error.message ?? 'Download failed';
+            showToast(t('download.download-error', { error: errorMessage }), 'error');
+        }
+    };
     const fileType = (
         fileExtensionFor(document.filename) ?? fileExtensionFor(document.contentUrl)
     )?.toUpperCase();
@@ -177,17 +189,16 @@ const DocumentListItem: React.FC<DocumentListItemProps> = ({
                         <FavoriteButton itemId={document.id} itemType="document" size={16} className="vtk-icon-button" />
                         {/* Checking whether a scan is the right one should not mean putting a file on
                             disk first, so the browser's own viewer sits next to the download. */}
-                        {inlineHref && (
-                            <a
-                                href={inlineHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                        {canOpenInline && (
+                            <button
+                                type="button"
+                                onClick={handleOpenInBrowser}
                                 className="vtk-icon-button"
                                 title={t('document.open-in-browser')}
                                 aria-label={t('document.open-in-browser')}
                             >
                                 <ExternalLink size={16} />
-                            </a>
+                            </button>
                         )}
                         <DownloadButton documents={[document]} size={16} />
                     </span>

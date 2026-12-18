@@ -14,7 +14,6 @@ export const ALLOWED_MIME_TYPES = [
     'image/jpeg',
     'image/jpg',
     'image/png',
-    'image/svg+xml',
     'image/gif',
     'image/webp',
     'application/zip',
@@ -78,11 +77,10 @@ export const ALLOWED_FILE_EXTENSIONS = [
     '.csv',
     '.md',
     '.markdown',
-    // Images
+    // Images (svg excluded to match backend CreateDocumentController)
     '.jpg',
     '.jpeg',
     '.png',
-    '.svg',
     '.gif',
     '.webp',
     // Archives

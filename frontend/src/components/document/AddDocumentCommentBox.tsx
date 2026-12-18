@@ -9,11 +9,12 @@ import { useTranslation } from "react-i18next";
 interface AddDocumentCommentBoxProps {
     documentId: number;
     file?: string;
+    pdfCopy?: boolean;
     content?: string;
     onCommentAdded?: (newComment: DocumentComment) => void;
 }
 
-export default function AddDocumentCommentBox({ documentId, file, content, onCommentAdded }: AddDocumentCommentBoxProps) {
+export default function AddDocumentCommentBox({ documentId, file, pdfCopy = false, content, onCommentAdded }: AddDocumentCommentBoxProps) {
     const { t } = useTranslation();
 
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -31,6 +32,7 @@ export default function AddDocumentCommentBox({ documentId, file, content, onCom
             <AddDocumentCommentModal
                 documentId={documentId}
                 file={file}
+                pdfCopy={pdfCopy}
                 isModalOpen={isModalOpen}
                 setIsModalOpen={setIsModalOpen}
                 onCommentAdded={onCommentAdded}

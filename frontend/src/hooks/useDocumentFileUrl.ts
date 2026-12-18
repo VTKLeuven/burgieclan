@@ -86,3 +86,36 @@ export function useDocumentFileUrl(documentId: number, { inline, pdfCopy = false
         failed: current !== null && current.url === null,
     };
 }
+
+/**
+ * Opens a document (or its generated PDF copy) inline in a new browser tab using a short-lived
+ * signed URL obtained through the token-refreshing API pipeline instead of the stateless
+ * `/files/download` cookie firewall.
+ *
+ * Opens the tab synchronously before awaiting the signed URL so popup blockers preserve the click
+ * gesture; clears `opener` immediately for tabnabbing safety.
+ */
+export async function openDocumentInline(
+    documentId: number,
+    pdfCopy = false,
+): Promise<DocumentFileUrlResult | null> {
+    const popup = window.open('', '_blank');
+    if (popup) {
+        popup.opener = null;
+    }
+
+    const result = await fetchDocumentFileUrl(documentId, true, pdfCopy);
+    if (result && 'url' in result) {
+        if (popup && !popup.closed) {
+            popup.location.href = result.url;
+        } else {
+            window.open(result.url, '_blank', 'noopener,noreferrer');
+        }
+        return result;
+    }
+
+    if (popup && !popup.closed) {
+        popup.close();
+    }
+    return result;
+}

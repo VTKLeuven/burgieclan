@@ -1,4 +1,5 @@
-import { isErrorResponse, useApi } from '@/hooks/useApi';
+import { ApiClient } from '@/actions/api';
+import { invalidateApiCache, isErrorResponse, useApi } from '@/hooks/useApi';
 import { UploadFormData } from '@/types/upload';
 import { FILE_SIZE_MB } from '@/utils/constants/upload';
 import { convertToTag } from '@/utils/convertToEntity';
@@ -27,6 +28,17 @@ const getDetailedErrorMessage = (error: unknown, t: TFunction): string => {
     };
 
     if (error instanceof ApiError) {
+        if (error.status === 400) {
+            if (/exceeds the maximum allowed size/i.test(error.message)) {
+                return t('upload.errors.payload_too_large', { size: FILE_SIZE_MB });
+            }
+            if (/not allowed|unsupported/i.test(error.message)) {
+                return t('upload.errors.unsupported_format');
+            }
+            if (error.message.trim() !== '') {
+                return error.message;
+            }
+        }
         const statusMessage = errorMessages[error.status.toString()];
         const messageMatch = errorMessages[error.message];
         return messageMatch || statusMessage || t('unexpected');
@@ -41,8 +53,9 @@ const getDetailedErrorMessage = (error: unknown, t: TFunction): string => {
 
 export const useDocumentUpload = () => {
     const [status, setStatus] = useState<UploadStatus>({ type: null, message: null });
+    const [isUploading, setIsUploading] = useState(false);
     const { t } = useTranslation();
-    const { request, loading: isLoading } = useApi();
+    const { request, loading: isTagLoading } = useApi();
 
     // Create a new tag and return its ID
     const createTag = async (tagName: string): Promise<number | null> => {
@@ -57,6 +70,7 @@ export const useDocumentUpload = () => {
 
     const uploadDocument = async (data: UploadFormData): Promise<boolean> => {
         setStatus({ type: null, message: null });
+        setIsUploading(true);
 
         try {
             if (!data.file) {
@@ -103,18 +117,27 @@ export const useDocumentUpload = () => {
                 });
             }
 
-            const result = await request('POST', '/api/documents', formData);
+            // Call ApiClient directly so backend 400 validation details reach getDetailedErrorMessage
+            // instead of being collapsed into `null` by useApi().request().
+            let result: unknown;
+            try {
+                result = await ApiClient('POST', '/api/documents', formData);
+            } catch {
+                // Login redirect from ApiClient; let Next.js navigate without flashing an error.
+                return false;
+            }
+
+            if (isErrorResponse(result)) {
+                const apiMessage = result.error?.detail ?? result.error?.message ?? t('unexpected');
+                const apiStatus = result.error?.status ?? 500;
+                throw new ApiError(apiMessage, apiStatus);
+            }
 
             if (!result) {
                 throw new Error(t('unexpected'));
             }
 
-            if (isErrorResponse(result)) {
-                const apiMessage = result.error?.message ?? result.error?.detail ?? t('unexpected');
-                const apiStatus = result.error?.status ?? 500;
-                throw new ApiError(apiMessage, apiStatus);
-            }
-
+            invalidateApiCache();
             setStatus({
                 type: 'success',
                 message: t('upload.dialog.success')
@@ -128,11 +151,13 @@ export const useDocumentUpload = () => {
                 message
             });
             return false;
+        } finally {
+            setIsUploading(false);
         }
     };
 
     return {
-        isLoading,
+        isLoading: isUploading || isTagLoading,
         status,
         uploadDocument,
         resetStatus: () => setStatus({ type: null, message: null })

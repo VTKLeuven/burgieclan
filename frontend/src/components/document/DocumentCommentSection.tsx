@@ -14,12 +14,14 @@ import { apiEndpoints } from '@/utils/apiEndpoints';
 interface DocumentCommentSectionProps {
     documentId: number;
     file?: string;
+    pdfCopy?: boolean;
     displayInline: boolean;
 }
 
 export default function DocumentCommentSection({
     documentId,
     file,
+    pdfCopy = false,
     displayInline,
 }: DocumentCommentSectionProps) {
     const readPreloadedApi = usePreloadedApi();
@@ -58,6 +60,7 @@ export default function DocumentCommentSection({
             <AddDocumentCommentBox
                 documentId={documentId}
                 file={file}
+                pdfCopy={pdfCopy}
                 onCommentAdded={handleCommentAdded}
             />
 

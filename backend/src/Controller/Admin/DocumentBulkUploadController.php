@@ -9,6 +9,7 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Repository\CourseRepository;
 use App\Repository\DocumentCategoryRepository;
+use App\Utils\DownloadFilename;
 use DateTime;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -159,7 +160,6 @@ class DocumentBulkUploadController extends AbstractController
                                         'text/csv',
                                         'image/jpeg',
                                         'image/png',
-                                        'image/svg+xml',
                                         'image/gif',
                                         'image/webp',
                                         'video/mp4',
@@ -256,12 +256,7 @@ class DocumentBulkUploadController extends AbstractController
 
         // Process uploaded files
         $documentsMetadata = [];
-        $sessionId = session_id();
-        $projectDir = $this->getParameter('kernel.project_dir');
-        if (!is_string($projectDir) || empty($projectDir)) {
-            throw new \RuntimeException('Project directory parameter "kernel.project_dir" is missing or invalid.');
-        }
-        $tempDir = $projectDir . self::TEMP_DIR . $sessionId;
+        $tempDir = $this->getSessionTempDir();
 
         if (!is_dir($tempDir)) {
             mkdir($tempDir, 0777, true);
@@ -301,17 +296,18 @@ class DocumentBulkUploadController extends AbstractController
                 // from the path), and from there into the stored filename — so a
                 // uniqid prefix here would show up in every download of this document.
                 $originalName = $uploadedFile->getClientOriginalName();
+                $safeFilename = DownloadFilename::forUpload($originalName);
                 $fileTempDir = $tempDir . '/' . uniqid();
                 if (!is_dir($fileTempDir) && !mkdir($fileTempDir, 0777, true) && !is_dir($fileTempDir)) {
                     throw new \RuntimeException('Could not create temporary directory: ' . $fileTempDir);
                 }
-                $uploadedFile->move($fileTempDir, $originalName);
-                $tmpPath = $fileTempDir . '/' . $originalName;
+                $movedFile = $uploadedFile->move($fileTempDir, $safeFilename);
+                $tmpPath = $movedFile->getPathname();
 
                 // Preserve the original file timestamp if available
-                $timestamp = $fileTimestamps[$fileIndex];
-                if (isset($timestamp) && is_numeric($timestamp)) {
-                    touch($tmpPath, (int)$timestamp);
+                $timestamp = $fileTimestamps[$fileIndex] ?? null;
+                if (is_numeric($timestamp)) {
+                    touch($tmpPath, (int) $timestamp);
                 }
 
                 // Determine year based on settings
@@ -323,13 +319,13 @@ class DocumentBulkUploadController extends AbstractController
                 }
 
                 // Extract document name from filename with proper formatting
-                $documentName = $this->getSuggestedNameFromFilename($originalName);
+                $documentName = $this->getSuggestedNameFromFilename($safeFilename);
 
                 $fileIndex++;
 
                 $documentsMetadata[] = [
                     'tmpPath' => $tmpPath,
-                    'originalName' => $originalName,
+                    'originalName' => $safeFilename,
                     'name' => $documentName,
                     'year' => $year,
                     'size' => filesize($tmpPath),
@@ -756,11 +752,25 @@ class DocumentBulkUploadController extends AbstractController
         }
 
         // Try to remove the session directory
-        $sessionId = session_id();
-        $projectDir = $this->getParameter('kernel.project_dir');
-        $tempDir = $projectDir . self::TEMP_DIR . $sessionId;
+        $tempDir = $this->getSessionTempDir();
         if (is_dir($tempDir)) {
             @rmdir($tempDir);
         }
+    }
+
+    private function getSessionTempDir(): string
+    {
+        $session = $this->requestStack->getSession();
+        if (!$session->isStarted()) {
+            $session->start();
+        }
+
+        $sessionId = preg_replace('/[^A-Za-z0-9_-]/', '', $session->getId()) ?: 'default';
+        $projectDir = $this->getParameter('kernel.project_dir');
+        if (!is_string($projectDir) || empty($projectDir)) {
+            throw new \RuntimeException('Project directory parameter "kernel.project_dir" is missing or invalid.');
+        }
+
+        return $projectDir . self::TEMP_DIR . $sessionId;
     }
 }

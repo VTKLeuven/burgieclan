@@ -1,8 +1,10 @@
 import DocumentListItem from '@/components/documentcategorypage/DocumentListItem';
 import { Checkbox } from '@/components/ui/Checkbox';
 import Pagination from '@/components/ui/Pagination';
-import useRetrieveDocuments, { DocumentFilters, DocumentSortOptions } from '@/hooks/useRetrieveDocuments';
+import { apiGet, HydraCollection, isErrorResponse } from '@/hooks/useApi';
+import useRetrieveDocuments, { buildDocumentsQueryUrl, DocumentFilters, DocumentSortOptions } from '@/hooks/useRetrieveDocuments';
 import type { Course, Document, DocumentCategory, Tag } from '@/types/entities';
+import { convertToDocument } from '@/utils/convertToEntity';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import { Bone } from '@/components/loading/LoadingPage';
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
@@ -155,9 +157,12 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
         || (filters.tagNames?.length ?? 0) > 0,
     );
     const queryKey = JSON.stringify([effectiveFilters, sort]);
+    const scopeQueryKey = JSON.stringify([courses.map((c) => c.id), category?.id ?? null, effectiveFilters, sort]);
     const [pageState, setPageState] = useState({ queryKey, page: 1 });
     const page = pageState.queryKey === queryKey ? pageState.page : 1;
     const setPage = (next: number) => setPageState({ queryKey, page: next });
+    const [allSectionCache, setAllSectionCache] = useState<{ scopeQueryKey: string; documents: Document[] } | null>(null);
+    const [selectingAll, setSelectingAll] = useState(false);
 
     const { documents, loading, totalItems } = useRetrieveDocuments(
         page,
@@ -211,16 +216,65 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
             onParts(parts);
         }
     }, [loading, deduped, onParts, selectedPart, hasNonPartFilter]);
+    const hasMultiplePages = totalItems > ITEMS_PER_PAGE;
+    const cachedAllSectionDocs = allSectionCache?.scopeQueryKey === scopeQueryKey ? allSectionCache.documents : null;
     // The server counts every row; the copies hidden above are not files the reader will see.
-    // Exact while everything fits on one page, which is the common case for a single folder.
-    const shownTotal = totalItems - (documents.length - deduped.length);
+    // Once all pages are fetched for a multi-page selection, the deduped count is exact too.
+    const shownTotal = cachedAllSectionDocs
+        ? cachedAllSectionDocs.length
+        : totalItems - (documents.length - deduped.length);
     const courseParts = courses[0]?.parts;
     const groups = useMemo(
         () => (sort.field === 'year' ? groupByYear(shown) : [{ year: null, documents: shown }]),
         [shown, sort.field],
     );
     const showYearHeaders = sort.field === 'year';
-    const allSelected = shown.length > 0 && shown.every(isSelected);
+    const selectionPool = hasMultiplePages ? cachedAllSectionDocs : shown;
+    const allSelected = selectionPool !== null && selectionPool.length > 0 && selectionPool.every(isSelected);
+
+    const handleToggleSelectAll = async () => {
+        if (selectingAll) return;
+
+        if (!hasMultiplePages) {
+            onSelectMany(shown, !allSelected);
+            return;
+        }
+
+        if (cachedAllSectionDocs) {
+            onSelectMany(cachedAllSectionDocs, !allSelected);
+            return;
+        }
+
+        setSelectingAll(true);
+        try {
+            const url = buildDocumentsQueryUrl({
+                pagination: false,
+                course: courses,
+                category,
+                onlyUserDocuments: false,
+                filters: effectiveFilters,
+                sort,
+                includeFileMetadata: false,
+            });
+            const response = await apiGet(url);
+            if (!response || isErrorResponse(response)) {
+                return;
+            }
+            const rawMembers = Array.isArray(response)
+                ? response
+                : (response as HydraCollection<unknown>)['hydra:member'];
+            if (!Array.isArray(rawMembers)) {
+                return;
+            }
+            const fetched = rawMembers.map(convertToDocument);
+            const allDocs = courses.length > 1 ? dedupeBySeafileFile(fetched, courses[0].id) : fetched;
+            setAllSectionCache({ scopeQueryKey, documents: allDocs });
+            const alreadyAllSelected = allDocs.length > 0 && allDocs.every(isSelected);
+            onSelectMany(allDocs, !alreadyAllSelected);
+        } finally {
+            setSelectingAll(false);
+        }
+    };
 
     // A collapsed section with nothing in it is noise; a section without a title is the
     // course's own list and stays, so its empty message can point at the ones below.
@@ -238,7 +292,8 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
                 <Checkbox
                     label={allSelected ? t('course-page.documents.deselect-all') : t('course-page.documents.select-all')}
                     checked={allSelected}
-                    onChange={() => onSelectMany(shown, !allSelected)}
+                    disabled={selectingAll}
+                    onChange={() => { void handleToggleSelectAll(); }}
                     className="my-0"
                     labelClassName="text-small font-medium text-fg-muted"
                 />
