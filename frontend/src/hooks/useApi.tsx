@@ -301,13 +301,13 @@ export function useApi<T = unknown>() {
                 return null;
             }
 
+            if (!isPlainGet) {
+                invalidateApiCache();
+            }
+
             if (result === null) {
                 setData(null);
                 return null;
-            }
-
-            if (!isPlainGet) {
-                invalidateApiCache();
             }
 
             // Success case

@@ -10,7 +10,6 @@ use App\Entity\User;
 use App\Repository\DocumentOutdatedFlagRepository;
 use App\Security\Voter\DocumentFileVoter;
 use App\Service\RateLimit\UserRateLimiter;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -84,13 +83,8 @@ class DocumentOutdatedFlagController extends AbstractController
             return;
         }
 
-        try {
-            $this->entityManager->persist(new DocumentOutdatedFlag($user, $document, $reason, $note));
-            $this->entityManager->flush();
-        } catch (UniqueConstraintViolationException) {
-            // A second request from the same person got there first: their flag is in, so the
-            // summary below says so. The reason of that request stands.
-        }
+        // Atomic upsert via Postgres ON CONFLICT so concurrent double-clicks never close the EM.
+        $this->flags->upsert($user, $document, $reason, $note);
     }
 
     private function unflag(User $user, Document $document): void

@@ -10,8 +10,9 @@ use App\Entity\DocumentCommentVote;
 use App\Entity\DocumentVote;
 use App\Entity\User;
 use App\Entity\VotableInterface;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use RuntimeException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -50,21 +51,27 @@ class CreateVoteController extends AbstractController
         }
 
         // Determine the entity and vote types based on the route
-        [$entityClass, $voteClass, $apiClass] = match (true) {
+        [$entityClass, $voteClass, $apiClass, $tableName, $targetColumn] = match (true) {
             str_contains($route, 'document-comments') => [
                 DocumentComment::class,
                 DocumentCommentVote::class,
-                \App\ApiResource\DocumentCommentVoteApi::class
+                \App\ApiResource\DocumentCommentVoteApi::class,
+                'document_comment_vote',
+                'document_comment_id',
             ],
             str_contains($route, 'course-comments') => [
                 CourseComment::class,
                 CourseCommentVote::class,
-                \App\ApiResource\CourseCommentVoteApi::class
+                \App\ApiResource\CourseCommentVoteApi::class,
+                'course_comment_vote',
+                'course_comment_id',
             ],
             str_contains($route, 'documents') => [
                 Document::class,
                 DocumentVote::class,
-                \App\ApiResource\DocumentVoteApi::class
+                \App\ApiResource\DocumentVoteApi::class,
+                'document_vote',
+                'document_id',
             ],
             default => throw new NotFoundHttpException('Invalid route for vote creation'),
         };
@@ -103,38 +110,46 @@ class CreateVoteController extends AbstractController
             );
         }
 
-        // Create new vote
-        $vote = new $voteClass($user);
-        $vote->setVoteType($voteType);
+        // Atomic upsert via Postgres ON CONFLICT so concurrent double-clicks never trigger a
+        // UniqueConstraintViolationException that closes Doctrine's EntityManager.
+        $now = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
+        /** @var array{id: int|string, inserted: bool|int|string}|false $row */
+        $row = $this->entityManager->getConnection()->fetchAssociative(
+            sprintf(
+                'INSERT INTO %s (creator_id, %s, vote_type, created_at, updated_at)
+                 VALUES (:creatorId, :targetId, :voteType, :now, :now)
+                 ON CONFLICT (creator_id, %s) DO UPDATE
+                     SET vote_type = EXCLUDED.vote_type,
+                         updated_at = EXCLUDED.updated_at
+                 RETURNING id, (xmax = 0) AS inserted',
+                $tableName,
+                $targetColumn,
+                $targetColumn,
+            ),
+            [
+                'creatorId' => $user->getId(),
+                'targetId' => $entity->getId(),
+                'voteType' => $voteType,
+                'now' => $now,
+            ]
+        );
 
-        // Set the appropriate relationship
-        match ($entityClass) {
-            DocumentComment::class => $vote->setDocumentComment($entity),
-            CourseComment::class => $vote->setCourseComment($entity),
-            Document::class => $vote->setDocument($entity),
-        };
-
-        try {
-            $this->entityManager->persist($vote);
-            $this->entityManager->flush();
-        } catch (UniqueConstraintViolationException $e) {
-            // Handle race condition where vote was created between our check and persist
-            $existingVote = $entity->getUserVote($user);
-            if ($existingVote && $existingVote->getVoteType() !== $voteType) {
-                $existingVote->setVoteType($voteType);
-                $this->entityManager->flush();
-                $vote = $existingVote;
-            } elseif ($existingVote) {
-                $vote = $existingVote;
-            } else {
-                throw $e;
-            }
+        if (false === $row) {
+            throw new RuntimeException('Failed to persist vote.');
         }
+
+        $vote = $this->entityManager->getRepository($voteClass)->find((int) $row['id']);
+        if (null === $vote) {
+            throw new RuntimeException('Failed to load persisted vote.');
+        }
+
+        $inserted = filter_var($row['inserted'], FILTER_VALIDATE_BOOLEAN);
+        $status = $inserted ? Response::HTTP_CREATED : Response::HTTP_OK;
 
         $voteApi = $this->microMapper->map($vote, $apiClass);
         return new JsonResponse(
             $this->serializer->serialize($voteApi, 'json', ['groups' => ['vote:read']]),
-            Response::HTTP_CREATED,
+            $status,
             [],
             true
         );

@@ -196,6 +196,28 @@ class DocumentOutdatedFlagTest extends ApiTestCase
         }
     }
 
+    public function testConcurrentUpsertDoesNotCloseEntityManager(): void
+    {
+        $user = UserFactory::createOne();
+        $document = DocumentFactory::createOne(['under_review' => false]);
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $repo = $entityManager->getRepository(DocumentOutdatedFlag::class);
+        $managedUser = $entityManager->find(User::class, $user->getId());
+        $managedDoc = $entityManager->find(Document::class, $document->getId());
+        $this->assertNotNull($managedUser);
+        $this->assertNotNull($managedDoc);
+
+        $repo->upsert($managedUser, $managedDoc, OutdatedReason::PROFESSOR, 'First');
+        $repo->upsert($managedUser, $managedDoc, OutdatedReason::MATERIAL, 'Second');
+
+        $this->assertTrue($entityManager->isOpen());
+        $flags = $repo->findBy(['document' => $managedDoc]);
+        $this->assertCount(1, $flags);
+        $this->assertSame(OutdatedReason::MATERIAL, $flags[0]->getReason());
+        $this->assertSame('Second', $flags[0]->getNote());
+    }
+
     private function assertOutdatedInApi(object $document, bool $outdated): void
     {
         $this->send($this->token, 'GET', '/api/documents/' . $document->getId())

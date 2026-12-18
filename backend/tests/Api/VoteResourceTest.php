@@ -3,6 +3,7 @@
 namespace App\Tests\Api;
 
 use App\Entity\AbstractVote;
+use App\Entity\Document;
 use App\Factory\CourseCommentFactory;
 use App\Factory\CourseCommentVoteFactory;
 use App\Factory\DocumentCommentFactory;
@@ -10,6 +11,7 @@ use App\Factory\DocumentCommentVoteFactory;
 use App\Factory\DocumentFactory;
 use App\Factory\DocumentVoteFactory;
 use App\Factory\UserFactory;
+use Doctrine\ORM\EntityManagerInterface;
 
 class VoteResourceTest extends ApiTestCase
 {
@@ -848,5 +850,55 @@ class VoteResourceTest extends ApiTestCase
             ->assertJsonMatches('upvotes', 0)
             ->assertJsonMatches('downvotes', 0)
             ->assertJsonMatches('sum', 0);
+    }
+
+    public function testConcurrentVoteInsertRecoversWithoutClosingEntityManager(): void
+    {
+        $user = UserFactory::createOne(['plainPassword' => 'password']);
+        $document = DocumentFactory::createOne();
+        $token = $this->getToken($user->getUsername(), 'password');
+
+        $browser = $this->browser();
+        $browser->client()->disableReboot();
+
+        // Warm up and hydrate an empty votes collection in the shared EntityManager.
+        $browser->get(
+            '/api/documents/' . $document->getId() . '/votes',
+            ['headers' => ['Authorization' => 'Bearer ' . $token]]
+        )->assertStatus(200);
+
+        /** @var EntityManagerInterface $em */
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $managedDoc = $em->find(Document::class, $document->getId());
+        $this->assertNotNull($managedDoc);
+        $managedDoc->getVotes()->toArray();
+
+        // Simulate a competing request inserting a vote directly in Postgres after the collection
+        // was already hydrated in memory, forcing CreateVoteController down the ON CONFLICT path.
+        $now = (new \DateTimeImmutable('now'))->format('Y-m-d H:i:s');
+        $em->getConnection()->executeStatement(
+            'INSERT INTO document_vote (creator_id, document_id, vote_type, created_at, updated_at)
+             VALUES (:creatorId, :documentId, 1, :now, :now)',
+            [
+                'creatorId' => $user->getId(),
+                'documentId' => $document->getId(),
+                'now' => $now,
+            ]
+        );
+
+        $browser->post(
+            '/api/documents/' . $document->getId() . '/votes',
+            [
+                'json' => ['voteType' => -1],
+                'headers' => [
+                    'Authorization' => 'Bearer ' . $token,
+                    'Content-Type' => 'application/ld+json',
+                ],
+            ]
+        )
+            ->assertStatus(200)
+            ->assertJsonMatches('voteType', -1);
+
+        $this->assertTrue($em->isOpen());
     }
 }

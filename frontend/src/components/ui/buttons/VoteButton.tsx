@@ -1,4 +1,5 @@
-import { isErrorResponse, useApi } from "@/hooks/useApi";
+import { ApiClient } from "@/actions/api";
+import { invalidateApiCache, isErrorResponse, useApi } from "@/hooks/useApi";
 import { convertToVoteSummary } from "@/utils/convertToEntity";
 import { ArrowBigDownIcon, ArrowBigUpIcon } from "lucide-react";
 import { useEffect, useRef, useState } from 'react';
@@ -31,6 +32,7 @@ export default function VoteButton({
     const [isUpvoteHovered, setIsUpvoteHovered] = useState(false);
     const [isDownvoteHovered, setIsDownvoteHovered] = useState(false);
     const buttonRef = useRef<HTMLSpanElement>(null);
+    const submittingRef = useRef(false);
     const { request } = useApi();
 
     let apiEndpoint = '';
@@ -94,24 +96,35 @@ export default function VoteButton({
 
 
     const handleVote = async (direction: VoteDirection) => {
-        if (disabled) return;
+        if (disabled || submittingRef.current) return;
+        submittingRef.current = true;
 
-        const newVoteState = voteState === direction ? VoteDirection.NONE : direction;
+        try {
+            const newVoteState = voteState === direction ? VoteDirection.NONE : direction;
+            const delta = calculateVoteDelta(voteState, newVoteState);
+            const isUnvoting = newVoteState === VoteDirection.NONE;
 
-        const delta = calculateVoteDelta(voteState, newVoteState);
+            // Talk to ApiClient directly so a 204 DELETE (null) is distinguished from an error response.
+            let result: unknown;
+            try {
+                result = isUnvoting
+                    ? await ApiClient('DELETE', apiEndpoint)
+                    : await ApiClient('POST', apiEndpoint, { voteType: direction });
+            } catch {
+                // Login redirect from ApiClient; let Next.js navigate.
+                return;
+            }
 
-        const result = await request('POST', apiEndpoint, {
-            voteType: direction
-        });
+            if (isErrorResponse(result) || (!isUnvoting && !result)) {
+                return;
+            }
 
-        if (!result || isErrorResponse(result)) {
-            setVoteState(voteState);
-            setVoteCount(voteCount);
+            invalidateApiCache();
+            setVoteCount(prev => prev + delta);
+            setVoteState(newVoteState);
+        } finally {
+            submittingRef.current = false;
         }
-
-        // Update local state
-        setVoteCount(prev => prev + delta);
-        setVoteState(newVoteState);
     };
 
     // Calculate the vote delta (change in amount of votes) based on the old and new vote states

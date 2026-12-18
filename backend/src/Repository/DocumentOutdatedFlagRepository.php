@@ -2,9 +2,11 @@
 
 namespace App\Repository;
 
+use App\Constants\OutdatedReason;
 use App\Entity\Document;
 use App\Entity\DocumentOutdatedFlag;
 use App\Entity\User;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -21,6 +23,31 @@ class DocumentOutdatedFlagRepository extends ServiceEntityRepository
     public function findOneByUserAndDocument(User $user, Document $document): ?DocumentOutdatedFlag
     {
         return $this->findOneBy(['creator' => $user, 'document' => $document]);
+    }
+
+    /**
+     * Inserts or updates a user's flag atomically via Postgres ON CONFLICT, so concurrent
+     * double-clicks never hit a UniqueConstraintViolationException and close the EntityManager.
+     */
+    public function upsert(User $user, Document $document, OutdatedReason $reason, ?string $note): void
+    {
+        $now = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
+
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'INSERT INTO document_outdated_flag (creator_id, document_id, reason, note, created_at, updated_at)
+             VALUES (:creatorId, :documentId, :reason, :note, :now, :now)
+             ON CONFLICT (creator_id, document_id) DO UPDATE
+                 SET reason = EXCLUDED.reason,
+                     note = EXCLUDED.note,
+                     updated_at = EXCLUDED.updated_at',
+            [
+                'creatorId' => $user->getId(),
+                'documentId' => $document->getId(),
+                'reason' => $reason->value,
+                'note' => $note,
+                'now' => $now,
+            ]
+        );
     }
 
     /**
