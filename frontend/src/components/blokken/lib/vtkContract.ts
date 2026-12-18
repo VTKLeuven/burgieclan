@@ -1783,9 +1783,14 @@ export const STUDY_AVATARS = [
  * welke: de kop, met bamboe of over de rand. Je draagt er een als `avatar: "panda.bamboe"`;
  * de gewone blijft `panda`. Kopen doe je enkel de gewone (`avatar:panda`), de rest hoort
  * erbij. Een oudere app kent zo'n sleutel niet als avatar en toont dan gewoon je foto.
+ * Sinds 18 december 2026 ook de eenden: de badeend met een zonnebril, als piraat of als
+ * cowboy, en de wilde eend (woerd en vrouwtje) als heer, piloot of koning.
  */
 export const STUDY_AVATAR_VARIANTS: Readonly<Record<string, readonly string[]>> = {
   panda: ["bamboe", "gluurt"],
+  eend: ["zonnebril", "piraat", "cowboy"],
+  woerd: ["heer", "piloot", "koning"],
+  eendvrouw: ["heer", "piloot", "koning"],
 };
 
 /**

@@ -63,6 +63,16 @@ export const AVATARS = perLanguage((): Record<string, { name: string; image: str
     // Wie de panda heeft, kiest welke tekening (12 december 2026, `STUDY_AVATAR_VARIANTS`).
     'panda.bamboe': { name: t('Panda met bamboe', 'Panda with bamboo'), image: '/images/blokken/avatar-panda-bamboe.png' },
     'panda.gluurt': { name: t('Gluurende panda', 'Peeking panda'), image: '/images/blokken/avatar-panda-gluurt.png' },
+    // The ducks (18 December 2026), drawn by `scripts/blokken/eenden.py` in vtk-app.
+    'eend.zonnebril': { name: t('Badeend met zonnebril', 'Rubber duck with sunglasses'), image: '/images/blokken/avatar-eend-zonnebril.png' },
+    'eend.piraat': { name: t('Badeend als piraat', 'Pirate rubber duck'), image: '/images/blokken/avatar-eend-piraat.png' },
+    'eend.cowboy': { name: t('Badeend als cowboy', 'Cowboy rubber duck'), image: '/images/blokken/avatar-eend-cowboy.png' },
+    'woerd.heer': { name: t('Wilde eend met hoge hoed (man)', 'Mallard with top hat (male)'), image: '/images/blokken/avatar-woerd-heer.png' },
+    'woerd.piloot': { name: t('Wilde eend als piloot (man)', 'Mallard pilot (male)'), image: '/images/blokken/avatar-woerd-piloot.png' },
+    'woerd.koning': { name: t('Wilde eend met kroon (man)', 'Mallard with crown (male)'), image: '/images/blokken/avatar-woerd-koning.png' },
+    'eendvrouw.heer': { name: t('Wilde eend met hoge hoed (vrouw)', 'Mallard with top hat (female)'), image: '/images/blokken/avatar-eendvrouw-heer.png' },
+    'eendvrouw.piloot': { name: t('Wilde eend als piloot (vrouw)', 'Mallard pilot (female)'), image: '/images/blokken/avatar-eendvrouw-piloot.png' },
+    'eendvrouw.koning': { name: t('Wilde eend met kroon (vrouw)', 'Mallard with crown (female)'), image: '/images/blokken/avatar-eendvrouw-koning.png' },
     // Verdiend en niet te koop (een groot bouwwerk af, een gewoonte), getekend door `scripts/blokken/verdiend.py`.
     bibliothecaris: { name: t('Bibliothecaris', 'Librarian'), image: '/images/blokken/avatar-bibliothecaris.png' },
     chipingenieur: { name: t('Chipingenieur', 'Chip engineer'), image: '/images/blokken/avatar-chipingenieur.png' },
