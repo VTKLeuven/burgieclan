@@ -1548,36 +1548,65 @@ export type AppAbilities = {
  * De gebouwen, met hoeveel minuten je eraan bouwt. De volgorde is die van de app.
  * De naam, de tekening en het weetje staan in de app; een sleutel die een oudere
  * app niet kent, tekent ze als een werf.
+ *
+ * Op 18 december 2026 kwamen er 25 bij en ging alles maal 4/3, met de Universiteitshal
+ * op 8 uur als langste. Een gebouw van daarvoor houdt zijn oude duur
+ * (`STUDY_BUILDINGS_BEFORE_2026_12_18`); een nieuw onthoudt de zijne in `minutes`.
  */
 export const STUDY_BUILDINGS = [
-  { key: "bos", minutes: 10 },
-  { key: "fonske", minutes: 15 },
-  { key: "kot", minutes: 25 },
-  { key: "alma3", minutes: 40 },
-  { key: "cba", minutes: 45 },
-  { key: "kruidtuin", minutes: 50 },
-  { key: "begijnhof", minutes: 60 },
-  { key: "totem", minutes: 60 },
-  { key: "molen", minutes: 75 },
-  { key: "wijk", minutes: 80 },
-  { key: "cw", minutes: 100 },
-  { key: "mtm", minutes: 105 },
-  { key: "bouwkunde", minutes: 110 },
-  { key: "station", minutes: 120 },
-  { key: "quadrivium", minutes: 135 },
-  { key: "landbouw", minutes: 140 },
-  { key: "park", minutes: 150 },
-  { key: "esat", minutes: 165 },
-  { key: "wtk", minutes: 165 },
-  { key: "tti", minutes: 180 },
-  { key: "gevangenis", minutes: 195 },
-  { key: "michiel", minutes: 210 },
-  { key: "ohl", minutes: 225 },
-  { key: "gerechtshof", minutes: 240 },
-  { key: "keizersberg", minutes: 255 },
-  { key: "kbc", minutes: 270 },
-  { key: "pieter", minutes: 300 },
-  { key: "hal", minutes: 360 },
+  { key: "bos", minutes: 15 },
+  { key: "fonske", minutes: 20 },
+  { key: "kot", minutes: 35 },
+  { key: "waaiberg", minutes: 45 },
+  { key: "alma3", minutes: 55 },
+  { key: "cba", minutes: 60 },
+  { key: "kruidtuin", minutes: 65 },
+  { key: "heverlee", minutes: 70 },
+  { key: "rdsplein", minutes: 75 },
+  { key: "begijnhof", minutes: 80 },
+  { key: "totem", minutes: 80 },
+  { key: "martelaren", minutes: 85 },
+  { key: "atletiek", minutes: 90 },
+  { key: "molen", minutes: 100 },
+  { key: "wijk", minutes: 105 },
+  { key: "busstation", minutes: 110 },
+  { key: "cw", minutes: 135 },
+  { key: "mtm", minutes: 140 },
+  { key: "bouwkunde", minutes: 145 },
+  { key: "hal5", minutes: 150 },
+  { key: "station", minutes: 160 },
+  { key: "agora", minutes: 170 },
+  { key: "quadrivium", minutes: 180 },
+  { key: "landbouw", minutes: 185 },
+  { key: "lemmens", minutes: 190 },
+  { key: "park", minutes: 200 },
+  { key: "sportoase", minutes: 200 },
+  { key: "devaart", minutes: 210 },
+  { key: "fsw", minutes: 210 },
+  { key: "esat", minutes: 220 },
+  { key: "wtk", minutes: 220 },
+  { key: "pauscollege", minutes: 230 },
+  { key: "stadskantoor", minutes: 230 },
+  { key: "tti", minutes: 240 },
+  { key: "devalk", minutes: 250 },
+  { key: "groept", minutes: 250 },
+  { key: "gevangenis", minutes: 260 },
+  { key: "heilighart", minutes: 260 },
+  { key: "chemtech", minutes: 270 },
+  { key: "michiel", minutes: 280 },
+  { key: "ebib", minutes: 290 },
+  { key: "ohl", minutes: 300 },
+  { key: "brabanthal", minutes: 310 },
+  { key: "gerechtshof", minutes: 320 },
+  { key: "erasmushuis", minutes: 330 },
+  { key: "keizersberg", minutes: 340 },
+  { key: "lerkeveld", minutes: 350 },
+  { key: "kbc", minutes: 360 },
+  { key: "bioscience", minutes: 380 },
+  { key: "pieter", minutes: 400 },
+  { key: "maartensdal", minutes: 420 },
+  { key: "abinbev", minutes: 440 },
+  { key: "hal", minutes: 480 },
 ] as const;
 
 export type AppStudyBuildingKey = (typeof STUDY_BUILDINGS)[number]["key"];
@@ -1587,10 +1616,30 @@ export type AppStudyBuildingKey = (typeof STUDY_BUILDINGS)[number]["key"];
  * (`STUDY_LANDMARKS`). De Oude Markt volgde in december 2026, op de plaats van Gasthuisberg. De
  * minuten blijven voor wat er toen gebouwd is, en voor een oudere app die ze nog aanbiedt.
  */
-const FORMER_BUILDINGS: Record<string, number> = { kasteel: 90, bib: 120, imec: 150, stadhuis: 180, oudemarkt: 90 };
+const FORMER_BUILDINGS: Record<string, number> = { kasteel: 120, bib: 160, imec: 200, stadhuis: 240, oudemarkt: 120 };
+
+/**
+ * De minuten van voor 18 december 2026, voor een gebouw dat toen begon: daar staat
+ * `minutes` niet bij, en het mag niet achteraf een ruïne worden omdat het nu langer duurt.
+ */
+export const STUDY_BUILDINGS_BEFORE_2026_12_18: Record<string, number> = {
+  bos: 10, fonske: 15, kot: 25, alma3: 40, cba: 45, kruidtuin: 50, begijnhof: 60, totem: 60,
+  molen: 75, wijk: 80, cw: 100, mtm: 105, bouwkunde: 110, station: 120, quadrivium: 135,
+  landbouw: 140, park: 150, esat: 165, wtk: 165, tti: 180, gevangenis: 195, michiel: 210,
+  ohl: 225, gerechtshof: 240, keizersberg: 255, kbc: 270, pieter: 300, hal: 360,
+  kasteel: 90, bib: 120, imec: 150, stadhuis: 180, oudemarkt: 90,
+};
 
 export function studyBuildingMinutes(key: string): number | null {
   return STUDY_BUILDINGS.find((entry) => entry.key === key)?.minutes ?? FORMER_BUILDINGS[key] ?? null;
+}
+
+/**
+ * De duur van één gebouw zoals het begon: wat het onthield, anders (een gebouw van voor
+ * 18 december 2026) de oude duur, en anders die van nu.
+ */
+export function builtMinutes(build: { building: string; minutes?: number | null }): number | null {
+  return build.minutes ?? STUDY_BUILDINGS_BEFORE_2026_12_18[build.building] ?? studyBuildingMinutes(build.building);
 }
 
 /**
@@ -3199,6 +3248,8 @@ export type AppPlanningExam = {
   date: string;
   /** "HH:MM", of null wanneer er geen uur ingevuld is. */
   time: string | null;
+  /** Hoe lang het duurt, in minuten; null of afwezig voor drie uur (december 2026). */
+  duration?: number | null;
 };
 
 /** Wat iemand op een dag van de blok wil doen; voorbij en niet afgevinkt = in te halen. */
@@ -3357,7 +3408,8 @@ export type AppFriendTimetable = {
 };
 
 /** Een vak bij een examen of een taak: "course:<id>" of "name:<naam>". */
-export type AppPlanningExamInput = { subject: string; date: string; time: string | null };
+/** `duration` in minuten, null voor drie uur; weggelaten blijft wat er was. */
+export type AppPlanningExamInput = { subject: string; date: string; time: string | null; duration?: number | null };
 /** `subject` null en een lege titel mag niet; een vak zonder titel wordt de naam van het vak. */
 export type AppPlanningTaskInput = { date: string; subject: string | null; title: string };
 

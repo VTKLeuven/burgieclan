@@ -177,7 +177,7 @@ const INFO = perLanguage((): Record<string, Info> => ({
     ),
   },
   kbc: {
-    name: t('KBC, het paleis', 'KBC, the palace'),
+    name: 'KBC',
     fact: t(
       'Het werd ontworpen als regionaal hoofdkantoor van CERA en was af in 1991.',
       'It was designed as a regional headquarters for CERA and completed in 1991.',
@@ -198,12 +198,186 @@ const INFO = perLanguage((): Record<string, Info> => ({
       'The niches stayed empty for centuries. The 230-plus statues were only added in the nineteenth century.',
     ),
   },
-  // Nog niet in STUDY_BUILDINGS: de app kent naam en tekening al, zodat het gebouw meteen klopt zodra de site het toevoegt.
   wtk: {
     name: t('Werktuigkunde', 'Mechanical Engineering'),
     fact: t(
       'Werktuigkunde ligt op Celestijnenlaan 300. Je herkent het gebouw aan het tandwiel voor de deur.',
       'Mechanical Engineering is at Celestijnenlaan 300. You can spot the building by the gear in front of it.',
+    ),
+  },
+  lerkeveld: {
+    name: 'Lerkeveld',
+    fact: t(
+      'Het Jezuïetenhuis op Lerkeveld was vroeger een college waar jezuïeten filosofie en theologie studeerden.',
+      'The Jesuit house at Lerkeveld used to be a college where Jesuits studied philosophy and theology.',
+    ),
+  },
+  bioscience: {
+    name: 'Bioscience Centre',
+    fact: t(
+      'Gloednieuw: pas ingehuldigd op 20 juni 2025. Veertien verdiepingen en meer dan 30.000 m², verdwalen mag dus.',
+      'Brand new: it only opened on 20 June 2025. Fourteen floors and over 30,000 m², so getting lost is allowed.',
+    ),
+  },
+  chemtech: {
+    name: 'Chem&Tech',
+    fact: t(
+      'In 2009 won SVR-Architects de wedstrijd om het te mogen ontwerpen. Het is 11.200 m² groot.',
+      'SVR-Architects won the competition to design it in 2009. It is 11,200 m² big.',
+    ),
+  },
+  atletiek: {
+    name: t('Atletiekpiste', 'Athletics track'),
+    fact: t(
+      'Hier loopt elk jaar de 24 urenloop. Het terrein hoorde bij het Instituut voor Lichamelijke Opvoeding, dat in 1939 openging.',
+      'This is where the 24-hour relay is run every year. The grounds belonged to the Institute of Physical Education, which opened in 1939.',
+    ),
+  },
+  heverlee: {
+    name: t('Station Heverlee', 'Heverlee station'),
+    fact: t(
+      'Het oude stationsgebouw van Heverlee is al lang geen station meer. De trein stopt er wel nog.',
+      'The old station building in Heverlee stopped being a station long ago. Trains still stop there though.',
+    ),
+  },
+  heilighart: {
+    name: 'Heilig Hartinstituut',
+    fact: t(
+      'De school is opgericht door de zusters Annuntiaten van Heverlee. Het Helleputtegebouw is beschermd erfgoed.',
+      'The school was founded by the Annunciate Sisters of Heverlee. The Helleputte building is a protected monument.',
+    ),
+  },
+  brabanthal: {
+    name: 'Brabanthal',
+    fact: t(
+      'Open sinds 16 augustus 1995, en dat was een idee van de stad. Bijna 6000 m² onder één dak.',
+      'Open since 16 August 1995, and it was the city\'s idea. Almost 6,000 m² under one roof.',
+    ),
+  },
+  sportoase: {
+    name: 'Sportoase',
+    fact: t(
+      'Voor jij hier baantjes trok, stond hier van 1929 tot 1989 een fabriek van Philips. In 1995 kocht de stad de site.',
+      'Before you were swimming laps here, Philips had a factory on this spot from 1929 to 1989. The city bought the site in 1995.',
+    ),
+  },
+  ebib: {
+    name: 'EBIB',
+    fact: t(
+      'De economisten zitten hier sinds 1994. Van 1880 tot 1983 was het gebouw het Koninklijk Atheneum, een middelbare school dus.',
+      'The economists have been here since 1994. From 1880 to 1983 the building was the Royal Athenaeum, so a secondary school.',
+    ),
+  },
+  groept: {
+    name: 'Groep T',
+    fact: t(
+      'Groep T begon in 1886 als een school van Joris Helleputte. In het gebouw van 1996 loopt één lange gang in een spiraal langs alle lokalen.',
+      'Groep T started in 1886 as a school of Joris Helleputte. In the 1996 building, one long corridor spirals past all the classrooms.',
+    ),
+  },
+  pauscollege: {
+    name: t('Pauscollege', 'Pope\'s College'),
+    fact: t(
+      'Een echte paus, Adrianus VI, liet zijn huis in 1523 na aan de unief, voor studenten theologie. In 1775 stortte het in, dus wat je nu ziet is herbouwd.',
+      'An actual pope, Adrian VI, left his house to the university in 1523, for theology students. It collapsed in 1775, so what you see now was rebuilt.',
+    ),
+  },
+  devalk: {
+    name: 'De Valk',
+    fact: t(
+      'De oude unief had vier pedagogieën, en enkel van De Valk staan de gebouwen er nog. Sinds 1962 zit Rechten hier.',
+      'The old university had four pedagogies, and only De Valk\'s buildings are still standing. Law has been here since 1962.',
+    ),
+  },
+  agora: {
+    name: 'Agora',
+    fact: t(
+      'Agora was vroeger het Instituut voor Farmaceutische Wetenschappen, gebouwd van 1931 tot 1934. Sinds april 2013 kan je hier blokken.',
+      'Agora used to be the Institute of Pharmaceutical Sciences, built from 1931 to 1934. You have been able to study here since April 2013.',
+    ),
+  },
+  fsw: {
+    name: t('Sociale Wetenschappen', 'Social Sciences'),
+    fact: t(
+      'Kijk eens goed naar de zonwering aan de inkom: dat is een gedicht van Paul van Ostaijen, het Alpejagerslied, uitgesneden in staal.',
+      'Take a closer look at the sunscreen at the entrance: it is a poem by Paul van Ostaijen, the Alpejagerslied, cut out of steel.',
+    ),
+  },
+  erasmushuis: {
+    name: 'Erasmushuis',
+    fact: t(
+      'Gebouwd van 1972 tot 1975, naar een ontwerp van het bureau TED van Marc Dessauvage.',
+      'Built from 1972 to 1975, designed by the firm TED of Marc Dessauvage.',
+    ),
+  },
+  stadskantoor: {
+    name: t('Stadskantoor', 'City Office'),
+    fact: t(
+      'Sinds december 2008 zit de stad hier, en niet meer in het stadhuis. Het beeld voor de deur kreeg Leuven cadeau van imec.',
+      'Since December 2008 the city has worked from here instead of the town hall. The statue out front was a gift from imec.',
+    ),
+  },
+  martelaren: {
+    name: 'Martelarenplein',
+    fact: t(
+      'Het monument is voor de burgers die de Duitsers in augustus 1914 executeerden. Het kwam er in 1925, ontworpen door Achilles De Bondt, met beelden van Marcel Wolfers.',
+      'The monument is for the citizens the Germans executed in August 1914. It went up in 1925, designed by Achilles De Bondt, with sculptures by Marcel Wolfers.',
+    ),
+  },
+  busstation: {
+    name: t('Busstation', 'Bus station'),
+    fact: t(
+      'Elke dag komen hier zo\'n 45.000 reizigers langs. Daarmee is het het drukste busstation van Vlaanderen.',
+      'About 45,000 passengers come through here every day. That makes it the busiest bus station in Flanders.',
+    ),
+  },
+  rdsplein: {
+    name: 'Rector De Somerplein',
+    fact: t(
+      'Tot 2011 heette dit nog het Maarschalk Fochplein. Nu is het genoemd naar Pieter De Somer, de eerste rector van de Nederlandstalige KU Leuven.',
+      'Until 2011 this was still called the Marshal Foch Square. Now it is named after Pieter De Somer, the first rector of the Dutch-speaking KU Leuven.',
+    ),
+  },
+  lemmens: {
+    name: 'Lemmensinstituut',
+    fact: t(
+      'Het Lemmens begon in 1879 in Mechelen, opgericht door de bisschoppen. In 1968 verhuisde het naar Leuven, naar de oude gebouwen van de Alexianen.',
+      'The Lemmens started in 1879 in Mechelen, founded by the bishops. In 1968 it moved to Leuven, into the old buildings of the Alexian Brothers.',
+    ),
+  },
+  maartensdal: {
+    name: 'Sint-Maartensdal',
+    fact: t(
+      'Renaat Braem tekende de wijk: drie torens en drie lage blokken, gebouwd van 1960 tot 1971.',
+      'Renaat Braem designed the estate: three towers and three low blocks, built from 1960 to 1971.',
+    ),
+  },
+  devaart: {
+    name: 'De Vaart',
+    fact: t(
+      'De Vaart werd gegraven tussen 1750 en 1752 en loopt zo\'n 30 kilometer tot aan de Dijle.',
+      'The canal was dug between 1750 and 1752 and runs for about 30 kilometres, all the way to the Dijle.',
+    ),
+  },
+  abinbev: {
+    name: 'AB InBev',
+    fact: t(
+      'Op een flesje Stella staat 1366, maar brouwerij Den Hoorn duikt pas in 1466 echt op in de bronnen. In 1717 kocht Sebastiaan Artois ze.',
+      'A bottle of Stella says 1366, but the Den Hoorn brewery only really shows up in the records in 1466. Sebastiaan Artois bought it in 1717.',
+    ),
+  },
+  hal5: {
+    name: 'HAL 5',
+    fact: t(
+      'In 1863 gebouwd als hal van de Centrale Werkplaats, waar treinen gebouwd en hersteld werden. In 1993 ging die dicht.',
+      'Built in 1863 as a hall of the Central Workshop, where trains were built and repaired. The workshop closed in 1993.',
+    ),
+  },
+  waaiberg: {
+    name: 'De Waaiberg',
+    fact: t(
+      'Tot 1992 heette dit het Thier-Brau-Hof. Onder de brasserie zit een feestzaal.',
+      'Until 1992 this was the Thier-Brau-Hof. There is a party hall under the brasserie.',
     ),
   },
 }));
@@ -253,7 +427,7 @@ export const ACHIEVEMENT_TEXT = perLanguage((): Record<AppStudyAchievementKey, A
   },
   cba10: {
     name: t('10 keer de CBA', 'The CBA 10 times'),
-    hint: t('45 minuten per keer', '45 minutes each time'),
+    hint: t('60 minuten per keer', '60 minutes each time'),
     building: 'cba',
     named: (n) => t(`${n} keer de CBA`, `The CBA ${n} times`),
   },
