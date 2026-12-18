@@ -51,6 +51,12 @@ final class DownloadZipController extends AbstractController
     ) {}
 
     /**
+     * Bump whenever the zip layout or index format changes, so previously cached zips
+     * are rebuilt instead of being served with the old layout.
+     */
+    private const FORMAT_VERSION = 2;
+
+    /**
      * The entry name each document was actually written under inside the zip, by
      * document id. Filled while adding files, read back when the HTML index is
      * generated so its links match the entries — including the "_1" suffix the
@@ -185,7 +191,7 @@ final class DownloadZipController extends AbstractController
             return null;
         }
 
-        return md5(json_encode($content, JSON_THROW_ON_ERROR));
+        return md5(json_encode([self::FORMAT_VERSION, $content], JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -268,6 +274,8 @@ final class DownloadZipController extends AbstractController
         if ($zipPath === false) {
             throw new RuntimeException('Could not create a temporary file for the zip.');
         }
+
+        $this->zipEntryNames = [];
 
         try {
             $zip = new ZipArchive();
@@ -352,7 +360,7 @@ final class DownloadZipController extends AbstractController
         $documentsByCategory = [];
         foreach ($documents as $document) {
             assert($document instanceof Document);
-            $category = $document->getCategory()->getNameEn();
+            $category = (string) $document->getCategory()->getNameEn();
             if (!isset($documentsByCategory[$category])) {
                 $documentsByCategory[$category] = [];
             }
@@ -363,8 +371,10 @@ final class DownloadZipController extends AbstractController
         $usedFilenames = [];
 
         foreach ($documentsByCategory as $category => $categoryDocuments) {
-            $categoryDir = $parentDir . '/' . $category;
-            $zip->addEmptyDir($categoryDir);
+            $categoryDir = trim($parentDir !== '' ? $parentDir . '/' . $category : $category, '/');
+            if ($categoryDir !== '') {
+                $zip->addEmptyDir($categoryDir);
+            }
             $usedFilenames[$category] = [];
 
             foreach ($categoryDocuments as $document) {
@@ -378,7 +388,7 @@ final class DownloadZipController extends AbstractController
                         $usedFilenames[$category][] = $fileNameToUse;
                         $this->zipEntryNames[$document->getId()] = $fileNameToUse;
 
-                        $entryName = $categoryDir . '/' . $fileNameToUse;
+                        $entryName = $categoryDir !== '' ? $categoryDir . '/' . $fileNameToUse : $fileNameToUse;
                         $zip->addFile($tempFile, $entryName);
                         // Stored, not deflated: PDFs, images and Office files are compressed
                         // already, so deflating costs CPU time and saves next to nothing.
@@ -911,25 +921,10 @@ final class DownloadZipController extends AbstractController
         // Link to the name the file carries inside the zip, not the storage name.
         $fileName = $this->zipEntryNames[$document->getId()] ?? DownloadFilename::forDocument($document);
 
-        $filePath = '';
-
-        // Create a relative path for the document within the ZIP
-        $courseName = $document->getCourse()->getName();
-        $categoryName = $document->getCategory()->getNameEn();
-
-        if ($courseName && $categoryName) {
-            if ($parentPath) {
-                // This is a document within a module or program hierarchy
-                $filePath = $parentPath . '/' . $categoryName . '/' . $fileName;
-            } else {
-                // This is a standalone document
-                $filePath = $courseName . '/' . $categoryName . '/' . $fileName;
-            }
-        } elseif ($categoryName) {
-            $filePath = $categoryName . '/' . $fileName;
-        } else {
-            $filePath = $fileName;
-        }
+        // Create a relative path for the document within the ZIP matching addDocumentsToZip().
+        $categoryName = (string) $document->getCategory()->getNameEn();
+        $categoryDir = trim($parentPath !== '' ? $parentPath . '/' . $categoryName : $categoryName, '/');
+        $filePath = $categoryDir !== '' ? $categoryDir . '/' . $fileName : $fileName;
 
         $html = '<div class="document">';
 

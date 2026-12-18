@@ -155,6 +155,55 @@ class DownloadZipResourceTest extends ApiTestCase
         $this->assertContains('burgieclan-documents-index.html', $this->entryNames($zip));
     }
 
+    public function testStandaloneDocumentsUseRelativePathsMatchingHtmlIndex(): void
+    {
+        $course = CourseFactory::createOne(['name' => 'Calculus']);
+        $category = DocumentCategoryFactory::createOne(['name_en' => 'Exams']);
+        $first = DocumentFactory::createOne(
+            [
+                'name' => 'First Exam',
+                'course' => $course,
+                'category' => $category,
+                'file_name' => $this->storeFile('zip-standalone-first.pdf', "%PDF-1.7\nfirst"),
+                'under_review' => false,
+            ]
+        );
+        $second = DocumentFactory::createOne(
+            [
+                'name' => 'Second Exam',
+                'course' => $course,
+                'category' => $category,
+                'file_name' => $this->storeFile('zip-standalone-second.pdf', "%PDF-1.7\nsecond"),
+                'under_review' => false,
+            ]
+        );
+
+        $zip = $this->downloadZip(
+            [
+                'documents' => [
+                    '/api/documents/' . $first->getId(),
+                    '/api/documents/' . $second->getId(),
+                ],
+            ]
+        );
+
+        $allPaths = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $path = (string) $zip->getNameIndex($i);
+            $this->assertStringStartsNotWith('/', $path, 'ZIP entries must be relative paths');
+            $allPaths[] = $path;
+        }
+
+        $this->assertContains('Exams/First Exam.pdf', $allPaths);
+        $this->assertContains('Exams/Second Exam.pdf', $allPaths);
+        $this->assertSame("%PDF-1.7\nfirst", $zip->getFromName('Exams/First Exam.pdf'));
+        $this->assertSame("%PDF-1.7\nsecond", $zip->getFromName('Exams/Second Exam.pdf'));
+
+        $indexHtml = (string) $zip->getFromName('burgieclan-documents-index.html');
+        $this->assertStringContainsString('href="Exams/First Exam.pdf"', $indexHtml);
+        $this->assertStringContainsString('href="Exams/Second Exam.pdf"', $indexHtml);
+    }
+
     public function testEveryDocumentInAZipCountsAsADownload()
     {
         $course = CourseFactory::createOne();
