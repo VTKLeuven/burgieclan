@@ -1,6 +1,6 @@
 import { lazyJson } from './loading';
 import type { IslandLayout } from './layout';
-import { paintWith, type Heading, type Look, type Raw, type Sprite, type StreetRaw, type StreetSprite } from './sprites';
+import { duskOf, duskPalette, paintWith, passingStore, type Heading, type Look, type Raw, type Sprite, type StreetRaw, type StreetSprite } from './sprites';
 import type { AppStudyIslandScene } from './vtkContract';
 
 /**
@@ -37,9 +37,17 @@ const PLOT = { w: 60, d: 36 };
  * The palette for `look`. Inside the hall of the gala the light stays on: `binnen` is the night, but with
  * the stage, the shuttle and the guests in the light of the spots.
  */
-function palette(look: Look, inside = false): [string, string] {
+function palette(look: Look, inside = false): [string, string, Map<string, Sprite>?] {
     const feest = loaded();
-    const when = look.night ? (inside ? 'binnen' : 'nacht') : 'dag';
+    const dusk = duskOf(look);
+    const dark = inside ? 'binnen' : 'nacht';
+    if (dusk > 0 && dusk < 1) {
+        // At sunset and sunrise between day and night, like the rest of the city (`duskPalette`).
+        const theme = feest.palettes[`${look.theme}-dag`] ? look.theme : 'gewoon';
+        const blend = duskPalette(`feest:${theme}:${dark}`, feest.palettes[`${theme}-dag`], feest.palettes[`${theme}-${dark}`], dusk);
+        return [blend, `feest:${theme}:${dark}:${dusk}`, passingStore(dusk)];
+    }
+    const when = dusk >= 1 ? dark : 'dag';
     const own = feest.palettes[`${look.theme}-${when}`];
     return own ? [own, `feest:${look.theme}:${when}`] : [feest.palettes[`gewoon-${when}`], `feest:gewoon:${when}`];
 }

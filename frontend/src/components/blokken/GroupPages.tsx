@@ -24,9 +24,9 @@ import { PeriodStepper, rangeText } from './Period';
 import { Timeline } from './Sittings';
 import { buildingName, minutesOf } from './lib/buildings';
 import type { Plot } from './lib/layout';
-import { isNight } from './lib/daylight';
-import { isChristmas, themeToday } from './lib/kerst';
-import { PIXEL } from './lib/pixel';
+import { islandSky, useDarkness } from './lib/daylight';
+import { themeToday } from './lib/kerst';
+import { lookAt } from './lib/sprites';
 import { brussels, clockText, count, formatSpan, formatTime, intlLocale, isEnglish, shortDay, t } from './lib/lang';
 import type { AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
 
@@ -89,6 +89,7 @@ export function GroupPage({ id }: { id: string }) {
     const [zoomed, setZoomed] = useState(false);
     const [picked, setPicked] = useState<string | null>(null);
     const festivity = useFestivity();
+    const dusk = useDarkness();
     const group = overview.groups.find((item) => item.id === id) ?? null;
     // The island follows the day, week, month or exam period open in the leaderboard (December 2026).
     const [view, setView] = useState<{ scope: Scope; back: number }>({ scope: 'dag', back: 0 });
@@ -127,7 +128,6 @@ export function GroupPage({ id }: { id: string }) {
 
     if (!group) return <Missing loading={!checked} />;
 
-    const night = isNight();
     const goal = (group.weeklyGoalMinutes ?? 0) * 60;
     const praesidium = group.kind === 'praesidium';
     const now = view.back === 0;
@@ -145,7 +145,7 @@ export function GroupPage({ id }: { id: string }) {
     const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) => (
         <Island
             plots={city ? city.builds.map(groupPlot) : []}
-            look={{ theme: themeToday(overview.theme), night }}
+            look={lookAt(themeToday(overview.theme), dusk)}
             size={view.scope === 'dag' ? 4 : 6}
             width={islandWidth}
             alive
@@ -232,8 +232,8 @@ export function GroupPage({ id }: { id: string }) {
 
             <SectionHeading>{t('Wat jullie bouwden', 'What you built')}</SectionHeading>
             <div
-                className={cn('relative flex justify-center rounded-panel p-3', night ? 'bg-vtk-navy' : 'bg-surface-muted', cityStale && 'opacity-55')}
-                style={!night && isChristmas() ? { background: PIXEL.tiles.sky } : undefined}
+                className={cn('relative flex justify-center rounded-panel p-3', cityStale && 'opacity-55')}
+                style={{ background: islandSky(dusk) }}
             >
                 <div ref={frame} className="w-full max-w-[360px]">
                     {renderIsland(width)}
@@ -306,7 +306,7 @@ export function GroupPage({ id }: { id: string }) {
             {zoomed ? (
                 <IslandViewer
                     title={group.name}
-                    night={night}
+                    dusk={dusk}
                     island={(islandWidth) => renderIsland(islandWidth, setPicked)}
                     footer={
                         pickedBuild && pickedMember ? (

@@ -3897,7 +3897,10 @@ export type AppAlmaRating = {
   count: number;
   /** Jouw score, 1 tot 5; `null` zonder score of zonder login. */
   mine: number | null;
-  /** Of dit menu nu te scoren valt: vanaf de dag zelf tot `ALMA_RATING_DAYS` dagen erna. */
+  /**
+   * Of dit menu te scoren valt. Sinds 18 december 2026 altijd: een score hoort bij
+   * het gerecht en niet bij de dag. Blijft staan voor een oudere app.
+   */
   open: boolean;
 };
 
@@ -3906,8 +3909,6 @@ export type AppAlmaRating = {
  * met vijf zag niemand dat er gescoord kon worden, want onder vijf stond er niets.
  */
 export const ALMA_RATING_MIN = 1;
-/** Zoveel dagen (de dag zelf inbegrepen) kan je een menu scoren. */
-export const ALMA_RATING_DAYS = 7;
 
 /** `POST /api/app/v1/alma/score`. Score 0 wist je score. */
 export type AppAlmaRatingInput = {

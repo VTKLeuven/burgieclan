@@ -19,12 +19,12 @@ import { LandmarkCard } from './Landmark';
 import { PeriodStepper, periods, rangeText } from './Period';
 import { ShowcaseTiles } from './Tiles';
 import { buildingName, landmarkLine, landmarkProgress } from './lib/buildings';
-import { isNight } from './lib/daylight';
-import { isChristmas, themeToday } from './lib/kerst';
+import { islandSky, useDarkness } from './lib/daylight';
+import { themeToday } from './lib/kerst';
 import { addDays, formatSpan, intlLocale, shortDay, t, todayInLeuven } from './lib/lang';
 import { buildProgress, plotsOf } from './lib/layout';
+import { lookAt } from './lib/sprites';
 import { VISITORS } from './lib/visitors';
-import { PIXEL } from './lib/pixel';
 import {
     STUDY_FREE_DAY_PRICE,
     STUDY_RUIN_CLEAR_PRICE,
@@ -68,9 +68,9 @@ export default function LeuvenPage() {
     const collection = useBlokResource('verzameling', fetchStudyCollection);
     const resource = useBlokResource(`stad:${period}:${back}`, () => fetchStudyCity(period, back));
     const [frame, width] = useWidth<HTMLDivElement>(480);
-    const night = isNight();
+    const dusk = useDarkness();
     const city = resource.data;
-    const look = { theme: themeToday(overview.theme), night };
+    const look = lookAt(themeToday(overview.theme), dusk);
 
     const meet = (key: AppStudyVisitorKey) => {
         findStudyVisitor(key).then(
@@ -150,8 +150,8 @@ export default function LeuvenPage() {
                         onBack={setBack}
                     />
                     <div
-                        className={cn('relative flex justify-center rounded-panel p-3', night ? 'bg-vtk-navy' : 'bg-surface-muted')}
-                        style={!night && isChristmas() ? { background: PIXEL.tiles.sky } : undefined}
+                        className="relative flex justify-center rounded-panel p-3"
+                        style={{ background: islandSky(dusk) }}
                     >
                         <div ref={frame} className="w-full max-w-[560px]">
                             {renderIsland(width)}
@@ -287,7 +287,7 @@ export default function LeuvenPage() {
             {zoomed && city ? (
                 <IslandViewer
                     title={t('Mijn Leuven', 'My Leuven')}
-                    night={night}
+                    dusk={dusk}
                     island={(islandWidth) => renderIsland(islandWidth, setPicked)}
                     footer={
                         pickedBuild || pickedLandmark ? (

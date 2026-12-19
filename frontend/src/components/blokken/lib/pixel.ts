@@ -29,6 +29,17 @@ export const PIXEL = {
     },
 } as const;
 
+/**
+ * Sunset and sunrise on the island (19 December 2026, `darkness` in `daylight.ts`), as `SCHEMER` in vtk-app.
+ */
+export const SCHEMER = {
+    /** What the city is multiplied with at sunset: warm, and a little darker. */
+    tint: '#F2B98E',
+    /** The sky behind the island: first that glow, then purple, and then the night. */
+    glow: '#F6C29B',
+    dusk: '#6B5B8F',
+} as const;
+
 /** The light by a hall on a VTK day (`Feest.tsx`), as `r,g,b`: it is drawn with an opacity of its own. */
 export const FEEST = {
     lamp: '255,214,120',

@@ -236,6 +236,7 @@ function LoadedIsland({
         planBig: plan.big,
         theme: look.theme,
         night: look.night,
+        dusk: look.dusk ?? -1,
         visitors: visitors.join(','),
         scene,
         plaza: plaza ? `${plaza.key}:${plaza.x}:${plaza.y}:${plaza.order}` : '',
@@ -395,6 +396,8 @@ function movesFor(input: {
     planBig: number;
     theme: string;
     night: boolean;
+    /** `look.dusk`, or -1 without. */
+    dusk: number;
     visitors: string;
     scene: string | null;
     plaza: string;
@@ -403,8 +406,10 @@ function movesFor(input: {
     const signature = Object.values(input).join('|');
     const kept = movesMemory.get(signature);
     if (kept) return kept;
-    const { alive, planPlots, planBig, theme, night } = input;
-    const look = { theme, night };
+    const { alive, planPlots, planBig, theme, night, dusk } = input;
+    const look = { theme, night, dusk: dusk < 0 ? undefined : dusk };
+    // At sunset a new step comes every few minutes, each with its own list: keep it from growing.
+    if (movesMemory.size > 48) movesMemory.clear();
     const scene = input.scene as Parameters<typeof guestSprites>[0] | null;
     const list: Move[] = [];
     if (!alive) {

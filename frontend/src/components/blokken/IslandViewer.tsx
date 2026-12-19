@@ -3,6 +3,7 @@
 import { Dialog as HeadlessDialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { Minus, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { skyCss } from './lib/daylight';
 import { t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
 
@@ -18,17 +19,20 @@ const RENDER = 2;
 const MAX_ZOOM = 5;
 /** A drag of more than this many pixels is no click. */
 const DRAG = 5;
+/** From here the sky is purple enough for light text. */
+const LIGHT_TEXT_FROM = 0.6;
 
 export function IslandViewer({
     title,
-    night,
+    dusk,
     island,
     footer,
     tappable = true,
     onClose,
 }: {
     title: string;
-    night: boolean;
+    /** How dark it is, from 0 to 1 (`useDarkness`): the sky follows the sun. */
+    dusk: number;
     /** The island at the given width. */
     island: (width: number) => ReactNode;
     /** What lies at the bottom over the island, like the building you clicked. */
@@ -65,13 +69,13 @@ export function IslandViewer({
     const big = box.width * RENDER;
     return (
         <HeadlessDialog open onClose={onClose} className="relative z-50">
-            <DialogPanel className="fixed inset-0 flex flex-col" style={{ background: night ? PIXEL.navy : PIXEL.tiles.sky }}>
+            <DialogPanel className="fixed inset-0 flex flex-col" style={{ background: skyCss(PIXEL.tiles.sky, PIXEL.navy, dusk) }}>
                 <div className="relative z-10 flex items-center gap-3 px-4 pt-4">
                     <div className="min-w-0 flex-1">
-                        <DialogTitle className="m-0 truncate text-title font-semibold" style={{ color: night ? PIXEL.white : PIXEL.navy }}>
+                        <DialogTitle className="m-0 truncate text-title font-semibold" style={{ color: dusk >= LIGHT_TEXT_FROM ? PIXEL.white : PIXEL.navy }}>
                             {title}
                         </DialogTitle>
-                        <p className="m-0 text-small opacity-75" style={{ color: night ? PIXEL.white : PIXEL.navy }}>
+                        <p className="m-0 text-small opacity-75" style={{ color: dusk >= LIGHT_TEXT_FROM ? PIXEL.white : PIXEL.navy }}>
                             {tappable
                                 ? t('Scroll om in te zoomen, sleep om rond te kijken, klik op een gebouw.', 'Scroll to zoom, drag to look around, click a building.')
                                 : t('Scroll om in te zoomen, sleep om rond te kijken.', 'Scroll to zoom, drag to look around.')}

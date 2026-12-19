@@ -34,10 +34,11 @@ import { NextExamCard, useMyExams } from './Exams';
 import { AVATARS, EARNED_HOW } from './lib/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
 import { liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
-import { isNight } from './lib/daylight';
+import { darkness, skyCss, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
 import { formatSpan, shortClock, t } from './lib/lang';
 import { plotsOf } from './lib/layout';
+import { lookAt } from './lib/sprites';
 import {
     STUDY_BUILDINGS,
     STUDY_POMODOROS,
@@ -48,6 +49,9 @@ import {
     type AppStudyStopResult,
     type AppStudyTask,
 } from './lib/vtkContract';
+
+/** The site behind the building you are working on by day, as `bg-vtk-yellow/25`; at sunset it follows the sky (`skyCss`). */
+const YELLOW_SITE = 'color-mix(in srgb, var(--color-vtk-yellow) 25%, transparent)';
 
 /**
  * Blokken: you build a building of Leuven by studying. Choose what (`Start`), the site while you work
@@ -561,7 +565,7 @@ function Busy({
     };
     const [showTasks, setShowTasks] = useState(true);
     const tasks = session.build?.tasks ?? [];
-    const night = isNight();
+    const dusk = useDarkness();
     const live = liveBuild(session, elapsed);
     const resting = Boolean(live?.pomodoro?.resting) && !session.paused;
     // If nothing is heard for three hours during a pause, vtk.be closes the session and a
@@ -579,11 +583,11 @@ function Busy({
     return (
         <Card className="overflow-hidden p-0!">
             {live ? (
-                <div className={cn('flex justify-center px-4 pt-8 pb-6', night ? 'bg-vtk-navy' : 'bg-vtk-yellow/25')}>
+                <div className="flex justify-center px-4 pt-8 pb-6" style={{ background: skyCss(YELLOW_SITE, 'var(--color-vtk-navy)', dusk) }}>
                     <BuildingImage
                         building={live.building}
                         progress={live.progress}
-                        look={{ theme: themeToday(overview.theme), night }}
+                        look={lookAt(themeToday(overview.theme), dusk)}
                         width={230}
                         crane
                         label={live.progress < 1 ? t(`${buildingName(live.building)} in aanbouw`, `${buildingName(live.building)} under construction`) : buildingName(live.building)}
@@ -907,19 +911,19 @@ function Done({
             </p>
             <div className="flex justify-center rounded-card bg-vtk-yellow/25 py-6">
                 {build.completed ? (
-                    <BuildingImage building={build.building} progress={1} look={{ theme, night: isNight() }} width={240} label={name} />
+                    <BuildingImage building={build.building} progress={1} look={lookAt(theme, darkness())} width={240} label={name} />
                 ) : (
                     // Stopped too early: the site shakes, the top pieces fall off and what is left is the ruin
                     // that lands on your island.
                     <Collapse
                         width={240}
                         progress={share}
-                        after={<BuildingImage building={build.building} progress={share} look={{ theme, night: isNight() }} width={240} ruin />}
+                        after={<BuildingImage building={build.building} progress={share} look={lookAt(theme, darkness())} width={240} ruin />}
                     >
                         <BuildingImage
                             building={build.building}
                             progress={share}
-                            look={{ theme, night: isNight() }}
+                            look={lookAt(theme, darkness())}
                             width={240}
                             crane
                             label={t(`De werf van ${name} stort in`, `The site of ${name} collapses`)}

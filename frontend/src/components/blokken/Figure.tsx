@@ -208,7 +208,7 @@ export function GroupPhotoCard({
             {zoomed ? (
                 <IslandViewer
                     title={title}
-                    night={false}
+                    dusk={0}
                     tappable={false}
                     island={(viewWidth) => (big ? <Photo photo={big} width={viewWidth} onPick={setPicked} /> : photo ? <Photo photo={photo} width={viewWidth} onPick={setPicked} /> : null)}
                     footer={

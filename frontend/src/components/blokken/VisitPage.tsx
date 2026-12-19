@@ -13,10 +13,11 @@ import { IslandViewer } from './IslandViewer';
 import { FigureTile, FLOWER_NAMES, FlowerTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from './Visit';
 import { EMPTY, isBlank } from './lib/avatar/drawing';
 import { buildingName, landmarkLine, landmarkProgress } from './lib/buildings';
-import { isNight } from './lib/daylight';
-import { isChristmas, themeToday } from './lib/kerst';
+import { islandSky, useDarkness } from './lib/daylight';
+import { themeToday } from './lib/kerst';
 import { t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
+import { lookAt } from './lib/sprites';
 import { STUDY_NOTE_FLOWERS, STUDY_NOTE_KINDS, STUDY_NOTE_MAX_TEXT, type AppStudyNoteKind } from './lib/vtkContract';
 
 /** How high a ruin stood before it collapsed, you do not see on a visit: it shows as that of a site past the half. */
@@ -39,7 +40,7 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
     const [zoomed, setZoomed] = useState(false);
     const resource = useBlokResource(`bezoek:${groupId}:${userId}`, () => fetchStudyMemberIsland(groupId, userId));
     const island = resource.data;
-    const night = isNight();
+    const dusk = useDarkness();
     const festivity = useFestivity();
     const [frame, width] = useWidth<HTMLDivElement>(480);
     const [form, formWidth] = useWidth<HTMLDivElement>(480);
@@ -78,7 +79,7 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
             <Island
                 plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : WERF, ruin: !build.completed }))}
                 landmarks={island.landmarks}
-                look={{ theme: themeToday(island.theme), night }}
+                look={lookAt(themeToday(island.theme), dusk)}
                 size={6}
                 width={islandWidth}
                 alive
@@ -119,8 +120,8 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
                 type="button"
                 aria-label={t('Opent het eiland over het hele scherm', 'Opens the island full screen')}
                 onClick={() => setZoomed(true)}
-                className={cn('relative flex cursor-zoom-in justify-center rounded-panel p-3', night ? 'bg-vtk-navy' : 'bg-surface-muted')}
-                style={!night && isChristmas() ? { background: PIXEL.tiles.sky } : undefined}
+                className="relative flex cursor-zoom-in justify-center rounded-panel p-3"
+                style={{ background: islandSky(dusk) }}
             >
                 <div ref={frame} className="w-full max-w-[560px]">
                     {renderIsland(width)}
@@ -238,7 +239,7 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
                 </>
             ) : null}
 
-            {zoomed ? <IslandViewer title={t(`Bij ${island.name}`, `At ${island.name}'s`)} night={night} island={renderIsland} tappable={false} onClose={() => setZoomed(false)} /> : null}
+            {zoomed ? <IslandViewer title={t(`Bij ${island.name}`, `At ${island.name}'s`)} dusk={dusk} island={renderIsland} tappable={false} onClose={() => setZoomed(false)} /> : null}
         </div>
     );
 }

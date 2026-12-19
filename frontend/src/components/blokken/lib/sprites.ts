@@ -1,3 +1,4 @@
+import { SCHEMER } from './pixel';
 import type { AppStudyVisitorKey } from './vtkContract';
 
 /**
@@ -59,7 +60,21 @@ export type FigureKey = 'haan' | 'uil' | 'specht' | 'zwaluw' | 'bloem' | 'briefj
 /** An image in blocks: `w` by `h`; the front corner of the plot is always at the bottom. */
 export type Sprite = { uri: string; w: number; h: number };
 export type StreetSprite = Sprite & { x: number; y: number };
-export type Look = { theme: string; night: boolean };
+export type Look = {
+    theme: string;
+    /** Is the sun down? For what can only be on or off, like the lamps of a party. */
+    night: boolean;
+    /**
+     * How dark it is, from 0 (day) to 1 (night), from `darkness` in `daylight.ts`; in between is sunset or
+     * sunrise. Without it `night` counts: a shop or a tile stays day.
+     */
+    dusk?: number;
+};
+
+/** How dark `look` is, from 0 to 1. */
+export const duskOf = (look: Look): number => look.dusk ?? (look.night ? 1 : 0);
+/** The look of a theme at this time of the day. */
+export const lookAt = (theme: string, dusk: number): Look => ({ theme, night: dusk >= 0.5, dusk });
 
 /** A lane: `x`, `y` and the number of the last building behind it, repeated, at about equal distances. */
 export type Lane = { loop: boolean; points: number[] };
@@ -147,18 +162,87 @@ const uint32 = (value: number) => [(value >>> 24) & 255, (value >>> 16) & 255, (
 const cache = new Map<string, Sprite>();
 
 function paint(id: string, raw: Raw, look: Look): Sprite {
-    const night = look.night ? 'nacht' : 'dag';
     const { palettes } = loaded();
-    return paintWith(id, raw, palettes[`${look.theme}-${night}`] ?? palettes[`gewoon-${night}`], `${look.theme}:${night}`);
+    const dusk = duskOf(look);
+    if (dusk <= 0 || dusk >= 1) {
+        const night = dusk >= 1 ? 'nacht' : 'dag';
+        return paintWith(id, raw, palettes[`${look.theme}-${night}`] ?? palettes[`gewoon-${night}`], `${look.theme}:${night}`);
+    }
+    const theme = palettes[`${look.theme}-dag`] ? look.theme : 'gewoon';
+    const palette = duskPalette(`stad:${theme}`, palettes[`${theme}-dag`], palettes[`${theme}-nacht`], dusk);
+    return paintWith(id, raw, palette, `${theme}:${dusk}`, passingStore(dusk));
+}
+
+// ── Sunset and sunrise ──────────────────────────────────────────────────────
+
+const hex = (palette: string, index: number, part: number) => parseInt(palette.substr(index * 6 + part * 2, 2), 16);
+const TINT = [0, 1, 2].map((part) => hex(SCHEMER.tint.slice(1), 0, part) / 255);
+/** Until here the city turns warm, after that it becomes night. */
+const SUNSET = 0.4;
+/** Between these two the windows light up (or go out in the morning). */
+const LIGHTS_ON = [0.3, 0.7];
+const mix = (a: number, b: number, share: number) => a + (b - a) * share;
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+/** Only those of the last step; see `passingStore`. */
+const blends = new Map<string, string>();
+let blendDusk = -1;
+
+/**
+ * A palette between day and night. First everything turns warm (`SCHEMER.tint`), then it sinks into the
+ * night; meanwhile the windows and lanterns (what burns at night, `LIT` in `maak.py`) light up. What burns
+ * is read from the palette itself: every other colour is, at night, the formula below applied to its day
+ * colour, the same as `color` in `maak.py`.
+ */
+export function duskPalette(key: string, day: string, night: string, dusk: number): string {
+    if (dusk !== blendDusk) {
+        blends.clear();
+        blendDusk = dusk;
+    }
+    const id = `${key}:${dusk}`;
+    const known = blends.get(id);
+    if (known) return known;
+    const warmth = Math.min(1, dusk / SUNSET);
+    const fall = clamp((dusk - SUNSET) / (1 - SUNSET));
+    const lights = clamp((dusk - LIGHTS_ON[0]) / (LIGHTS_ON[1] - LIGHTS_ON[0]));
+    let out = '';
+    for (let index = 0; index < day.length / 6; index += 1) {
+        const d = [0, 1, 2].map((part) => hex(day, index, part));
+        const n = [0, 1, 2].map((part) => hex(night, index, part));
+        const dark = [d[0] * 0.36 + 8, d[1] * 0.4 + 14, d[2] * 0.55 + 34];
+        const lit = n.some((value, part) => Math.abs(value - dark[part]) > 3);
+        for (let part = 0; part < 3; part += 1) {
+            const warm = mix(d[part], d[part] * TINT[part], warmth);
+            const base = mix(warm, lit ? dark[part] : n[part], fall);
+            const value = Math.round(lit ? mix(base, n[part], lights) : base);
+            out += value.toString(16).padStart(2, '0');
+        }
+    }
+    blends.set(id, out);
+    return out;
+}
+
+/**
+ * An image between day and night belongs to the island for only a few minutes: keep only those of the
+ * last step, or the cache grows by a whole city at every sunset.
+ */
+let passingDusk = -1;
+const passing = new Map<string, Sprite>();
+export function passingStore(dusk: number): Map<string, Sprite> {
+    if (dusk !== passingDusk) {
+        passing.clear();
+        passingDusk = dusk;
+    }
+    return passing;
 }
 
 /**
  * An image with a colour table of its own, like `feest.json` (`feest.ts`). `variant` is part of the key of
  * the cache: the same image in another palette is another image.
  */
-export function paintWith(id: string, raw: Raw, palette: string, variant: string): Sprite {
+export function paintWith(id: string, raw: Raw, palette: string, variant: string, store: Map<string, Sprite> = cache): Sprite {
     const key = `${id}:${variant}`;
-    const known = cache.get(key);
+    const known = store.get(key);
     if (known) return known;
     // Colour 0 is transparent; then the colours of this image, in their own order.
     const body = [0x50, 0x4c, 0x54, 0x45, 0, 0, 0];
@@ -171,7 +255,7 @@ export function paintWith(id: string, raw: Raw, palette: string, variant: string
         w: raw.w,
         h: raw.h,
     };
-    cache.set(key, sprite);
+    store.set(key, sprite);
     return sprite;
 }
 
