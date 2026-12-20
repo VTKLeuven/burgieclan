@@ -16,8 +16,29 @@ export type LiveBuild = {
   /** 0 tot 1; bij een stopwatch hoever je bent naar het volgende gebouw. */
   progress: number;
   finished: boolean;
-  pomodoro: { resting: boolean; secondsLeft: number; round: number; rounds: number } | null;
+  pomodoro: {
+    resting: boolean;
+    secondsLeft: number;
+    round: number;
+    rounds: number;
+    /**
+     * Je neemt de pauze zelf (intake #43): `secondsLeft` telt af tot je pauze, en daarna
+     * telt `over` op hoelang je al langer doorwerkt. `resting` is dan altijd `false`; je
+     * pauze is de gewone pauzeknop.
+     */
+    manual: boolean;
+    over: number;
+  } | null;
 };
+
+/**
+ * De cyclus van een pomodoro die zelf pauzeert, of `null`: bij een timer, een stopwatch en
+ * een pomodoro waar je de pauze zelf neemt (`manual`). Die laatste telt zoals een timer.
+ */
+export function autoCycle(build: AppStudyActiveBuild | null | undefined): AppStudyActiveBuild['pomodoro'] {
+  const pomodoro = build?.pomodoro;
+  return pomodoro && !pomodoro.manual ? pomodoro : null;
+}
 
 type Cycle = { focusSeconds: number; restSeconds: number };
 
@@ -30,7 +51,7 @@ function focusIn(position: number, { focusSeconds, restSeconds }: Cycle): number
 /** Hoeveel van de `elapsed` seconden sinds het antwoord van de server meetellen. */
 export function countedSince(session: AppStudySession, elapsed: number): number {
   if (session.paused) return 0;
-  const pomodoro = session.build?.pomodoro;
+  const pomodoro = autoCycle(session.build);
   if (!pomodoro) return elapsed;
   return focusIn(pomodoro.position + elapsed, pomodoro) - focusIn(pomodoro.position, pomodoro);
 }
@@ -63,6 +84,17 @@ export function liveBuild(session: AppStudySession, elapsed: number): LiveBuild 
 function phaseOf(session: AppStudySession, build: AppStudyActiveBuild, seconds: number, elapsed: number) {
   if (!build.pomodoro) return null;
   const { focusSeconds, restSeconds } = build.pomodoro;
+  if (build.pomodoro.manual) {
+    const position = build.pomodoro.position + (session.paused ? 0 : elapsed);
+    return {
+      resting: false,
+      secondsLeft: Math.max(0, Math.ceil(focusSeconds - position)),
+      round: Math.floor(seconds / focusSeconds) + 1,
+      rounds: Math.ceil((build.targetSeconds ?? 0) / focusSeconds),
+      manual: true,
+      over: Math.max(0, Math.floor(position - focusSeconds)),
+    };
+  }
   const cycle = focusSeconds + restSeconds;
   const position = (build.pomodoro.position + (session.paused ? 0 : elapsed)) % cycle;
   const resting = position >= focusSeconds;
@@ -73,6 +105,8 @@ function phaseOf(session: AppStudySession, build: AppStudyActiveBuild, seconds: 
     // Tijdens een pauze is dit de ronde die je net afwerkte.
     round: Math.max(1, resting ? Math.round(seconds / focusSeconds) : Math.floor(seconds / focusSeconds) + 1),
     rounds,
+    manual: false,
+    over: 0,
   };
 }
 
@@ -87,7 +121,7 @@ export function nextBuilding(seconds: number): (typeof STUDY_BUILDINGS)[number] 
  * teller stil. Leeg wanneer er geen pomodoro loopt.
  */
 export function focusWindows(session: AppStudySession, at: number, until: number): [number, number][] {
-  const pomodoro = session.build?.pomodoro;
+  const pomodoro = autoCycle(session.build);
   if (!pomodoro || session.paused) return [];
   return windowsFrom(at - pomodoro.position * 1000, pomodoro, at, until);
 }

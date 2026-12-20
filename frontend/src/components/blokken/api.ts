@@ -100,6 +100,8 @@ export const startStudySession = (input: {
     building?: string;
     /** The index in `STUDY_POMODOROS`. */
     pomodoro?: number;
+    /** With a pomodoro: take the break yourself; until then the time keeps counting (intake #43). */
+    manualBreaks?: boolean;
     tasks?: AppStudyTask[];
 }) => call<AppStudyOverview>('POST', '/sessie', input);
 

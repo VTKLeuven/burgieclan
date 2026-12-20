@@ -2192,8 +2192,13 @@ export type AppStudyActiveBuild = {
    * Enkel bij een pomodoro. `position` is hoever je nu in de cyclus zit: modulo
    * `focusSeconds + restSeconds`, en vanaf `focusSeconds` is het pauze. De tijd
    * staat dan vanzelf stil en loopt vanzelf weer door.
+   *
+   * Met `manual` (20 december 2026, intake #43) neem je de pauze zelf: er is geen cyclus,
+   * de tijd telt door zoals bij een timer, en `position` is hoelang de lopende ronde al
+   * duurt, ook voorbij `focusSeconds`. Je pauze is de gewone pauzeknop, en hervatten begint
+   * een nieuwe ronde. Ontbreekt bij een oudere server.
    */
-  pomodoro: { focusSeconds: number; restSeconds: number; position: number } | null;
+  pomodoro: { focusSeconds: number; restSeconds: number; position: number; manual?: boolean } | null;
 };
 
 /**

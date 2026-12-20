@@ -220,7 +220,7 @@ function LockNote({ overview }: { overview: AppStudyOverview }) {
 
 // ── Choosing ────────────────────────────────────────────────────────────────
 
-export type StartInput = { subject?: string; mode: AppStudyMode; building?: string; pomodoro?: number; tasks: AppStudyTask[] };
+export type StartInput = { subject?: string; mode: AppStudyMode; building?: string; pomodoro?: number; manualBreaks?: boolean; tasks: AppStudyTask[] };
 
 function savedMode(): AppStudyMode {
     const mode = getPref('mode');
@@ -258,12 +258,14 @@ function Start({
     const [mode, setMode] = useState<AppStudyMode>('timer');
     const [building, setBuilding] = useState('cba');
     const [pomodoro, setPomodoro] = useState(0);
+    const [manualBreaks, setManualBreaks] = useState(false);
     // What this browser remembers, read after the first render so the server and the page agree.
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setMode(savedMode());
         setBuilding(savedBuilding());
         setPomodoro(getPref('pomodoro') === '1' ? 1 : 0);
+        setManualBreaks(getPref('pomodoro.manual') === '1');
     }, []);
     const [subject, setSubject] = useState('');
     const [tasks, setTasks] = useState<string[]>([]);
@@ -292,7 +294,7 @@ function Start({
             subject: subject.trim() || undefined,
             mode,
             ...(mode === 'stopwatch' ? {} : { building }),
-            ...(mode === 'pomodoro' ? { pomodoro } : {}),
+            ...(mode === 'pomodoro' ? { pomodoro, ...(manualBreaks ? { manualBreaks } : {}) } : {}),
             tasks: tasks.map((text) => ({ text: text.trim(), done: false })).filter((task) => task.text),
         });
 
@@ -330,6 +332,26 @@ function Start({
                         }}
                     />
                 </div>
+            ) : null}
+            {/* Intake #43 (20 December 2026): whoever works past the block chooses when the break starts. */}
+            {mode === 'pomodoro' ? (
+                <label className="mx-auto flex max-w-md items-center gap-3 px-1">
+                    <input
+                        type="checkbox"
+                        checked={manualBreaks}
+                        onChange={(event) => {
+                            setManualBreaks(event.target.checked);
+                            setPref('pomodoro.manual', event.target.checked ? '1' : '0');
+                        }}
+                        className="size-4 accent-vtk-navy"
+                    />
+                    <span className="text-small text-fg-secondary">
+                        {t(
+                            `Zelf pauze nemen: na ${cycle.focus} minuten telt de tijd door tot je op pauze klikt`,
+                            `Take breaks yourself: after ${cycle.focus} minutes the time keeps counting until you click pause`,
+                        )}
+                    </span>
+                </label>
             ) : null}
 
             {mode === 'stopwatch' ? (
@@ -705,6 +727,20 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
     }
     if (live.finished) {
         return { big: shortClock(live.seconds), line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`) };
+    }
+    // Taking breaks yourself (intake #43): count down to the break, then up for how long you keep going.
+    if (live.pomodoro?.manual && session.build.pomodoro) {
+        if (session.paused) {
+            const since = session.pausedAt ? (Date.now() - new Date(session.pausedAt).getTime()) / 1000 : 0;
+            const left = session.build.pomodoro.restSeconds - since;
+            return left > 0
+                ? { big: shortClock(left), line: t('Pauze. Daarna hervat je zelf', 'Break. You resume yourself afterwards') }
+                : { big: shortClock(target - live.seconds), line: t('Je pauze is om. Hervat wanneer je klaar bent', 'Your break is over. Resume when you are ready') };
+        }
+        const { secondsLeft, over } = live.pomodoro;
+        return secondsLeft > 0
+            ? { big: shortClock(secondsLeft), line: t('Tot je pauze', 'Until your break') }
+            : { big: `+${shortClock(over)}`, line: t('Tijd voor een pauze. Je tijd telt door tot je pauzeert', 'Time for a break. Your time counts until you pause') };
     }
     if (live.pomodoro) {
         const { resting, secondsLeft, round, rounds } = live.pomodoro;
