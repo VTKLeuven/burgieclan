@@ -48,15 +48,13 @@ export function buildBackendUrl(path: string): string {
     return new URL(path, backendBaseUrl).toString();
 }
 
-export function navigateAfterLogin(
-    target: string,
-    router: { push: (href: string) => void; refresh: () => void },
-): void {
-    if (isAdminRedirectPath(target)) {
-        window.location.assign(buildBackendUrl(target));
-        return;
-    }
-
-    router.refresh();
-    router.push(target);
+/**
+ * A full page load rather than a client-side push: the root layout, which seeds the signed-in
+ * reader into the sidebar, is shared with the login page and Next's router keeps the copy it drew
+ * while logged out. A push brought the new page in logged in next to a sidebar that still offered
+ * "Inloggen" (a `router.refresh()` before it was cancelled by the push). `replace`, so Back does not
+ * return to the login form, or to the callback with the token in its address.
+ */
+export function navigateAfterLogin(target: string): void {
+    window.location.replace(isAdminRedirectPath(target) ? buildBackendUrl(target) : target);
 }

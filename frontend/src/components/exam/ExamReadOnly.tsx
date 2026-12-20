@@ -2,7 +2,7 @@
 
 import { ExamEditorContext } from '@/components/exam/ExamContext';
 import type { ExamPdfSource } from '@/components/exam/examPdf';
-import { countQuestionsBySitting } from '@/components/exam/ExamQuestion';
+import { countQuestionsBySitting, setExamQuestionLabel, setExamQuestionSittingFilter } from '@/components/exam/ExamQuestion';
 import type { QuestionDiscussion } from '@/components/exam/useQuestionDiscussion';
 import { examExtensions } from '@/components/exam/extensions';
 import SittingsBar from '@/components/exam/SittingsBar';
@@ -84,6 +84,13 @@ export default function ExamReadOnly({
             attributes: { class: 'tiptap exam-editor mx-auto min-h-32 focus:outline-hidden' },
         },
     }, [exam.content]);
+
+    // Copying questions takes their heading along, numbered as shown (see ExamQuestion).
+    useEffect(() => {
+        if (!editor) return;
+        setExamQuestionLabel(editor, t('exam.question.label'));
+        setExamQuestionSittingFilter(editor, activeSittingId);
+    }, [editor, t, activeSittingId]);
 
     const counts = useMemo(
         () => (editor ? countQuestionsBySitting(editor.state.doc) : null),

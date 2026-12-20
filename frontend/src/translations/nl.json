@@ -8,7 +8,6 @@
     "login_failed": "Login gefaald, probeer opnieuw.",
     "token_store_failed": "Opslaan van authenticatietokens mislukt, probeer opnieuw.",
     "no_token_received": "Geen authenticatietoken ontvangen.",
-    "login_success": "Succesvolle login!",
     "username": "Gebruikersnaam",
     "password": "Wachtwoord",
     "show_password": "Toon wachtwoord",

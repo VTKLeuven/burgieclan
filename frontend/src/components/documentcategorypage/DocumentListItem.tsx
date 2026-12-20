@@ -103,15 +103,18 @@ const DocumentListItem: React.FC<DocumentListItemProps> = ({
             className={`group/row grid min-h-[52px] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 px-4 py-2 transition-colors sm:grid-cols-[auto_minmax(0,1fr)_auto] ${isSelected ? 'bg-surface-selected' : 'hover:bg-surface-hover'}`}
             key={document.id}
         >
+            {/* The badge fades out under the box, and anything below opacity 1 is painted above
+                what is positioned before it: it caught the click, so the box sits on top and the
+                badge takes no clicks at all. */}
             <span className="relative flex shrink-0 items-center gap-3">
                 <Checkbox
                     label=""
                     checked={isSelected}
                     onChange={() => onToggleSelect(document)}
                     aria-label={t('course-page.documents.select')}
-                    className={`absolute left-0 my-0 [@media(hover:none)]:static ${isSelected ? '' : 'reveal-on-hover'}`}
+                    className={`absolute left-0 z-[1] my-0 [@media(hover:none)]:static ${isSelected ? '' : 'reveal-on-hover'}`}
                 />
-                <span className={`inline-flex h-6 w-11 items-center justify-center rounded-[6px] border border-border bg-surface-muted text-micro font-semibold text-fg-muted ${isSelected ? 'opacity-0 [@media(hover:none)]:opacity-100' : 'hide-on-hover'}`}>
+                <span className={`pointer-events-none inline-flex h-6 w-11 items-center justify-center rounded-[6px] border border-border bg-surface-muted text-micro font-semibold text-fg-muted ${isSelected ? 'opacity-0 [@media(hover:none)]:opacity-100' : 'hide-on-hover'}`}>
                     {fileType ?? <FileText className="size-3.5" aria-hidden="true" />}
                 </span>
             </span>

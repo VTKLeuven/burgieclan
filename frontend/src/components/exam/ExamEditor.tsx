@@ -18,6 +18,7 @@ import {
     hasExamQuestion,
     isNodeVisibleInSitting,
     reusableQuestionsForSitting,
+    setExamQuestionLabel,
     setExamQuestionPlaceholders,
     setExamQuestionSittingFilter,
     type ReusableExamQuestion,
@@ -237,6 +238,12 @@ function LiveExam({
             setExamImageUploadOptions(editor, uploadOptions);
         }
     }, [editor, uploadOptions]);
+
+    useEffect(() => {
+        if (editor) {
+            setExamQuestionLabel(editor, t('exam.question.label'));
+        }
+    }, [editor, t]);
 
     useEffect(() => {
         if (!editor) {

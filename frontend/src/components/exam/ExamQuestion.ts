@@ -1,8 +1,9 @@
 import ExamQuestionView from '@/components/exam/ExamQuestionView';
 import { isChangeOrigin } from '@tiptap/extension-collaboration';
-import { NodeRange, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { DOMSerializer, NodeRange, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import { getTextBetween, getTextSerializersFromSchema, type Range } from '@tiptap/core';
 import { mergeAttributes, Node, ReactNodeViewRenderer, type Editor } from '@tiptap/react';
 
 export const EXAM_QUESTION = 'examQuestion';
@@ -47,6 +48,8 @@ export interface ExamQuestionPlaceholders {
 type ExamQuestionStorage = {
     activeSittingId: string | null;
     placeholders: ExamQuestionPlaceholders | null;
+    /** "Vraag" or "Question", for the heading a copied question takes along. */
+    questionLabel: string;
 };
 
 declare module '@tiptap/core' {
@@ -229,6 +232,45 @@ export function setExamQuestionSittingFilter(editor: Editor, sittingId: string |
     }
 }
 
+/** The word in front of a question's number when questions are copied out of the editor. */
+export function setExamQuestionLabel(editor: Editor, label: string) {
+    if (editor.storage.examQuestion) {
+        editor.storage.examQuestion.questionLabel = label;
+    }
+}
+
+/**
+ * The heading a copied question takes along, as its card shows it: "Vraag 3: Mondeling". Number
+ * and title are no content of the question (the card draws them around it), so without this a
+ * copy of several questions came out as their texts run together, with no telling where one
+ * ended. Numbered among the questions on screen, like the counter; one the day filter hides
+ * gets no number.
+ */
+function copiedHeading(
+    doc: ProseMirrorNode,
+    isThis: (node: ProseMirrorNode, offset: number) => boolean,
+    storage: ExamQuestionStorage,
+): string | null {
+    let number = 0;
+    let heading: string | null = null;
+    doc.forEach((node, offset) => {
+        if (heading !== null || node.type.name !== EXAM_QUESTION) {
+            return;
+        }
+        const shown = storage.activeSittingId === null || sittingsOf(node).includes(storage.activeSittingId);
+        if (shown) {
+            number++;
+        }
+        if (!isThis(node, offset)) {
+            return;
+        }
+        const title = typeof node.attrs.title === 'string' ? node.attrs.title.trim() : '';
+        const label = shown ? `${storage.questionLabel} ${number}` : storage.questionLabel;
+        heading = title !== '' ? `${label}: ${title}` : label;
+    });
+    return heading;
+}
+
 export function setExamQuestionPlaceholders(
     editor: Editor,
     placeholders: { emptyDoc: string; emptyQuestion: string; emptyTextBlock: string } | null,
@@ -274,7 +316,7 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
     draggable: false,
 
     addStorage() {
-        return { activeSittingId: null, placeholders: null };
+        return { activeSittingId: null, placeholders: null, questionLabel: 'Vraag' };
     },
 
     addAttributes() {
@@ -303,11 +345,35 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
     },
 
     parseHTML() {
-        return [{ tag: 'section[data-exam-question]' }];
+        return [{
+            tag: 'section[data-exam-question]',
+            // A copied question carries its heading beside a body (see the clipboard below): only
+            // the body is the question, or pasting it back would write "Vraag 3" into its text.
+            contentElement: (dom) => (dom as HTMLElement).querySelector<HTMLElement>(':scope > [data-exam-question-body]') ?? (dom as HTMLElement),
+        }];
     },
 
     renderHTML({ HTMLAttributes }) {
         return ['section', mergeAttributes(HTMLAttributes, { 'data-exam-question': '' }), 0];
+    },
+
+    // Copied as text, each question starts with its heading. Not when the copy lies within one
+    // question: a sentence copied out of it is just that sentence.
+    renderText({ node, pos, ...props }) {
+        const editor = this.editor;
+        if (!editor) {
+            return node.textContent;
+        }
+        const { range } = props as { range?: Range };
+        const from = range ? Math.max(0, range.from - pos - 1) : 0;
+        const to = range ? Math.min(node.content.size, range.to - pos - 1) : node.content.size;
+        const text = getTextBetween(node, { from, to }, { textSerializers: getTextSerializersFromSchema(editor.schema) });
+        const within = range !== undefined && range.from > pos && range.to < pos + node.nodeSize;
+        if (within) {
+            return text;
+        }
+        const heading = copiedHeading(editor.state.doc, (_, offset) => offset === pos, editor.storage.examQuestion);
+        return heading === null ? text : `${heading}\n${text}`;
     },
 
     addKeyboardShortcuts() {
@@ -407,7 +473,33 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
             ));
         };
 
+        // The same heading on the HTML copy, which is what Word or Google Docs paste. Found by
+        // the question's permanent id: a question cut off by the selection is a copy of the node.
+        const base = DOMSerializer.fromSchema(editor.schema);
+        const clipboardSerializer = new DOMSerializer({
+            ...base.nodes,
+            [EXAM_QUESTION]: (node) => {
+                const uid = typeof node.attrs.id === 'string' ? node.attrs.id : null;
+                const heading = copiedHeading(
+                    editor.state.doc,
+                    (candidate) => candidate === node || (uid !== null && candidate.attrs.id === uid),
+                    storage,
+                );
+                const [tag, attrs] = base.nodes[EXAM_QUESTION](node) as [string, Record<string, string>];
+                return [
+                    tag,
+                    attrs,
+                    ...(heading === null ? [] : [['p', { 'data-exam-question-heading': '' }, ['strong', heading]]]),
+                    ['div', { 'data-exam-question-body': '' }, 0],
+                ];
+            },
+        }, base.marks);
+
         return [
+            new Plugin({
+                key: new PluginKey('examQuestionClipboard'),
+                props: { clipboardSerializer },
+            }),
             new Plugin<{ shouldWrap: boolean }>({
                 key: firstQuestionKey,
                 /*

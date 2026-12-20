@@ -4,13 +4,12 @@ import { storeTokensInCookies } from "@/actions/auth";
 import Logo from "@/components/common/Logo";
 import FluxusOAuthButton from "@/components/login/FluxusOAuthButton";
 import Input from "@/components/ui/Input";
-import { useToast } from "@/components/ui/Toast";
 import { useUser } from "@/components/UserContext";
 import { useApi } from "@/hooks/useApi";
 import { buildBackendUrl, getSafePostLoginRedirect, navigateAfterLogin } from "@/utils/authRedirect";
 import { ChevronDown, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import Link from '@/components/ui/Link';
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -27,11 +26,9 @@ type LoginResponse = {
  * Should be rendered as full page.
  */
 export default function LoginForm() {
-    const router = useRouter();
     const searchParams = useSearchParams();
 
     const [isOpen, setIsOpen] = useState(false);
-    const { showToast } = useToast();
     const { request, loading, error: apiError } = useApi<LoginResponse>();
 
     const redirectTo = getSafePostLoginRedirect(searchParams.get('redirectTo'));
@@ -79,8 +76,7 @@ export default function LoginForm() {
             response.refresh_token,
             refreshExpiration
         );
-        showToast(t('login_success'), 'success');
-        navigateAfterLogin(redirectTo, router);
+        navigateAfterLogin(redirectTo);
     };
 
     useEffect(() => {
@@ -97,9 +93,9 @@ export default function LoginForm() {
     const { user } = useUser();
     useEffect(() => {
         if (user) {
-            navigateAfterLogin(redirectTo, router);
+            navigateAfterLogin(redirectTo);
         }
-    }, [user, redirectTo, router]);
+    }, [user, redirectTo]);
 
     return (
         // Dopl's sign-in: one centred white card on the grey canvas, the mark and name small on top.

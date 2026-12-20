@@ -42,8 +42,7 @@ export default function AuthCallbackPage() {
 
                     await storeTokensInCookies(token, refreshToken || undefined, expiration);
 
-                    showToast(t('login_success'), 'success');
-                    navigateAfterLogin(targetPath, router);
+                    navigateAfterLogin(targetPath);
                 } catch (err) {
                     captureException(
                         err instanceof Error ? err : new Error(String(err)),
