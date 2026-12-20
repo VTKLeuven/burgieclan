@@ -231,9 +231,11 @@ export default function FigurePage() {
                             <Steps value={look.brows} labels={[t('Dun', 'Thin'), t('Gewoon', 'Regular'), t('Dik', 'Thick')]} onChange={(brows) => set({ brows })} />
                         </Group>
                         <Group title={t('Neus', 'Nose')}>
+                            <Steps value={look.nose} labels={[t('Klein', 'Small'), t('Gewoon', 'Regular'), t('Groot', 'Large')]} onChange={(nose) => set({ nose })} />
                             {extras(ON_NOSE, true)}
                         </Group>
                         <Group title={t('Mond', 'Mouth')}>
+                            <Steps value={look.mouth} labels={[t('Neutraal', 'Neutral'), t('Glimlach', 'Smile'), t('Lach', 'Grin')]} onChange={(mouth) => set({ mouth })} />
                             {extras(ON_MOUTH, true)}
                         </Group>
                         <Group title={t('Kin', 'Chin')}>
