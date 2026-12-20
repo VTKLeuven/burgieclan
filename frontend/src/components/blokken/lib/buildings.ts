@@ -380,6 +380,13 @@ const INFO = perLanguage((): Record<string, Info> => ({
       'Until 1992 this was the Thier-Brau-Hof. There is a party hall under the brasserie.',
     ),
   },
+  thomasmorus: {
+    name: 'Thomas Morus',
+    fact: t(
+      'Genoemd naar Thomas More. Zijn Utopia werd in 1516 voor het eerst gedrukt in Leuven, bij Dirk Martens.',
+      'Named after Thomas More. His Utopia was first printed in 1516 in Leuven, by Dirk Martens.',
+    ),
+  },
 }));
 
 /** Een gebouw dat deze app nog niet kent, komt van een nieuwere server. */

@@ -1551,7 +1551,8 @@ export type AppAbilities = {
  *
  * Op 18 december 2026 kwamen er 25 bij en ging alles maal 4/3, met de Universiteitshal
  * op 8 uur als langste. Een gebouw van daarvoor houdt zijn oude duur
- * (`STUDY_BUILDINGS_BEFORE_2026_12_18`); een nieuw onthoudt de zijne in `minutes`.
+ * (`STUDY_BUILDINGS_BEFORE_2026_12_18`); een nieuw onthoudt de zijne in `minutes`. Op 20
+ * december 2026 kwam Thomas Morus erbij, het kotcomplex aan de Tervuursevest.
  */
 export const STUDY_BUILDINGS = [
   { key: "bos", minutes: 15 },
@@ -1574,6 +1575,7 @@ export const STUDY_BUILDINGS = [
   { key: "mtm", minutes: 140 },
   { key: "bouwkunde", minutes: 145 },
   { key: "hal5", minutes: 150 },
+  { key: "thomasmorus", minutes: 150 },
   { key: "station", minutes: 160 },
   { key: "agora", minutes: 170 },
   { key: "quadrivium", minutes: 180 },
