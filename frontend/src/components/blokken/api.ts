@@ -109,10 +109,17 @@ export const startStudySession = (input: {
  * Pause, resume, skip a break, or only say the page is still open. The heartbeat is measurement, not
  * courtesy: without it vtk.be counts the session up to the last moment it knew it was running.
  */
-export const updateStudySession = (input: { action: 'pause' | 'resume' | 'heartbeat' | 'skipBreak'; subject?: string }) =>
-    call<AppStudyOverview>('PATCH', '/sessie', input);
+export const updateStudySession = (input: {
+    action: 'pause' | 'resume' | 'heartbeat' | 'skipBreak' | 'countAway';
+    subject?: string;
+    /** With `countAway`: the moment you chose to stop at ("Vergeten je timer af te zetten?"), and its building. */
+    at?: string;
+    build?: string;
+}) => call<AppStudyOverview>('PATCH', '/sessie', input);
 
-export const stopStudySession = () => call<AppStudyStopResult>('DELETE', '/sessie');
+/** `at` and `build`: stop at that moment, after `countAway` with the same `at` (intake #44 of vtk-app). */
+export const stopStudySession = (when: { at?: string; build?: string } = {}) =>
+    call<AppStudyStopResult>('DELETE', '/sessie', undefined, when);
 
 export const setStudyGoal = (input: { dailyGoalMinutes?: number; weeklyGoalMinutes?: number | null }) =>
     call<AppStudyOverview>('PATCH', '/doel', input);

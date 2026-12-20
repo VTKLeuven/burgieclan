@@ -39,7 +39,7 @@ class VtkBlokken
         . ')$~';
 
     /** The query keys the app's routes read; the rest is dropped. In this order, as signed. */
-    private const QUERY = ['periode', 'terug', 'lid', 'locale'];
+    private const QUERY = ['periode', 'terug', 'lid', 'at', 'build', 'locale'];
 
     public const MAX_BODY = 16 * 1024;
 

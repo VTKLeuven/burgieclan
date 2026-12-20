@@ -2836,6 +2836,15 @@ export type AppStudySession = {
    * gaat er dan ook af, zodat niemand opgesloten blijft achter een vergeten teller.
    */
   closesAt?: string;
+  /**
+   * De app liet sinds dit moment (het laatste levensteken) niets van zich horen, langer
+   * dan de grens (`closesAt`), terwijl de sessie liep (20 december 2026, intake #44). De
+   * server telt dan tot `closesAt` en wacht op het antwoord op "Vergeten je timer af te
+   * zetten?": `countAway` telt alles tot nu en de teller loopt door; `countAway` met `at`
+   * en daarna stoppen met datzelfde `at` stopt op het gekozen moment, tussen dit moment
+   * en nu. Een levensteken of pauze doet tot dan niets. `null` of afwezig: niets te vragen.
+   */
+  awaySince?: string | null;
   /** Het gebouw. Ontbreekt bij een oudere server. */
   build?: AppStudyActiveBuild | null;
 };
@@ -3063,8 +3072,9 @@ export type AppStudyStopResult = {
  * `pause` en `resume` stuurt de app zelf wanneer ze naar de achtergrond gaat en
  * weer terugkomt; `heartbeat` is het levensteken dat zegt dat het scherm nog
  * openstaat. Blijft dat weg, dan telt de sessie tot het laatste teken van leven.
+ * `countAway` is "Nee, ik studeerde door" op een sessie met `awaySince`.
  */
-export type AppStudyAction = "pause" | "resume" | "heartbeat" | "skipBreak";
+export type AppStudyAction = "pause" | "resume" | "heartbeat" | "skipBreak" | "countAway";
 
 export const STUDY_GROUP_ERRORS = [
   "NOT_FOUND",

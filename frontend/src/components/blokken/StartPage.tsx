@@ -30,6 +30,7 @@ import { canChooseLandmark, currentLandmark, LandmarkPicker, landmarkTitle } fro
 import { AvatarStack } from './Members';
 import { SubjectPicker, SubjectsEditor, TaskList, useTimetable } from './Subjects';
 import { Door, ShowcaseTiles } from './Tiles';
+import { Forgotten } from './Forgotten';
 import { NextExamCard, useMyExams } from './Exams';
 import { AVATARS, EARNED_HOW } from './lib/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
@@ -75,7 +76,8 @@ export default function StartPage() {
 
     // The clock counts on locally from what vtk.be said; the shell sends the heartbeat.
     const [now, setNow] = useState(() => Date.now());
-    const ticking = Boolean(session && !session.paused);
+    // Waiting for "Vergeten je timer af te zetten?" (`awaySince`): nothing counts until the answer.
+    const ticking = Boolean(session && !session.paused && !session.awaySince);
     useEffect(() => {
         if (!ticking) return;
         // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -96,10 +98,13 @@ export default function StartPage() {
         }
     };
 
-    const stop = () =>
+    /** `at`: "Yes, adjust it": first count up to there (`countAway`), then stop there. */
+    const stop = (at?: number) =>
         call(async () => {
             const stopwatch = session?.build?.mode === 'stopwatch';
-            const result = await stopStudySession();
+            const when = at === undefined ? undefined : { at: new Date(at).toISOString(), build: session?.build?.id };
+            if (when) await updateStudySession({ action: 'countAway', ...when });
+            const result = await stopStudySession(when);
             if (result.build) {
                 setFinished({ result, stopwatch });
                 void city.reload();
@@ -137,6 +142,16 @@ export default function StartPage() {
                     onTasks={saveTasks}
                     timetable={timetable}
                     onSubject={(subject) => void call(() => updateStudySession({ action: 'heartbeat', subject }))}
+                    away={
+                        session.awaySince ? (
+                            <Forgotten
+                                session={session}
+                                busy={busy}
+                                onKeep={() => void call(() => updateStudySession({ action: 'countAway' }))}
+                                onStopAt={(at) => void stop(at)}
+                            />
+                        ) : undefined
+                    }
                 />
             ) : (
                 <Start
@@ -553,6 +568,7 @@ function Busy({
     onTasks,
     timetable,
     onSubject,
+    away,
 }: {
     overview: AppStudyOverview;
     session: AppStudySession;
@@ -565,6 +581,8 @@ function Busy({
     timetable: ReturnType<typeof useTimetable>;
     /** Switch course without stopping; the time so far stays with the previous course. */
     onSubject: (subject: string) => void;
+    /** "Vergeten je timer af te zetten?" (`Forgotten`) when the session waits for it; in place of the clock and the buttons. */
+    away?: React.ReactNode;
 }) {
     const [asking, setAsking] = useState(false);
     const [subjectSheet, setSubjectSheet] = useState(false);
@@ -617,47 +635,51 @@ function Busy({
                 </div>
             ) : null}
             <div className="grid gap-4 p-4 sm:px-8">
-                <div className="text-center">
-                    <div role="timer" className="text-[68px] leading-[76px] font-bold tracking-[-0.04em] tabular-nums text-page-title">
-                        {big}
-                    </div>
-                    <div className="text-body text-fg-secondary">{line}</div>
-                    <button
-                        type="button"
-                        disabled={busy}
-                        onClick={openSubjects}
-                        aria-label={subject ? t(`Vak: ${subject}. Klik om van vak te wisselen`, `Course: ${subject}. Click to switch course`) : t('Vak kiezen', 'Choose a course')}
-                        className="mx-auto mt-2 flex h-10 max-w-full items-center gap-1.5 rounded-full bg-surface-muted pr-3 pl-4 hover:bg-surface-hover disabled:opacity-60"
-                    >
-                        <span className="truncate text-body font-semibold text-page-title">{subject || t('Vak kiezen', 'Choose a course')}</span>
-                        <ChevronDown className="size-4 text-fg-muted" aria-hidden="true" />
-                    </button>
-                </div>
-                <div className="mx-auto flex w-full max-w-md gap-3">
-                    {resting ? (
-                        <button type="button" className="vtk-button h-11! flex-1 rounded-full!" disabled={busy} onClick={onSkipBreak}>
-                            <SkipForward aria-hidden="true" />
-                            {t('Pauze overslaan', 'Skip break')}
-                        </button>
-                    ) : (
-                        <button type="button" className="vtk-button h-11! flex-1 rounded-full!" disabled={busy} onClick={onPause}>
-                            {session.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-                            {session.paused ? t('Hervatten', 'Resume') : t('Pauze', 'Pause')}
-                        </button>
-                    )}
-                    <button type="button" className="vtk-button vtk-button-primary h-11! flex-1 rounded-full!" disabled={busy} onClick={stop}>
-                        <Square aria-hidden="true" />
-                        {t('Stoppen', 'Stop')}
-                    </button>
-                </div>
-                {fragile ? (
-                    <p className="text-center text-small text-fg-secondary">
-                        {t(
-                            'Pas op: als je meer dan 3 uur pauzeert stort je werf in!',
-                            'Careful: if you pause for more than 3 hours, your site collapses!',
-                        )}
-                    </p>
-                ) : null}
+                {away ?? (
+                    <>
+                        <div className="text-center">
+                            <div role="timer" className="text-[68px] leading-[76px] font-bold tracking-[-0.04em] tabular-nums text-page-title">
+                                {big}
+                            </div>
+                            <div className="text-body text-fg-secondary">{line}</div>
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={openSubjects}
+                                aria-label={subject ? t(`Vak: ${subject}. Klik om van vak te wisselen`, `Course: ${subject}. Click to switch course`) : t('Vak kiezen', 'Choose a course')}
+                                className="mx-auto mt-2 flex h-10 max-w-full items-center gap-1.5 rounded-full bg-surface-muted pr-3 pl-4 hover:bg-surface-hover disabled:opacity-60"
+                            >
+                                <span className="truncate text-body font-semibold text-page-title">{subject || t('Vak kiezen', 'Choose a course')}</span>
+                                <ChevronDown className="size-4 text-fg-muted" aria-hidden="true" />
+                            </button>
+                        </div>
+                        <div className="mx-auto flex w-full max-w-md gap-3">
+                            {resting ? (
+                                <button type="button" className="vtk-button h-11! flex-1 rounded-full!" disabled={busy} onClick={onSkipBreak}>
+                                    <SkipForward aria-hidden="true" />
+                                    {t('Pauze overslaan', 'Skip break')}
+                                </button>
+                            ) : (
+                                <button type="button" className="vtk-button h-11! flex-1 rounded-full!" disabled={busy} onClick={onPause}>
+                                    {session.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+                                    {session.paused ? t('Hervatten', 'Resume') : t('Pauze', 'Pause')}
+                                </button>
+                            )}
+                            <button type="button" className="vtk-button vtk-button-primary h-11! flex-1 rounded-full!" disabled={busy} onClick={stop}>
+                                <Square aria-hidden="true" />
+                                {t('Stoppen', 'Stop')}
+                            </button>
+                        </div>
+                        {fragile ? (
+                            <p className="text-center text-small text-fg-secondary">
+                                {t(
+                                    'Pas op: als je meer dan 3 uur pauzeert stort je werf in!',
+                                    'Careful: if you pause for more than 3 hours, your site collapses!',
+                                )}
+                            </p>
+                        ) : null}
+                    </>
+                )}
                 <LockNote overview={overview} />
                 {tasks.length > 0 ? (
                     <div className="vtk-list">

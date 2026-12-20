@@ -88,6 +88,20 @@ class VtkBlokkenTest extends ApiTestCase
         );
     }
 
+    public function testPassesTheMomentOfAStop(): void
+    {
+        $token = $this->token();
+        $browser = $this->browserWithVtk();
+        $this->vtk = fn (): MockResponse => new MockResponse('{"finishedSeconds":0}');
+
+        // "Forgot to stop your timer?": stopping at the moment you chose, at the building it was for.
+        $this->call($browser, $token, 'DELETE', '/sessie?build=b1&at=2026-12-20T11:45:00.000Z');
+        $this->assertSame(
+            'http://vtk.test/api/app/v1/studeren/sessie?at=2026-12-20T11%3A45%3A00.000Z&build=b1',
+            $this->vtkRequests[0]['url']
+        );
+    }
+
     public function testPassesTheBodyAndTheErrorCodesOfVtk(): void
     {
         $token = $this->token();

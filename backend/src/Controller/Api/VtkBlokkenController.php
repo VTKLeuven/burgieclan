@@ -21,7 +21,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * - `/api/vtk_blokken/available` (GET): `{"available": bool}`, whether this account can use it at all (the link
  *   with vtk.be is configured and the account signed in through VTK). Asks vtk.be nothing.
  * - `/api/vtk_blokken{path}`: the app's route `/api/app/v1/studeren{path}` with the same method, JSON body and
- *   the known query keys (`periode`, `terug`, `lid`, `locale`). vtk.be's answer comes back with its status, so
+ *   the known query keys (`periode`, `terug`, `lid`, `at`, `build`, `locale`; `at` and `build` say where a stop lands, as with "Forgot to stop your timer?"). vtk.be's answer comes back with its status, so
  *   the page reads the same error codes as the app (`NOT_ENOUGH_COINS`, `TOO_SOON`, ...).
  *
  * Every error carries its code as `reason` too, which is what the frontend reads (`handleError`).
