@@ -3,7 +3,7 @@ import { isChangeOrigin } from '@tiptap/extension-collaboration';
 import { DOMSerializer, NodeRange, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
-import { getTextBetween, getTextSerializersFromSchema, type Range } from '@tiptap/core';
+import { getTextBetween, getTextSerializersFromSchema, type Range as TextRange } from '@tiptap/core';
 import { mergeAttributes, Node, ReactNodeViewRenderer, type Editor } from '@tiptap/react';
 
 export const EXAM_QUESTION = 'examQuestion';
@@ -364,7 +364,7 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
         if (!editor) {
             return node.textContent;
         }
-        const { range } = props as { range?: Range };
+        const { range } = props as { range?: TextRange };
         const from = range ? Math.max(0, range.from - pos - 1) : 0;
         const to = range ? Math.min(node.content.size, range.to - pos - 1) : node.content.size;
         const text = getTextBetween(node, { from, to }, { textSerializers: getTextSerializersFromSchema(editor.schema) });
@@ -495,10 +495,118 @@ export const ExamQuestion = Node.create<object, ExamQuestionStorage>({
             },
         }, base.marks);
 
+        const textSerializers = getTextSerializersFromSchema(editor.schema);
+
+        /*
+         * A read-only reconstruction (a locked exam) is copied from what is selected on the page.
+         * ProseMirror copies from its own selection, and while the editor cannot be edited it only
+         * follows a selection that starts and ends inside it: one dragged from the title, past the
+         * last question, or Cmd+A was left to the browser, which knows no "Vraag N" (a CSS counter)
+         * and no title. The copy event may not even reach the editor then, so this listens on the
+         * document, before ProseMirror, and gives the same copy: the questions with their headings,
+         * and whatever was selected around them as it stands.
+         */
+        const copySelection = (view: EditorView, event: ClipboardEvent) => {
+            if (!event.clipboardData || view.isDestroyed) {
+                return;
+            }
+            const dom = view.dom;
+            const page = dom.ownerDocument;
+            const selection = page.getSelection();
+            if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+                return;
+            }
+            const range = selection.getRangeAt(0);
+            if (!range.intersectsNode(dom)) {
+                return;
+            }
+            const startsInside = dom.contains(range.startContainer);
+            const endsInside = dom.contains(range.endContainer);
+            // In an editor that can be edited, ProseMirror follows the selection and copies it itself.
+            if (view.editable && startsInside && endsInside) {
+                return;
+            }
+
+            const { doc } = view.state;
+            let from: number;
+            let to: number;
+            try {
+                from = startsInside ? view.posAtDOM(range.startContainer, range.startOffset) : 0;
+                to = endsInside ? view.posAtDOM(range.endContainer, range.endOffset) : doc.content.size;
+            } catch {
+                return;
+            }
+            // Begun on a question's heading (or before its first letter): the whole question, heading
+            // and all. Ended on the next one's heading: up to that question, not an empty one.
+            const $from = doc.resolve(from);
+            if ($from.depth >= 1 && $from.node(1).type === type && from <= $from.start(1) + 1) {
+                from = $from.before(1);
+            }
+            const $to = doc.resolve(to);
+            if ($to.depth >= 1 && $to.node(1).type === type && to <= $to.start(1) + 1) {
+                to = $to.before(1);
+            }
+
+            const parts: { html: string; text: string }[] = [];
+            const outside = (part: Range) => {
+                if (part.collapsed) {
+                    return;
+                }
+                const holder = page.createElement('div');
+                holder.appendChild(part.cloneContents());
+                // As the page shows it, with its line breaks: a Range's own toString() runs
+                // the blocks together. Selected for a moment to read it, then put back.
+                selection.removeAllRanges();
+                selection.addRange(part);
+                const text = selection.toString().trim();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                if (text !== '') {
+                    parts.push({ html: holder.innerHTML, text });
+                }
+            };
+            if (!startsInside) {
+                const before = page.createRange();
+                before.setStart(range.startContainer, range.startOffset);
+                before.setEndBefore(dom);
+                outside(before);
+            }
+            if (from < to) {
+                const holder = page.createElement('div');
+                holder.appendChild(clipboardSerializer.serializeFragment(doc.slice(from, to).content, { document: page }));
+                const text = getTextBetween(doc, { from, to }, { textSerializers });
+                parts.push({ html: holder.innerHTML, text });
+            }
+            if (!endsInside) {
+                const after = page.createRange();
+                after.setStartAfter(dom);
+                after.setEnd(range.endContainer, range.endOffset);
+                outside(after);
+            }
+            if (parts.length === 0) {
+                return;
+            }
+
+            event.preventDefault();
+            // ProseMirror would otherwise copy its own (stale) selection over this.
+            event.stopPropagation();
+            event.clipboardData.clearData();
+            event.clipboardData.setData('text/html', parts.map((part) => part.html).join(''));
+            event.clipboardData.setData('text/plain', parts.map((part) => part.text).join('\n\n'));
+        };
+
         return [
             new Plugin({
                 key: new PluginKey('examQuestionClipboard'),
                 props: { clipboardSerializer },
+                view: (view) => {
+                    const page = view.dom.ownerDocument;
+                    const onCopy = (event: ClipboardEvent) => copySelection(view, event);
+                    page.addEventListener('copy', onCopy, true);
+                    return {
+                        destroy: () => page.removeEventListener('copy', onCopy, true),
+                    };
+                },
             }),
             new Plugin<{ shouldWrap: boolean }>({
                 key: firstQuestionKey,

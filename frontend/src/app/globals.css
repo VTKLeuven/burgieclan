@@ -1578,7 +1578,13 @@
     }
 
     .exam-question__head {
-      @apply flex flex-wrap items-center gap-2 px-4 pt-3 pb-1.5 select-none;
+      @apply flex flex-wrap items-center gap-2 px-4 pt-3 pb-1.5;
+    }
+
+    /* Out of the way while editing (a drag there moved the caret about), but selectable in a
+       locked exam, where a drag to copy questions starts on "Vraag 1". */
+    &[contenteditable='true'] .exam-question__head {
+      @apply select-none;
     }
 
     .exam-question__number::before {
