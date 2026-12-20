@@ -4,14 +4,14 @@ import { useToast } from '@/components/ui/Toast';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { ChevronRight, Maximize2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { BlokError, buyStudyFreeDay, clearStudyRuin, fetchStudyCity, fetchStudyCollection, findStudyVisitor, messageFor, removeStudyNote, setStudyGoal, useBlokResource } from './api';
 import { BuildingImage, Card, CardTitle, Choices, Coins, Confirm, Fact, Hint, LandmarkImage, ProgressBar, SectionHeading, Segments, Sheet, VisitorImage } from './Art';
 import { MyBirdsCard, myBirds } from './Birds';
 import { useBlokken } from './BlokkenShell';
 import { useFestivity } from './Feest';
 import { shopErrorText } from './groups';
-import { Island, useWidth, type IslandFigure } from './Island';
+import { Island, useWidth, type IslandFigure, type IslandPerson } from './Island';
 import { IslandViewer } from './IslandViewer';
 import { useGo } from './nav';
 import { NoteRow, noteFigures, sharedGroupId } from './Visit';
@@ -88,6 +88,10 @@ export default function LeuvenPage() {
         );
     };
 
+    // Your figure walks along over your island, once you saved one.
+    const myLook = overview.look ?? null;
+    const people = useMemo<IslandPerson[] | undefined>(() => (myLook ? [{ key: 'jij', look: myLook }] : undefined), [myLook]);
+
     /** The island, on My Leuven and over the whole window; there you also click a building. */
     const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) =>
         city ? (
@@ -103,6 +107,7 @@ export default function LeuvenPage() {
                 visitors={(city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key))}
                 onVisitor={meet}
                 figures={islandFigures(city, back === 0 ? overview : null)}
+                people={people}
                 onPlot={onPlot}
                 label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
             />

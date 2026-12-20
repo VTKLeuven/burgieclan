@@ -155,8 +155,11 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   `translations/*.json`, so the two can be compared line by line. The contract, the drawings and the avatars
   are copies from vtk-app: `npm run blokken:sync` (or `blokken:check`) with vtk-app cloned next to burgieclan.
   The sync also copies `feest.json`, `podium.json` and `status.json` (loaded only when needed, `lib/loading.ts`) and the
-  figure code (`lib/avatar/voxel.ts`, `png.ts`, `render.ts`, `drawing.ts`), which runs unchanged in the browser;
-  `lib/avatar/catalog.ts` is ported by hand, because its names sit behind `perLanguage`.
+  figure code (`lib/avatar/voxel.ts`, `png.ts`, `render.ts`, `drawing.ts`, `mini.ts`, and every piece in
+  `lib/avatar/stukken/`, where a file the app dropped is removed), which runs unchanged in the browser;
+  `lib/avatar/catalog.ts` is ported by hand, because its names sit behind `perLanguage`. Since 20 December 2026
+  your figure also walks over your island and over the group's (with whoever studies, at most five: `people` of
+  `Island`, `useMiniWalker` from `render.ts`), and the extras in the figure picker are grouped by their place.
 - **VTK POC polls**: the polls student representatives run on vtk.be also show here, as a sidebar tab
   that only exists while one is open for the member (`useVtkPolls`, `components/polls/`). Burgieclan stores
   nothing: `VtkPolls` asks `{VTK_URL}/api/burgieclan/v1/polls` on the member's behalf, signed with the same

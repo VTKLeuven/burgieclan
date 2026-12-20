@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import type { AppStudyLook } from '../vtkContract';
+import type { StreetSprite } from '../sprites';
+import { miniColors, miniWalker, type MiniColors } from './mini';
 import { pngUri } from './png';
 import { blank, buildFigure, crop, fillRect, front, noise, paste, renderFigure, type FigurePart, type Picture, type Pose } from './voxel';
 
@@ -156,6 +158,54 @@ export function useFigureImage(look: AppStudyLook | null, part: FigurePart = 'po
     // `key` zegt alles over `look`, `part`, `scale` en `turns`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, urgent, hit]);
+  return ready;
+}
+
+// ── Op straat ─────────────────────────────────────────────────────────────
+
+const miniColorsByLook = new Map<string, MiniColors>();
+const walkers = new Map<string, StreetSprite[]>();
+
+/**
+ * Je figuur als wandelaar op het eiland (`miniWalker`), zodra hij getekend is: beide
+ * passen in de vier richtingen. `dusk` gaat per kwart, zodat de schemering niet bij elke
+ * stap van de klok een nieuw figuurtje vraagt. De kleuren uit de grote figuur halen is
+ * het dure deel en gebeurt één keer per figuur.
+ */
+export function useMiniWalker(look: AppStudyLook | null, dusk = 0): StreetSprite[] | null {
+  const step = Math.round(Math.max(0, Math.min(1, dusk)) * 4) / 4;
+  const lk = look ? lookKey(look) : '';
+  const key = look ? `mini:${step}:${lk}` : '';
+  const [, setTick] = useState(0);
+  const ready = key ? (walkers.get(key) ?? null) : null;
+  const hit = ready !== null;
+  useEffect(() => {
+    if (!look || !key || hit) return;
+    let alive = true;
+    const stop = schedule(
+      key,
+      () => {
+        if (walkers.has(key)) return;
+        let colors = miniColorsByLook.get(lk);
+        if (!colors) {
+          colors = miniColors(look);
+          if (miniColorsByLook.size >= MAX_IMAGES) miniColorsByLook.delete(miniColorsByLook.keys().next().value as string);
+          miniColorsByLook.set(lk, colors);
+        }
+        if (walkers.size >= 40) walkers.delete(walkers.keys().next().value as string);
+        walkers.set(key, miniWalker(look, step, colors));
+      },
+      () => {
+        if (alive) setTick((n) => n + 1);
+      },
+    );
+    return () => {
+      alive = false;
+      stop();
+    };
+    // `key` zegt alles over `look` en `dusk`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, hit]);
   return ready;
 }
 

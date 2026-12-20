@@ -9,12 +9,21 @@
 #   vtk-app/src/blokken/podium.json      -> public/images/blokken/podium.json  (the podium of the posts)
 #   vtk-app/src/blokken/status.json      -> public/images/blokken/status.json  (the status round an avatar)
 #   vtk-app/assets/blokken/*.png         -> public/images/blokken/
-#   vtk-app/src/avatar/{voxel,png,render,drawing}.ts -> src/components/blokken/lib/avatar/
-#                                           (your figure and your drawing; only the import of the
-#                                           contract is rewritten, to ../vtkContract)
+#   vtk-app/src/avatar/{voxel,png,render,drawing,mini}.ts -> src/components/blokken/lib/avatar/
+#                                           (your figure, your drawing and your figure walking on
+#                                           the island)
+#   vtk-app/src/avatar/stukken/*.ts      -> src/components/blokken/lib/avatar/stukken/
+#                                           (the pieces of the figure per part, with their names and
+#                                           prices; a file the app no longer has is removed here)
+#
+# In every copied .ts file only two imports are rewritten: the contract (../api/contract becomes
+# ../vtkContract) and the street sprites (../blokken/sprites becomes ../sprites, where `StreetSprite`
+# is the same type). lib/avatar/catalog.ts is not copied: it is ported by hand, because its names sit
+# behind `perLanguage`. When the app's catalog.ts reads the names of a new file in stukken/, add it there.
 #
 # Usage: scripts/sync-blokken.sh [--check]. Clone vtk-app next to burgieclan, or set VTK_APP_DIR.
-# --check copies nothing and fails when something differs.
+# --check copies nothing and fails when something differs, or when stukken/ here has a file the app
+# no longer has.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,11 +37,13 @@ check=0
 [ "${1:-}" = "--check" ] && check=1
 differs=0
 
-# A source file of the app, with its import of the contract pointing at the copy here.
+# A source file of the app, with its imports of the contract and of the street sprites pointing at
+# the files here. The same rewrite one folder deeper (stukken/ imports ../../api/contract).
 copy_ts() {
     local rewritten
     rewritten="$(mktemp)"
-    sed "s#'\.\./api/contract'#'../vtkContract'#" "$1" > "$rewritten"
+    sed -e "s#'\(\(\.\./\)\{1,\}\)api/contract'#'\1vtkContract'#" \
+        -e "s#'\(\(\.\./\)\{1,\}\)blokken/sprites'#'\1sprites'#" "$1" > "$rewritten"
     copy "$rewritten" "$2"
     rm -f "$rewritten"
 }
@@ -56,8 +67,24 @@ copy "$app/src/blokken/feest.json" "$here/public/images/blokken/feest.json"
 copy "$app/src/blokken/podium.json" "$here/public/images/blokken/podium.json"
 copy "$app/src/blokken/status.json" "$here/public/images/blokken/status.json"
 mkdir -p "$here/src/components/blokken/lib/avatar"
-for ts in voxel png render drawing; do
+for ts in voxel png render drawing mini; do
     copy_ts "$app/src/avatar/$ts.ts" "$here/src/components/blokken/lib/avatar/$ts.ts"
+done
+pieces="$here/src/components/blokken/lib/avatar/stukken"
+mkdir -p "$pieces"
+for ts in "$app"/src/avatar/stukken/*.ts; do
+    copy_ts "$ts" "$pieces/$(basename "$ts")"
+done
+# A piece file the app dropped or renamed would otherwise stay here, and still build.
+for ts in "$pieces"/*.ts; do
+    [ -e "$ts" ] || continue
+    [ -f "$app/src/avatar/stukken/$(basename "$ts")" ] && continue
+    if [ "$check" = 1 ]; then
+        echo "not in vtk-app: ${ts#"$here"/}" >&2
+        differs=1
+    else
+        rm "$ts"
+    fi
 done
 for png in "$app"/assets/blokken/*.png; do
     copy "$png" "$here/public/images/blokken/$(basename "$png")"

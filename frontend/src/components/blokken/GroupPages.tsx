@@ -5,7 +5,7 @@ import { useToast } from '@/components/ui/Toast';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ChevronRight, Coffee, Copy, LockKeyhole, LogOut, Maximize2, Settings2, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createStudyGroup, fetchStudyGroupCity, fetchStudyMemberStats, joinStudyGroup, leaveStudyGroup, messageFor, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
 import { Card, CardTitle, Confirm, Fact, Hint, MemberAvatar, SectionHeading, Segments } from './Art';
 import { BirdsCard, birdsOf } from './Birds';
@@ -15,7 +15,7 @@ import { GroupExams, MemberExams } from './Exams';
 import { GroupPhotoCard } from './Figure';
 import { BarCard, RowsCard } from './Charts';
 import { groupErrorText, rememberGroup } from './groups';
-import { Island, useWidth, type IslandFigure } from './Island';
+import { Island, useWidth, type IslandFigure, type IslandPerson } from './Island';
 import { IslandViewer } from './IslandViewer';
 import { askForBreak, GroupBoard, GroupPicker, type Scope } from './Members';
 import { BreakCard } from './Pause';
@@ -28,7 +28,7 @@ import { islandSky, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
 import { lookAt } from './lib/sprites';
 import { brussels, clockText, count, formatSpan, formatTime, intlLocale, isEnglish, shortDay, t } from './lib/lang';
-import type { AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
+import type { AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyLook, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
 
 /** The study groups: one group, a new one, its settings, and one member. Ported from `studiegroep*` and `studiegenoot` in vtk-app. */
 
@@ -117,6 +117,9 @@ export function GroupPage({ id }: { id: string }) {
         lastNow.current = overview.now;
         if (view.back === 0) void reloadCity();
     }, [overview.now, view.back, reloadCity]);
+    // You walk over the island of the now, and whoever studies with a figure (December 2026).
+    const myLook = overview.look ?? null;
+    const people = useMemo(() => (group && view.back === 0 ? walkersOf(group, myLook) : []), [group, view.back, myLook]);
 
     // The overview can be older than a group made just now: only after a fetch do we know it is gone.
     useEffect(() => {
@@ -151,6 +154,7 @@ export function GroupPage({ id }: { id: string }) {
             alive
             festivity={now ? festivity : null}
             figures={city && now ? islandBirds(group, city.builds) : []}
+            people={people}
             onPlot={onPlot}
             label={t(`Het eiland van ${group.name}. ${islandLine}`, `The island of ${group.name}. ${islandLine}`)}
         />
@@ -386,6 +390,15 @@ function cityLine(builds: AppStudyGroupBuild[], total: number): string {
     ];
     const line = parts.join(', ');
     return total > builds.length ? t(`${line}, de nieuwste ${builds.length} staan erop`, `${line}, the newest ${builds.length} are shown`) : line;
+}
+
+/**
+ * Who walks over the island of the group: you, once you have a figure, and the others with a figure only
+ * while they study. The island takes at most five.
+ */
+function walkersOf(group: AppStudyGroup, mine: AppStudyLook | null): IslandPerson[] {
+    const others = group.members.flatMap((member) => (!member.isYou && member.studying && member.look ? [{ key: member.userId, look: member.look }] : []));
+    return [...(mine ? [{ key: 'jij', look: mine }] : []), ...others].slice(0, 5);
 }
 
 /** The birds on the roof of whoever carries them, on their newest building of the period; whoever has more gets them side by side. */

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Pixel } from './Art';
 import { Feest } from './Feest';
 import { Kerstman, SleighShadow, BUBBLE_ROOM, type Sky } from './Kerstman';
+import { useMiniWalker } from './lib/avatar/render';
 import { AVATARS } from './lib/avatars';
 import { buildingName } from './lib/buildings';
 import { feestReady, guestSprites, loadFeest, placeVenue, runnerKinds, runnerSprites } from './lib/feest';
@@ -15,6 +16,7 @@ import { PIXEL } from './lib/pixel';
 import {
     carSprite,
     cityPlan as cityPlanOf,
+    duskOf,
     figureSprite,
     flowerSprite,
     loadPlans,
@@ -29,7 +31,7 @@ import {
     type Look,
     type StreetSprite,
 } from './lib/sprites';
-import type { AppStudyFestivity, AppStudyLandmark, AppStudyVisitorKey } from './lib/vtkContract';
+import type { AppStudyFestivity, AppStudyLandmark, AppStudyLook, AppStudyVisitorKey } from './lib/vtkContract';
 
 /**
  * The island: a city like Leuven, with a ring, crooked streets and the Dijle. Ported from
@@ -42,8 +44,9 @@ import type { AppStudyFestivity, AppStudyLandmark, AppStudyVisitorKey } from './
  * Also as in the app: on a VTK day the hall of that event stands on the front free plot with its people
  * in the street (`lib/feest.ts`, `Feest.tsx`), on Christmas Day Santa flies over (`Kerstman.tsx`), the
  * birds of a group stand on their roofs and what a group member left stands in front of a building
- * (`figures`), a finished landmark gets a parade for a day, and a click on a building says which it is
- * (`onPlot`).
+ * (`figures`), a finished landmark gets a parade for a day, a click on a building says which it is
+ * (`onPlot`), and your figure walks along, on a group's island also whoever studies (`people`, at most
+ * five, December 2026).
  *
  * The traffic moves without React: one animation frame (`useClock`) moves every figure by setting its
  * style, so the page does not render sixty times a second. It stands still with reduced motion, and while
@@ -53,6 +56,8 @@ const CARS = 8;
 const WALKERS = 7;
 /** On the day of the 24 hour run this many runners run on every ring, instead of the cars. */
 const RUNNERS = 4;
+/** Figures that walk along (you, whoever in your group studies): more makes the island heavy. */
+const PEOPLE = 5;
 /** How high the road and the pavement lie (`LAND` in `kaart.py`). */
 const ROAD = 3;
 const PAVEMENT = 4;
@@ -104,6 +109,9 @@ type Move = {
  * `slot` puts a few next to each other. `flower`: which of the sixteen flowers, only with `figure: 'bloem'`.
  */
 export type IslandFigure = { key: string; plot: string; figure: FigureKey; spot: 'roof' | 'front'; slot?: number; flower?: number | null };
+
+/** Someone who walks over the island with their figure (`FigureWalker`). */
+export type IslandPerson = { key: string; look: AppStudyLook };
 
 /** A city's clock: seconds since it started moving. Whoever draws something that moves, listens. */
 export type IslandClock = { now: () => number; listen: (draw: (clock: number) => void) => () => void };
@@ -179,6 +187,8 @@ type IslandProps = {
     onPlot?: (key: string) => void;
     /** A landmark that was just finished: your avatars and visitors walk around it for a day (`AppStudyCity.parade`). */
     parade?: { landmark: string; avatars: string[]; visitors: AppStudyVisitorKey[] } | null;
+    /** Figures that walk along (`FigureWalker`), with two steps on the pavement. */
+    people?: IslandPerson[];
 };
 
 export function Island(props: IslandProps) {
@@ -205,6 +215,7 @@ function LoadedIsland({
     festivity = null,
     onPlot,
     parade = null,
+    people = [],
 }: IslandProps) {
     const still = useReducedMotion();
 
@@ -243,7 +254,8 @@ function LoadedIsland({
         parade: plaza && parade ? `${parade.avatars.join(',')}|${parade.visitors.join(',')}` : '',
     });
 
-    const clock = useClock(alive && !still && (moves.length > 0 || Boolean(flight) || Boolean(venue)));
+    const walkers = alive && plan.walks.length > 0 ? people.slice(0, PEOPLE) : [];
+    const clock = useClock(alive && !still && (moves.length > 0 || walkers.length > 0 || Boolean(flight) || Boolean(venue)));
     const layer = useRef<HTMLDivElement>(null);
     const stage = { scale, left: plan.left, top: plan.top + headroom };
     useTraffic(layer, moves, stage, clock);
@@ -309,6 +321,19 @@ function LoadedIsland({
                 ))}
                 {moves.map((move) => (
                     <MoverShape key={move.key} move={move} stage={stage} />
+                ))}
+                {walkers.map((person, index) => (
+                    <FigureWalker
+                        key={person.key}
+                        id={`figuur-${person.key}`}
+                        look={person.look}
+                        dusk={duskOf(look)}
+                        lane={plan.walks[(WALKERS + index) % plan.walks.length]}
+                        start={chance(index * 17 + 97)}
+                        layer={layer}
+                        stage={stage}
+                        clock={clock}
+                    />
                 ))}
                 {flight && sky ? <Kerstman flight={flight} sky={sky} look={look} still={still} clock={clock} /> : null}
             </div>
@@ -517,6 +542,39 @@ function movesFor(input: {
 }
 
 type Stage = { scale: number; left: number; top: number };
+
+/**
+ * A figure as a walker (`useMiniWalker`): on a pavement of its own after those of the walkers, with two
+ * steps instead of a hop. Drawn in the queue of `render.ts`, so it only appears once it is ready, and it
+ * moves on the island's clock like the rest of the traffic.
+ */
+function FigureWalker({
+    id,
+    look,
+    dusk,
+    lane,
+    start,
+    layer,
+    stage,
+    clock,
+}: {
+    id: string;
+    look: AppStudyLook;
+    dusk: number;
+    lane: Lane;
+    start: number;
+    layer: RefObject<HTMLDivElement | null>;
+    stage: Stage;
+    clock: IslandClock;
+}) {
+    const sprites = useMiniWalker(look, dusk);
+    const moves = useMemo<Move[]>(
+        () => (sprites ? [{ key: id, lane, sprites, steps: true, speed: 4.5, start, ground: PAVEMENT, walks: false }] : []),
+        [id, sprites, lane, start],
+    );
+    useTraffic(layer, moves, stage, clock);
+    return moves.length > 0 ? <MoverShape move={moves[0]} stage={stage} /> : null;
+}
 
 const directionsOf = (move: Move) => (move.steps ? move.sprites.length / 2 : move.sprites.length);
 

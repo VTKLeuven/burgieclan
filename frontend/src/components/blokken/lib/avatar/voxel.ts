@@ -1,4 +1,12 @@
 import type { AppStudyLook } from '../vtkContract';
+import { BAARDEN } from './stukken/baard';
+import { BRILLEN } from './stukken/bril';
+import { EXTRAS } from './stukken/extra';
+import { HAAR, HAAR_ROND } from './stukken/haar';
+import { HOEDEN } from './stukken/hoofd';
+import { ONDER } from './stukken/onder';
+import { SCHOENEN } from './stukken/schoenen';
+import { TOPS_MEER } from './stukken/top';
 
 /**
  * Je figuur als blokjes (december 2026): hetzelfde blokje als de stad
@@ -17,7 +25,7 @@ import type { AppStudyLook } from '../vtkContract';
 
 export type Color = string | null;
 export type Paint = Color | ((x: number, y: number, z: number) => Color);
-type Fn = (x: number, y: number, z: number) => Color;
+export type Fn = (x: number, y: number, z: number) => Color;
 export type Picture = { w: number; h: number; d: Uint8ClampedArray };
 
 // ── Kleuren ───────────────────────────────────────────────────────────────
@@ -146,7 +154,7 @@ export const EYES: Record<string, string> = {
   blauw: '#3E6FA8',
   grijs: '#6F7C8C',
 };
-const K = {
+export const K = {
   zwart: '#23262F',
   wit: '#F4F5F7',
   wit2: '#DCE0E8',
@@ -166,7 +174,7 @@ const K = {
 
 // ── Wat je kan dragen ─────────────────────────────────────────────────────
 
-type Top = {
+export type Top = {
   mouw: 'kort' | 'lang' | 'geen';
   c: Fn;
   mouwc?: string;
@@ -175,6 +183,30 @@ type Top = {
   broek?: Fn;
   /** Valt los over de taille, zoals een fleece of een hoodie: geen taille bij een vrouw. */
   los?: boolean;
+  /** Tekent er nog iets bij, na `deco` (een stuk uit `stukken/top.ts`). */
+  teken?: (k: BodyKit) => void;
+};
+
+/**
+ * Wat een stuk uit `stukken/` meekrijgt om op het lijf te tekenen: het rooster, het hoofd,
+ * het lijf (`R`: romp, armen, benen, handen), de figuur zelf en wat penselen. `F` kleurt
+ * het voorste blokje op de romp in kolom x en hoogte z, zoals in `deco`.
+ */
+export type BodyKit = {
+  v: Grid;
+  H: Head;
+  R: Body;
+  look: AppStudyLook;
+  skin: string;
+  vrouw: boolean;
+  man: boolean;
+  topc: Fn;
+  F: Front;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+  /** Het logo van VTK, klein (7 breed) of groot (8 breed), met `F` op de borst. */
+  logo: typeof logo;
 };
 const solid =
   (c: string): Fn =>
@@ -217,7 +249,17 @@ const TOPS: Record<string, Top> = {
   praesidiumshirt: { mouw: 'kort', c: tex(K.navy, K.navy2), deco: 'prshirt' },
   praesidiumtrui: { mouw: 'lang', c: tex(K.fleece, K.fleece2, 3), deco: 'praesidium' , los: true },
 };
-type Bottom = { c: Fn; naad?: string; kort?: boolean; rok?: boolean; streep?: string; boord?: boolean; wijd?: boolean };
+export type Bottom = {
+  c: Fn;
+  naad?: string;
+  kort?: boolean;
+  rok?: boolean;
+  streep?: string;
+  boord?: boolean;
+  wijd?: boolean;
+  /** Tekent er nog iets bij (een broek uit `stukken/onder.ts`). */
+  teken?: (k: BodyKit) => void;
+};
 const BOTTOMS: Record<string, Bottom> = {
   jeans: { c: tex('#3F5E8C', '#36527C', 4), naad: '#5577A8' },
   lichtejeans: { c: tex('#A9BCD6', '#9CB0CB', 4), naad: '#C3D2E6' },
@@ -234,7 +276,16 @@ const BOTTOMS: Record<string, Bottom> = {
   rok: { c: (x) => (x % 3 === 0 ? '#1E2B4C' : '#2B3B62'), rok: true },
   jogging: { c: tex('#8C93A3', '#838A9A'), streep: '#F4F5F7', boord: true },
 };
-type Shoe = { c: string; zool: string; accent: string; hoog?: number; neus?: string; strepen?: boolean };
+export type Shoe = {
+  c: string;
+  zool: string;
+  accent: string;
+  hoog?: number;
+  neus?: string;
+  strepen?: boolean;
+  /** Tekent er nog iets bij (schoenen uit `stukken/schoenen.ts`). */
+  teken?: (k: BodyKit) => void;
+};
 const SHOES: Record<string, Shoe> = {
   wit: { c: '#F4F5F7', zool: '#C9CED8', accent: '#DCE0E8' },
   zwart: { c: '#23262F', zool: '#15171C', accent: '#3A3F4D' },
@@ -254,7 +305,7 @@ const DY = 30;
 const DZ = 86;
 const clampStep = (n: number, max: number) => Math.max(0, Math.min(max, Math.round(Number.isFinite(n) ? n : 0)));
 
-type Head = {
+export type Head = {
   cx: number;
   cy: number;
   hx0: number;
@@ -270,7 +321,7 @@ type Head = {
   mz: number;
   isHoofd: (x: number, y: number, z: number) => boolean;
 };
-type Body = {
+export type Body = {
   x0: number;
   x1: number;
   yb: number;
@@ -295,7 +346,7 @@ type Body = {
   skin: string;
 };
 /** Een hand als doos: x, y en z van tot (zonder het einde). */
-type Grip = { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; mx: number; my: number };
+export type Grip = { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; mx: number; my: number };
 
 /**
  * Hoe een figuur staat, voor de groepsfoto (december 2026): wie in een koppel staat
@@ -321,9 +372,9 @@ export function buildFigure(look: AppStudyLook, grond = false, pose: Pose = {}):
   const skin = SKINS[clampStep(look.skin, 9)];
   const skinD = shade(skin, 0.88);
   const hair = HAIR[look.hairColor] ?? HAIR.bruin;
-  const top = TOPS[look.top] ?? TOPS.tshirt_wit;
-  const bottom: Bottom = top.broek ? { c: top.broek } : (BOTTOMS[look.bottom] ?? BOTTOMS.jeans);
-  const shoe = SHOES[look.shoes] ?? SHOES.wit;
+  const top: Top = TOPS[look.top] ?? TOPS_MEER[look.top] ?? TOPS.tshirt_wit;
+  const bottom: Bottom = top.broek ? { c: top.broek } : (BOTTOMS[look.bottom] ?? ONDER[look.bottom] ?? BOTTOMS.jeans);
+  const shoe: Shoe = SHOES[look.shoes] ?? SCHOENEN[look.shoes] ?? SHOES.wit;
   const vrouw = look.body === 'vrouw';
   const man = look.body === 'man';
 
@@ -576,12 +627,23 @@ export function buildFigure(look: AppStudyLook, grond = false, pose: Pose = {}):
         v.p(x, y, z, skin);
       }
   gezicht(v, look, H, skin, hair, vrouw);
+  // Een hoofddeksel uit `stukken/` dat zelf haar weghaalt, moet weten welke blokjes haar en
+  // baard zijn, en niet enkel hun kleur: een rugzak of een kap kan dezelfde kleur hebben.
+  const sporen = look.head && HOEDEN[look.head] ? { voor: v.a.slice(), haar: [] as Color[], baard: [] as Color[] } : null;
   haar(v, look.hair, hair, skin, H, zT1, zb);
   afronden(v, H, look.hair);
+  if (sporen) sporen.haar = v.a.slice();
   baard(v, look.beard, hair, skin, H);
+  if (sporen) sporen.baard = v.a.slice();
 
   const R: Body = { x0, x1, yb, yf, zT0, zT1, zb, cx, cy, tw, armen, zA0, zA1, ay0, ay1, se, ly0, ly1, legs, handen, skin };
   deco(v, top.deco, R, H, topc);
+
+  // Wat `stukken/` erbij tekent: een bovenstuk, een broek of schoenen met meer dan een kleur.
+  const kit: BodyKit = { v, H, R, look, skin, vrouw, man, topc, F: (x, z, c) => v.voor(x, z, yb - 1, yf + 3, c), h3, mix, shade, logo };
+  top.teken?.(kit);
+  if (!top.broek) bottom.teken?.(kit);
+  shoe.teken?.(kit);
 
   if (extras.has('rugzak')) rugzak(v, R);
   if (extras.has('koker')) koker(v, R);
@@ -601,8 +663,10 @@ export function buildFigure(look: AppStudyLook, grond = false, pose: Pose = {}):
   }
   if (extras.has('robotje')) robotje(v, R);
   if (extras.has('oorringen')) oorringen(v, H);
-  if (look.glasses) bril(v, H, look.glasses);
-  hoed(v, look.head, H);
+  // De extra's uit `stukken/extra.ts`, in hun eigen volgorde (eerst wat op de huid zit).
+  for (const [key, extra] of Object.entries(EXTRAS)) if (extras.has(key)) extra.teken(kit);
+  if (look.glasses) bril(v, H, look.glasses, look, skin);
+  hoed(v, look.head, H, sporen);
   v.meta = { zT0, zT1, hz0: H.hz0, hz1: H.hz1, zb };
   return v;
 }
@@ -728,8 +792,8 @@ function gezicht(v: Grid, look: AppStudyLook, H: Head, skin: string, hair: strin
 
 // ── Haar: een schil rond het hoofd, met per kant hoe ver ze reikt ─────────
 
-type Thick = number | ((x: number, y: number, z: number) => number);
-type Shell = {
+export type Thick = number | ((x: number, y: number, z: number) => number);
+export type Shell = {
   top: Thick;
   zij: Thick;
   rug: Thick;
@@ -741,8 +805,8 @@ type Shell = {
   onder?: boolean;
   ruw?: boolean;
 };
-type Region = 'top' | 'voor' | 'zij' | 'rug';
-type HairPaint = (x: number, y: number, z: number, d: number, reg: Region) => Color;
+export type Region = 'top' | 'voor' | 'zij' | 'rug';
+export type HairPaint = (x: number, y: number, z: number, d: number, reg: Region) => Color;
 
 function schil(v: Grid, H: Head, s: Shell, kleur: HairPaint) {
   const num = (q: Thick | undefined) => (typeof q === 'number' ? q : q ? 5 : 0);
@@ -791,6 +855,35 @@ function schil(v: Grid, H: Head, s: Shell, kleur: HairPaint) {
       }
 }
 
+/**
+ * Wat een kapsel uit `stukken/haar.ts` meekrijgt: het hoofd, de kleuren en de penselen van
+ * `haar`, `schil` om een schil te leggen, en `basis` om op een kapsel van hier verder te bouwen.
+ * Zo hoeft dat bestand niets van hier in te laden, en is er geen kring tussen de twee.
+ */
+export type HairKit = {
+  v: Grid;
+  H: Head;
+  /** De kleur van het haar, donkerder en lichter. */
+  c: string;
+  c2: string;
+  c3: string;
+  skin: string;
+  /** De bovenkant van de romp (de schouders) en de grond. */
+  zT1: number;
+  zb: number;
+  kleur: HairPaint;
+  krul: HairPaint;
+  kortgeknipt: HairPaint;
+  kort: (fy: number) => number;
+  vast: (n: number) => () => number;
+  schil: (s: Shell, kleur: HairPaint) => void;
+  /** Een kapsel van hier tekenen, eventueel in een andere kleur. */
+  basis: (stijl: string, kleur?: string) => void;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+};
+
 function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: number, zb: number) {
   const { cx, hx0, hx1, hy0, hy1, hz0, hz1 } = H;
   if (stijl === 'kaal') {
@@ -815,6 +908,33 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
   const kortgeknipt: HairPaint = (x, y, z) => (h3(x, y, z) % 2 ? mix(c, skin, 0.3) : mix(c, skin, 0.55));
   const kort = (fy: number) => (fy >= 11 ? 11 : fy >= 9 ? 7 : fy >= 4 ? 9 : 4);
   const vast = (n: number) => () => n;
+  const meer = HAAR[stijl];
+  if (meer) {
+    meer({
+      v,
+      H,
+      c,
+      c2,
+      c3,
+      skin,
+      zT1,
+      zb,
+      kleur,
+      krul,
+      kortgeknipt,
+      kort,
+      vast,
+      schil: (s, k) => schil(v, H, s, k),
+      basis: (ander, kleur2) => {
+        haar(v, ander, kleur2 ?? c, skin, H, zT1, zb);
+        afronden(v, H, ander);
+      },
+      h3,
+      mix,
+      shade,
+    });
+    return;
+  }
   switch (stijl) {
     case 'buzz':
       schil(v, H, { top: 0, zij: 0, rug: 0, pony: vast(12), slaap: kort, nek: vast(3) }, (x, y, z) =>
@@ -1150,7 +1270,7 @@ const ROND: Record<string, [number, number]> = {
 };
 
 function afronden(v: Grid, H: Head, stijl: string) {
-  const [t, p] = ROND[stijl] ?? [0, 0];
+  const [t, p] = ROND[stijl] ?? HAAR_ROND[stijl] ?? [0, 0];
   if (!t) return;
   for (let x = H.hx0 - 7; x < H.hx1 + 7; x++)
     for (let y = H.hy0 - 7; y < H.hy1 + 7; y++)
@@ -1162,6 +1282,23 @@ function afronden(v: Grid, H: Head, stijl: string) {
         if (ax ** p + ay ** p + az ** p > 1) v.p(x, y, z, null);
       }
 }
+
+/**
+ * Wat een baard uit `stukken/baard.ts` meekrijgt. `laag(rij0, rij1, zij, kleur, vrij)` legt
+ * een laag op de huid van rij `rij0` tot `rij1` vanaf de kin (en opzij tot `zij` blokjes van
+ * voren), behalve waar `vrij` (x, z) zegt, en laat de mond open: zo tekent `baard` hier
+ * stoppels en een korte baard.
+ */
+export type BeardKit = {
+  v: Grid;
+  H: Head;
+  c: string;
+  skin: string;
+  laag: (rij0: number, rij1: number, zij: number, kleur: Fn, vrij: (x: number, z: number) => boolean) => void;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+};
 
 function baard(v: Grid, stijl: string | null, c: string, skin: string, H: Head) {
   if (!stijl) return;
@@ -1184,6 +1321,11 @@ function baard(v: Grid, stijl: string | null, c: string, skin: string, H: Head) 
           v.p(x, y, z, kleur(x, y, z));
         }
   };
+  const meer = BAARDEN[stijl];
+  if (meer) {
+    meer({ v, H, c, skin, laag, h3, mix, shade });
+    return;
+  }
   if (stijl === 'stoppels') {
     laag(0, 5, 6, (x, y, z) => (h3(x, y, z) % 2 ? mix(c, skin, 0.45) : skin), (x, z) => z === z0 + 4 && Math.abs(x - cx + 0.5) < 2);
     return;
@@ -1211,7 +1353,7 @@ function baard(v: Grid, stijl: string | null, c: string, skin: string, H: Head) 
 
 // ── Wat op een bovenstuk staat ────────────────────────────────────────────
 
-type Front = (x: number, z: number, c: Paint) => number;
+export type Front = (x: number, z: number, c: Paint) => number;
 
 function deco(v: Grid, d: string | undefined, R: Body, H: Head, topc: Fn) {
   const { cx, yf, yb, zT0, zT1, x0, x1, cy } = R;
@@ -1785,9 +1927,11 @@ const HAND: Record<string, (v: Grid, h: Grip, R: Body) => void> = {
     const y = Math.floor(h.my);
     const d = h.x0 > 20 ? 1 : -1;
     const xs = d > 0 ? h.x0 : h.x1 - 1;
-    for (let r = 0; r < 10; r++)
-      for (let j = 0; j < 10 - r; j++) {
-        const rand = j === 0 || j === 9 - r || r === 0;
+    // Tien blokjes, of zoveel als er nog in het raster past bij een brede, gespierde figuur.
+    const n = Math.min(10, d > 0 ? v.X - xs : xs + 1);
+    for (let r = 0; r < n; r++)
+      for (let j = 0; j < n - r; j++) {
+        const rand = j === 0 || j === n - 1 - r || r === 0;
         v.p(xs + d * j, y, h.z0 + r, rand ? '#C9A227' : '#F5E7A8');
       }
   },
@@ -1901,8 +2045,24 @@ function oorringen(v: Grid, H: Head) {
   }
 }
 
-function bril(v: Grid, H: Head, soort: string) {
+/** Wat een bril of iets in het gezicht uit `stukken/` meekrijgt. */
+export type FaceKit = {
+  v: Grid;
+  H: Head;
+  look: AppStudyLook;
+  skin: string;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+};
+
+function bril(v: Grid, H: Head, soort: string, look: AppStudyLook, skin: string) {
   const { cx, hf: f, ez } = H;
+  const meer = BRILLEN[soort];
+  if (meer) {
+    meer({ v, H, look, skin, h3, mix, shade });
+    return;
+  }
   if (soort === 'vr') {
     v.box(H.hx0, f + 1, ez - 2, H.hx1, f + 4, ez + 4, (x, y, z) => (y === f + 3 && z > ez - 2 && z < ez + 3 && x > H.hx0 && x < H.hx1 - 1 ? '#2B2F3A' : h3(x, y, z) % 6 ? '#F4F5F7' : '#DCE0E8'));
     for (let y = H.hy0; y < f + 1; y++) {
@@ -2037,7 +2197,7 @@ function fijnBril(v: Grid, H: Head, soort: string, kleur: string) {
  * er rondom onderuit. Met deze maat sluit de hoed rond wat er staat. Begrensd, zodat een
  * afro geen sombrero krijgt: wat dan nog uitsteekt, komt onder de rand uit.
  */
-type Fit = { rx: number; ry: number; oy: number; front: number; back: number };
+export type Fit = { rx: number; ry: number; oy: number; front: number; back: number };
 function pasvorm(v: Grid, H: Head, z0: number, z1: number): Fit {
   let x0 = H.cx;
   let x1 = H.cx;
@@ -2061,17 +2221,52 @@ function pasvorm(v: Grid, H: Head, z0: number, z1: number): Fit {
   return { rx, ry, oy, front: Math.round(H.cy + oy + ry), back: Math.round(H.cy + oy - ry) };
 }
 
-function hoed(v: Grid, h: string | null, H: Head) {
+/**
+ * Wat een hoofddeksel uit `stukken/hoofd.ts` meekrijgt: de pasvorm rond het haar (`F`, met
+ * `ym` het midden in y), de rand waar het op het hoofd rust, en `koepel` en `schijf` zoals de
+ * hoofddeksels hier ze gebruiken. `voor` kleurt het voorste blokje in kolom x op hoogte z.
+ */
+export type HatKit = {
+  v: Grid;
+  H: Head;
+  F: Fit;
+  ym: number;
+  rand: number;
+  koepel: (z0: number, z1: number, grow: number, c: Paint, rond?: number) => void;
+  schijf: (z: number, rx: number, ry: number, c: Paint, oy?: number, binnen?: number) => void;
+  voor: Front;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+  logo: typeof logo;
+  /** Of dit blokje nog haar is: getekend door het kapsel en sindsdien niet overschilderd. */
+  isHaar: (x: number, y: number, z: number) => boolean;
+  /** Hetzelfde voor de baard. */
+  isBaard: (x: number, y: number, z: number) => boolean;
+};
+/** Wat het kapsel en de baard tekenden: het rooster ervoor, erna en na de baard (zie `buildFigure`). */
+type Sporen = { voor: Color[]; haar: Color[]; baard: Color[] };
+/** Een hoofddeksel uit `stukken/hoofd.ts`. */
+export type HatDef = {
+  /** Zoveel rijen onder de kruin rust het op het hoofd (standaard 3; een muts 4). */
+  diep?: number;
+  /** Wat er van het haar boven de rand blijft: `weg` (standaard), `boven` (enkel boven de kruin weg, zoals een kroon) of `alles`. */
+  haar?: 'weg' | 'boven' | 'alles';
+  teken: (k: HatKit) => void;
+};
+
+function hoed(v: Grid, h: string | null, H: Head, sporen: Sporen | null = null) {
   if (!h) return;
   const { hx0, hx1, hz1, cx, cy } = H;
+  const meer: HatDef | undefined = HOEDEN[h];
   // Een muts en een kerstmuts zakken tot net boven de wenkbrauwen, een pet iets minder.
-  const rand = h === 'muts' || h === 'kerstmuts' || h === 'haai' ? hz1 - 4 : hz1 - 3;
+  const rand = meer ? hz1 - (meer.diep ?? 3) : h === 'muts' || h === 'kerstmuts' || h === 'haai' ? hz1 - 4 : hz1 - 3;
   const F = pasvorm(v, H, rand, rand + 2);
   const ym = cy + F.oy;
   // Wat boven de rand van de hoed uitsteekt (haar), gaat eronder.
   // Bij een kroon pas boven de rand, zodat je het haar erin ziet.
-  if (!['koptelefoon', 'zonnebrilop'].includes(h)) {
-    const z0 = h === 'kroon' ? hz1 + 1 : rand + 2;
+  if (!['koptelefoon', 'zonnebrilop'].includes(h) && meer?.haar !== 'alles') {
+    const z0 = h === 'kroon' || meer?.haar === 'boven' ? hz1 + 1 : rand + 2;
     for (let x = hx0 - 9; x < hx1 + 9; x++) for (let y = 0; y < v.Y; y++) for (let z = z0; z < v.Z; z++) v.p(x, y, z, null);
   }
   /** Een koepel die onderaan rond het hoofd sluit en bovenaan afrondt. */
@@ -2094,6 +2289,30 @@ function hoed(v: Grid, h: string | null, H: Head) {
         if (d <= 1 && d >= binnen) v.p(x, y, z, c);
       }
   };
+  if (meer) {
+    const was = (na: Color[] | undefined, ervoor: Color[] | undefined) => (x: number, y: number, z: number) => {
+      if (!na || !ervoor || !v.ok(x, y, z)) return false;
+      const i = v.i(x, y, z);
+      return na[i] !== null && na[i] !== ervoor[i] && v.a[i] === na[i];
+    };
+    meer.teken({
+      v,
+      H,
+      F,
+      ym,
+      rand,
+      koepel,
+      schijf,
+      voor: (x, z, c) => v.voor(x, z, 0, F.front + 1, c),
+      h3,
+      mix,
+      shade,
+      logo,
+      isHaar: was(sporen?.haar, sporen?.voor),
+      isBaard: was(sporen?.baard, sporen?.haar),
+    });
+    return;
+  }
   switch (h) {
     case 'pet':
     case 'petachter': {

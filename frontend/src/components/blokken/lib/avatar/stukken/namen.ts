@@ -1,0 +1,16 @@
+/**
+ * Hoe een stuk uit `stukken/` heet en wat het kost. `catalog.ts` maakt hier de namen in de
+ * app van, en de prijs hoort zo ook in het contract op de site (`STUDY_LOOK_ITEMS`), want
+ * daar beslist de server wat het kost. Een naam (de sleutel) verandert nooit meer: hij
+ * staat in bewaarde figuren.
+ */
+export type Naam = {
+  nl: string;
+  en: string;
+  /** Een korte uitleg onder de naam, in beide talen. */
+  hint?: [string, string];
+  /** In bakstenen; 0 is gratis. */
+  prijs: number;
+  /** Enkel bij een extra: waar het zit. Twee extra's op dezelfde plaats kan niet. */
+  plaats?: string;
+};

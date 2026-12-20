@@ -8,7 +8,7 @@ import { fetchStudyShop, messageFor, updateStudyShop, useBlokResource } from './
 import { Card, Coins, Hint, Pixel, Segments } from './Art';
 import { useBlokken } from './BlokkenShell';
 import { shopErrorText } from './groups';
-import { LABELS, choicesOf, cleanLook, owns, priceOf, toBuy, toggleExtra, type LookPrice } from './lib/avatar/catalog';
+import { EXTRA_PLACE, LABELS, choicesOf, cleanLook, owns, priceOf, toBuy, toggleExtra, type LookPrice } from './lib/avatar/catalog';
 import { lookKey, useFigureImage } from './lib/avatar/render';
 import { EYES, HAIR, SKINS, type FigurePart } from './lib/avatar/voxel';
 import { t } from './lib/lang';
@@ -38,6 +38,26 @@ const PREVIEW: Record<AppStudyLookPart, FigurePart> = {
     shoes: 'voeten',
     extras: 'figuur',
 };
+
+/**
+ * Which extras stand together, by their place (`EXTRA_PLACE`). What sits in the face stands under Face and
+ * shows the head from the front; the rest stands under Extras (December 2026, when more than a hundred were
+ * added). A place that is not listed here comes under "More", so no extra ever falls out of the picker.
+ */
+const at =
+    (...places: string[]) =>
+    (name: string) =>
+        places.includes(EXTRA_PLACE[name] ?? '');
+const ON_EYES = at('ogen');
+const ON_EARS = at('oren', 'oorvorm');
+const ON_NOSE = at('neus', 'neusvorm');
+const ON_MOUTH = at('mond');
+const ON_FACE = at('gezicht');
+const IN_HANDS = at('rechts', 'links');
+const ON_NECK = at('hals', 'lint');
+const ON_BACK = at('rug', 'schouder');
+const GROUPED = ['ogen', 'oren', 'oorvorm', 'neus', 'neusvorm', 'mond', 'gezicht', 'rechts', 'links', 'hals', 'lint', 'rug', 'schouder'];
+const ELSEWHERE = (name: string) => !GROUPED.includes(EXTRA_PLACE[name] ?? '');
 
 /**
  * Making your figure: yourself as a block figure, in the style of the city. Body and face are free; what
@@ -111,6 +131,21 @@ export default function FigurePage() {
     const tiles = (part: AppStudyLookPart, current: string | null, pick: (name: string | null) => void, none?: string) => (
         <Tiles part={part} look={look} shop={shop} current={current} onPick={pick} none={none} />
     );
+    const extraChoices = choicesOf('extras', shop);
+    const setExtra = (extra: string | null) => {
+        if (extra) set({ extras: toggleExtra(look.extras, extra) });
+    };
+    /** The extras in one place; `face` shows them on the head from the front instead of the whole figure. */
+    const extras = (only: (name: string) => boolean, face = false) => (
+        <Tiles part="extras" look={look} shop={shop} current={null} selected={look.extras} onPick={setExtra} only={only} preview={face ? 'hoofd' : undefined} />
+    );
+    /** A group of extras, or nothing when there is nothing to choose in that place. */
+    const extraGroup = (title: string, only: (name: string) => boolean, face = false, hint?: string) =>
+        extraChoices.some(only) ? (
+            <Group title={title} hint={hint}>
+                {extras(only, face)}
+            </Group>
+        ) : null;
 
     return (
         <div className="grid gap-5 pb-24 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:items-start">
@@ -190,15 +225,18 @@ export default function FigurePage() {
                     <>
                         <Group title={t('Ogen', 'Eyes')}>
                             <Swatches colors={choicesOf('eyes', shop).map((key) => ({ key, color: EYES[key], label: labels.eyes[key].name }))} current={look.eyes} onPick={(eyes) => set({ eyes })} />
+                            {extras(ON_EYES, true)}
                         </Group>
                         <Group title={t('Wenkbrauwen', 'Eyebrows')}>
                             <Steps value={look.brows} labels={[t('Dun', 'Thin'), t('Gewoon', 'Regular'), t('Dik', 'Thick')]} onChange={(brows) => set({ brows })} />
                         </Group>
                         <Group title={t('Neus', 'Nose')}>
                             <Steps value={look.nose} labels={[t('Klein', 'Small'), t('Gewoon', 'Regular'), t('Groot', 'Large')]} onChange={(nose) => set({ nose })} />
+                            {extras(ON_NOSE, true)}
                         </Group>
                         <Group title={t('Mond', 'Mouth')}>
                             <Steps value={look.mouth} labels={[t('Neutraal', 'Neutral'), t('Glimlach', 'Smile'), t('Lach', 'Grin')]} onChange={(mouth) => set({ mouth })} />
+                            {extras(ON_MOUTH, true)}
                         </Group>
                         <Group title={t('Kin', 'Chin')}>
                             <Steps value={look.jaw} labels={[t('Smal', 'Narrow'), t('Gewoon', 'Regular'), t('Hoekig', 'Square')]} onChange={(jaw) => set({ jaw })} />
@@ -206,6 +244,8 @@ export default function FigurePage() {
                         <Group title={t('Sproeten', 'Freckles')}>
                             <Steps value={look.freckles} labels={[t('Geen', 'None'), t('Wat', 'Some'), t('Veel', 'Lots')]} onChange={(freckles) => set({ freckles })} />
                         </Group>
+                        {extraGroup(t('Oren', 'Ears'), ON_EARS, true)}
+                        {extraGroup(t('Gezichtsverf', 'Face paint'), ON_FACE, true)}
                         <Group title={t('Bril', 'Glasses')}>{tiles('glasses', look.glasses, (glasses) => set({ glasses }), t('Geen bril', 'No glasses'))}</Group>
                         <Group title={t('Baard', 'Beard')}>{tiles('beard', look.beard, (beard) => set({ beard }), t('Geen baard', 'No beard'))}</Group>
                     </>
@@ -240,9 +280,12 @@ export default function FigurePage() {
                 {tab === 'hoofd' ? <Group title={t('Op je hoofd', 'On your head')}>{tiles('head', look.head, (headwear) => set({ head: headwear }), t('Niets', 'Nothing'))}</Group> : null}
 
                 {tab === 'extra' ? (
-                    <Group title={t('Wat je draagt of vasthoudt', 'What you wear or hold')} hint={t('Eén ding per hand, en één om je hals.', 'One thing per hand, and one around your neck.')}>
-                        <Tiles part="extras" look={look} shop={shop} current={null} selected={look.extras} onPick={(extra) => extra && set({ extras: toggleExtra(look.extras, extra) })} />
-                    </Group>
+                    <>
+                        {extraGroup(t('In je handen', 'In your hands'), IN_HANDS, false, t('Eén ding per hand.', 'One thing per hand.'))}
+                        {extraGroup(t('Om je hals', 'Around your neck'), ON_NECK, false, t('Eén ding tegelijk.', 'One at a time.'))}
+                        {extraGroup(t('Op je rug en schouder', 'On your back and shoulder'), ON_BACK)}
+                        {extraGroup(t('Nog meer', 'More'), ELSEWHERE)}
+                    </>
                 ) : null}
             </div>
 
@@ -354,6 +397,8 @@ function Tiles({
     selected,
     onPick,
     none,
+    only,
+    preview = PREVIEW[part],
 }: {
     part: AppStudyLookPart;
     look: AppStudyLook;
@@ -364,12 +409,17 @@ function Tiles({
     onPick: (name: string | null) => void;
     /** A tile to leave this part empty, with this name. */
     none?: string;
+    /** Only these pieces. */
+    only?: (name: string) => boolean;
+    /** Which piece of the figure a tile shows, when not the one of the part. */
+    preview?: FigurePart;
 }) {
     const labels = LABELS();
-    const names = choicesOf(part, shop);
+    const names = choicesOf(part, shop).filter((name) => !only || only(name));
+    if (names.length === 0 && !none) return null;
     return (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {none ? <Tile part={part} look={look} name={null} label={none} on={current === null} onClick={() => onPick(null)} /> : null}
+            {none ? <Tile part={part} look={look} name={null} label={none} on={current === null} preview={preview} onClick={() => onPick(null)} /> : null}
             {names.map((name) => (
                 <Tile
                     key={name}
@@ -380,6 +430,7 @@ function Tiles({
                     hint={labels[part][name].hint}
                     price={owns(shop, part, name) ? undefined : priceOf(part, name)}
                     on={selected ? selected.includes(name) : current === name}
+                    preview={preview}
                     onClick={() => onPick(name)}
                 />
             ))}
@@ -395,6 +446,7 @@ function Tile({
     hint,
     price,
     on,
+    preview,
     onClick,
 }: {
     part: AppStudyLookPart;
@@ -404,6 +456,7 @@ function Tile({
     hint?: string;
     price?: LookPrice;
     on: boolean;
+    preview: FigurePart;
     onClick: () => void;
 }) {
     // The tile shows you with this piece on. With a hairstyle without a hat, or you do not see it.
@@ -411,7 +464,7 @@ function Tile({
         part === 'extras'
             ? { ...look, extras: name ? toggleExtra(look.extras.includes(name) ? look.extras.filter((extra) => extra !== name) : look.extras, name) : look.extras }
             : { ...look, [part]: name, ...(part === 'hair' ? { head: null } : {}) };
-    const image = useFigureImage(variant, PREVIEW[part], 3);
+    const image = useFigureImage(variant, preview, 3);
     const inner = 96;
     let imageSize = { width: 0, height: 0 };
     if (image) {
