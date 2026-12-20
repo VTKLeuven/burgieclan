@@ -223,17 +223,46 @@ The deployment pipeline consists of 4 workflows in `.github/workflows/`:
    - Set up SSH access to production server
    - Connect via SSH and execute deployment script:
      - Set `IMAGE_TAG` environment variable based on environment (`production` or `dev`)
-     - Download latest docker-compose.prod.yml and nginx.conf
+     - Download latest docker-compose.prod.yml, nginx.conf and deploy.sh
      - Log in to GHCR
-     - Pull latest images (using the appropriate tag)
-     - Gracefully stop `collab` first (`stop collab`) so live Yjs edits flush to Symfony while `backend` and `db` are still up
-     - Stop old containers
-     - Start new containers with `--force-recreate`
-     - Wait for health checks (`--wait-timeout 120`)
-     - Verify all services are healthy
-     - Run database migrations
-     - Generate JWT keys (skip if exists)
-     - Clean up old images
+     - Run `.docker/deploy.sh`, which rolls the stack over without downtime: see
+       [Zero-downtime deploys](#zero-downtime-deploys)
+
+#### Zero-downtime deploys
+
+A deploy used to take the whole stack down (`down`, then `up --force-recreate`), and the site was
+unreachable for about two minutes. `.docker/deploy.sh` keeps it up:
+
+1. Pull the new images.
+2. **backend**: start a second backend container beside the running one
+   (`up --no-recreate --scale backend=2`) and wait until its health check passes. Run the migrations,
+   the ATHENS import, the bucket setup and the JWT key check in that new container, then rewrite the
+   line marked `# @backend` in `nginx.conf` to name it and reload nginx. A reload is graceful:
+   requests already under way finish on the old nginx workers. After `DRAIN_SECONDS` (15) the old
+   container is stopped and removed.
+3. **frontend**: the same, with its health check on `/favicon.ico` (served by Next without going
+   through the proxy, so it needs no backend and no login).
+4. **db, gotenberg, worker, collab, nginx**: `up --no-deps`, which only recreates a service whose
+   image or settings changed. The database is no longer restarted on every deploy. When collab's
+   image changes it stores every open document before it stops, and editors reconnect by themselves.
+
+Why nginx names a container rather than the service: while two backends run, the service name
+answers with both. Pointing nginx at the new one alone keeps a page and its scripts coming from the
+same build and lets the old one finish before it stops. On a restart of nginx, the names in
+`nginx.conf` still resolve, and a freshly downloaded `nginx.conf` uses the service names again,
+which resolve to whatever is running.
+
+If the new container never becomes healthy, or a migration fails, it is removed and the old one
+keeps serving; the deploy fails. On a server without a running stack (first install, or after a
+`down`) the script starts everything at once, like before.
+
+Because the old code keeps running for a few seconds after a migration, a migration must not break
+the code it replaces: add a column before using it, and drop one only a release after the code stopped
+reading it.
+
+backend and frontend have no `container_name` (Docker allows a fixed name only once). Find their
+names with `docker compose -f docker-compose.prod.yml ps`, or address them by service:
+`docker compose -f docker-compose.prod.yml logs backend`.
 
 **Required Secrets**:
 - `SSH_USER`: Server SSH username
@@ -541,14 +570,14 @@ docker compose -f docker-compose.prod.yml ps
 
 **Check specific service health**:
 ```bash
-docker inspect --format='{{.State.Health.Status}}' burgieclan-backend
+docker inspect --format='{{.State.Health.Status}}' $(docker compose -f docker-compose.prod.yml ps -q backend)
 docker inspect --format='{{.State.Health.Status}}' burgieclan-collab
 docker inspect --format='{{.State.Health.Status}}' burgieclan-db
 ```
 
 **View health check logs**:
 ```bash
-docker inspect --format='{{range .State.Health.Log}}{{.Output}}{{end}}' burgieclan-backend
+docker inspect --format='{{range .State.Health.Log}}{{.Output}}{{end}}' $(docker compose -f docker-compose.prod.yml ps -q backend)
 ```
 
 ### Scaling Considerations
@@ -573,7 +602,7 @@ Examples:
 
 **Monitor memory usage**:
 ```bash
-docker stats burgieclan-backend
+docker stats $(docker compose -f docker-compose.prod.yml ps -q backend)
 ```
 
 #### Document previews (worker + Gotenberg)

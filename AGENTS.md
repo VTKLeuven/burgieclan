@@ -42,7 +42,9 @@ Frontend, from `frontend/`: `npm run dev`, `npm run build`, `npm run lint`, `npm
 There is no frontend test runner — lint and build are the only automated frontend checks, and both gate CI.
 
 Schema changes: generate migrations with `php bin/console doctrine:migrations:diff` and edit the generated
-file; never hand-write one from scratch.
+file; never hand-write one from scratch. Deploys roll without downtime (`.docker/deploy.sh`, PRODUCTION.md): the
+migrations run while the previous release still serves, so a migration must not break the code before it
+(add a column before using it; drop one only a release after the code stopped reading it).
 
 **After changing any `src/ApiResource/*Api.php` — a new property, a renamed one, an edited `#[Groups]` —
 run `make cache-clear`.** API Platform reflects over those attributes once and caches the result. The

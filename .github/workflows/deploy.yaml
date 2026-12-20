@@ -93,8 +93,7 @@ jobs:
         run: |
           ssh "$SSH_USER@$SSH_HOST" << 'EOF'
             # Abort on the first failing command instead of continuing with a
-            # broken deploy (e.g. a failed image pull followed by `down` would
-            # otherwise take the site offline and still report success).
+            # broken deploy and still reporting success.
             set -e
 
             # Variables
@@ -134,71 +133,25 @@ jobs:
             COMPOSE_FILE="docker-compose.prod.yml"
 
             # Download the latest compose file from GitHub
-            curl -o $COMPOSE_FILE \
+            curl --fail --silent --show-error -o $COMPOSE_FILE \
                  "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.docker/docker-compose.prod.yml"
 
             # Download the latest nginx.conf file from GitHub
-            curl -o nginx.conf \
+            curl --fail --silent --show-error -o nginx.conf \
                  "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.docker/nginx.conf"
-            
+
+            # And the script that rolls the stack over to the new images.
+            curl --fail --silent --show-error -o deploy.sh \
+                 "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.docker/deploy.sh"
+
             # Log in to GitHub Container Registry
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
-            # Pull the latest images (backend, frontend and collab)
-            docker compose -f $COMPOSE_FILE pull
-            
-            # Stop collab first so it flushes open live documents while backend and db are still up.
-            docker compose -f $COMPOSE_FILE stop collab || true
-
-            # Stop and remove old containers
-            docker compose -f $COMPOSE_FILE down
-            
-            # Start new containers with latest images
-            docker compose -f $COMPOSE_FILE up -d --force-recreate --wait --wait-timeout 120
-            
-            # Verify all services are healthy. The jq predicate is vacuously
-            # true for an empty list, so explicitly require at least one
-            # running container.
-            if [ -n "$(docker compose -f $COMPOSE_FILE ps -q)" ] && docker compose -f $COMPOSE_FILE ps --format json | jq -s -e 'all(.Health // "" | IN("healthy", ""))' > /dev/null; then
-              echo "✅ All containers healthy"
-              docker compose -f $COMPOSE_FILE ps
-            else
-              echo "❌ Some containers unhealthy"
-              docker compose -f $COMPOSE_FILE ps
-              docker compose -f $COMPOSE_FILE logs
-              exit 1
-            fi
-
-            # Run database migrations.
-            #
-            # -u www-data matters: `exec` enters as root, and a console command
-            # boots the kernel and rewrites /app/var/cache/prod as whoever ran it.
-            # A root-owned cache is readable but not writable by the PHP-FPM
-            # workers, so the next login dies on a lazily-created cache directory
-            # ("/app/var/cache/prod/vich_uploader is not writable").
-            echo "Running database migrations..."
-            docker compose -f $COMPOSE_FILE exec -T -u www-data backend php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration < /dev/null
-
-            # Keep the ATHENS courses in line with backend/resources/athens/catalogue.json.
-            # Idempotent; courses that left the catalogue are hidden, their reviews stay.
-            echo "Importing the ATHENS catalogue..."
-            docker compose -f $COMPOSE_FILE exec -T -u www-data backend php bin/console app:exchange:import-athens < /dev/null
-
-            # Let this environment's frontend read the bucket: the PDF viewer loads files
-            # straight from it, so previews fail without the CORS rule. Only adds origins.
-            echo "Preparing the document bucket..."
-            docker compose -f $COMPOSE_FILE exec -T -u www-data backend php bin/console app:s3:setup-bucket < /dev/null
-
-            # Generate JWT keys. --skip-if-exists makes this a no-op once the keys
-            # are present, which is why www-data not being able to write
-            # config/jwt is fine here. Generating them for real stays a manual,
-            # root, restart-afterwards step (see PRODUCTION.md).
-            echo "Generating JWT keys..."
-            docker compose -f $COMPOSE_FILE exec -T -u www-data backend php bin/console lexik:jwt:generate-keypair --skip-if-exists < /dev/null
-
-            # Cleanup all old images on VM
-            echo "Cleaning up old images..."
-            docker image prune -a -f
+            # Pull, start the new backend and frontend beside the old ones, migrate, switch nginx
+            # over and only then stop the old ones: the site stays up throughout (PRODUCTION.md,
+            # "Zero-downtime deploys"). It also runs the migrations and the other console commands
+            # every deploy needs, and prunes old images.
+            COMPOSE_FILE=$COMPOSE_FILE bash deploy.sh
           EOF
 
   sentry_release:
