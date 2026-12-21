@@ -34,7 +34,7 @@ import { Forgotten } from './Forgotten';
 import { NextExamCard, useMyExams } from './Exams';
 import { AVATARS, EARNED_HOW } from './lib/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
-import { liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
+import { countedSince, liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
 import { darkness, skyCss, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
 import { formatSpan, shortClock, t } from './lib/lang';
@@ -235,6 +235,9 @@ function LockNote({ overview }: { overview: AppStudyOverview }) {
 
 // ── Choosing ────────────────────────────────────────────────────────────────
 
+/** Intake #48: show today's total below the clock. */
+const TOTAL_CLOCK_PREF = 'totaalklok';
+
 export type StartInput = { subject?: string; mode: AppStudyMode; building?: string; pomodoro?: number; manualBreaks?: boolean; tasks: AppStudyTask[] };
 
 function savedMode(): AppStudyMode {
@@ -274,6 +277,7 @@ function Start({
     const [building, setBuilding] = useState('cba');
     const [pomodoro, setPomodoro] = useState(0);
     const [manualBreaks, setManualBreaks] = useState(false);
+    const [totalClock, setTotalClock] = useState(false);
     // What this browser remembers, read after the first render so the server and the page agree.
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -281,6 +285,7 @@ function Start({
         setBuilding(savedBuilding());
         setPomodoro(getPref('pomodoro') === '1' ? 1 : 0);
         setManualBreaks(getPref('pomodoro.manual') === '1');
+        setTotalClock(getPref(TOTAL_CLOCK_PREF) === '1');
     }, []);
     const [subject, setSubject] = useState('');
     const [tasks, setTasks] = useState<string[]>([]);
@@ -368,6 +373,21 @@ function Start({
                     </span>
                 </label>
             ) : null}
+            {/* Intake #48 (21 December 2026), as in vtk-app. */}
+            <label className="mx-auto flex max-w-md items-center gap-3 px-1">
+                <input
+                    type="checkbox"
+                    checked={totalClock}
+                    onChange={(event) => {
+                        setTotalClock(event.target.checked);
+                        setPref(TOTAL_CLOCK_PREF, event.target.checked ? '1' : '0');
+                    }}
+                    className="size-4 accent-vtk-navy"
+                />
+                <span className="text-small text-fg-secondary">
+                    {t('Onder de klok tonen hoelang je vandaag al studeerde', 'Show below the clock how long you studied today')}
+                </span>
+            </label>
 
             {mode === 'stopwatch' ? (
                 <div className="flex justify-center" style={{ height: 210 }}>
@@ -612,6 +632,8 @@ function Busy({
     // building with a target collapses. Say so, as in vtk-app.
     const fragile = session.paused && Boolean(session.build?.targetSeconds) && Boolean(live && !live.finished);
     const { big, line } = clockText(session, live, elapsed);
+    // Intake #48: how long you studied today in total, if you turned that on.
+    const today = getPref(TOTAL_CLOCK_PREF) === '1' ? overview.todaySeconds + countedSince(session, elapsed) : null;
     const group = currentGroup(overview.groups);
 
     const stop = () => {
@@ -642,6 +664,11 @@ function Busy({
                                 {big}
                             </div>
                             <div className="text-body text-fg-secondary">{line}</div>
+                            {today !== null ? (
+                                <div role="timer" className="text-body tabular-nums text-fg-secondary">
+                                    {t(`Vandaag in totaal ${shortClock(today)}`, `Today in total ${shortClock(today)}`)}
+                                </div>
+                            ) : null}
                             <button
                                 type="button"
                                 disabled={busy}
@@ -752,17 +779,19 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
     }
     // Taking breaks yourself (intake #43): count down to the break, then up for how long you keep going.
     if (live.pomodoro?.manual && session.build.pomodoro) {
+        // Intake #47: also how much the building still needs, as in vtk-app.
+        const rest = t(`Nog ${formatSpan(target - live.seconds)} voor je gebouw`, `${formatSpan(target - live.seconds)} left for your building`);
         if (session.paused) {
             const since = session.pausedAt ? (Date.now() - new Date(session.pausedAt).getTime()) / 1000 : 0;
             const left = session.build.pomodoro.restSeconds - since;
             return left > 0
-                ? { big: shortClock(left), line: t('Pauze. Daarna hervat je zelf', 'Break. You resume yourself afterwards') }
-                : { big: shortClock(target - live.seconds), line: t('Je pauze is om. Hervat wanneer je klaar bent', 'Your break is over. Resume when you are ready') };
+                ? { big: shortClock(left), line: t('Pauze. Daarna hervat je zelf. ', 'Break. You resume yourself afterwards. ') + rest }
+                : { big: shortClock(target - live.seconds), line: t('Je pauze is om. Hervat wanneer je klaar bent. ', 'Your break is over. Resume when you are ready. ') + rest };
         }
         const { secondsLeft, over } = live.pomodoro;
         return secondsLeft > 0
-            ? { big: shortClock(secondsLeft), line: t('Tot je pauze', 'Until your break') }
-            : { big: `+${shortClock(over)}`, line: t('Tijd voor een pauze. Je tijd telt door tot je pauzeert', 'Time for a break. Your time counts until you pause') };
+            ? { big: shortClock(secondsLeft), line: t('Tot je pauze. ', 'Until your break. ') + rest }
+            : { big: `+${shortClock(over)}`, line: t('Tijd voor een pauze. Je tijd telt door tot je pauzeert. ', 'Time for a break. Your time counts until you pause. ') + rest };
     }
     if (live.pomodoro) {
         const { resting, secondsLeft, round, rounds } = live.pomodoro;
