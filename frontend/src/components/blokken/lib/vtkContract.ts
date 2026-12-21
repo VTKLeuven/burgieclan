@@ -1555,14 +1555,14 @@ export type AppAbilities = {
  * op 8 uur als langste. Een gebouw van daarvoor houdt zijn oude duur
  * (`STUDY_BUILDINGS_BEFORE_2026_12_18`); een nieuw onthoudt de zijne in `minutes`. Op 20
  * december 2026 kwam Thomas Morus erbij, het kotcomplex aan de Tervuursevest, en op 21
- * december De Nijl, het standbeeld van Fathi van de kebabzaak.
+ * december De Nijl, het standbeeld van Fathi van de kebabzaak (eerst 50 minuten, dezelfde dag
+ * nog 6 uur).
  */
 export const STUDY_BUILDINGS = [
   { key: "bos", minutes: 15 },
   { key: "fonske", minutes: 20 },
   { key: "kot", minutes: 35 },
   { key: "waaiberg", minutes: 45 },
-  { key: "nijl", minutes: 50 },
   { key: "alma3", minutes: 55 },
   { key: "cba", minutes: 60 },
   { key: "kruidtuin", minutes: 65 },
@@ -1608,6 +1608,7 @@ export const STUDY_BUILDINGS = [
   { key: "keizersberg", minutes: 340 },
   { key: "lerkeveld", minutes: 350 },
   { key: "kbc", minutes: 360 },
+  { key: "nijl", minutes: 360 },
   { key: "bioscience", minutes: 380 },
   { key: "pieter", minutes: 400 },
   { key: "maartensdal", minutes: 420 },
