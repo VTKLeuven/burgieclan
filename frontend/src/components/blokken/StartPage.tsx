@@ -780,7 +780,13 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
     // Taking breaks yourself (intake #43): count down to the break, then up for how long you keep going.
     if (live.pomodoro?.manual && session.build.pomodoro) {
         // Intake #47: also how much the building still needs, as in vtk-app.
-        const rest = t(`Nog ${formatSpan(target - live.seconds)} voor je gebouw`, `${formatSpan(target - live.seconds)} left for your building`);
+        // Intake #49: also how many work blocks that still is, as in vtk-app.
+        const remaining = target - live.seconds;
+        const blocks = Math.max(1, Math.ceil(remaining / session.build.pomodoro.focusSeconds));
+        const rest = t(
+            `Nog ${blocks} ${blocks === 1 ? 'blok' : 'blokken'} (${formatSpan(remaining)}) voor je gebouw`,
+            `${blocks} ${blocks === 1 ? 'block' : 'blocks'} (${formatSpan(remaining)}) left for your building`,
+        );
         if (session.paused) {
             const since = session.pausedAt ? (Date.now() - new Date(session.pausedAt).getTime()) / 1000 : 0;
             const left = session.build.pomodoro.restSeconds - since;
