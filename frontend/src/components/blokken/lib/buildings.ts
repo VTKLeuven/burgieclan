@@ -387,6 +387,10 @@ const INFO = perLanguage((): Record<string, Info> => ({
       'Named after Thomas More. His Utopia was first printed in 1516 in Leuven, by Dirk Martens.',
     ),
   },
+  nijl: {
+    name: 'De Nijl',
+    fact: t('Fathi, de eigenaar van de beste kebabzaak in Leuven.', 'Fathi, the owner of the best kebab shop in Leuven.'),
+  },
 }));
 
 /** Een gebouw dat deze app nog niet kent, komt van een nieuwere server. */

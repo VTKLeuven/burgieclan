@@ -1322,6 +1322,8 @@ export const APP_NOTIFICATION_TOPICS = [
   { topic: "study.luck", defaultOn: true },
   // Een vriend daagt je uit, of speelde jouw uitdaging (`lib/spel/duels.ts`).
   { topic: "spel.duel", defaultOn: true },
+  // Iemand vraagt je als vriend, of aanvaardde jouw verzoek (`lib/burgieclan/friends.ts`).
+  { topic: "friend.request", defaultOn: true },
 ] as const;
 
 export type AppNotificationTopic = (typeof APP_NOTIFICATION_TOPICS)[number]["topic"];
@@ -1552,13 +1554,15 @@ export type AppAbilities = {
  * Op 18 december 2026 kwamen er 25 bij en ging alles maal 4/3, met de Universiteitshal
  * op 8 uur als langste. Een gebouw van daarvoor houdt zijn oude duur
  * (`STUDY_BUILDINGS_BEFORE_2026_12_18`); een nieuw onthoudt de zijne in `minutes`. Op 20
- * december 2026 kwam Thomas Morus erbij, het kotcomplex aan de Tervuursevest.
+ * december 2026 kwam Thomas Morus erbij, het kotcomplex aan de Tervuursevest, en op 21
+ * december De Nijl, het standbeeld van Fathi van de kebabzaak.
  */
 export const STUDY_BUILDINGS = [
   { key: "bos", minutes: 15 },
   { key: "fonske", minutes: 20 },
   { key: "kot", minutes: 35 },
   { key: "waaiberg", minutes: 45 },
+  { key: "nijl", minutes: 50 },
   { key: "alma3", minutes: 55 },
   { key: "cba", minutes: 60 },
   { key: "kruidtuin", minutes: 65 },
@@ -2749,6 +2753,7 @@ export const STUDY_VISITORS = [
   "duif",
   "frietkot",
   "rosbeiaard",
+  "fathi",
 ] as const;
 export type AppStudyVisitorKey = (typeof STUDY_VISITORS)[number];
 export const STUDY_VISITORS_PER_DAY = 2;
@@ -3872,9 +3877,32 @@ export type AppFriend = { id: string; name: string };
 
 export type AppFriends = {
   friends: AppFriend[];
-  /** Na het scannen van een code: wie je net toevoegde. */
+  /** Na het scannen van een code of een aanvaard verzoek: wie je net toevoegde. */
   added?: AppFriend;
+  /**
+   * Verzoeken die op jouw antwoord wachten, en die van jou die nog openstaan (een
+   * geweigerd verzoek blijft voor de afzender openstaan). Ontbreken ze, dan kent
+   * deze server geen verzoeken en toont de app er niets van.
+   */
+  incoming?: AppFriendRequest[];
+  outgoing?: AppFriendRequest[];
 };
+
+/** Een vriendschapsverzoek; `id` is die van het verzoek, niet van het account. */
+export type AppFriendRequest = { id: string; name: string; createdAt: string };
+
+/**
+ * Een lid uit `GET /vrienden/zoek?q=`. `ref` is ondertekend en vervalt na een uur:
+ * een account-id gaat nooit naar buiten. Met `ref` stuur je een verzoek
+ * (`POST /vrienden/verzoeken`); bij `received` staat ook het verzoek dat op je wacht.
+ */
+export type AppFriendCandidate = {
+  ref: string;
+  name: string;
+  status: "none" | "friend" | "sent" | "received";
+  requestId?: string;
+};
+export type AppFriendSearch = { results: AppFriendCandidate[] };
 
 /** De inhoud van je eigen QR-code; ze vervalt, dus haal op tijd een nieuwe. */
 export type AppFriendCode = { code: string; expiresAt: string };
@@ -3888,8 +3916,15 @@ export type AppFriendLink = { url: string; expiresAt: string };
 /** `GET /vrienden/uitnodiging/:code`: van wie de link is, voor je bevestigt. */
 export type AppFriendInvite = { name: string; alreadyFriends: boolean };
 
-/** Foutcodes van `POST /vrienden`. */
-export type AppFriendError = "CODE_INVALID" | "CODE_EXPIRED" | "OWN_CODE" | "TOO_MANY_FRIENDS";
+/** Foutcodes van `POST /vrienden` en de routes onder `/vrienden/verzoeken`. */
+export type AppFriendError =
+  | "CODE_INVALID"
+  | "CODE_EXPIRED"
+  | "OWN_CODE"
+  | "TOO_MANY_FRIENDS"
+  // Enkel bij verzoeken: te veel die nog openstaan, of een verzoek dat er niet (meer) is.
+  | "TOO_MANY_REQUESTS"
+  | "REQUEST_NOT_FOUND";
 
 /** Het lessenrooster van een vriend, zonder de lessen die hij verborg. */
 export type AppFriendTimetable = {

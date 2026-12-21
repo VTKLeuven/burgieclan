@@ -90,4 +90,8 @@ export const VISITORS = perLanguage((): Record<AppStudyVisitorKey, { name: strin
       'The horse of the four sons of Aymon. Its procession in Dendermonde is World Heritage.',
     ),
   },
+  fathi: {
+    name: 'Fathi',
+    fact: t('De eigenaar van de beste kebabzaak in Leuven.', 'The owner of the best kebab shop in Leuven.'),
+  },
 }));
