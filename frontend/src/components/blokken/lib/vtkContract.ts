@@ -4997,6 +4997,31 @@ export type AppGameAttempt = {
   period: AppGamePeriod;
 };
 
+/**
+ * Almadle in de app (21 december 2026): wie van jou en je vrienden (zie `AppBoardRow`) het
+ * gerecht van vandaag het snelst raadde. De klok loopt vanaf het moment dat je het spel van die
+ * dag voor het eerst opent (`POST /spel/almadle/start`), tot je raadt of je beurten op zijn
+ * (`POST /spel/almadle`). Het spel zelf blijft bij almadle.be; vtk.be houdt enkel de tijd en
+ * het aantal beurten bij, per lid en per dag.
+ *
+ * In `board` staat enkel wie het raadde: snelst eerst, bij gelijke tijd minder beurten.
+ * `score` is daar het aantal beurten, `seconds` de tijd (`null` als de start niet aankwam;
+ * die staan achteraan).
+ */
+export type AppAlmadleBoard = {
+  /** `yyyy-mm-dd`, Brussel. */
+  date: string;
+  /** `null`: je opende het spel van die dag nog niet. */
+  mine: { guesses: number | null; won: boolean | null; seconds: number | null; finished: boolean } | null;
+  board: AppBoardRow[];
+};
+
+/** `POST /spel/almadle/start`. */
+export type AppAlmadleStart = { date: string };
+
+/** `POST /spel/almadle`: het einde van je spel van die dag. Enkel het eerste telt. */
+export type AppAlmadleFinish = { date: string; guesses: number; won: boolean };
+
 export const APP_SPEL_ERRORS = [
   "QUIZ_NOT_STARTED",
   "ALREADY_ANSWERED",
@@ -5008,5 +5033,7 @@ export const APP_SPEL_ERRORS = [
   "DUEL_PLAYED",
   "DUEL_EXPIRED",
   "TOO_MANY_DUELS",
+  // Almadle: een dag die niet vandaag (of net gisteren) is, of een aantal beurten dat niet kan.
+  "ALMADLE_CLOSED",
 ] as const;
 export type AppSpelErrorCode = (typeof APP_SPEL_ERRORS)[number];
