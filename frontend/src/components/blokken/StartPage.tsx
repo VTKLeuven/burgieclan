@@ -636,11 +636,9 @@ function Busy({
     const today = getPref(TOTAL_CLOCK_PREF) === '1' ? overview.todaySeconds + countedSince(session, elapsed) : null;
     const group = currentGroup(overview.groups);
 
-    const stop = () => {
-        const unfinished = live && session.build?.targetSeconds && !live.finished && live.seconds >= 300;
-        if (unfinished) setAsking(true);
-        else onStop();
-    };
+    // Intake #52: stopping always asks first, as in vtk-app. An unfinished site also says it collapses.
+    const unfinished = Boolean(live && session.build?.targetSeconds && !live.finished && live.seconds >= 300);
+    const stop = () => setAsking(true);
 
     return (
         <Card className="overflow-hidden p-0!">
@@ -736,12 +734,16 @@ function Busy({
             </Sheet>
             <Confirm
                 open={asking}
-                title={t('Stoppen?', 'Stop?')}
-                body={t(
-                    'Het gebouw is nog niet af, en afmaken kan daarna niet meer: de werf stort in. Je tijd telt gewoon.',
-                    'The building is not finished, and you cannot finish it afterwards: the site collapses. Your time still counts.',
-                )}
-                cancel={t('Verder bouwen', 'Keep building')}
+                title={t('Ben je zeker dat je wilt stoppen?', 'Are you sure you want to stop?')}
+                body={
+                    unfinished
+                        ? t(
+                              'Het gebouw is nog niet af, en afmaken kan daarna niet meer: de werf stort in. Je tijd telt gewoon.',
+                              'The building is not finished, and you cannot finish it afterwards: the site collapses. Your time still counts.',
+                          )
+                        : undefined
+                }
+                cancel={unfinished ? t('Verder bouwen', 'Keep building') : t('Verder studeren', 'Keep studying')}
                 confirm={t('Stoppen', 'Stop')}
                 danger
                 onClose={() => setAsking(false)}

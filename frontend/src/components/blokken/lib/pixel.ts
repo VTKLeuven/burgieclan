@@ -34,9 +34,9 @@ export const PIXEL = {
  */
 export const SCHEMER = {
     /** What the city is multiplied with at sunset: warm, and a little darker. */
-    tint: '#F2B98E',
+    tint: '#F9DCC7',
     /** The sky behind the island: first that glow, then purple, and then the night. */
-    glow: '#F6C29B',
+    glow: '#F5D6C0',
     dusk: '#6B5B8F',
 } as const;
 
