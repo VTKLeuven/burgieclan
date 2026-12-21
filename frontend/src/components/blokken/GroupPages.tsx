@@ -4,7 +4,7 @@ import { Dialog as HeadlessDialog, DialogPanel, DialogTitle } from '@headlessui/
 import { useToast } from '@/components/ui/Toast';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
-import { ChevronDown, ChevronRight, Coffee, Copy, LockKeyhole, LogOut, Maximize2, Settings2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Coffee, Copy, LockKeyhole, LogOut, Maximize2, Settings2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createStudyGroup, fetchStudyGroupCity, fetchStudyMemberStats, joinStudyGroup, leaveStudyGroup, messageFor, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
 import { Card, CardTitle, Confirm, Fact, Hint, MemberAvatar, SectionHeading, Segments } from './Art';
@@ -26,7 +26,7 @@ import { buildingName, minutesOf } from './lib/buildings';
 import type { Plot } from './lib/layout';
 import { islandSky, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
-import { lookAt } from './lib/sprites';
+import { cityMaxPlots, lookAt } from './lib/sprites';
 import { brussels, clockText, count, formatSpan, formatTime, intlLocale, isEnglish, shortDay, t } from './lib/lang';
 import type { AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyLook, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
 
@@ -88,6 +88,8 @@ export function GroupPage({ id }: { id: string }) {
     const [photoFrame, photoWidth] = useWidth<HTMLDivElement>(480);
     const [zoomed, setZoomed] = useState(false);
     const [picked, setPicked] = useState<string | null>(null);
+    // Which island, when there is more than one; `null` is the newest.
+    const [islandPick, setIslandPick] = useState<number | null>(null);
     const festivity = useFestivity();
     const dusk = useDarkness();
     const group = overview.groups.find((item) => item.id === id) ?? null;
@@ -96,6 +98,7 @@ export function GroupPage({ id }: { id: string }) {
     const onPeriod = useCallback((scope: Scope, back: number) => {
         setView((prev) => (prev.scope === scope && prev.back === back ? prev : { scope, back }));
         setPicked(null);
+        setIslandPick(null);
     }, []);
     const cityResource = useBlokResource(
         `eiland:${id}:${view.scope}:${view.back}`,
@@ -144,17 +147,23 @@ export function GroupPage({ id }: { id: string }) {
               : city
                 ? rangeText({ period: view.scope, from: city.from, to: city.to })
                 : '...';
-    const islandLine = `${span}: ${cityLine(city?.builds ?? [], city?.total ?? 0)}`;
+    // The city grows up to its largest plan (400 buildings); above that another island is added (21 December 2026).
+    const islands = splitIslands(city?.builds ?? []);
+    const islandIndex = Math.min(islandPick ?? islands.length - 1, islands.length - 1);
+    const islandBuilds = islands[islandIndex];
+    // The newest island is the one of now: the birds, the walkers and the party are there.
+    const newest = now && islandIndex === islands.length - 1;
+    const islandLine = `${span}: ${cityLine(city?.builds ?? [], city?.total ?? 0, islands.length)}`;
     const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) => (
         <Island
-            plots={city ? city.builds.map(groupPlot) : []}
+            plots={islandBuilds.map(groupPlot)}
             look={lookAt(themeToday(overview.theme), dusk)}
             size={view.scope === 'dag' ? 4 : 6}
             width={islandWidth}
             alive
-            festivity={now ? festivity : null}
-            figures={city && now ? islandBirds(group, city.builds) : []}
-            people={people}
+            festivity={newest ? festivity : null}
+            figures={newest ? islandBirds(group, islandBuilds) : []}
+            people={newest ? people : []}
             onPlot={onPlot}
             label={t(`Het eiland van ${group.name}. ${islandLine}`, `The island of ${group.name}. ${islandLine}`)}
         />
@@ -253,6 +262,31 @@ export function GroupPage({ id }: { id: string }) {
                     <Maximize2 className="size-4 text-page-title" aria-hidden="true" />
                 </button>
             </div>
+            {islands.length > 1 ? (
+                <div className="flex items-center justify-center gap-4">
+                    <button
+                        type="button"
+                        aria-label={t('Vorig eiland', 'Previous island')}
+                        disabled={islandIndex === 0}
+                        onClick={() => setIslandPick(islandIndex - 1)}
+                        className="flex size-10 items-center justify-center rounded-full bg-surface shadow-sm hover:bg-surface-hover disabled:opacity-35"
+                    >
+                        <ChevronLeft className="size-5 text-page-title" aria-hidden="true" />
+                    </button>
+                    <span className="text-body font-semibold tabular-nums text-page-title">
+                        {t(`Eiland ${islandIndex + 1} van ${islands.length}`, `Island ${islandIndex + 1} of ${islands.length}`)}
+                    </span>
+                    <button
+                        type="button"
+                        aria-label={t('Volgend eiland', 'Next island')}
+                        disabled={islandIndex === islands.length - 1}
+                        onClick={() => setIslandPick(islandIndex + 1)}
+                        className="flex size-10 items-center justify-center rounded-full bg-surface shadow-sm hover:bg-surface-hover disabled:opacity-35"
+                    >
+                        <ChevronRight className="size-5 text-page-title" aria-hidden="true" />
+                    </button>
+                </div>
+            ) : null}
             <Hint>{islandLine}</Hint>
 
             <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
@@ -379,8 +413,17 @@ function buildState(build: AppStudyGroupBuild): string {
     return build.live ? t('in aanbouw', 'under construction') : t('ingestort', 'collapsed');
 }
 
-/** "5 gebouwen, 2 in aanbouw": what stands on the island. */
-function cityLine(builds: AppStudyGroupBuild[], total: number): string {
+/** The buildings per island, oldest first: one island up to the largest city, above that one per that many. */
+function splitIslands(builds: AppStudyGroupBuild[]): AppStudyGroupBuild[][] {
+    const max = cityMaxPlots();
+    if (builds.length <= max) return [builds];
+    const islands: AppStudyGroupBuild[][] = [];
+    for (let start = 0; start < builds.length; start += max) islands.push(builds.slice(start, start + max));
+    return islands;
+}
+
+/** "5 gebouwen, 2 in aanbouw": what stands on the island, or on the islands together. */
+function cityLine(builds: AppStudyGroupBuild[], total: number, islands: number): string {
     if (total === 0) return t('nog niets gebouwd', 'nothing built yet');
     const live = builds.filter((build) => build.live).length;
     const done = total - live;
@@ -388,7 +431,7 @@ function cityLine(builds: AppStudyGroupBuild[], total: number): string {
         ...(done > 0 ? [done === 1 ? t('1 gebouw', '1 building') : t(`${done} gebouwen`, `${done} buildings`)] : []),
         ...(live > 0 ? [t(`${live} in aanbouw`, `${live} under construction`)] : []),
     ];
-    const line = parts.join(', ');
+    const line = parts.join(', ') + (islands > 1 ? t(`, op ${islands} eilanden`, `, on ${islands} islands`) : '');
     return total > builds.length ? t(`${line}, de nieuwste ${builds.length} staan erop`, `${line}, the newest ${builds.length} are shown`) : line;
 }
 

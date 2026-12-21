@@ -3042,6 +3042,10 @@ export type AppStudyGroupBoard = {
  * die periode bouwde, voor het eiland van de groep (december 2026). Tot dan stond daar enkel
  * wat iemand op dat moment bouwde, en verdween een gebouw zodra het af was. `periode` is het
  * lopende semester of de lopende blok (`AppStudyOverview.period`), altijd met `terug=0`.
+ *
+ * Met `&alle=1` (21 december 2026) staan er tot `STUDY_GROUP_CITY_ALL` in `builds`: de stad in
+ * de app groeit dan mee tot haar grootste plan (400 gebouwen), en daarboven komt er een eiland
+ * bij. Zonder blijft het er hoogstens `STUDY_GROUP_CITY_MAX`, voor een oudere app.
  */
 export type AppStudyGroupCityPeriod = "dag" | "week" | "maand" | "periode";
 export type AppStudyGroupCity = {
@@ -3051,7 +3055,7 @@ export type AppStudyGroupCity = {
   to: string;
   /** Verder terug dan de groep bestaat, is er niets. */
   hasOlder: boolean;
-  /** Hoeveel gebouwen er in die periode waren; in `builds` staan er hoogstens `STUDY_GROUP_CITY_MAX`. */
+  /** Hoeveel gebouwen er in die periode waren; in `builds` staan er hoogstens `STUDY_GROUP_CITY_MAX`, of met `alle=1` `STUDY_GROUP_CITY_ALL`. */
   total: number;
   /** Oudste eerst. Zijn het er te veel, dan vallen de oudste weg, nooit een werf van nu. */
   builds: AppStudyGroupBuild[];
@@ -3066,8 +3070,10 @@ export type AppStudyGroupBuild = {
   /** Er wordt nu aan gebouwd: een werf. Niet af en niet `live` is een ruïne. */
   live: boolean;
 };
-/** Zoveel gebouwen staan er hoogstens op het eiland van een groep. */
+/** Zoveel gebouwen krijgt een app zonder `alle=1`: het grootste plan van de stad tot 21 december 2026. */
 export const STUDY_GROUP_CITY_MAX = 120;
+/** Zoveel stuurt de site er hoogstens met `alle=1`. */
+export const STUDY_GROUP_CITY_ALL = 2000;
 
 // -----------------------------------------------------------------------------
 // Examens in Samen blokken (december 2026)

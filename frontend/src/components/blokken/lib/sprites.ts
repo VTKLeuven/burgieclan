@@ -405,7 +405,17 @@ export function visitorSprite(key: AppStudyVisitorKey, look: Look): StreetSprite
 /** The smallest city everything fits on, or the biggest. */
 export function cityPlan(plots: number, big: number): Plan {
     if (!plans) throw new Error('Blokken: the city plans are not loaded yet (loadPlans).');
-    return plans.find((plan) => plan.plots >= plots && plan.big >= big) ?? plans[plans.length - 1];
+    // The plans of 200 and 400 (21 December 2026, for the island of a group) have no landmarks and come last.
+    return (
+        plans.find((plan) => plan.plots >= plots && plan.big >= big) ??
+        plans.filter((plan) => plan.big >= big).reduce<Plan | undefined>((best, plan) => (!best || plan.plots > best.plots ? plan : best), undefined) ??
+        plans[plans.length - 1]
+    );
+}
+
+/** How many plots the largest city has; 120 until the plans are loaded. */
+export function cityMaxPlots(): number {
+    return plans ? Math.max(...plans.map((plan) => plan.plots)) : 120;
 }
 
 /** The ground of a city: streets, water, grass and trees. */

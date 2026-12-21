@@ -152,9 +152,12 @@ export const fetchStudyStats = (period: AppStudyCityPeriod, back: number) =>
 export const fetchStudyGroupBoard = (groupId: string, period: AppStudyGroupBoard['period'], back: number) =>
     call<AppStudyGroupBoard>('GET', `/groepen/${encodeURIComponent(groupId)}/stand`, undefined, { periode: period, terug: back });
 
-/** What the group built in a day, week, month or the running period; `back` 1 is the previous one. */
+/**
+ * What the group built in a day, week, month or the running period; `back` 1 is the previous one. With `alle`
+ * every building (21 December 2026): the city grows, and above its largest plan another island is added.
+ */
 export const fetchStudyGroupCity = (groupId: string, period: AppStudyGroupCityPeriod, back: number) =>
-    call<AppStudyGroupCity>('GET', `/groepen/${encodeURIComponent(groupId)}/eiland`, undefined, { periode: period, terug: back });
+    call<AppStudyGroupCity>('GET', `/groepen/${encodeURIComponent(groupId)}/eiland`, undefined, { periode: period, terug: back, alle: 1 });
 
 export const fetchStudyMemberStats = (groupId: string, userId: string, period: AppStudyMemberStats['period'], back: number) =>
     call<AppStudyMemberStats>('GET', `/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}`, undefined, {
