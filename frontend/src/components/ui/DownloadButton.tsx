@@ -24,7 +24,14 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
     showText = false
 }) => {
     const { t } = useTranslation();
-    const { downloadContent, loading } = useDownloadContent();
+    const { downloadContent, loading, zipProgress } = useDownloadContent();
+
+    // While the backend builds the zip: how far it is, which a whole program needs minutes for.
+    const busyLabel = zipProgress === null
+        ? t('download.downloading')
+        : zipProgress.total > 0 && zipProgress.done > 0
+            ? t('download.zip-progress', { percent: Math.min(99, Math.floor(zipProgress.done / zipProgress.total * 100)) })
+            : t('download.zip-queued');
 
     const hasContent = programs.length > 0 || modules.length > 0 || courses.length > 0 || documents.length > 0;
 
@@ -50,8 +57,8 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
             type="button"
             onClick={handleDownload}
             disabled={loading}
-            title={showText ? undefined : t('download.download')}
-            aria-label={showText ? undefined : t('download.download')}
+            title={showText ? undefined : (loading ? busyLabel : t('download.download'))}
+            aria-label={showText ? undefined : (loading ? busyLabel : t('download.download'))}
             className={`${showText ? 'vtk-button' : 'vtk-icon-button'} ${className}`}
         >
             {loading ? (
@@ -60,7 +67,7 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
                 <Download size={size} />
             )}
             {showText && (
-                <span>{loading ? t('download.downloading') : t('download.download')}</span>
+                <span>{loading ? busyLabel : t('download.download')}</span>
             )}
         </button>
     );

@@ -6,7 +6,7 @@
 #
 # backend and frontend roll: a new container starts beside the old one, and only once it is healthy
 # (and, for the backend, has migrated the database) does nginx send requests to it. The old one then
-# finishes what it was doing and goes. Everything else (db, nginx, collab, worker, gotenberg) is only
+# finishes what it was doing and goes. Everything else (db, nginx, collab, worker, zip-worker, gotenberg) is only
 # recreated when its image or settings changed, which for the database is hardly ever.
 #
 # Anything that fails before nginx is switched leaves the old containers serving as they were.
@@ -143,7 +143,7 @@ else
     # The rest only changes when its image or settings did. collab stores every open document before
     # it stops, and the editors reconnect to the new one by themselves.
     echo "▶ Updating the other services where they changed..."
-    compose up -d --no-deps --wait --wait-timeout "$HEALTH_TIMEOUT" db gotenberg worker collab nginx
+    compose up -d --no-deps --wait --wait-timeout "$HEALTH_TIMEOUT" db gotenberg worker zip-worker collab nginx
 fi
 
 # The jq predicate is vacuously true for an empty list, so require at least one container.

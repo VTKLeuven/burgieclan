@@ -35,8 +35,28 @@ use ArrayObject;
                             ],
                         ),
                     ),
+                    '202' => new Response(
+                        description: 'The zip is being built: ask again with the same selection in a few seconds',
+                        content: new ArrayObject(
+                            [
+                                'application/json' => [
+                                    'schema' => [
+                                        'type' => 'object',
+                                        'properties' => [
+                                            'status' => ['type' => 'string', 'enum' => ['queued', 'building']],
+                                            'done' => ['type' => 'integer', 'description' => 'Files copied so far'],
+                                            'total' => ['type' => 'integer', 'description' => 'Files in the zip'],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ),
+                    ),
                     '204' => new Response(
                         description: 'No content to zip',
+                    ),
+                    '503' => new Response(
+                        description: 'Building the zip failed a moment ago (reason ZIP_FAILED); try again later',
                     ),
                 ],
                 requestBody: new RequestBody(

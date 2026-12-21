@@ -325,7 +325,12 @@
         "download-success": "Documenten succesvol gedownload!",
         "download-error": "Downloaden mislukt.",
         "as-pdf": "PDF",
-        "as-pdf-title": "Download als PDF"
+        "as-pdf-title": "Download als PDF",
+        "zip-preparing": "De zip wordt klaargemaakt. Voor een hele richting duurt dat een paar minuten; laat deze pagina open, de download start vanzelf.",
+        "zip-progress": "Zip klaarmaken… {{percent}}%",
+        "zip-queued": "Zip klaarmaken…",
+        "zip-failed": "De zip kon niet gemaakt worden. Probeer het over een paar minuten opnieuw.",
+        "zip-timeout": "De zip is nog niet klaar. Probeer het later opnieuw; hij wordt intussen verder gemaakt."
     },
     "favorites": {
         "add-favorite": "Voeg toe aan favorieten",

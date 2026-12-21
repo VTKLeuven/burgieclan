@@ -9,6 +9,12 @@ use App\Factory\DocumentFactory;
 use App\Factory\ModuleFactory;
 use App\Factory\ProgramFactory;
 use App\Factory\UserFactory;
+use App\Message\RebuildProgramZip;
+use App\MessageHandler\BuildZipExportHandler;
+use App\Service\ZipExport\ZipExportBuilder;
+use App\Service\ZipExport\ZipExportJobs;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use ZipArchive;
 
 use function Zenstruck\Foundry\Persistence\save;
@@ -463,6 +469,133 @@ class DownloadZipResourceTest extends ApiTestCase
         $this->requestExport($payload);
         clearstatcache();
         $this->assertGreaterThan(time() - 60, filemtime($path));
+    }
+
+    private function postZip(array $payload): \Zenstruck\Browser\KernelBrowser
+    {
+        return $this->browser()->post(
+            '/api/zip',
+            [
+                'headers' => [
+                    'Content-Type' => 'application/ld+json',
+                    'Authorization' => 'Bearer ' . $this->token
+                ],
+                'json' => $payload + ['programs' => [], 'modules' => [], 'courses' => [], 'documents' => []],
+            ]
+        );
+    }
+
+    /**
+     * The key a single course's zip is stored under.
+     */
+    private function courseZipHash(int $courseId): string
+    {
+        $course = CourseFactory::repository()->find($courseId);
+
+        return self::getContainer()->get(ZipExportBuilder::class)->plan([], [], [$course], [])->hash;
+    }
+
+    public function testZipBeingBuiltAnswersWithItsProgress(): void
+    {
+        $course = CourseFactory::createOne();
+        foreach (['a', 'b', 'c'] as $name) {
+            DocumentFactory::createOne(
+                [
+                'course' => $course,
+                'file_name' => $this->storeFile("zip-progress-$name.pdf", "%PDF-1.7\n$name"),
+                'under_review' => false,
+                ]
+            );
+        }
+        // The zip-worker is at the second file.
+        $jobs = self::getContainer()->get(ZipExportJobs::class);
+        $hash = $this->courseZipHash($course->getId());
+        $jobs->start($hash, 3);
+        // A few seconds later: progress is written at most every couple of seconds.
+        (new ZipExportJobs(self::getContainer()->get('doctrine.dbal.default_connection')))->progress($hash, 2, 3);
+
+        $this->postZip(['courses' => ['/api/courses/' . $course->getId()]])
+            ->assertStatus(202)
+            ->assertHeaderContains('Cache-Control', 'no-store')
+            ->assertJsonMatches('status', 'building')
+            ->assertJsonMatches('done', 2)
+            ->assertJsonMatches('total', 3);
+    }
+
+    public function testFailedZipIsReportedInsteadOfQueuedAgain(): void
+    {
+        $course = CourseFactory::createOne();
+        DocumentFactory::createOne(
+            [
+            'course' => $course,
+            'file_name' => $this->storeFile('zip-failed.pdf', "%PDF-1.7\nfailed"),
+            'under_review' => false,
+            ]
+        );
+        $jobs = self::getContainer()->get(ZipExportJobs::class);
+        $hash = $this->courseZipHash($course->getId());
+        $jobs->start($hash, 1);
+        $jobs->fail($hash);
+
+        $this->postZip(['courses' => ['/api/courses/' . $course->getId()]])
+            ->assertStatus(503)
+            ->assertJsonMatches('reason', 'ZIP_FAILED');
+    }
+
+    public function testDownloadedProgramIsRebuiltTheNightAfterItChanges(): void
+    {
+        $course = CourseFactory::createOne();
+        DocumentFactory::createOne(
+            [
+            'course' => $course,
+            'file_name' => $this->storeFile('zip-prewarm-first.pdf', "%PDF-1.7\nfirst"),
+            'under_review' => false,
+            ]
+        );
+        // The course sits two modules deep.
+        $inner = ModuleFactory::createOne(['program' => null, 'modules' => [], 'courses' => [$course]]);
+        $program = ProgramFactory::createOne();
+        ModuleFactory::createOne(['program' => $program, 'modules' => [$inner]]);
+        $untouched = ProgramFactory::createOne();
+        ModuleFactory::createOne(['program' => $untouched, 'modules' => [], 'courses' => [CourseFactory::createOne()]]);
+        $neverDownloaded = ProgramFactory::createOne();
+        ModuleFactory::createOne(['program' => $neverDownloaded, 'modules' => [], 'courses' => [$course]]);
+
+        $first = $this->requestExport(['programs' => ['/api/programs/' . $program->getId()]]);
+        $this->requestExport(['programs' => ['/api/programs/' . $untouched->getId()]]);
+        $this->assertCount(0, $this->rebuilds()->getSent(), 'Downloading alone schedules nothing');
+
+        foreach (['second', 'third'] as $name) {
+            DocumentFactory::createOne(
+                [
+                'course' => $course,
+                'file_name' => $this->storeFile("zip-prewarm-$name.pdf", "%PDF-1.7\n$name"),
+                'under_review' => false,
+                ]
+            );
+        }
+
+        // Once, however often it changed, and only for the downloaded program that holds it.
+        $sent = $this->rebuilds()->getSent();
+        $this->assertCount(1, $sent);
+        $message = $sent[0]->getMessage();
+        $this->assertInstanceOf(RebuildProgramZip::class, $message);
+        $this->assertSame($program->getId(), $message->programId);
+        $delay = $sent[0]->last(DelayStamp::class)?->getDelay();
+        $this->assertNotNull($delay);
+        $this->assertLessThanOrEqual(24 * 3600 * 1000, $delay);
+
+        // At night: the zip is built with the new document, and the next change schedules again.
+        self::getContainer()->get(BuildZipExportHandler::class)->rebuildProgram($message);
+        $rebuilt = $this->requestExport(['programs' => ['/api/programs/' . $program->getId()]]);
+        $this->assertNotSame($first, $rebuilt);
+        $this->assertFileExists($this->exportPath($rebuilt));
+        $this->assertNull(self::getContainer()->get(ZipExportJobs::class)->find(ZipExportJobs::scheduleKey($program->getId())));
+    }
+
+    private function rebuilds(): InMemoryTransport
+    {
+        return self::getContainer()->get('messenger.transport.zip_rebuilds');
     }
 
     public function testExpiredOrForgedExportLinksAreRefused()

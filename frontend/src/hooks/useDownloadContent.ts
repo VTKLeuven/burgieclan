@@ -4,7 +4,7 @@ import { isErrorResponse } from '@/hooks/useApi';
 import { fetchDocumentFileUrl } from '@/hooks/useDocumentFileUrl';
 import { useToast } from '@/components/ui/Toast';
 import type { Document } from '@/types/entities';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface DownloadOptions {
@@ -30,6 +30,39 @@ const startBrowserDownload = (url: string): void => {
     window.document.body.removeChild(link);
 };
 
+/** How often to ask again while the backend builds a zip. */
+const ZIP_POLL_INTERVAL_MS = 3000;
+
+/** When to give up waiting for a zip; a whole program takes a few minutes. */
+const ZIP_MAX_WAIT_MS = 30 * 60_000;
+
+/** While the backend builds a zip: how many of its files are copied so far. */
+export interface ZipProgress {
+    done: number;
+    total: number;
+}
+
+type ZipResponse =
+    | { url: string }
+    | { status: 'queued' | 'building'; done: number; total: number };
+
+/**
+ * Whether a server action rejected because it redirects (ApiClient sends an expired session
+ * to the login page). Next carries the redirect out by itself; anything else is a real failure,
+ * such as a proxy answering 502, and must reach the user.
+ */
+const isRedirect = (err: unknown): boolean =>
+    typeof err === 'object'
+    && err !== null
+    && 'digest' in err
+    && typeof err.digest === 'string'
+    && err.digest.startsWith('NEXT_REDIRECT');
+
+/** A failure with a message written for the user, shown as it is. */
+class ZipError extends Error {}
+
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
 /**
  * A general hook for downloading different types of content (documents, programs, modules, courses)
  * either individually or as a ZIP archive
@@ -37,8 +70,18 @@ const startBrowserDownload = (url: string): void => {
 const useDownloadContent = () => {
     const [loading, setLoading] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
+    const [zipProgress, setZipProgress] = useState<ZipProgress | null>(null);
     const { showToast } = useToast();
     const { t } = useTranslation();
+    // Stops waiting for a zip once the button is gone; the backend finishes it all the same,
+    // so the next click gets it at once.
+    const unmounted = useRef(false);
+    useEffect(() => {
+        unmounted.current = false;
+        return () => {
+            unmounted.current = true;
+        };
+    }, []);
 
     // Handle download error notifications
     useEffect(() => {
@@ -131,27 +174,58 @@ const useDownloadContent = () => {
                 courses: options.courseIds?.map(id => `/api/courses/${id}`) || [],
             };
 
-            // Route through ApiClient so an expired 1-hour JWT refreshes transparently via the
-            // 30-day refresh token instead of failing with 401 and kicking the user to /login.
-            let result: unknown;
-            try {
-                result = await ApiClient('POST', '/api/zip', payload);
-            } catch {
-                // Login redirect from ApiClient; Next.js carries it out.
-                return;
-            }
+            // Asked again with the same selection until the zip is ready: building one takes
+            // minutes for a whole program, so the backend builds it in the background and
+            // answers 202 with its progress meanwhile.
+            const startedAt = Date.now();
+            let announced = false;
+            let url: string | null = null;
+            while (url === null) {
+                // Route through ApiClient so an expired 1-hour JWT refreshes transparently via the
+                // 30-day refresh token instead of failing with 401 and kicking the user to /login.
+                let result: unknown;
+                try {
+                    result = await ApiClient('POST', '/api/zip', payload);
+                } catch (err) {
+                    if (isRedirect(err)) {
+                        return;
+                    }
+                    throw err;
+                }
 
-            if (isErrorResponse(result)) {
-                throw new Error(result.error.detail ?? result.error.message ?? 'Download failed');
-            }
+                if (isErrorResponse(result)) {
+                    if (result.error.reason === 'ZIP_FAILED') {
+                        throw new ZipError(t('download.zip-failed'));
+                    }
+                    throw new Error(result.error.detail ?? result.error.message ?? 'Download failed');
+                }
 
-            if (result === null) {
-                throw new Error('Nothing to download');
-            }
+                if (result === null) {
+                    throw new Error('Nothing to download');
+                }
 
-            const url = (result as { url?: unknown }).url;
-            if (typeof url !== 'string') {
-                throw new Error('Unexpected response from the server');
+                const response = result as Partial<ZipResponse>;
+                if ('url' in response && typeof response.url === 'string') {
+                    url = response.url;
+                    break;
+                }
+                if (!('status' in response) || (response.status !== 'queued' && response.status !== 'building')) {
+                    throw new Error('Unexpected response from the server');
+                }
+
+                if (!announced) {
+                    announced = true;
+                    showToast(t('download.zip-preparing'), 'success', { durationMs: 8000 });
+                }
+                setZipProgress({ done: response.done ?? 0, total: response.total ?? 0 });
+
+                if (Date.now() - startedAt > ZIP_MAX_WAIT_MS) {
+                    throw new ZipError(t('download.zip-timeout'));
+                }
+                await wait(ZIP_POLL_INTERVAL_MS);
+                if (unmounted.current) {
+                    return;
+                }
             }
 
             // Local storage answers with a path on the backend; S3 with an absolute bucket URL.
@@ -160,13 +234,17 @@ const useDownloadContent = () => {
             showToast(t('download.download-success'), 'success');
 
         } catch (err) {
-            if (err instanceof Error) {
+            if (err instanceof ZipError) {
+                captureException(err, { extra: { context: "Download error" } });
+                showToast(err.message, 'error', { durationMs: 8000 });
+            } else if (err instanceof Error) {
                 setError(err.message);
             } else {
                 setError('Unknown download error');
             }
         } finally {
             setLoading(false);
+            setZipProgress(null);
         }
     };
 
@@ -174,6 +252,7 @@ const useDownloadContent = () => {
         downloadSingleDocument,
         downloadContent,
         loading,
+        zipProgress,
         error,
         clearError: () => setError(null)
     };

@@ -325,7 +325,12 @@
         "download-success": "Documents downloaded successfully!",
         "download-error": "Failed to download documents.",
         "as-pdf": "PDF",
-        "as-pdf-title": "Download as PDF"
+        "as-pdf-title": "Download as PDF",
+        "zip-preparing": "The zip is being prepared. For a whole programme that takes a few minutes; keep this page open and the download starts by itself.",
+        "zip-progress": "Preparing zip… {{percent}}%",
+        "zip-queued": "Preparing zip…",
+        "zip-failed": "The zip could not be made. Please try again in a few minutes.",
+        "zip-timeout": "The zip is not ready yet. Try again later; it keeps being prepared meanwhile."
     },
     "favorites": {
         "add-favorite": "Add to favorites",

@@ -183,6 +183,43 @@ services:
         max-file: "5"
         compress: "true"
 
+  zip-worker:
+    # Builds zip downloads (the `zips` queue of Symfony Messenger), which for a whole program copies
+    # every file out of the bucket and takes minutes: the page that asked waits and polls
+    # (DownloadZipController), and changed programs are rebuilt at night (ZipPrewarmListener). Apart
+    # from `worker`, so a long build never holds up document previews. Waits for the migrations
+    # like `worker`. The zip is written to /tmp first, so the host needs free disk for the largest one.
+    image: ghcr.io/vtkleuven/burgieclan/backend:${IMAGE_TAG:-dev}
+    container_name: burgieclan-zip-worker
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - >-
+        until console doctrine:migrations:up-to-date >/dev/null 2>&1; do sleep 5; done;
+        exec console messenger:consume zips --time-limit=3600 --memory-limit=192M
+    environment:
+      <<: *backend-environment
+    volumes: *backend-volumes
+    healthcheck:
+      test: [ "CMD-SHELL", "kill -0 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    # A build cut short by a stop is queued again by the next request that asks for it
+    # (ZipExportJobs), so it need not wait for one to finish.
+    stop_grace_period: 30s
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+        compress: "true"
+
   gotenberg:
     # Converts office documents to PDF (LibreOffice behind an HTTP API), for the worker only.
     # Office files are untrusted, so it sits alone on the `converter` network, which has no route

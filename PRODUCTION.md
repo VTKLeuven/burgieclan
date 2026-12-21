@@ -18,7 +18,7 @@ This document provides a comprehensive technical overview of the production depl
 
 ### Service Topology
 
-The production deployment uses a 7-container architecture orchestrated by Docker Compose:
+The production deployment uses an 8-container architecture orchestrated by Docker Compose:
 
 ```
 Internet → External Reverse Proxy (HTTPS)
@@ -30,13 +30,16 @@ Internet → External Reverse Proxy (HTTPS)
      ↑   │         (3000)      │
      │   ↓                     │
      │ db (5432) ←── worker    │
+     │    ↑                    │
+     │    └── zip-worker       │
      └──────────────────│──────┘
        load/store,      ↓ `converter` network (internal: no internet)
        signed      gotenberg (3000)
 ```
 
 `worker` and `gotenberg` make the PDF previews of office documents; see
-[Document previews (worker + Gotenberg)](#document-previews-worker--gotenberg).
+[Document previews (worker + Gotenberg)](#document-previews-worker--gotenberg). `zip-worker` builds
+zip downloads (see `POST /api/zip` under the S3 notes below).
 
 ### Port Mappings
 
@@ -242,7 +245,7 @@ unreachable for about two minutes. `.docker/deploy.sh` keeps it up:
    container is stopped and removed.
 3. **frontend**: the same, with its health check on `/favicon.ico` (served by Next without going
    through the proxy, so it needs no backend and no login).
-4. **db, gotenberg, worker, collab, nginx**: `up --no-deps`, which only recreates a service whose
+4. **db, gotenberg, worker, zip-worker, collab, nginx**: `up --no-deps`, which only recreates a service whose
    image or settings changed. The database is no longer restarted on every deploy. When collab's
    image changes it stores every open document before it stops, and editors reconnect by themselves.
 
@@ -1007,7 +1010,7 @@ File uploads are restricted by:
   - `GET /api/documents/{id}/file-url[?inline=1]` (used by the PDF viewer and the download button) checks access and returns `{"url": ...}`: a pre-signed S3 URL valid for 10 minutes, with response header overrides for the human-friendly filename and MIME type. The frontend loads it *without* cookies, so the bucket never has to accept credentials. With `DOCUMENT_STORAGE=local` the same endpoint returns a signed, expiring `/files/signed/{filename}` URL on the backend instead.
   - `GET /files/download/{filename}` (used by image previews and "open in new tab") authenticates with the login cookie and answers with a 302 redirect to the pre-signed URL.
   - Both only serve a document still under review to its uploader and to moderators (`DocumentFileVoter`); everyone else gets a 404.
-  - `POST /api/zip` builds the zip on disk (never in memory), stores it under `exports/` in the same bucket, and answers with a signed link in the same way. Zips are cached by content (any change to a document, a course's name or code, or a module or program name gives a new zip), contain only approved documents (plus selected ones the user may open), and expire after 30 days (`App\Constants\ZipExport`). On the bucket, `app:s3:setup-bucket` installs a lifecycle rule that deletes `exports/` objects after 30 days, so nothing needs scheduling. With local storage, or on a store without lifecycle rules (the command warns), schedule `app:delete-old-zips` daily instead. A zip older than 29 days is rebuilt rather than reused, so a link is never handed out for a zip about to be deleted.
+  - `POST /api/zip` answers with a signed link in the same way once the zip is there. Building one copies every file out of the bucket, which for a whole program takes minutes, longer than the proxies wait; so the request only queues it (the `zips` Messenger queue) and answers `202` with its progress, and the page asks again every few seconds until it gets the link. The `zip-worker` container builds it on disk (never in memory, in its `/tmp`, so the host needs free disk for the largest zip) and stores it under `exports/` in the same bucket. Which zips are queued or being built is in the `zip_export_job` table; a failed build answers `503` (`reason: ZIP_FAILED`) for ten minutes, then the next request tries again. A program whose zip was downloaded in the last 30 days is rebuilt at 04:00 the night after one of its documents changes (`ZipPrewarmListener`), so it is usually ready at once. Logs: `docker compose -f docker-compose.prod.yml logs -f zip-worker`. Zips are cached by content (any change to a document, a course's name or code, or a module or program name gives a new zip), contain only approved documents (plus selected ones the user may open), and expire after 30 days (`App\Constants\ZipExport`). On the bucket, `app:s3:setup-bucket` installs a lifecycle rule that deletes `exports/` objects after 30 days, so nothing needs scheduling. With local storage, or on a store without lifecycle rules (the command warns), schedule `app:delete-old-zips` daily instead. A zip older than 29 days is rebuilt rather than reused, so a link is never handed out for a zip about to be deleted.
 - **S3 Bucket CORS Policy**: The bucket must allow the frontend's origin, because the PDF viewer fetches the pre-signed URL from JavaScript (without cookies). Every deploy (`deploy.yaml`, `deploy_dev.yml`) runs the console command after the migrations, which adds that environment's `FRONTEND_URL`; it also creates the bucket if it is missing and works against any S3-compatible store. To add origins by hand:
 
   ```bash

@@ -1,8 +1,11 @@
 # Background work, run by the `worker` container (`messenger:consume async`).
 #
 # The queue is a table in the app's own database (messenger_messages), so there is no broker
-# to run. Today only document previews go through it: converting an office file to PDF takes
-# seconds to a minute, which must not hold a PHP-FPM worker (see App\Message\GenerateDocumentPreview).
+# to run. Two queues, each with its own consumer, so a long one never holds up the other:
+#  - async (`worker`): document previews; converting an office file to PDF takes seconds to a
+#    minute, which must not hold a PHP-FPM worker (see App\Message\GenerateDocumentPreview).
+#  - zips (`zip-worker`): zip downloads, which take minutes for a whole program
+#    (see App\Controller\Api\DownloadZipController).
 
 parameters:
     env(MESSENGER_TRANSPORT_DSN): 'doctrine://default?auto_setup=0'
@@ -21,10 +24,20 @@ framework:
                     max_retries: 2
                     delay: 60000
                     multiplier: 4
+            zips:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    queue_name: zips
+                # A failed build is marked failed for the page that waits, which asks again
+                # (App\Service\ZipExport\ZipExportJobs); retrying here would only build it twice.
+                retry_strategy:
+                    max_retries: 0
             failed: 'doctrine://default?queue_name=failed&auto_setup=0'
 
         routing:
             'App\Message\GenerateDocumentPreview': async
+            'App\Message\BuildZipExport': zips
+            'App\Message\RebuildProgramZip': zips
 
 when@test:
     framework:
@@ -32,3 +45,9 @@ when@test:
             transports:
                 async: 'in-memory://'
                 failed: 'in-memory://'
+                # Built during the request, so a test gets its link at once.
+                zips: 'sync://'
+                # Not run: every document a test creates would build its programs' zips.
+                zip_rebuilds: 'in-memory://'
+            routing:
+                'App\Message\RebuildProgramZip': zip_rebuilds

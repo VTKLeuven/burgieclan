@@ -126,6 +126,27 @@ services:
       - burgieclan-network
       - converter
 
+  # Builds zip downloads (the `zips` queue), apart from the previews so a whole program never
+  # holds them up. Restart it after changing its handler: it does not reload code.
+  zip-worker:
+    container_name: burgieclan-zip-worker
+    build:
+      context: .
+      dockerfile: ./backend/.docker/dev/Dockerfile
+    command: ["php", "bin/console", "messenger:consume", "zips", "-vv", "--time-limit=3600", "--memory-limit=192M"]
+    restart: unless-stopped
+    volumes:
+      - .:/app
+      - backend-vendor:/app/backend/vendor
+      - backend-var:/app/backend/var
+      - ./backend/php.dev.ini:/usr/local/etc/php/conf.d/php.dev.ini:ro
+    depends_on:
+      - db
+    environment:
+      <<: *backend-environment
+    networks:
+      - burgieclan-network
+
   # Converts office documents to PDF (LibreOffice behind an HTTP API), for the worker only.
   # Office files are untrusted, so it sits alone on the `converter` network, which has no route
   # out: no internet, no database, nothing but the worker. Gotenberg's own outbound requests are

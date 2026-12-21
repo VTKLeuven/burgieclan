@@ -183,6 +183,13 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   `/files/{download,signed}/{name}/pdf` serve it. Which extensions convert is `PreviewableFile::convertsToPdf()`,
   mirrored in `frontend/src/utils/previewableFile.ts`. Older documents: `app:documents:generate-previews`. The
   worker does not reload code: `docker compose restart worker` after changing a handler. Prod: PRODUCTION.md.
+- **Zip downloads**: `POST /api/zip` (`DownloadZipController`) never builds in the request: a whole program
+  takes minutes. It answers 200 with a signed link when the zip (cached by content hash, `ZipExportBuilder`) is
+  there, otherwise queues `BuildZipExport` on the `zips` transport and answers 202 with progress; the page asks
+  again every few seconds (`useDownloadContent`). The `zip-worker` container consumes it; `zip_export_job`
+  (`ZipExportJobs`, plain SQL) tells a request what the worker is doing. Programs downloaded in the last 30 days
+  are rebuilt the night after a change (`ZipPrewarmListener`, `RebuildProgramZip`). In tests `zips` is `sync://`.
+  Restart `zip-worker` after changing the builder or handler.
 - **Course notifications**: a favourite course ("Mijn vakken") is a followed course; `User::$mutedCourses` holds
   the exceptions (the bell next to the star). `CourseNotifier` fans out with one DBAL statement per event from
   `CourseNotificationListener` (document out of review, course comment, exam started) and from
