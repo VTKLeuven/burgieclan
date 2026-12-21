@@ -60,6 +60,19 @@ export const AVATARS = perLanguage((): Record<string, { name: string; image: str
     panda: { name: 'Panda', image: '/images/blokken/avatar-panda.png' },
     // A grey cat with a paw print on her belly (15 December 2026), after a student's drawing.
     meimei: { name: 'Meimei', image: '/images/blokken/avatar-meimei.png' },
+    // More (21 December 2026), drawn by `scripts/blokken/meer.py` in vtk-app: three for Burgie and nine animals.
+    oscilloscoop: { name: t('Oscilloscoop', 'Oscilloscope'), image: '/images/blokken/avatar-oscilloscoop.png' },
+    microscoop: { name: t('Microscoop', 'Microscope'), image: '/images/blokken/avatar-microscoop.png' },
+    zonnepaneel: { name: t('Zonnepaneel', 'Solar panel'), image: '/images/blokken/avatar-zonnepaneel.png' },
+    capibara: { name: t('Capibara', 'Capybara'), image: '/images/blokken/avatar-capibara.png' },
+    axolotl: { name: 'Axolotl', image: '/images/blokken/avatar-axolotl.png' },
+    luiaard: { name: t('Luiaard', 'Sloth'), image: '/images/blokken/avatar-luiaard.png' },
+    slak: { name: t('Slak', 'Snail'), image: '/images/blokken/avatar-slak.png' },
+    octopus: { name: 'Octopus', image: '/images/blokken/avatar-octopus.png' },
+    eekhoorn: { name: t('Eekhoorn', 'Squirrel'), image: '/images/blokken/avatar-eekhoorn.png' },
+    konijn: { name: t('Konijn', 'Rabbit'), image: '/images/blokken/avatar-konijn.png' },
+    corgi: { name: 'Corgi', image: '/images/blokken/avatar-corgi.png' },
+    wasbeer: { name: t('Wasbeer', 'Raccoon'), image: '/images/blokken/avatar-wasbeer.png' },
     // Wie de panda heeft, kiest welke tekening (12 december 2026, `STUDY_AVATAR_VARIANTS`).
     'panda.bamboe': { name: t('Panda met bamboe', 'Panda with bamboo'), image: '/images/blokken/avatar-panda-bamboe.png' },
     'panda.gluurt': { name: t('Gluurende panda', 'Peeking panda'), image: '/images/blokken/avatar-panda-gluurt.png' },

@@ -1783,6 +1783,19 @@ export const STUDY_AVATARS = [
   { key: "panda", shelf: "dieren", price: 150 },
   // Meimei, een grijze kat met de pootafdruk op haar buik (15 december 2026), op vraag van een student.
   { key: "meimei", shelf: "dieren", price: 90 },
+  // Nog meer (21 december 2026): drie voor Burgie en negen dieren.
+  { key: "oscilloscoop", shelf: "burgie", price: 90 },
+  { key: "microscoop", shelf: "burgie", price: 120 },
+  { key: "zonnepaneel", shelf: "burgie", price: 90 },
+  { key: "slak", shelf: "dieren", price: 60 },
+  { key: "eekhoorn", shelf: "dieren", price: 90 },
+  { key: "konijn", shelf: "dieren", price: 90 },
+  { key: "capibara", shelf: "dieren", price: 120 },
+  { key: "luiaard", shelf: "dieren", price: 120 },
+  { key: "corgi", shelf: "dieren", price: 120 },
+  { key: "wasbeer", shelf: "dieren", price: 120 },
+  { key: "axolotl", shelf: "dieren", price: 150 },
+  { key: "octopus", shelf: "dieren", price: 150 },
 ] as const;
 
 /**
