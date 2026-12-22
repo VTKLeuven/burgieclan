@@ -94,20 +94,21 @@
             "support": {
                 "source": "https://github.com/api-platform/doctrine-common/tree/v5.0.14"
             },
-            "time": "2026-12-02T20:30:52+00:00"
+            "time": "2026-12-02T20:30:52+00:00",
+            "published-time": "2026-12-11T11:47:54+00:00"
         },
         {
             "name": "api-platform/doctrine-orm",
-            "version": "v5.0.14",
+            "version": "v5.0.15",
             "source": {
                 "type": "git",
                 "url": "https://github.com/api-platform/doctrine-orm.git",
-                "reference": "c5c54d06a753d2d2365e55a3a2bd760109fb6e8a"
+                "reference": "5045d07164f7909d293bacde77270b0a6a653179"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/api-platform/doctrine-orm/zipball/c5c54d06a753d2d2365e55a3a2bd760109fb6e8a",
-                "reference": "c5c54d06a753d2d2365e55a3a2bd760109fb6e8a",
+                "url": "https://api.github.com/repos/api-platform/doctrine-orm/zipball/5045d07164f7909d293bacde77270b0a6a653179",
+                "reference": "5045d07164f7909d293bacde77270b0a6a653179",
                 "shasum": ""
             },
             "require": {
@@ -183,9 +184,10 @@
                 "rest"
             ],
             "support": {
-                "source": "https://github.com/api-platform/doctrine-orm/tree/v5.0.14"
+                "source": "https://github.com/api-platform/doctrine-orm/tree/v5.0.15"
             },
-            "time": "2026-12-01T10:29:47+00:00"
+            "time": "2026-12-16T19:22:25+00:00",
+            "published-time": "2026-12-18T10:53:10+00:00"
         },
         {
             "name": "api-platform/documentation",
@@ -248,7 +250,8 @@
             "support": {
                 "source": "https://github.com/api-platform/documentation/tree/v5.0.14"
             },
-            "time": "2026-09-22T14:19:04+00:00"
+            "time": "2026-09-22T14:19:04+00:00",
+            "published-time": "2026-12-11T11:47:13+00:00"
         },
         {
             "name": "api-platform/http-cache",
@@ -328,7 +331,8 @@
             "support": {
                 "source": "https://github.com/api-platform/http-cache/tree/v5.0.14"
             },
-            "time": "2026-11-13T11:25:19+00:00"
+            "time": "2026-11-13T11:25:19+00:00",
+            "published-time": "2026-12-11T11:48:03+00:00"
         },
         {
             "name": "api-platform/hydra",
@@ -415,7 +419,8 @@
             "support": {
                 "source": "https://github.com/api-platform/hydra/tree/v5.0.14"
             },
-            "time": "2026-11-06T08:24:20+00:00"
+            "time": "2026-11-06T08:24:20+00:00",
+            "published-time": "2026-12-11T11:48:14+00:00"
         },
         {
             "name": "api-platform/json-schema",
@@ -496,7 +501,8 @@
             "support": {
                 "source": "https://github.com/api-platform/json-schema/tree/v5.0.14"
             },
-            "time": "2026-12-11T10:34:34+00:00"
+            "time": "2026-12-11T10:34:34+00:00",
+            "published-time": "2026-12-11T11:47:31+00:00"
         },
         {
             "name": "api-platform/jsonld",
@@ -576,7 +582,8 @@
             "support": {
                 "source": "https://github.com/api-platform/jsonld/tree/v5.0.14"
             },
-            "time": "2026-12-07T10:08:31+00:00"
+            "time": "2026-12-07T10:08:31+00:00",
+            "published-time": "2026-12-11T11:47:27+00:00"
         },
         {
             "name": "api-platform/metadata",
@@ -674,7 +681,8 @@
             "support": {
                 "source": "https://github.com/api-platform/metadata/tree/v5.0.14"
             },
-            "time": "2026-12-11T10:35:46+00:00"
+            "time": "2026-12-11T10:35:46+00:00",
+            "published-time": "2026-12-11T11:47:38+00:00"
         },
         {
             "name": "api-platform/openapi",
@@ -765,7 +773,8 @@
             "support": {
                 "source": "https://github.com/api-platform/openapi/tree/v5.0.14"
             },
-            "time": "2026-12-01T15:43:53+00:00"
+            "time": "2026-12-01T15:43:53+00:00",
+            "published-time": "2026-12-11T11:48:06+00:00"
         },
         {
             "name": "api-platform/serializer",
@@ -859,7 +868,8 @@
             "support": {
                 "source": "https://github.com/api-platform/serializer/tree/v5.0.14"
             },
-            "time": "2026-12-04T18:14:35+00:00"
+            "time": "2026-12-04T18:14:35+00:00",
+            "published-time": "2026-12-11T11:47:19+00:00"
         },
         {
             "name": "api-platform/state",
@@ -958,20 +968,21 @@
             "support": {
                 "source": "https://github.com/api-platform/state/tree/v5.0.14"
             },
-            "time": "2026-12-02T20:30:52+00:00"
+            "time": "2026-12-02T20:30:52+00:00",
+            "published-time": "2026-12-11T11:47:06+00:00"
         },
         {
             "name": "api-platform/symfony",
-            "version": "v5.0.14",
+            "version": "v5.0.15",
             "source": {
                 "type": "git",
                 "url": "https://github.com/api-platform/symfony.git",
-                "reference": "55eb5354bee7e0bdbe0c3791aefd99d9af7e77a4"
+                "reference": "a552795749d6581cdad58ed3344d175d90e4ebea"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/api-platform/symfony/zipball/55eb5354bee7e0bdbe0c3791aefd99d9af7e77a4",
-                "reference": "55eb5354bee7e0bdbe0c3791aefd99d9af7e77a4",
+                "url": "https://api.github.com/repos/api-platform/symfony/zipball/a552795749d6581cdad58ed3344d175d90e4ebea",
+                "reference": "a552795749d6581cdad58ed3344d175d90e4ebea",
                 "shasum": ""
             },
             "require": {
@@ -1093,9 +1104,10 @@
                 "symfony"
             ],
             "support": {
-                "source": "https://github.com/api-platform/symfony/tree/v5.0.14"
+                "source": "https://github.com/api-platform/symfony/tree/v5.0.15"
             },
-            "time": "2026-12-11T10:00:06+00:00"
+            "time": "2026-12-16T19:22:25+00:00",
+            "published-time": "2026-12-18T10:53:24+00:00"
         },
         {
             "name": "api-platform/validator",
@@ -1172,7 +1184,8 @@
             "support": {
                 "source": "https://github.com/api-platform/validator/tree/v5.0.14"
             },
-            "time": "2026-12-07T07:48:50+00:00"
+            "time": "2026-12-07T07:48:50+00:00",
+            "published-time": "2026-12-11T11:47:03+00:00"
         },
         {
             "name": "aws/aws-crt-php",
@@ -1472,7 +1485,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-10-29T09:13:34+00:00"
+            "time": "2026-10-29T09:13:34+00:00",
+            "published-time": "2026-10-29T09:14:11+00:00"
         },
         {
             "name": "doctrine/collections",
@@ -12146,7 +12160,8 @@
                 "issues": "https://github.com/willdurand/Negotiation/issues",
                 "source": "https://github.com/willdurand/Negotiation/tree/3.1.0"
             },
-            "time": "2022-01-30T20:08:53+00:00"
+            "time": "2022-01-30T20:08:53+00:00",
+            "published-time": "2022-01-30T20:14:18+00:00"
         }
     ],
     "packages-dev": [
