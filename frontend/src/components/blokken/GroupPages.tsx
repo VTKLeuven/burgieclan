@@ -6,7 +6,7 @@ import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ChevronLeft, ChevronRight, Coffee, Copy, LockKeyhole, LogOut, Maximize2, Settings2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createStudyGroup, fetchStudyGroupCity, fetchStudyMemberStats, joinStudyGroup, leaveStudyGroup, messageFor, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
+import { createStudyGroup, fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyMemberStats, joinStudyGroup, leaveStudyGroup, messageFor, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
 import { Card, CardTitle, Confirm, Fact, Hint, MemberAvatar, SectionHeading, Segments } from './Art';
 import { BirdsCard, birdsOf } from './Birds';
 import { useBlokken } from './BlokkenShell';
@@ -28,7 +28,7 @@ import { islandSky, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
 import { cityMaxPlots, lookAt } from './lib/sprites';
 import { brussels, clockText, count, formatSpan, formatTime, intlLocale, isEnglish, shortDay, t } from './lib/lang';
-import type { AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyLook, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
+import type { AppStudyBirds, AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyLook, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
 
 /** The study groups: one group, a new one, its settings, and one member. Ported from `studiegroep*` and `studiegenoot` in vtk-app. */
 
@@ -120,6 +120,11 @@ export function GroupPage({ id }: { id: string }) {
         lastNow.current = overview.now;
         if (view.back === 0) void reloadCity();
     }, [overview.now, view.back, reloadCity]);
+    // An earlier day has its own birds (22 December 2026); an earlier week or month has none. The same
+    // key as the leaderboard, so it is one answer.
+    const pastDay = view.scope === 'dag' && view.back > 0;
+    const dayBoard = useBlokResource(`stand:${id}:dag:${view.back}`, () => fetchStudyGroupBoard(id, 'dag', view.back), pastDay && group !== null);
+    const birds = (view.back === 0 ? group?.birds : dayBoard.data?.birds) ?? null;
     // You walk over the island of the now, and whoever studies with a figure (December 2026).
     const myLook = overview.look ?? null;
     const people = useMemo(() => (group && view.back === 0 ? walkersOf(group, myLook) : []), [group, view.back, myLook]);
@@ -151,8 +156,9 @@ export function GroupPage({ id }: { id: string }) {
     const islands = splitIslands(city?.builds ?? []);
     const islandIndex = Math.min(islandPick ?? islands.length - 1, islands.length - 1);
     const islandBuilds = islands[islandIndex];
-    // The newest island is the one of now: the birds, the walkers and the party are there.
-    const newest = now && islandIndex === islands.length - 1;
+    // The newest island has the birds of that day, and only now also the walkers and the party.
+    const last = islandIndex === islands.length - 1;
+    const newest = now && last;
     const islandLine = `${span}: ${cityLine(city?.builds ?? [], city?.total ?? 0, islands.length)}`;
     const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) => (
         <Island
@@ -162,7 +168,7 @@ export function GroupPage({ id }: { id: string }) {
             width={islandWidth}
             alive
             festivity={newest ? festivity : null}
-            figures={newest ? islandBirds(group, islandBuilds) : []}
+            figures={last && birds && !cityStale ? islandBirds(group, birds, islandBuilds) : []}
             people={newest ? people : []}
             onPlot={onPlot}
             label={t(`Het eiland van ${group.name}. ${islandLine}`, `The island of ${group.name}. ${islandLine}`)}
@@ -238,7 +244,7 @@ export function GroupPage({ id }: { id: string }) {
             ) : null}
 
             {/* The odd birds under the break button (14 December 2026), so it stays near the leaderboard. */}
-            <BirdsCard group={group} />
+            <BirdsCard group={group} birds={birds} past={pastDay} />
 
             {/* Who has an exam when, and wishing luck (December 2026). */}
             <GroupExams group={group} />
@@ -445,13 +451,13 @@ function walkersOf(group: AppStudyGroup, mine: AppStudyLook | null): IslandPerso
 }
 
 /** The birds on the roof of whoever carries them, on their newest building of the period; whoever has more gets them side by side. */
-function islandBirds(group: AppStudyGroup, builds: AppStudyGroupBuild[]): IslandFigure[] {
+function islandBirds(group: AppStudyGroup, birds: AppStudyBirds, builds: AppStudyGroupBuild[]): IslandFigure[] {
     // Oldest first, so the last one per member is the newest.
     const newest = new Map(builds.map((build) => [build.userId, build.id]));
     return group.members.flatMap((member) => {
         const plot = newest.get(member.userId);
         if (!plot) return [];
-        return birdsOf(group, member.userId).map((bird, slot) => ({ key: `${bird}-${member.userId}`, plot, figure: bird, spot: 'roof' as const, slot }));
+        return birdsOf(birds, member.userId).map((bird, slot) => ({ key: `${bird}-${member.userId}`, plot, figure: bird, spot: 'roof' as const, slot }));
     });
 }
 

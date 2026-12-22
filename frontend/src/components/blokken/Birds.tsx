@@ -6,13 +6,15 @@ import { Pixel, Sheet } from './Art';
 import { formatSpan, formatTime, perLanguage, t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
 import { figureSprite, type FigureKey } from './lib/sprites';
-import type { AppStudyGroup, AppStudyOverview } from './lib/vtkContract';
+import type { AppStudyBirds, AppStudyGroup, AppStudyOverview } from './lib/vtkContract';
 
 /**
  * The birds of a study group: the rooster for whoever started first today (from 6:00), the owl for
  * whoever stopped last yesterday, the woodpecker for whoever sat longest in one go today and the
  * swallow for whoever first reached their own daily goal today. A study day runs from 4:00 to 4:00.
  * vtk.be decides (`AppStudyBirds`); here only who it is. Ported from `BlokVogels.tsx` in vtk-app.
+ * Going back to an earlier day in the leaderboard shows the birds of that day (22 December 2026,
+ * `AppStudyGroupBoard.birds`), with the owl of that day itself.
  */
 
 const DAY = { theme: 'gewoon', night: false };
@@ -21,7 +23,7 @@ export type Bird = 'haan' | 'uil' | 'specht' | 'zwaluw';
 /** In this order: whoever has more than one, carries the first on their roof. */
 const BIRDS: Bird[] = ['haan', 'zwaluw', 'specht', 'uil'];
 
-function holderOf(birds: AppStudyGroup['birds'], bird: Bird) {
+function holderOf(birds: AppStudyBirds | null | undefined, bird: Bird) {
     if (!birds) return null;
     if (bird === 'haan') return birds.early;
     if (bird === 'uil') return birds.late;
@@ -29,14 +31,14 @@ function holderOf(birds: AppStudyGroup['birds'], bird: Bird) {
     return birds.goal ?? null;
 }
 
-/** Which bird someone carries now; the rooster goes first when it is the same person. */
-export function birdOf(group: AppStudyGroup, userId: string): FigureKey | null {
-    return BIRDS.find((bird) => holderOf(group.birds, bird)?.userId === userId) ?? null;
+/** Which bird someone carries; the rooster goes first when it is the same person. */
+export function birdOf(birds: AppStudyBirds | null | undefined, userId: string): FigureKey | null {
+    return BIRDS.find((bird) => holderOf(birds, bird)?.userId === userId) ?? null;
 }
 
-/** Every bird someone carries now, in the order of `BIRDS`. */
-export function birdsOf(group: AppStudyGroup, userId: string): FigureKey[] {
-    return BIRDS.filter((bird) => holderOf(group.birds, bird)?.userId === userId);
+/** Every bird someone carries, in the order of `BIRDS`. */
+export function birdsOf(birds: AppStudyBirds | null | undefined, userId: string): FigureKey[] {
+    return BIRDS.filter((bird) => holderOf(birds, bird)?.userId === userId);
 }
 
 /** The name of the bird, for next to a name on the leaderboard. */
@@ -79,10 +81,12 @@ export function InfoButton({ title, text }: { title: string; text: string }) {
     );
 }
 
-/** Who is which bird today, as rows. Nothing when there is none yet. Closed by default (14 December 2026): one line with the birds there are, and a click shows who. */
-export function BirdsCard({ group }: { group: AppStudyGroup }) {
+/**
+ * Who is which bird, as rows. Nothing when there is none yet. Closed by default (14 December 2026): one line
+ * with the birds there are, and a click shows who. `past`: the birds of an earlier day, so without "today".
+ */
+export function BirdsCard({ group, birds, past = false }: { group: AppStudyGroup; birds: AppStudyBirds | null | undefined; past?: boolean }) {
     const [open, setOpen] = useState(false);
-    const birds = group.birds;
     if (!birds || !BIRDS.some((bird) => holderOf(birds, bird))) return null;
     const present = BIRDS.filter((bird) => holderOf(birds, bird));
     const hints = BIRD_HINTS();
@@ -109,7 +113,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
                 <Row
                     bird="haan"
                     info={hints.haan}
-                    label={t('Vroege vogel, vandaag', 'Early bird, today')}
+                    label={past ? t('Vroege vogel, die dag', 'Early bird, that day') : t('Vroege vogel, vandaag', 'Early bird, today')}
                     value={t(`${nameOf(birds.early.userId)}, om ${formatTime(birds.early.at)}`, `${nameOf(birds.early.userId)}, at ${formatTime(birds.early.at)}`)}
                 />
             ) : null}
@@ -117,7 +121,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
                 <Row
                     bird="zwaluw"
                     info={hints.zwaluw}
-                    label={t('Eerst aan het dagdoel, vandaag', 'First to the daily goal, today')}
+                    label={past ? t('Eerst aan het dagdoel, die dag', 'First to the daily goal, that day') : t('Eerst aan het dagdoel, vandaag', 'First to the daily goal, today')}
                     value={t(`${nameOf(birds.goal.userId)}, om ${formatTime(birds.goal.at)}`, `${nameOf(birds.goal.userId)}, at ${formatTime(birds.goal.at)}`)}
                 />
             ) : null}
@@ -125,7 +129,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
                 <Row
                     bird="specht"
                     info={hints.specht}
-                    label={t('Langst aan één stuk, vandaag', 'Longest in one go, today')}
+                    label={past ? t('Langst aan één stuk, die dag', 'Longest in one go, that day') : t('Langst aan één stuk, vandaag', 'Longest in one go, today')}
                     value={`${nameOf(birds.long.userId)}, ${formatSpan(birds.long.seconds)}`}
                 />
             ) : null}
@@ -133,7 +137,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
                 <Row
                     bird="uil"
                     info={hints.uil}
-                    label={t('Nachtuil, gisteren', 'Night owl, yesterday')}
+                    label={past ? t('Nachtuil, die dag', 'Night owl, that day') : t('Nachtuil, gisteren', 'Night owl, yesterday')}
                     value={t(`${nameOf(birds.late.userId)}, tot ${formatTime(birds.late.at)}`, `${nameOf(birds.late.userId)}, until ${formatTime(birds.late.at)}`)}
                 />
             ) : null}
@@ -246,8 +250,8 @@ export const BIRD_HINTS = perLanguage((): Record<Bird, { title: string; text: st
             title: t('Nachtuil', 'Night owl'),
             text:
                 t(
-                    'De uil gaat naar wie gisteren als laatste stopte, na minstens een kwartier. Wie na middernacht nog begint maar voor 4:00, telt met zijn einde op de avond ervoor.',
-                    'The owl goes to whoever stopped last yesterday, after at least a quarter of an hour. Starting after midnight but before 4:00 counts, with the time you stop, for the evening before.',
+                    'De uil gaat naar wie gisteren als laatste stopte, na minstens een kwartier. Wie na middernacht nog begint maar voor 4:00, telt met zijn einde op de avond ervoor. Blader je terug, dan zie je de uil van die dag zelf.',
+                    'The owl goes to whoever stopped last yesterday, after at least a quarter of an hour. Starting after midnight but before 4:00 counts, with the time you stop, for the evening before. Go back a day and you see the owl of that day itself.',
                 ) + common,
         },
     };

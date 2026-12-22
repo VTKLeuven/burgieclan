@@ -396,7 +396,7 @@ export function GroupBoard({
                                     place={row.place}
                                     seconds={row.seconds}
                                     now={back === 0}
-                                    bird={back === 0 ? birdOf(group, row.member.userId) : null}
+                                    bird={birdOf(back === 0 ? group.birds : board?.birds, row.member.userId)}
                                     onOpen={() => onOpen(row.member!)}
                                     onMenu={hasActions(row.member) ? () => setMenu(row.member!) : undefined}
                                     nudged={nudges.sent.includes(row.member.userId)}

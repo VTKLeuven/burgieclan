@@ -3048,6 +3048,13 @@ export type AppStudyGroupBoard = {
   members: { userId: string; seconds: number }[];
   /** Enkel in de praesidiumgroep: het gemiddelde per lid van elke post. */
   posts: { slug: string; averageSeconds: number }[];
+  /**
+   * De vogels van die dag (22 december 2026), enkel bij `periode=dag` en `terug` vanaf 1.
+   * Anders dan bij `AppStudyGroup.birds` is `late` hier wie die dag zelf als laatste stopte,
+   * en `null` zolang die studiedag nog loopt (tot 4:00). Ontbreekt bij een oudere server en
+   * in een groep van een.
+   */
+  birds?: AppStudyBirds;
 };
 
 /**
