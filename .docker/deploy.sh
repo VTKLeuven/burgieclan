@@ -138,6 +138,11 @@ if [ -z "$(compose ps -q backend)" ] || [ -z "$(compose ps -q frontend)" ] || [ 
     compose up -d --wait --wait-timeout "$HEALTH_TIMEOUT"
     backend_tasks "$(compose ps -q backend | head -n 1)"
 else
+    # A deploy that broke off halfway can leave a service stopped or gone, and nginx refuses every
+    # reload while `collab` does not resolve: then no later deploy got past the backend either
+    # (22 December 2026). So first start what is not running; what runs is left alone.
+    echo "▶ Starting services that are not running..."
+    compose up -d --no-deps --no-recreate --wait --wait-timeout "$HEALTH_TIMEOUT" db gotenberg worker zip-worker collab
     roll backend 8080
     roll frontend 3000
     # The rest only changes when its image or settings did. collab stores every open document before

@@ -236,7 +236,9 @@ The deployment pipeline consists of 4 workflows in `.github/workflows/`:
 A deploy used to take the whole stack down (`down`, then `up --force-recreate`), and the site was
 unreachable for about two minutes. `.docker/deploy.sh` keeps it up:
 
-1. Pull the new images.
+1. Pull the new images, and start any service that is not running (left behind by a deploy that broke
+   off). Do not deploy the VTK website to production at the same time: it runs on the same server, and its
+   `docker container prune` removes a container that is stopped for a moment while it is being recreated.
 2. **backend**: start a second backend container beside the running one
    (`up --no-recreate --scale backend=2`) and wait until its health check passes. Run the migrations,
    the ATHENS import, the bucket setup and the JWT key check in that new container, then rewrite the
