@@ -1531,6 +1531,11 @@ export type AppAbilities = {
    */
   admin?: boolean;
   /**
+   * Het beheer van de uitleendienst (`logistiek.manage`, dezelfde regel als
+   * logistiek.vtk.be/beheer). Optioneel voor een oudere server.
+   */
+  logisticsAdmin?: boolean;
+  /**
    * De transportplanning van Logistiek, met wat elke rit is. Dezelfde laag als
    * op logistiek.vtk.be/vervoer/bezetting: het praesidium, werkgroepen,
    * jaarwerkingen en het team. Een gewone student ziet ze niet.
@@ -1556,13 +1561,19 @@ export type AppAbilities = {
  * (`STUDY_BUILDINGS_BEFORE_2026_12_18`); een nieuw onthoudt de zijne in `minutes`. Op 20
  * december 2026 kwam Thomas Morus erbij, het kotcomplex aan de Tervuursevest, en op 21
  * december De Nijl, het standbeeld van Fathi van de kebabzaak (eerst 50 minuten, dezelfde dag
- * nog 6 uur).
+ * nog 6 uur). Op 23 december kwamen er zestien uit de binnenstad bij, van de Janseniustoren
+ * tot het Provinciehuis.
  */
 export const STUDY_BUILDINGS = [
   { key: "bos", minutes: 15 },
   { key: "fonske", minutes: 20 },
+  { key: "jansenius", minutes: 25 },
+  { key: "donatus", minutes: 25 },
+  { key: "spui", minutes: 30 },
   { key: "kot", minutes: 35 },
+  { key: "anatomie", minutes: 40 },
   { key: "waaiberg", minutes: 45 },
+  { key: "wijsbegeerte", minutes: 50 },
   { key: "alma3", minutes: 55 },
   { key: "cba", minutes: 60 },
   { key: "kruidtuin", minutes: 65 },
@@ -1572,23 +1583,33 @@ export const STUDY_BUILDINGS = [
   { key: "totem", minutes: 80 },
   { key: "martelaren", minutes: 85 },
   { key: "atletiek", minutes: 90 },
+  { key: "schouwburg", minutes: 95 },
   { key: "molen", minutes: 100 },
   { key: "wijk", minutes: 105 },
   { key: "busstation", minutes: 110 },
+  { key: "iers", minutes: 115 },
+  { key: "tweebronnen", minutes: 120 },
+  { key: "tafelrond", minutes: 130 },
   { key: "cw", minutes: 135 },
   { key: "mtm", minutes: 140 },
   { key: "bouwkunde", minutes: 145 },
   { key: "hal5", minutes: 150 },
   { key: "thomasmorus", minutes: 150 },
+  { key: "kwinten", minutes: 155 },
   { key: "station", minutes: 160 },
+  { key: "museumm", minutes: 165 },
   { key: "agora", minutes: 170 },
+  { key: "stuk", minutes: 175 },
   { key: "quadrivium", minutes: 180 },
   { key: "landbouw", minutes: 185 },
   { key: "lemmens", minutes: 190 },
+  { key: "provincie", minutes: 195 },
   { key: "park", minutes: 200 },
   { key: "sportoase", minutes: 200 },
+  { key: "jacob", minutes: 205 },
   { key: "devaart", minutes: 210 },
   { key: "fsw", minutes: 210 },
+  { key: "vlierbeek", minutes: 215 },
   { key: "esat", minutes: 220 },
   { key: "wtk", minutes: 220 },
   { key: "pauscollege", minutes: 230 },
@@ -1601,6 +1622,7 @@ export const STUDY_BUILDINGS = [
   { key: "chemtech", minutes: 270 },
   { key: "michiel", minutes: 280 },
   { key: "ebib", minutes: 290 },
+  { key: "geertrui", minutes: 290 },
   { key: "ohl", minutes: 300 },
   { key: "brabanthal", minutes: 310 },
   { key: "gerechtshof", minutes: 320 },
@@ -1616,7 +1638,30 @@ export const STUDY_BUILDINGS = [
   { key: "hal", minutes: 480 },
 ] as const;
 
-export type AppStudyBuildingKey = (typeof STUDY_BUILDINGS)[number]["key"];
+/**
+ * Een gebouw dat niet iedereen ziet (23 december 2026), een easter egg: enkel het huidige
+ * praesidium en wie het bestuur aanduidt (Admin › Website › App › Easter eggs). Het staat niet
+ * in `STUDY_BUILDINGS`, dus de stopwatch, de prestatie "alle gebouwen" en een app die het niet
+ * kent, weten er niets van. Welke voor jou open zijn, staat in `secretBuildings` van het
+ * overzicht. Wie het niet mag zien, krijgt op het eiland van een ander `STUDY_SECRET_STAND_IN`.
+ * De duur toont de app altijd in minuten: 67 min, en niet 1u 07.
+ */
+export const STUDY_SECRET_BUILDINGS = [{ key: "triflexkot", minutes: 67 }] as const;
+
+/** Wat een ander in de plaats ziet: even groot, en net iets langer, zodat een werf nooit te vroeg af is. */
+export const STUDY_SECRET_STAND_IN = "heverlee";
+
+export type AppStudyBuildingKey = (typeof STUDY_BUILDINGS)[number]["key"] | (typeof STUDY_SECRET_BUILDINGS)[number]["key"];
+
+export function isSecretStudyBuilding(key: string | null | undefined): boolean {
+  return STUDY_SECRET_BUILDINGS.some((entry) => entry.key === key);
+}
+
+/** De gebouwen waaruit iemand kiest, van kort naar lang, met wat er voor die persoon bij komt. */
+export function studyBuildingsFor(secret: readonly string[] | undefined): { key: AppStudyBuildingKey; minutes: number }[] {
+  const extra = STUDY_SECRET_BUILDINGS.filter((entry) => secret?.includes(entry.key));
+  return extra.length === 0 ? [...STUDY_BUILDINGS] : [...STUDY_BUILDINGS, ...extra].sort((a, b) => a.minutes - b.minutes);
+}
 
 /**
  * Deze vier bouwde je in de eerste week met een timer; nu zijn het grote bouwwerken
@@ -1638,7 +1683,12 @@ export const STUDY_BUILDINGS_BEFORE_2026_12_18: Record<string, number> = {
 };
 
 export function studyBuildingMinutes(key: string): number | null {
-  return STUDY_BUILDINGS.find((entry) => entry.key === key)?.minutes ?? FORMER_BUILDINGS[key] ?? null;
+  return (
+    STUDY_BUILDINGS.find((entry) => entry.key === key)?.minutes ??
+    STUDY_SECRET_BUILDINGS.find((entry) => entry.key === key)?.minutes ??
+    FORMER_BUILDINGS[key] ??
+    null
+  );
 }
 
 /**
@@ -2662,6 +2712,14 @@ export const STUDY_POMODOROS = [
 
 /** Wat je in deze sessie wil afwerken; hoogstens drie. */
 export const STUDY_MAX_TASKS = 3;
+
+/**
+ * Zoveel netto studietijd telt één keer hoogstens; daar stopt de teller echt. Tot 23 december
+ * 2026 was dat acht uur, en een lid dat de hele dag dezelfde teller liet lopen, met pauzes
+ * ertussen, zag hem daar zonder uitleg stoppen. Helemaal zonder grens kan niet: een vergeten
+ * tabblad van Burgieclan stuurt de hele nacht levenstekens.
+ */
+export const STUDY_MAX_SECONDS = 12 * 60 * 60;
 export type AppStudyTask = { text: string; done: boolean };
 
 /** Het gebouw waar de lopende sessie aan werkt. */
@@ -2960,7 +3018,7 @@ export type AppStudyPause = { from: string; to: string };
  * vertrouwen. Wat er afgaat, kost de muntjes die het opleverde; **tijd erbij levert nooit
  * muntjes op** (ze telt als tijd zonder slot) en maakt een werf niet af. `OVERLAP`: dan
  * loopt ze over een andere keer; `BAD_RANGE`: het einde ligt voor het begin of in de
- * toekomst; `TOO_LONG`: meer dan acht uur. `DELETE` gooit ze weg.
+ * toekomst; `TOO_LONG`: meer dan `STUDY_MAX_SECONDS`. `DELETE` gooit ze weg.
  *
  * Met `{ seconds }` kort een oudere app een keer in van achteraan; langer kan daar niet
  * (`TOO_LONG`).
@@ -3547,6 +3605,8 @@ export type AppStudyOverview = {
    * Leeg of afwezig: alles is open.
    */
   lockedBuildings?: { key: string; price: number }[];
+  /** De verborgen gebouwen die jij mag bouwen (`STUDY_SECRET_BUILDINGS`). Afwezig: geen. */
+  secretBuildings?: string[];
 };
 
 /** Wat het stoppen van een sessie oplevert: de uitkomst plus het verse overzicht. */
@@ -4086,6 +4146,53 @@ export type AppAdminDashboard = {
   canOpenDoor: boolean;
   tiles: AppAdminTile[];
   boDue: AppAdminBoDue[];
+  sections: AppAdminSection[];
+};
+
+// -----------------------------------------------------------------------------
+// Beheer van de uitleendienst
+// -----------------------------------------------------------------------------
+
+/** Een regel van het overzicht van logistiek.vtk.be/beheer: een taak met haar aantal. */
+export type AppLogisticsTask = {
+  key: string;
+  label: string;
+  hint: string;
+  count: number;
+  /** De pagina waar je ze afhandelt, absoluut. */
+  url: string;
+  /** Geel gemarkeerd wanneer er iets te doen is. */
+  urgent: boolean;
+};
+
+/** Iets van vandaag: een afhaling, iets dat terugkomt, of een rit. */
+export type AppLogisticsEntry = {
+  key: string;
+  kind: "pickup" | "return" | "ride";
+  title: string;
+  /** De post die het vroeg, of de naam van de aanvrager. */
+  who: string;
+  /** Wat er meegaat, of het voertuig en de chauffeur. */
+  detail: string;
+  url: string;
+};
+
+/** Een grote knop bovenaan voor wat je met een telefoon in de loods doet. */
+export type AppLogisticsShortcut = {
+  key: "scan" | "logikot" | "planning" | "calendar";
+  label: string;
+  url: string;
+};
+
+export type AppLogisticsAdmin = {
+  /** Het overzicht van het beheer op de site. */
+  adminUrl: string;
+  shortcuts: AppLogisticsShortcut[];
+  tasks: AppLogisticsTask[];
+  /** "di 22 december", al gekozen in je taal. */
+  todayLabel: string;
+  today: AppLogisticsEntry[];
+  /** De zijbalk van logistiek.vtk.be/beheer, zonder het overzicht zelf. */
   sections: AppAdminSection[];
 };
 

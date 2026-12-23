@@ -46,12 +46,12 @@ export function formatSpan(seconds: number): string {
     return rest === 0 ? `${hours}${h}` : `${hours}${h} ${String(rest).padStart(2, '0')}`;
 }
 
-/** "54:12", and "1:04:12" from an hour on. */
-export function shortClock(seconds: number): string {
+/** "54:12", and "1:04:12" from an hour on. With `inMinutes` the minutes keep going: "64:12". */
+export function shortClock(seconds: number, inMinutes = false): string {
     const safe = Math.max(0, Math.floor(seconds));
     const pad = (value: number) => String(value).padStart(2, '0');
-    const hours = Math.floor(safe / 3600);
-    const minutes = Math.floor(safe / 60) % 60;
+    const hours = inMinutes ? 0 : Math.floor(safe / 3600);
+    const minutes = Math.floor(safe / 60) - hours * 60;
     return hours > 0 ? `${hours}:${pad(minutes)}:${pad(safe % 60)}` : `${minutes}:${pad(safe % 60)}`;
 }
 

@@ -1,4 +1,4 @@
-import { studyBuildingMinutes, studyLandmarkSeconds, type AppStudyAchievementKey, type AppStudyLandmark, type AppStudyThemeKey, type AppStudyTier } from './vtkContract';
+import { isSecretStudyBuilding, studyBuildingMinutes, studyLandmarkSeconds, type AppStudyAchievementKey, type AppStudyLandmark, type AppStudyThemeKey, type AppStudyTier } from './vtkContract';
 import { formatSpan, perLanguage, t } from './lang';
 
 /**
@@ -391,6 +391,111 @@ const INFO = perLanguage((): Record<string, Info> => ({
     name: 'De Nijl',
     fact: t('Fathi, de eigenaar van de beste kebabzaak in Leuven.', 'Fathi, the owner of the best kebab shop in Leuven.'),
   },
+  jansenius: {
+    name: t('Janseniustoren', 'Jansenius Tower'),
+    fact: t(
+      'Samen met de toren ernaast vormde hij de waterpoort waardoor de schepen op de Dijle de stad binnenvoeren.',
+      'Together with the tower next to it, this was the water gate through which ships on the Dijle entered the city.',
+    ),
+  },
+  tweebronnen: {
+    name: 'Tweebronnen',
+    fact: t(
+      'Henry van de Velde tekende dit als technische school van de stad. Nu is het de bibliotheek.',
+      'Henry van de Velde designed this as the city\'s technical school. Today it is the public library.',
+    ),
+  },
+  tafelrond: {
+    name: 'Tafelrond',
+    fact: t(
+      'Het gildehuis van Matheus de Layens uit de vijftiende eeuw werd afgebroken. Dit is de herbouw, die in 1930 opende als Nationale Bank.',
+      'The fifteenth-century guildhall by Matheus de Layens was demolished. This is the rebuilt version, which opened in 1930 as the National Bank.',
+    ),
+  },
+  museumm: {
+    name: 'M Leuven',
+    fact: t(
+      'Stéphane Beel tekende de nieuwbouw. Het museum ging op 20 september 2009 open.',
+      'Stéphane Beel designed the new building. The museum opened on 20 September 2009.',
+    ),
+  },
+  vlierbeek: {
+    name: t('Abdij van Vlierbeek', 'Vlierbeek Abbey'),
+    fact: t('De abdij werd in 1125 gesticht en vierde in 2025 haar 900ste verjaardag.', 'The abbey was founded in 1125 and celebrated its 900th birthday in 2025.'),
+  },
+  geertrui: {
+    name: t('Sint-Geertruikerk', 'Saint Gertrude\'s Church'),
+    fact: t(
+      'De stenen spits is van 1453 en een ontwerp van Jan van Ruysbroeck, die ook de toren van het Brusselse stadhuis bouwde.',
+      'The stone spire dates from 1453 and was designed by Jan van Ruysbroeck, who also built the tower of Brussels Town Hall.',
+    ),
+  },
+  spui: {
+    name: t('Grote Spui', 'Grote Spui water gate'),
+    fact: t(
+      'Hier kwam de Dijle de stad binnen. De Spui was in 1365 af, als sluitstuk van de tweede stadsmuur.',
+      'This is where the Dijle entered the city. It was finished in 1365 as the closing piece of the second city wall.',
+    ),
+  },
+  anatomie: {
+    name: t('Anatomisch Theater', 'Anatomical Theatre'),
+    fact: t(
+      'Joris Helleputte ontwierp het. Het ging open in 1877, met plaats voor 200 studenten rond de snijtafel.',
+      'Designed by Joris Helleputte. It opened in 1877, with room for 200 students around the dissection table.',
+    ),
+  },
+  wijsbegeerte: {
+    name: t('Wijsbegeerte', 'Institute of Philosophy'),
+    fact: t(
+      'Het huis met de houten gevel is zestiende-eeuws. Het instituut werd in 1889 gesticht door Mercier.',
+      'The house with the wooden front dates from the sixteenth century. Mercier founded the institute in 1889.',
+    ),
+  },
+  schouwburg: {
+    name: t('Stadsschouwburg', 'City Theatre'),
+    fact: t('Stadsarchitect Edward Lavergne tekende ze. Ze ging open op 3 september 1867.', 'Designed by city architect Edward Lavergne. It opened on 3 September 1867.'),
+  },
+  kwinten: {
+    name: t('Sint-Kwintenskerk', 'Saint Quentin\'s Church'),
+    fact: t('Het koor werd gebouwd tussen 1430 en 1450, op een heuvel langs de Naamsestraat.', 'The choir was built between 1430 and 1450, on a hill along Naamsestraat.'),
+  },
+  jacob: {
+    name: t('Sint-Jacobskerk', 'Saint James\' Church'),
+    fact: t(
+      'De klok hangt buiten aan de toren. De kerk staat op moerasgrond en ging in 1963 dicht omdat ze bleef verzakken.',
+      'The bell hangs on the outside of the tower. The church stands on marshland and closed in 1963 because it kept sinking.',
+    ),
+  },
+  stuk: {
+    name: 'STUK',
+    fact: t('Vroeger zaten hier de labo\'s van scheikunde. Het kunstencentrum verhuisde er in 2002 naartoe.', 'This used to be the chemistry labs. The arts centre moved in in 2002.'),
+  },
+  donatus: {
+    name: t('Sint-Donatustoren', 'Saint Donatus Tower'),
+    fact: t(
+      'De toren hoorde bij de eerste stadsmuur van Leuven. Een stuk van die muur in het park stortte in 2011 in.',
+      'The tower was part of the first city wall of Leuven. A stretch of that wall in the park collapsed in 2011.',
+    ),
+  },
+  iers: {
+    name: t('Iers College', 'Irish College'),
+    fact: t(
+      'Ierse minderbroeders stichtten het in 1607. Sinds 1983 zit er het Leuvens Instituut voor Ierland in Europa.',
+      'Irish Franciscans founded it in 1607. Since 1983 it has housed the Leuven Institute for Ireland in Europe.',
+    ),
+  },
+  provincie: {
+    name: t('Provinciehuis', 'Provincial House'),
+    fact: t(
+      'Een ontwerp van de Portugese architect Gonçalo Byrne, gekozen in een internationale wedstrijd.',
+      'Designed by the Portuguese architect Gonçalo Byrne, chosen in an international competition.',
+    ),
+  },
+  // Het verborgen gebouw: enkel het praesidium en wie het bestuur aanduidt, ziet het.
+  triflexkot: {
+    name: 'Triflexkot',
+    fact: t('Het Triflexkot staat in de Minderbroedersstraat, op nummer 27.', 'The Triflexkot is at number 27 of the Minderbroedersstraat.'),
+  },
 }));
 
 /** Een gebouw dat deze app nog niet kent, komt van een nieuwere server. */
@@ -405,6 +510,14 @@ export function buildingFact(key: string): string | null {
 /** Hoelang je aan dit gebouw bouwt. */
 export function minutesOf(key: string): number {
   return studyBuildingMinutes(key) ?? 10;
+}
+
+/**
+ * Hoelang je aan dit gebouw bouwt, of `seconds` die eraan besteed zijn, als tekst. Een verborgen
+ * gebouw (`STUDY_SECRET_BUILDINGS`) telt altijd in minuten: het Triflexkot duurt 67 min, en niet 1u 07.
+ */
+export function buildingSpan(key: string, seconds = minutesOf(key) * 60): string {
+  return isSecretStudyBuilding(key) ? `${Math.max(0, Math.round(seconds / 60))} min` : formatSpan(seconds);
 }
 
 /** Hoever een groot bouwwerk staat, van 0 tot 1; pas op 1 is het af. */

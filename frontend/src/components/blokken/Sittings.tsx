@@ -7,7 +7,7 @@ import { BlokError, deleteStudySitting, editStudySitting, messageFor, setStudySi
 import { useBlokken } from './BlokkenShell';
 import { SubjectPicker, useTimetable } from './Subjects';
 import { Card, CardTitle, Confirm, Hint, SectionHeading, Sheet } from './Art';
-import { buildingName } from './lib/buildings';
+import { buildingName, buildingSpan } from './lib/buildings';
 import { addDays, brussels, brusselsInstant, formatSpan, formatTime, intlLocale, shortDay, t } from './lib/lang';
 import type { AppStudyPause, AppStudySitting } from './lib/vtkContract';
 
@@ -161,7 +161,7 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
                                             {what ? <span className="block truncate text-small text-fg-muted">{what}</span> : null}
                                         </span>
                                         {sitting.lockedSeconds > 0 ? <LockKeyhole className="size-3.5 text-success-text" aria-label={t('Met slot', 'Locked')} /> : null}
-                                        <span className="text-small font-semibold tabular-nums text-fg-secondary">{formatSpan(sitting.seconds)}</span>
+                                        <span className="text-small font-semibold tabular-nums text-fg-secondary">{sitting.building ? buildingSpan(sitting.building, sitting.seconds) : formatSpan(sitting.seconds)}</span>
                                         {sitting.endedAt ? <ChevronRight className="size-4 text-fg-muted" aria-hidden="true" /> : null}
                                     </button>
                                 );

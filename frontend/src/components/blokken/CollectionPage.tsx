@@ -5,11 +5,11 @@ import { useState } from 'react';
 import { fetchStudyCollection, messageFor, useBlokResource } from './api';
 import { AvatarImage, BuildingImage, Card, CardTitle, Hint, LandmarkImage, ProgressBar, SectionHeading, Segments, VisitorImage } from './Art';
 import { AVATARS, EARNED_HOW } from './lib/avatars';
-import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, minutesOf } from './lib/buildings';
+import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, buildingSpan, landmarkLine } from './lib/buildings';
 import { PIXEL } from './lib/pixel';
 import { formatDate, formatSpan, t } from './lib/lang';
 import { VISITORS } from './lib/visitors';
-import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, type AppStudyCollection, type AppStudyTier } from './lib/vtkContract';
+import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, studyBuildingsFor, type AppStudyCollection, type AppStudyTier } from './lib/vtkContract';
 
 type Tab = 'gebouwen' | 'figuren' | 'prestaties';
 
@@ -86,7 +86,8 @@ function Buildings({ data }: { data: AppStudyCollection }) {
                 </>
             ) : null}
             <div className={grid}>
-                {STUDY_BUILDINGS.map(({ key }) => {
+                {/* A hidden building is only in the answer for who may see it, and does not count above. */}
+                {studyBuildingsFor([...counts.keys()]).map(({ key }) => {
                     const count = counts.get(key)?.count ?? 0;
                     return (
                         <div key={key} className={tile}>
@@ -96,7 +97,7 @@ function Buildings({ data }: { data: AppStudyCollection }) {
                             <CardTitle>{buildingName(key)}</CardTitle>
                             <Hint>
                                 {count === 0
-                                    ? t(`Nog niet, ${formatSpan(minutesOf(key) * 60)}`, `Not yet, ${formatSpan(minutesOf(key) * 60)}`)
+                                    ? t(`Nog niet, ${buildingSpan(key)}`, `Not yet, ${buildingSpan(key)}`)
                                     : t(`${count} keer gebouwd`, `Built ${count} ${count === 1 ? 'time' : 'times'}`)}
                             </Hint>
                             {count > 0 ? <p className="m-0 text-small text-fg-secondary">{buildingFact(key)}</p> : null}

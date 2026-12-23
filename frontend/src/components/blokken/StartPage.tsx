@@ -33,7 +33,7 @@ import { Door, ShowcaseTiles } from './Tiles';
 import { Forgotten } from './Forgotten';
 import { NextExamCard, useMyExams } from './Exams';
 import { AVATARS, EARNED_HOW } from './lib/avatars';
-import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
+import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, buildingSpan, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
 import { darkness, skyCss, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
@@ -41,9 +41,10 @@ import { formatSpan, shortClock, t } from './lib/lang';
 import { plotsOf } from './lib/layout';
 import { lookAt } from './lib/sprites';
 import {
-    STUDY_BUILDINGS,
     STUDY_POMODOROS,
     STUDY_RUIN_CLEAR_PRICE,
+    isSecretStudyBuilding,
+    studyBuildingsFor,
     type AppStudyMode,
     type AppStudyOverview,
     type AppStudySession,
@@ -204,6 +205,7 @@ export default function StartPage() {
                     result={finished.result}
                     stopwatch={finished.stopwatch}
                     locked={(overview.lockedBuildings ?? []).map((entry) => entry.key)}
+                    secret={overview.secretBuildings}
                     theme={themeToday(overview.theme)}
                     subjects={overview.subjects}
                     timetable={timetable}
@@ -245,13 +247,6 @@ function savedMode(): AppStudyMode {
     return mode === 'stopwatch' || mode === 'pomodoro' ? mode : 'timer';
 }
 
-function savedBuilding(): string {
-    const key = getPref('building');
-    return key && STUDY_BUILDINGS.some((entry) => entry.key === key) ? key : 'cba';
-}
-
-const indexOf = (key: string) => Math.max(0, STUDY_BUILDINGS.findIndex((entry) => entry.key === key));
-
 type Open = 'subject' | 'subjects' | 'buildings' | 'landmark';
 
 /**
@@ -274,7 +269,12 @@ function Start({
     onOverview: (next: AppStudyOverview) => void;
 }) {
     const [mode, setMode] = useState<AppStudyMode>('timer');
-    const [building, setBuilding] = useState('cba');
+    const [picked, setBuilding] = useState('cba');
+    // With the hidden buildings you may build; what you picked and no longer may, becomes the CBA.
+    const buildings = studyBuildingsFor(overview.secretBuildings);
+    const building: string = buildings.find((entry) => entry.key === picked)?.key ?? 'cba';
+    /** The building `by` places further, round the end. */
+    const neighbour = (by: number): string => buildings[(buildings.findIndex((entry) => entry.key === building) + by + buildings.length) % buildings.length].key;
     const [pomodoro, setPomodoro] = useState(0);
     const [manualBreaks, setManualBreaks] = useState(false);
     const [totalClock, setTotalClock] = useState(false);
@@ -282,7 +282,7 @@ function Start({
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setMode(savedMode());
-        setBuilding(savedBuilding());
+        setBuilding(getPref('building') ?? 'cba');
         setPomodoro(getPref('pomodoro') === '1' ? 1 : 0);
         setManualBreaks(getPref('pomodoro.manual') === '1');
         setTotalClock(getPref(TOTAL_CLOCK_PREF) === '1');
@@ -305,7 +305,7 @@ function Start({
         setBuilding(key);
         setPref('building', key);
     };
-    const step = (by: number) => pick(STUDY_BUILDINGS[(indexOf(building) + by + STUDY_BUILDINGS.length) % STUDY_BUILDINGS.length].key);
+    const step = (by: number) => pick(neighbour(by));
 
     const begin = () =>
         price !== undefined
@@ -407,7 +407,7 @@ function Start({
                         tabIndex={-1}
                         onClick={() => step(-1)}
                     >
-                        <BuildingImage building={STUDY_BUILDINGS[(indexOf(building) - 1 + STUDY_BUILDINGS.length) % STUDY_BUILDINGS.length].key} width={110} />
+                        <BuildingImage building={neighbour(-1)} width={110} />
                     </button>
                     <button
                         type="button"
@@ -427,7 +427,7 @@ function Start({
                         tabIndex={-1}
                         onClick={() => step(1)}
                     >
-                        <BuildingImage building={STUDY_BUILDINGS[(indexOf(building) + 1) % STUDY_BUILDINGS.length].key} width={110} />
+                        <BuildingImage building={neighbour(1)} width={110} />
                     </button>
                     <button type="button" className="vtk-icon-button mb-16" aria-label={t('Volgend gebouw', 'Next building')} onClick={() => step(1)}>
                         <ChevronRight className="size-5" />
@@ -437,7 +437,7 @@ function Start({
 
             <div className="text-center">
                 <div className="text-[52px] leading-[58px] font-bold tracking-[-0.04em] tabular-nums text-page-title">
-                    {mode === 'stopwatch' ? '0:00' : mode === 'timer' ? formatSpan(minutes * 60) : `${Math.ceil(minutes / cycle.focus)} x ${cycle.focus} min`}
+                    {mode === 'stopwatch' ? '0:00' : mode === 'timer' ? buildingSpan(building) : `${Math.ceil(minutes / cycle.focus)} x ${cycle.focus} min`}
                 </div>
                 <div className="text-body text-fg-secondary">
                     {mode === 'stopwatch' ? t('Je gebouw groeit mee met je tijd', 'Your building grows with your time') : buildingName(building)}
@@ -537,7 +537,7 @@ function Start({
                             </button>
                         ) : null}
                         <div role="radiogroup" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                            {STUDY_BUILDINGS.map(({ key, minutes: span }) => {
+                            {buildings.map(({ key }) => {
                                 const active = key === building;
                                 return (
                                     <button
@@ -545,7 +545,7 @@ function Start({
                                         type="button"
                                         role="radio"
                                         aria-checked={active}
-                                        aria-label={`${buildingName(key)}, ${formatSpan(span * 60)}${
+                                        aria-label={`${buildingName(key)}, ${buildingSpan(key)}${
                                             lockedBuildings.has(key) ? t(`, dicht, ${lockedBuildings.get(key)} bakstenen`, `, locked, ${lockedBuildings.get(key)} bricks`) : ''
                                         }`}
                                         onClick={() => {
@@ -562,7 +562,7 @@ function Start({
                                         </span>
                                         {lockedBuildings.has(key) ? <LockBadge price={lockedBuildings.get(key) ?? 0} /> : null}
                                         <span className="mt-1 w-full truncate text-caption font-semibold text-fg">{buildingName(key)}</span>
-                                        <span className="text-caption text-fg-muted">{formatSpan(span * 60)}</span>
+                                        <span className="text-caption text-fg-muted">{buildingSpan(key)}</span>
                                     </button>
                                 );
                             })}
@@ -762,6 +762,9 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
         return { big: shortClock(session.seconds + (session.paused ? 0 : elapsed)), line: t('Bezig', 'Busy') };
     }
     const target = session.build.targetSeconds;
+    const building = session.build.building;
+    // The Triflexkot counts in minutes, also on the clock (`buildingSpan`).
+    const inMinutes = target !== null && isSecretStudyBuilding(building);
     const paused = session.paused ? t('Gepauzeerd. ', 'Paused. ') : '';
 
     if (target === null) {
@@ -777,7 +780,7 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
         };
     }
     if (live.finished) {
-        return { big: shortClock(live.seconds), line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`) };
+        return { big: shortClock(live.seconds, inMinutes), line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`) };
     }
     // Taking breaks yourself (intake #43): count down to the break, then up for how long you keep going.
     if (live.pomodoro?.manual && session.build.pomodoro) {
@@ -786,15 +789,15 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
         const remaining = target - live.seconds;
         const blocks = Math.max(1, Math.ceil(remaining / session.build.pomodoro.focusSeconds));
         const rest = t(
-            `Nog ${blocks} ${blocks === 1 ? 'blok' : 'blokken'} (${formatSpan(remaining)}) voor je gebouw`,
-            `${blocks} ${blocks === 1 ? 'block' : 'blocks'} (${formatSpan(remaining)}) left for your building`,
+            `Nog ${blocks} ${blocks === 1 ? 'blok' : 'blokken'} (${buildingSpan(building, remaining)}) voor je gebouw`,
+            `${blocks} ${blocks === 1 ? 'block' : 'blocks'} (${buildingSpan(building, remaining)}) left for your building`,
         );
         if (session.paused) {
             const since = session.pausedAt ? (Date.now() - new Date(session.pausedAt).getTime()) / 1000 : 0;
             const left = session.build.pomodoro.restSeconds - since;
             return left > 0
                 ? { big: shortClock(left), line: t('Pauze. Daarna hervat je zelf. ', 'Break. You resume yourself afterwards. ') + rest }
-                : { big: shortClock(target - live.seconds), line: t('Je pauze is om. Hervat wanneer je klaar bent. ', 'Your break is over. Resume when you are ready. ') + rest };
+                : { big: shortClock(target - live.seconds, inMinutes), line: t('Je pauze is om. Hervat wanneer je klaar bent. ', 'Your break is over. Resume when you are ready. ') + rest };
         }
         const { secondsLeft, over } = live.pomodoro;
         return secondsLeft > 0
@@ -808,7 +811,7 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
             line: paused + (resting ? t(`Pauze, daarna ronde ${round + 1} van ${rounds}`, `Break, then round ${round + 1} of ${rounds}`) : t(`Ronde ${round} van ${rounds}`, `Round ${round} of ${rounds}`)),
         };
     }
-    return { big: shortClock(target - live.seconds), line: paused + t(`nog te gaan van ${formatSpan(target)}`, `to go of ${formatSpan(target)}`) };
+    return { big: shortClock(target - live.seconds, inMinutes), line: paused + t(`nog te gaan van ${buildingSpan(building, target)}`, `to go of ${buildingSpan(building, target)}`) };
 }
 
 // ── Finished ────────────────────────────────────────────────────────────────
@@ -842,7 +845,7 @@ function BuildingChoice({
                         type="button"
                         role="radio"
                         aria-checked={active}
-                        aria-label={[buildingName(key), formatSpan(minutesOf(key) * 60), owned].filter(Boolean).join(', ')}
+                        aria-label={[buildingName(key), buildingSpan(key), owned].filter(Boolean).join(', ')}
                         disabled={saving}
                         onClick={() => onPick(key)}
                         className={cn(
@@ -852,7 +855,7 @@ function BuildingChoice({
                     >
                         <BuildingImage building={key} width={72} look={{ theme, night: false }} />
                         <span className="w-full truncate text-center text-small font-semibold text-fg">{buildingName(key)}</span>
-                        <span className="text-caption text-fg-muted">{formatSpan(minutesOf(key) * 60)}</span>
+                        <span className="text-caption text-fg-muted">{buildingSpan(key)}</span>
                         {owned ? (
                             <span
                                 className={cn(
@@ -878,6 +881,7 @@ function Done({
     result,
     stopwatch,
     locked,
+    secret,
     theme,
     subjects,
     timetable,
@@ -889,6 +893,8 @@ function Done({
     stopwatch: boolean;
     /** Buildings the board locked: you cannot choose those here either. */
     locked: string[];
+    /** The hidden buildings you may build (`secretBuildings` of the overview). */
+    secret?: string[];
     theme: string;
     /** Your courses and timetable, to still pick a course afterwards if you forgot. */
     subjects: string[];
@@ -928,7 +934,7 @@ function Done({
     const build = chosen ? { ...result.build, building: chosen, completed: true } : result.build;
     // After a stopwatch: everything that takes no longer than you sat, the biggest first.
     const reachable = stopwatch
-        ? STUDY_BUILDINGS.filter((entry) => entry.minutes * 60 <= build.seconds + 10 && !locked.includes(entry.key))
+        ? studyBuildingsFor(secret).filter((entry) => entry.minutes * 60 <= build.seconds + 10 && !locked.includes(entry.key))
               .map((entry) => entry.key)
               .reverse()
         : [];
@@ -936,7 +942,7 @@ function Done({
     const overtime = !stopwatch && build.completed ? build.seconds - minutesOf(build.building) * 60 : 0;
     const spare =
         overtime > 0
-            ? STUDY_BUILDINGS.filter((entry) => entry.minutes * 60 <= overtime + 10 && !locked.includes(entry.key))
+            ? studyBuildingsFor(secret).filter((entry) => entry.minutes * 60 <= overtime + 10 && !locked.includes(entry.key))
                   .map((entry) => entry.key)
                   .reverse()
             : [];
@@ -987,7 +993,7 @@ function Done({
     const landmark = result.landmark;
     const rows: [string, number][] = reward
         ? [
-              [t(`${formatSpan(build.seconds)} gebouwd met je apps op slot`, `${formatSpan(build.seconds)} built with your apps locked`), reward.time],
+              [t(`${buildingSpan(build.building, build.seconds)} gebouwd met je apps op slot`, `${buildingSpan(build.building, build.seconds)} built with your apps locked`), reward.time],
               [t('Tot het einde gebleven', 'Stayed until the end'), reward.finished],
               [t('Dagdoel gehaald op je reeks', 'Daily goal reached on your streak'), reward.streak],
           ]
@@ -1001,8 +1007,8 @@ function Done({
         <Sheet open title={build.completed ? t(`Klaar: ${name}`, `Finished: ${name}`) : t('De werf stort in', 'The site collapses')} onClose={onClose} size="lg">
             <p className="m-0 text-body text-fg-secondary">
                 {build.completed
-                    ? `${formatSpan(build.seconds)}${subject ? t(` aan ${subject}`, ` on ${subject}`) : ''}`
-                    : t(`${name}, ${formatSpan(build.seconds)} van ${formatSpan(minutesOf(build.building) * 60)}`, `${name}, ${formatSpan(build.seconds)} of ${formatSpan(minutesOf(build.building) * 60)}`)}
+                    ? `${buildingSpan(build.building, build.seconds)}${subject ? t(` aan ${subject}`, ` on ${subject}`) : ''}`
+                    : t(`${name}, ${buildingSpan(build.building, build.seconds)} van ${buildingSpan(build.building)}`, `${name}, ${buildingSpan(build.building, build.seconds)} of ${buildingSpan(build.building)}`)}
             </p>
             <div className="flex justify-center rounded-card bg-vtk-yellow/25 py-6">
                 {build.completed ? (

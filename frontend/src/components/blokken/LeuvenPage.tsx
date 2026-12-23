@@ -18,7 +18,7 @@ import { NoteRow, noteFigures, sharedGroupId } from './Visit';
 import { LandmarkCard } from './Landmark';
 import { PeriodStepper, periods, rangeText } from './Period';
 import { ShowcaseTiles } from './Tiles';
-import { buildingName, landmarkLine, landmarkProgress } from './lib/buildings';
+import { buildingName, buildingSpan, landmarkLine, landmarkProgress } from './lib/buildings';
 import { islandSky, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
 import { addDays, formatSpan, intlLocale, shortDay, t, todayInLeuven } from './lib/lang';
@@ -362,7 +362,7 @@ function PlotCard({
                         </span>
                         <span className="text-small text-fg-muted">{WHEN().format(new Date(build.startedAt))}</span>
                         <span className="text-body text-fg-secondary">
-                            {build.subject ? t(`${formatSpan(build.seconds)} aan ${build.subject}`, `${formatSpan(build.seconds)} on ${build.subject}`) : formatSpan(build.seconds)}
+                            {build.subject ? t(`${buildingSpan(build.building, build.seconds)} aan ${build.subject}`, `${buildingSpan(build.building, build.seconds)} on ${build.subject}`) : buildingSpan(build.building, build.seconds)}
                         </span>
                         {build.coins > 0 ? <Coins amount={build.coins} prefix="+" size={20} /> : null}
                         {build.completed ? null : (
@@ -567,7 +567,7 @@ function Builds({ city, theme, all, onToggle }: { city: AppStudyCity; theme: str
                             </div>
                         </div>
                         <div className="grid justify-items-end gap-0.5">
-                            <span className="text-small font-semibold tabular-nums text-fg-secondary">{formatSpan(build.seconds)}</span>
+                            <span className="text-small font-semibold tabular-nums text-fg-secondary">{buildingSpan(build.building, build.seconds)}</span>
                             {build.coins > 0 ? <Coins amount={build.coins} prefix="+" size={18} /> : null}
                         </div>
                     </div>
