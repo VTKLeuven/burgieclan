@@ -170,7 +170,7 @@ export function myBirds(overview: AppStudyOverview): { bird: Bird; at: string; s
         const mine = overview.groups.flatMap((group) => {
             const me = group.members.find((member) => member.isYou)?.userId;
             const holder = holderOf(group.birds, bird);
-            return me && holder?.userId === me ? [{ name: group.name, at: holder.at, seconds: bird === 'specht' ? group.birds?.long?.seconds : undefined }] : [];
+            return me && holder?.userId === me ? [{ name: group.kind === 'allFriends' ? t('je vrienden', 'your friends') : group.name, at: holder.at, seconds: bird === 'specht' ? group.birds?.long?.seconds : undefined }] : [];
         });
         if (mine.length > 0) out.push({ bird, at: mine[0].at, seconds: mine[0].seconds, groups: mine.map((entry) => entry.name) });
     }

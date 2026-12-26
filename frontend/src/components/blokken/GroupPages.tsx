@@ -6,7 +6,7 @@ import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ChevronLeft, ChevronRight, Coffee, Copy, LockKeyhole, LogOut, Maximize2, Settings2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createStudyGroup, fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyMemberStats, joinStudyGroup, leaveStudyGroup, messageFor, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
+import { createStudyGroup, fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyMemberStats, joinStudyGroup, leaveStudyGroup, messageFor, rejoinFriendsGroup, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
 import { Card, CardTitle, Confirm, Fact, Hint, MemberAvatar, SectionHeading, Segments } from './Art';
 import { BirdsCard, birdsOf } from './Birds';
 import { useBlokken } from './BlokkenShell';
@@ -17,7 +17,7 @@ import { BarCard, RowsCard } from './Charts';
 import { groupErrorText, rememberGroup } from './groups';
 import { Island, useWidth, type IslandFigure, type IslandPerson } from './Island';
 import { IslandViewer } from './IslandViewer';
-import { askForBreak, GroupBoard, GroupPicker, type Scope } from './Members';
+import { askForBreak, GroupBoard, GroupPicker, isAutomaticGroup, type Scope } from './Members';
 import { BreakCard } from './Pause';
 import { useGo } from './nav';
 import { PeriodStepper, rangeText } from './Period';
@@ -140,7 +140,7 @@ export function GroupPage({ id }: { id: string }) {
     if (!group) return <Missing loading={!checked} />;
 
     const goal = (group.weeklyGoalMinutes ?? 0) * 60;
-    const praesidium = group.kind === 'praesidium';
+    const automatic = isAutomaticGroup(group);
     const now = view.back === 0;
     const span =
         view.scope === 'period'
@@ -207,7 +207,7 @@ export function GroupPage({ id }: { id: string }) {
                 key={group.id}
                 group={group}
                 period={overview.period ?? null}
-                onRemove={group.isOwner && !praesidium ? setRemoving : undefined}
+                onRemove={group.isOwner && !automatic ? setRemoving : undefined}
                 onOpen={openMember}
                 onPeriod={onPeriod}
             />
@@ -220,9 +220,10 @@ export function GroupPage({ id }: { id: string }) {
                 </Hint>
             ) : null}
 
-            {/* Asking sixty people who did not sign up for a break is not possible in the praesidium group. Elsewhere,
+            {/* Asking sixty people who did not sign up for a break is not possible in the praesidium group,
+                and the group with your friends is different for each of them. Elsewhere,
                 since 16 December 2026, also when you are not studying or on a pause yourself, as in vtk-app. */}
-            {!praesidium && group.memberCount > 1 ? (
+            {!automatic && group.memberCount > 1 ? (
                 <button
                     type="button"
                     className="vtk-button h-11! rounded-full!"
@@ -306,9 +307,9 @@ export function GroupPage({ id }: { id: string }) {
                 />
             </div>
 
-            {praesidium && !group.isOwner ? null : (
+            {automatic && !group.isOwner ? null : (
                 <div className="vtk-list">
-                    {praesidium ? null : (
+                    {automatic ? null : (
                         <button type="button" onClick={() => void shareCode(group, showToast)} className="vtk-list-row vtk-list-row-hover w-full text-left">
                             <span className="flex-1 text-body font-semibold text-fg">{t('Code delen', 'Share code')}</span>
                             <span className="font-mono text-body font-semibold tracking-wider text-fg-secondary">{group.code}</span>
@@ -342,6 +343,14 @@ export function GroupPage({ id }: { id: string }) {
                         ? () => {
                               setPicking(false);
                               rejoinPraesidiumGroup().then(apply, (error: unknown) => showToast(messageFor(error), 'error'));
+                          }
+                        : undefined
+                }
+                onRejoinFriends={
+                    overview.friendsGroup === 'left'
+                        ? () => {
+                              setPicking(false);
+                              rejoinFriendsGroup().then(apply, (error: unknown) => showToast(messageFor(error), 'error'));
                           }
                         : undefined
                 }
@@ -539,6 +548,11 @@ export function NewGroupPage() {
                 </form>
             </Card>
 
+            {overview.friendsGroup === 'left' ? (
+                <button type="button" className="vtk-button justify-self-start" disabled={busy} onClick={() => rejoinFriendsGroup().then(apply, (error: unknown) => showToast(messageFor(error), 'error')).then(() => reload())}>
+                    {t('Terug in de groep met je vrienden', 'Rejoin the group with your friends')}
+                </button>
+            ) : null}
             {overview.praesidiumGroup === 'left' ? (
                 <button type="button" className="vtk-button justify-self-start" disabled={busy} onClick={() => rejoinPraesidiumGroup().then(apply, (error: unknown) => showToast(messageFor(error), 'error')).then(() => reload())}>
                     {t('Terug in de praesidiumgroep', 'Rejoin the praesidium group')}
@@ -547,8 +561,8 @@ export function NewGroupPage() {
 
             <Hint>
                 {t(
-                    'Je studietijd is enkel zichtbaar voor wie in dezelfde groep zit. Stap je eruit, dan ben je meteen uit die lijst weg. Er is geen ranglijst over heel VTK.',
-                    'Your study time is only visible to people in the same group. If you leave, you are removed from that list right away. There is no ranking across all of VTK.',
+                    'Je studietijd is enkel zichtbaar voor je vrienden in de VTK-app en voor wie in dezelfde groep zit. Stap je eruit, dan ben je meteen uit die lijst weg. Er is geen ranglijst over heel VTK.',
+                    'Your study time is only visible to your friends in the VTK app and to people in the same group. If you leave, you are removed from that list right away. There is no ranking across all of VTK.',
                 )}
             </Hint>
         </div>
@@ -577,7 +591,9 @@ export function GroupSettingsPage({ id }: { id: string }) {
     if (!group) return <Missing loading={false} />;
 
     const praesidium = group.kind === 'praesidium';
-    const last = group.memberCount === 1 && !praesidium;
+    const allFriends = group.kind === 'allFriends';
+    const automatic = isAutomaticGroup(group);
+    const last = group.memberCount === 1 && !automatic;
 
     const setGoal = async (minutes: number | null) => {
         setBusy(true);
@@ -618,6 +634,18 @@ export function GroupSettingsPage({ id }: { id: string }) {
                             {t(
                                 'Iedereen op een post van dit werkingsjaar zit hier vanzelf in, zonder code. In de groep zie je de competitie per persoon en per post, per week en per maand.',
                                 'Everyone on a post this year is in here automatically, without a code. In the group you see the competition per person and per post, by week and by month.',
+                            )}
+                        </Hint>
+                    </Card>
+                </>
+            ) : allFriends ? (
+                <>
+                    <SectionHeading>{t('Al je vrienden', 'All your friends')}</SectionHeading>
+                    <Card>
+                        <Hint>
+                            {t(
+                                'Wie je in de VTK-app als vriend toevoegt, staat hier vanzelf in, zonder code. Je vrienden zien in hun groep hun eigen vrienden, dus deze groep is voor iedereen anders. Daarom kan je hier geen pauze vragen of een doel zetten; maak daarvoor een gewone groep.',
+                                'Everyone you add as a friend in the VTK app is in here automatically, without a code. Your friends see their own friends in their group, so this group is different for everyone. That is why you cannot suggest a break or set a goal here; create a regular group for that.',
                             )}
                         </Hint>
                     </Card>
@@ -669,12 +697,12 @@ export function GroupSettingsPage({ id }: { id: string }) {
                             })}
                         </div>
                     </>
-                ) : praesidium ? null : (
+                ) : automatic ? null : (
                     <Hint>{t('Alleen wie de groep maakte, kan het doel wijzigen.', 'Only the person who created the group can change the goal.')}</Hint>
                 )}
             </Card>
 
-            {group.isOwner && !praesidium && group.memberCount > 1 ? (
+            {group.isOwner && !automatic && group.memberCount > 1 ? (
                 <Hint>
                     {t(
                         'Iemand uit de groep halen? Klik op de knop naast zijn naam in de ranglijst van de groep.',
@@ -694,7 +722,12 @@ export function GroupSettingsPage({ id }: { id: string }) {
                 open={leaving}
                 title={last ? t(`${group.name} verwijderen`, `Delete ${group.name}`) : t(`Uit ${group.name} stappen`, `Leave ${group.name}`)}
                 body={
-                    praesidium
+                    allFriends
+                        ? t(
+                              'Je ziet hier hun studietijd niet meer, en je vrienden zien de jouwe niet in hun groep. Jullie blijven vrienden, en je andere groepen veranderen niet. Onder Blokken kan je later terugkomen.',
+                              'You no longer see their study time here, and your friends no longer see yours in their group. You stay friends, and your other groups do not change. You can come back later under Blokken.',
+                          )
+                        : praesidium
                         ? t(
                               'Je verdwijnt uit de lijst en uit het gemiddelde van je post, en je ziet hun tijden niet meer. Je eigen studietijd blijft staan, en onder Blokken kan je later terugkomen.',
                               'You disappear from the list and from the average of your post, and no longer see their times. Your own study time stays, and you can come back later under Blokken.',

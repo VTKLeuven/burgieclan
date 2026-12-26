@@ -378,8 +378,8 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
       <InfoButton
         title={t("Examens in de groep", "Exams in the group")}
         text={t(
-          "Je examens vul je in in de planner, onder Blok. Je groepen zien er het vak, de dag en het uur van, je taken niet. Een examendag telt niet mee voor je dagdoel en breekt je reeks niet. Wie examen heeft, kan je één keer succes wensen, tot het examen begint: met één klik, of met een eigen berichtje.",
-          "You add your exams in the planner, under Exams. Your groups see the course, the day and the time, not your tasks. An exam day does not count towards your daily goal and does not break your streak. You can wish someone luck once per exam until it starts: with one click, or with a message of your own.",
+          "Je examens vul je in in de planner, onder Blok. Je vrienden en je groepen zien er het vak, de dag en het uur van, je taken niet. Een examendag telt niet mee voor je dagdoel en breekt je reeks niet. Wie examen heeft, kan je één keer succes wensen, tot het examen begint: met één klik, of met een eigen berichtje.",
+          "You add your exams in the planner, under Exams. Your friends and groups see the course, the day and the time, not your tasks. An exam day does not count towards your daily goal and does not break your streak. You can wish someone luck once per exam until it starts: with one click, or with a message of your own.",
         )}
       />
       <span className="flex-1" />
@@ -629,8 +629,8 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
         />
         <span className="text-small text-fg-secondary">
           {t(
-            "Mijn groepen zien mijn examens (vak, dag en uur)",
-            "My groups see my exams (course, day and time)",
+            "Mijn vrienden en groepen zien mijn examens (vak, dag en uur)",
+            "My friends and groups see my exams (course, day and time)",
           )}
         </span>
       </label>

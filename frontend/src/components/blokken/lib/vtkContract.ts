@@ -3486,11 +3486,16 @@ export type AppStudyGroup = {
    * zolang je op een post staat; er is geen code en geen eigenaar, en wie
    * uitstapt, blijft eruit tot hij zelf terugkomt. Optioneel voor een oudere
    * server; ontbreekt het, dan is het een gewone groep.
+   *
+   * `allFriends` (26 december 2026): jij en al je vrienden (`AppFriends`), ook vanzelf.
+   * **Die groep is voor iedereen een andere**: je vrienden zien er hun eigen vrienden in.
+   * Er is dus geen code, geen eigenaar en geen doel, en pauze vragen kan er niet.
+   * `friends` is een gewone groep met een code.
    */
-  kind?: "friends" | "praesidium";
+  kind?: "friends" | "praesidium" | "allFriends";
   /**
    * De code om te delen. Iedereen in de groep mag ze zien en doorgeven. Leeg bij
-   * de praesidiumgroep: daar kom je niet in met een code.
+   * de praesidiumgroep en bij `allFriends`: daar kom je niet in met een code.
    */
   code: string;
   memberCount: number;
@@ -3571,6 +3576,13 @@ export type AppStudyOverview = {
    * praesidiumgroep stapte (`left`; dan kan je terugkomen). `null`: geen praesidium.
    */
   praesidiumGroup?: "member" | "left" | null;
+  /**
+   * Of je in de groep met al je vrienden zit (`kind: "allFriends"`), of eruit stapte
+   * (`left`; dan zie je hun tijd niet en zij de jouwe niet, en kan je terugkomen met
+   * `POST /studeren/groepen/vrienden`). `null`: je hebt nog geen vrienden om te tonen.
+   * Ontbreekt bij een oudere server.
+   */
+  friendsGroup?: "member" | "left" | null;
   /**
    * Vanaf dit moment telt in de ranglijsten enkel een sessie met de andere apps
    * op slot. `null` of afwezig: alles telt. `todaySeconds`, `weekSeconds` en

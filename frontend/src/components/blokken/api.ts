@@ -139,6 +139,8 @@ export const updateStudyGroup = (groupId: string, changes: { name?: string; week
 export const leaveStudyGroup = (groupId: string, memberId?: string) =>
     call<AppStudyOverview>('DELETE', `/groepen/${encodeURIComponent(groupId)}`, undefined, { lid: memberId });
 
+/** Back in the group with all your friends, after leaving it. */
+export const rejoinFriendsGroup = () => call<AppStudyOverview>('POST', '/groepen/vrienden', {});
 export const rejoinPraesidiumGroup = () => call<AppStudyOverview>('POST', '/groepen/praesidium', {});
 
 // ── The island, the shop and messages in the group ────────────────────────

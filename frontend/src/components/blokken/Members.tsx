@@ -60,6 +60,13 @@ export function Status({ member, timed = false }: { member: AppStudyMemberState;
     );
 }
 
+/**
+ * A group you are in automatically: the praesidium, or all your friends from the VTK app (26 December
+ * 2026). Without a code or an owner. The one with your friends is different for everyone, so asking for
+ * a break is not possible there.
+ */
+export const isAutomaticGroup = (group: AppStudyGroup) => group.kind === 'praesidium' || group.kind === 'allFriends';
+
 /** Your groups, and underneath making a new one or joining one with a code. */
 export function GroupPicker({
     open,
@@ -68,6 +75,7 @@ export function GroupPicker({
     onPick,
     onNew,
     onRejoin,
+    onRejoinFriends,
     onClose,
 }: {
     open: boolean;
@@ -76,6 +84,8 @@ export function GroupPicker({
     onPick: (id: string) => void;
     onNew: () => void;
     onRejoin?: () => void;
+    /** Only for whoever left the group with all their friends. */
+    onRejoinFriends?: () => void;
     onClose: () => void;
 }) {
     return (
@@ -92,6 +102,11 @@ export function GroupPicker({
                 ))}
             </div>
             <div className="flex flex-wrap justify-end gap-2">
+                {onRejoinFriends ? (
+                    <button type="button" className="vtk-button" onClick={onRejoinFriends}>
+                        {t('Terug in de groep met je vrienden', 'Rejoin the group with your friends')}
+                    </button>
+                ) : null}
                 {onRejoin ? (
                     <button type="button" className="vtk-button" onClick={onRejoin}>
                         {t('Terug in de praesidiumgroep', 'Rejoin the praesidium group')}
