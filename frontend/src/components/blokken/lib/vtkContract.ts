@@ -3097,17 +3097,16 @@ export type AppStudySittingErrorCode = (typeof STUDY_SITTING_ERRORS)[number];
  * Een gebouw op je eiland aanpassen (26 december 2026, intake #40 en #65).
  *
  * `PATCH /studeren/gebouwen/:id` met `{ swapWith }` wisselt het van plaats met een ander
- * gebouw van jou (een ruïne mag ook), overal waar je eiland te zien is. Met `{ building }`
- * wordt een gebouw dat af is een ander, dat niet langer duurt dan de tijd die je eraan zat en
- * dat niet dicht is (`NOT_REACHED`): zo ruil je een dubbel gebouw voor een dat je nog niet had.
+ * gebouw van jou (een ruïne mag ook), overal waar je eiland te zien is. Een gebouw een
+ * ander laten worden kan bewust niet: wat je bouwde, blijft wat het is.
  *
  * `DELETE /studeren/gebouwen/:id` breekt een gebouw af dat af is, gratis. Een ruïne ruim je
  * met `DELETE /studeren/ruines/:id`.
  *
- * Je tijd, je bakstenen en je cijfers blijven bij alle drie gelijk, en een afgebroken gebouw
+ * Je tijd, je bakstenen en je cijfers blijven bij allebei gelijk, en een afgebroken gebouw
  * telt nog in je verzameling. `NOT_FOUND`: niet van jou, al weg, of nog in aanbouw.
  */
-export type AppStudyBuildChange = { swapWith: string } | { building: string };
+export type AppStudyBuildChange = { swapWith: string };
 export type AppStudyBuildChanged = { id: string };
 
 /**

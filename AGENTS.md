@@ -136,7 +136,7 @@ Other subsystems:
   per post in the praesidium group, the VTK days on the island (`/feest`), Santa on Christmas Day, and the island
   in full screen. A site that never got finished stands on the island as a ruin, and on Mijn Leuven you clear it
   for `STUDY_RUIN_CLEAR_PRICE` bricks (`DELETE /ruines/{id}`, December 2026). A finished building you move (swap with
-  another), replace or demolish there, for free (`PATCH` and `DELETE /gebouwen/{id}`, 26 December 2026), so
+  another) or demolish there, for free, and replacing it by another one is not possible on purpose (`PATCH` and `DELETE /gebouwen/{id}`, 26 December 2026), so
   `city.builds` is in the order of the plots and not of time: sort on `startedAt` for the newest. Since that day the
   timeline zooms in on the hours you studied and every work block and break of a sitting is listed apart
   (`SittingPieces`, from `pauses` and `breaks`), the picker says small how often you built a building, and a row

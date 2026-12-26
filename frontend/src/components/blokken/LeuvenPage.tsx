@@ -3,9 +3,9 @@
 import { useToast } from '@/components/ui/Toast';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
-import { ArrowLeftRight, ChevronRight, Maximize2, RefreshCw, Trash2, X, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, ChevronRight, Maximize2, Trash2, X, type LucideIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { BlokError, buyStudyFreeDay, clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, findStudyVisitor, messageFor, removeStudyNote, replaceStudyBuild, setStudyGoal, swapStudyBuilds, useBlokResource } from './api';
+import { BlokError, buyStudyFreeDay, clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, findStudyVisitor, messageFor, removeStudyNote, setStudyGoal, swapStudyBuilds, useBlokResource } from './api';
 import { BuildingImage, Card, CardTitle, Choices, Coins, Confirm, Fact, Hint, LandmarkImage, ProgressBar, SectionHeading, Segments, Sheet, VisitorImage } from './Art';
 import { MyBirdsCard, myBirds } from './Birds';
 import { useBlokken } from './BlokkenShell';
@@ -15,7 +15,6 @@ import { Island, useWidth, type IslandFigure, type IslandPerson } from './Island
 import { IslandViewer } from './IslandViewer';
 import { useGo } from './nav';
 import { NoteRow, noteFigures, sharedGroupId } from './Visit';
-import { BuildingChoice } from './BuildingChoice';
 import { LandmarkCard } from './Landmark';
 import { PeriodStepper, periods, rangeText } from './Period';
 import { ShowcaseTiles } from './Tiles';
@@ -31,11 +30,9 @@ import {
     STUDY_FREE_DAY_PRICE,
     STUDY_RUIN_CLEAR_PRICE,
     STUDY_VISITORS,
-    studyBuildingsFor,
     type AppStudyBuild,
     type AppStudyCity,
     type AppStudyCityPeriod,
-    type AppStudyCollection,
     type AppStudyLandmark,
     type AppStudyNote,
     type AppStudyOverview,
@@ -369,9 +366,6 @@ export default function LeuvenPage() {
                                 theme={look.theme}
                                 onClose={() => setPicked(null)}
                                 onClear={() => setClearing(pickedBuild)}
-                                collection={collection.data}
-                                locked={(overview.lockedBuildings ?? []).map((entry) => entry.key)}
-                                secret={overview.secretBuildings}
                                 onMove={
                                     city.builds.length > 1
                                         ? () => {
@@ -381,10 +375,6 @@ export default function LeuvenPage() {
                                         : undefined
                                 }
                                 onDemolish={() => setDemolishing(pickedBuild)}
-                                onReplaced={() => {
-                                    void resource.reload();
-                                    void collection.reload();
-                                }}
                             />
                         ) : null
                     }
@@ -424,49 +414,21 @@ function PlotCard({
     build,
     landmark,
     theme,
-    collection,
-    locked,
-    secret,
     onClose,
     onClear,
     onMove,
     onDemolish,
-    onReplaced,
 }: {
     build: AppStudyBuild | null;
     landmark: AppStudyLandmark | null;
     theme: string;
-    /** How often you had each building, for whoever replaces one. */
-    collection: AppStudyCollection | null;
-    /** Buildings that are still locked, and the hidden ones you may build. */
-    locked: string[];
-    secret?: string[];
     onClose: () => void;
     /** A ruin: clear it for `STUDY_RUIN_CLEAR_PRICE` bricks. */
     onClear: () => void;
     /** Swap places; missing when there is nothing to swap with. */
     onMove?: () => void;
     onDemolish: () => void;
-    onReplaced: () => void;
 }) {
-    const { showToast } = useToast();
-    const [replacing, setReplacing] = useState(false);
-    const [busy, setBusy] = useState(false);
-    // Everything that takes no longer than the time you spent on it, the biggest first, as after a stopwatch.
-    const options =
-        replacing && build
-            ? studyBuildingsFor(secret)
-                  .filter((entry) => entry.minutes * 60 <= build.seconds + 10 && !locked.includes(entry.key))
-                  .map((entry) => entry.key)
-                  .reverse()
-            : [];
-    const replace = (key: string) => {
-        if (!build || busy || key === build.building) return;
-        setBusy(true);
-        replaceStudyBuild(build.id, key)
-            .then(onReplaced, (error: unknown) => showToast(messageFor(error), 'error'))
-            .finally(() => setBusy(false));
-    };
     return (
         <div className="vtk-panel mx-auto grid w-full max-w-md gap-3 p-4 shadow-dialog">
             <div className="flex items-center gap-3">
@@ -507,54 +469,25 @@ function PlotCard({
             </div>
             {build ? (
                 <div className="flex gap-2">
-                    {onMove ? <PlotAction icon={ArrowLeftRight} label={t('Verplaatsen', 'Move')} disabled={busy} onClick={onMove} /> : null}
+                    {onMove ? <PlotAction icon={ArrowLeftRight} label={t('Verplaatsen', 'Move')} onClick={onMove} /> : null}
                     {build.completed ? (
-                        <>
-                            <PlotAction
-                                icon={RefreshCw}
-                                label={t('Vervangen', 'Replace')}
-                                open={replacing}
-                                disabled={busy}
-                                onClick={() => setReplacing((current) => !current)}
-                            />
-                            <PlotAction icon={Trash2} label={t('Afbreken', 'Demolish')} disabled={busy} onClick={onDemolish} />
-                        </>
+                        <PlotAction icon={Trash2} label={t('Afbreken', 'Demolish')} onClick={onDemolish} />
                     ) : null}
                 </div>
-            ) : null}
-            {replacing && build ? (
-                <>
-                    <Hint>
-                        {t('Alles wat niet langer duurt dan je eraan zat. Je bakstenen blijven gelijk.', 'Anything that takes no longer than you spent on it. Your bricks stay the same.')}
-                    </Hint>
-                    <BuildingChoice
-                        options={options}
-                        value={build.building}
-                        had={collection ? new Map(collection.buildings.map((entry) => [entry.key, entry.count])) : null}
-                        saving={busy}
-                        theme={theme}
-                        onPick={replace}
-                    />
-                </>
             ) : null}
         </div>
     );
 }
 
-/** A button under a building you clicked: an icon with one word. */
-function PlotAction({ icon: Icon, label, open, disabled, onClick }: { icon: LucideIcon; label: string; open?: boolean; disabled: boolean; onClick: () => void }) {
+/** A small button under a building you clicked: an icon with one word. */
+function PlotAction({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
     return (
         <button
             type="button"
-            aria-expanded={open}
-            disabled={disabled}
             onClick={onClick}
-            className={cn(
-                'flex min-w-0 flex-1 flex-col items-center gap-1 rounded-card px-2 py-2 text-small font-semibold text-page-title disabled:opacity-50',
-                open ? 'bg-vtk-yellow/25' : 'bg-surface-muted hover:bg-surface-hover',
-            )}
+            className="flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1.5 text-caption font-semibold text-page-title hover:bg-surface-hover"
         >
-            <Icon className="size-4" aria-hidden="true" />
+            <Icon className="size-3.5" aria-hidden="true" />
             {label}
         </button>
     );
