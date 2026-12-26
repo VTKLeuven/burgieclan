@@ -1,14 +1,15 @@
 'use client';
 
 import { useToast } from '@/components/ui/Toast';
-import { ChevronRight, LockKeyhole } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { ChevronDown, ChevronRight, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
 import { BlokError, deleteStudySitting, editStudySitting, messageFor, setStudySittingSubject } from './api';
 import { useBlokken } from './BlokkenShell';
 import { SubjectPicker, useTimetable } from './Subjects';
 import { Card, CardTitle, Confirm, Hint, SectionHeading, Sheet } from './Art';
 import { buildingName, buildingSpan } from './lib/buildings';
-import { addDays, brussels, brusselsInstant, formatSpan, formatTime, intlLocale, shortDay, t } from './lib/lang';
+import { addDays, brussels, brusselsInstant, clockText, count, formatSpan, formatTime, intlLocale, shortDay, t } from './lib/lang';
 import type { AppStudyPause, AppStudySitting } from './lib/vtkContract';
 
 /**
@@ -22,100 +23,229 @@ export type TimelineSitting = {
     seconds: number;
     /** When you paused; missing or `null` when that was not kept. */
     pauses?: AppStudyPause[] | null;
+    /** The breaks a pomodoro took by itself; `null` when we do not know them. */
+    breaks?: AppStudyPause[] | null;
 };
 
-const minutesBetween = (from: string, to: string) => (new Date(to).getTime() - new Date(from).getTime()) / 60_000;
+/** All breaks of a sitting, those you took and those of your pomodoro, in order. */
+function restsOf(sitting: TimelineSitting): AppStudyPause[] {
+    return [...(sitting.pauses ?? []), ...(sitting.breaks ?? [])].sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
+}
+
+/** A piece of a sitting: a block you worked in, or the break after it. In milliseconds. */
+type SittingPiece = { rest: boolean; from: number; to: number; open: boolean };
 
 /**
- * A block per sitting on a bar of 24 hours, a bar per day. A break you took is a thin line inside the
- * block (December 2026): so you see it was one sitting, with a gap.
+ * A sitting in pieces (26 December 2026, intake #68): every work block apart, with the break between them.
+ * Without a break it is one piece. A splinter of under half a minute between two breaks is no block.
+ */
+function piecesOf(sitting: TimelineSitting, now: number): SittingPiece[] {
+    const end = sitting.endedAt ? Date.parse(sitting.endedAt) : now;
+    const pieces: SittingPiece[] = [];
+    let at = Date.parse(sitting.startedAt);
+    for (const rest of restsOf(sitting)) {
+        const from = Math.max(at, Date.parse(rest.from));
+        const to = Math.min(end, Date.parse(rest.to));
+        if (to <= from) continue;
+        if (from - at >= 30_000) pieces.push({ rest: false, from: at, to: from, open: false });
+        pieces.push({ rest: true, from, to, open: false });
+        at = to;
+    }
+    if (end - at >= 30_000 || pieces.length === 0) pieces.push({ rest: false, from: at, to: end, open: !sitting.endedAt });
+    return pieces;
+}
+
+/** At least this many hours on the bar, or a quarter becomes a whole block. */
+const MIN_HOURS = 4;
+
+/** Which hours the bar shows: from the first to the last hour you studied in. */
+function hoursShown(blocks: { from: number; to: number }[]): { from: number; to: number; step: number } {
+    let from = Math.floor(Math.min(...blocks.map((block) => block.from)) / 60);
+    let to = Math.ceil(Math.max(...blocks.map((block) => block.to)) / 60);
+    if (to - from < MIN_HOURS) {
+        from = Math.max(0, Math.min(from - Math.floor((MIN_HOURS - (to - from)) / 2), 24 - MIN_HOURS));
+        to = from + MIN_HOURS;
+    }
+    const span = to - from;
+    return { from: from * 60, to: to * 60, step: span <= 7 ? 1 : span <= 13 ? 2 : span <= 18 ? 3 : 4 };
+}
+
+type TimelinePiece = { key: string; date: string; from: number; to: number; rest: boolean; open: boolean };
+
+/** Every piece on its own day, in minutes after midnight: a sitting over midnight is on two days. */
+function timelinePieces(sittings: TimelineSitting[], now: number): TimelinePiece[] {
+    return sittings.flatMap((sitting) => {
+        const start = brussels(sitting.startedAt);
+        const begin = Date.parse(sitting.startedAt);
+        return piecesOf(sitting, now).flatMap((piece) => {
+            const from = start.minutes + (piece.from - begin) / 60_000;
+            const to = Math.max(start.minutes + (piece.to - begin) / 60_000, from + 1);
+            const parts: TimelinePiece[] = [];
+            for (let day = Math.floor(from / 1440); day * 1440 < to; day += 1) {
+                const left = Math.max(from, day * 1440);
+                const right = Math.min(to, (day + 1) * 1440);
+                if (right <= left) continue;
+                parts.push({
+                    key: `${sitting.startedAt}:${piece.from}:${day}`,
+                    date: addDays(start.date, day),
+                    from: left - day * 1440,
+                    to: right - day * 1440,
+                    rest: piece.rest,
+                    open: piece.open && right === to,
+                });
+            }
+            return parts;
+        });
+    });
+}
+
+/**
+ * A block per work block, a bar per day. A break, that you took or that your pomodoro did, is a thin line
+ * between them (December 2026): so you see it was one sitting, with a gap.
+ *
+ * The bar only shows the hours you studied in, and hovering or clicking a piece says from when to when it
+ * ran exactly (26 December 2026, intake #68); until then it always ran from 0 to 24.
  */
 export function Timeline({ title, days, sittings }: { title: string; days: string[]; sittings: TimelineSitting[] }) {
-    if (sittings.length === 0) return null;
-    const now = new Date().toISOString();
+    const [picked, setPicked] = useState<string | null>(null);
+    const [now] = useState(() => Date.now());
+    const pieces = timelinePieces(sittings, now).filter((piece) => days.includes(piece.date));
+    if (pieces.length === 0) return null;
     const weekday = new Intl.DateTimeFormat(intlLocale(), { timeZone: 'UTC', weekday: 'short' });
-    // A sitting over midnight is on two days (December 15, 2026): until then it stopped at 24h on the
-    // first day, and was nowhere on the next.
-    const blocks = sittings.flatMap((sitting) => {
-        const start = brussels(sitting.startedAt);
-        const end = start.minutes + Math.max(minutesBetween(sitting.startedAt, sitting.endedAt ?? now), 4);
-        const pauses = (sitting.pauses ?? []).map((pause) => ({
-            from: start.minutes + minutesBetween(sitting.startedAt, pause.from),
-            to: start.minutes + minutesBetween(sitting.startedAt, pause.to),
-        }));
-        const pieces = [];
-        for (let day = 0; day * 1440 < end; day += 1) {
-            const from = Math.max(start.minutes, day * 1440);
-            const to = Math.min(end, (day + 1) * 1440);
-            if (to <= from) continue;
-            pieces.push({
-                date: addDays(start.date, day),
-                from: from - day * 1440,
-                to: to - day * 1440,
-                open: !sitting.endedAt && to === end,
-                pauses: pauses
-                    .map((pause) => ({ from: Math.max(from, pause.from) - day * 1440, to: Math.min(to, pause.to) - day * 1440 }))
-                    .filter((pause) => pause.to > pause.from),
-            });
-        }
-        return pieces;
-    });
+    const dayName = (day: string) => weekday.format(new Date(`${day}T12:00:00Z`)).replace('.', '');
     const single = days.length === 1;
-    const paused = blocks.some((block) => block.pauses.length > 0);
+    const paused = pieces.some((piece) => piece.rest);
+    const shown = hoursShown(pieces);
+    const span = shown.to - shown.from;
+    const at = (minutes: number) => `${((minutes - shown.from) / span) * 100}%`;
+    const hours: number[] = [];
+    for (let hour = shown.from / 60; hour <= shown.to / 60; hour += shown.step) hours.push(hour);
+    const chosen = pieces.find((piece) => piece.key === picked) ?? null;
+    const range = (piece: TimelinePiece) =>
+        `${single ? '' : `${dayName(piece.date)} `}${clockText(Math.round(piece.from))} - ${piece.open ? t('nu', 'now') : clockText(Math.round(piece.to))}`;
+    const kind = (piece: TimelinePiece) => `${piece.rest ? t('pauze', 'break') : t('gestudeerd', 'studied')}, ${formatSpan(Math.round(piece.to - piece.from) * 60)}`;
     return (
         <Card>
             <CardTitle className="mb-3">{title}</CardTitle>
-            <div className="grid gap-1.5">
+            <div className="grid gap-1.5" onMouseLeave={() => setPicked(null)}>
                 {days.map((day) => (
                     <div key={day} className="flex items-center gap-2">
-                        {single ? null : <span className="w-8 shrink-0 text-caption text-fg-muted">{weekday.format(new Date(`${day}T12:00:00Z`)).replace('.', '')}</span>}
+                        {single ? null : <span className="w-8 shrink-0 text-caption text-fg-muted">{dayName(day)}</span>}
                         <div className={`relative flex-1 overflow-hidden rounded-md bg-surface-muted ${single ? 'h-10' : 'h-5'}`}>
-                            {[6, 12, 18].map((hour) => (
-                                <span key={hour} className="absolute inset-y-0 w-px bg-border" style={{ left: `${(hour / 24) * 100}%` }} />
+                            {hours.map((hour) => (
+                                <span key={hour} className="absolute inset-y-0 w-px bg-border" style={{ left: at(hour * 60) }} />
                             ))}
-                            {blocks
-                                .filter((block) => block.date === day)
-                                .map((block, index) => (
-                                    <span key={index} className="pointer-events-none absolute inset-0">
-                                        <span
-                                            className={`absolute inset-y-0 rounded-[3px] ${block.open ? 'bg-vtk-yellow' : 'bg-primary'}`}
-                                            style={{ left: `${(block.from / 1440) * 100}%`, width: `${((block.to - block.from) / 1440) * 100}%` }}
-                                        />
-                                        {block.pauses.map((pause, at) => (
-                                            <span
-                                                key={at}
-                                                className="absolute inset-y-0 flex items-center bg-surface-muted"
-                                                style={{ left: `${(pause.from / 1440) * 100}%`, width: `${((pause.to - pause.from) / 1440) * 100}%` }}
-                                            >
-                                                <span className={`h-0.5 w-full ${block.open ? 'bg-vtk-yellow' : 'bg-primary'}`} />
-                                            </span>
-                                        ))}
-                                    </span>
+                            {pieces
+                                .filter((piece) => piece.date === day)
+                                .map((piece) => (
+                                    <button
+                                        key={piece.key}
+                                        type="button"
+                                        aria-label={`${range(piece)}, ${kind(piece)}`}
+                                        onMouseEnter={() => setPicked(piece.key)}
+                                        onFocus={() => setPicked(piece.key)}
+                                        onClick={() => setPicked(piece.key)}
+                                        className={cn(
+                                            'absolute inset-y-0 flex cursor-default items-center',
+                                            piece.rest ? null : piece.open ? 'rounded-[3px] bg-vtk-yellow' : 'rounded-[3px] bg-primary',
+                                            piece.key === picked && 'outline-2 -outline-offset-2 outline-vtk-yellow',
+                                            piece.key === picked && piece.open && 'outline-primary',
+                                        )}
+                                        style={{ left: at(piece.from), width: `${((piece.to - piece.from) / span) * 100}%` }}
+                                    >
+                                        {piece.rest ? <span className="h-0.5 w-full bg-primary" /> : null}
+                                    </button>
                                 ))}
                         </div>
                     </div>
                 ))}
             </div>
-            <div className={`mt-1 flex justify-between ${single ? '' : 'pl-10'}`} aria-hidden="true">
-                {[0, 6, 12, 18, 24].map((hour) => (
-                    <span key={hour} className="text-caption text-fg-muted">
+            <div className={`relative mt-1 h-4 ${single ? '' : 'ml-10'}`} aria-hidden="true">
+                {hours.map((hour) => (
+                    <span
+                        key={hour}
+                        className={cn(
+                            'absolute text-caption text-fg-muted',
+                            hour * 60 === shown.from ? null : hour * 60 === shown.to ? '-translate-x-full' : '-translate-x-1/2',
+                        )}
+                        style={{ left: at(hour * 60) }}
+                    >
                         {t(`${hour}u`, `${hour}h`)}
                     </span>
                 ))}
             </div>
-            {paused ? (
-                <div className={`mt-2 flex gap-4 ${single ? '' : 'pl-10'}`}>
-                    <span className="flex items-center gap-1.5 text-caption text-fg-muted">
-                        <span className="h-2.5 w-3.5 rounded-[2px] bg-primary" aria-hidden="true" />
-                        {t('Gestudeerd', 'Studied')}
+            {/* Always as high, so nothing jumps when you point at a piece. */}
+            <div className={`mt-3 flex h-5 items-center gap-4 text-caption text-fg-muted ${single ? '' : 'pl-10'}`}>
+                {chosen ? (
+                    <span className="truncate text-small">
+                        <span className="font-semibold tabular-nums text-fg">{range(chosen)}</span>
+                        {`  ${kind(chosen)}`}
                     </span>
-                    <span className="flex items-center gap-1.5 text-caption text-fg-muted">
-                        <span className="h-0.5 w-3.5 bg-primary" aria-hidden="true" />
-                        {t('Pauze', 'Break')}
-                    </span>
-                </div>
-            ) : null}
+                ) : (
+                    <>
+                        {paused ? (
+                            <>
+                                <span className="flex items-center gap-1.5">
+                                    <span className="h-2.5 w-3.5 rounded-[2px] bg-primary" aria-hidden="true" />
+                                    {t('Gestudeerd', 'Studied')}
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                    <span className="h-0.5 w-3.5 bg-primary" aria-hidden="true" />
+                                    {t('Pauze', 'Break')}
+                                </span>
+                            </>
+                        ) : null}
+                        <span className={paused ? 'ml-auto truncate' : 'truncate'}>{t('Wijs een blok aan voor het exacte uur', 'Point at a block for the exact time')}</span>
+                    </>
+                )}
+            </div>
         </Card>
+    );
+}
+
+/** How high a block of so many minutes is in the list: longer is higher, as in a calendar. */
+const blockHeight = (minutes: number) => Math.round(Math.max(30, Math.min(72, 18 + minutes * 0.6)));
+const REST_HEIGHT = 24;
+
+/**
+ * The work blocks and breaks of one sitting under each other, as in a calendar: each with its start, end
+ * and length. Only when there was a break in it; `open` unfolds them at once.
+ */
+export function SittingPieces({ sitting, open = false }: { sitting: TimelineSitting; open?: boolean }) {
+    const [shown, setShown] = useState(open);
+    const [now] = useState(() => Date.now());
+    const pieces = piecesOf(sitting, now);
+    const blocks = pieces.filter((piece) => !piece.rest).length;
+    const rests = pieces.length - blocks;
+    if (rests === 0) return null;
+    const clock = (ms: number) => formatTime(new Date(ms).toISOString());
+    return (
+        <div className="w-full">
+            <button type="button" aria-expanded={shown} onClick={() => setShown((current) => !current)} className="flex items-center gap-1 text-small text-fg-muted hover:text-fg">
+                {`${count(blocks, t('blok', 'block'), t('blokken', 'blocks'))}, ${count(rests, t('pauze', 'break'), t('pauzes', 'breaks'))}`}
+                <ChevronDown className={cn('size-4', shown && 'rotate-180')} aria-hidden="true" />
+            </button>
+            {shown ? (
+                <ul className="m-0 mt-1 list-none p-0">
+                    {pieces.map((piece) => (
+                        <li
+                            key={piece.from}
+                            className={cn('flex items-center gap-2 text-small tabular-nums', piece.rest ? 'text-fg-muted' : 'font-semibold text-fg')}
+                            style={{ height: piece.rest ? REST_HEIGHT : blockHeight((piece.to - piece.from) / 60_000) }}
+                        >
+                            <span className="flex h-full w-2 justify-center" aria-hidden="true">
+                                <span className={cn('h-full', piece.rest ? 'w-0.5 bg-border' : cn('w-2 rounded-[3px]', piece.open ? 'bg-vtk-yellow' : 'bg-primary'))} />
+                            </span>
+                            <span className="flex-1">
+                                {piece.open ? t(`Sinds ${clock(piece.from)}`, `Since ${clock(piece.from)}`) : `${clock(piece.from)} - ${clock(piece.to)}`}
+                                {piece.rest ? t('  pauze', '  break') : null}
+                            </span>
+                            <span>{formatSpan(Math.round((piece.to - piece.from) / 1000))}</span>
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+        </div>
     );
 }
 
@@ -125,8 +255,11 @@ function rangeLine(sitting: { startedAt: string; endedAt: string | null }): stri
     return `${formatTime(sitting.startedAt)} - ${formatTime(sitting.endedAt)}`;
 }
 
-/** Every sitting, per day. Click a finished one to change its start and end or delete it; a running one you stop first. */
-export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting[]; onChanged: () => void }) {
+/**
+ * Every sitting, per day. Click a finished one to change its start and end or delete it; a running one you
+ * stop first. Under it are its work blocks and breaks (`SittingPieces`), unfolded with `pieces`.
+ */
+export function SittingList({ sittings, onChanged, pieces = false }: { sittings: AppStudySitting[]; onChanged: () => void; pieces?: boolean }) {
     const [open, setOpen] = useState<AppStudySitting | null>(null);
     const shown = sittings.filter((sitting) => sitting.seconds > 0 || !sitting.endedAt);
     if (shown.length === 0) return null;
@@ -142,19 +275,20 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
                             .filter((sitting) => brussels(sitting.startedAt).date === day)
                             .reverse()
                             .map((sitting) => {
+                                // When we know when the breaks were, they are listed under it.
                                 const pause =
-                                    sitting.pausedSeconds && sitting.pausedSeconds >= 60
+                                    restsOf(sitting).length === 0 && sitting.pausedSeconds && sitting.pausedSeconds >= 60
                                         ? t(`${formatSpan(sitting.pausedSeconds)} pauze`, `${formatSpan(sitting.pausedSeconds)} break`)
                                         : null;
                                 const what = [sitting.subject, sitting.building ? buildingName(sitting.building) : null, pause].filter(Boolean).join(', ');
                                 return (
+                                    <div key={sitting.id} className="vtk-list-row vtk-list-row-hover flex-wrap">
                                     <button
-                                        key={sitting.id}
                                         type="button"
                                         disabled={!sitting.endedAt}
                                         title={sitting.endedAt ? t('Vak, begin en einde aanpassen of verwijderen', 'Change the course, start and end, or delete') : undefined}
                                         onClick={() => setOpen(sitting)}
-                                        className="vtk-list-row vtk-list-row-hover w-full text-left disabled:cursor-default"
+                                        className="flex w-full items-center gap-3 text-left disabled:cursor-default"
                                     >
                                         <span className="min-w-0 flex-1">
                                             <span className="block text-body font-semibold text-fg">{rangeLine(sitting)}</span>
@@ -164,6 +298,8 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
                                         <span className="text-small font-semibold tabular-nums text-fg-secondary">{sitting.building ? buildingSpan(sitting.building, sitting.seconds) : formatSpan(sitting.seconds)}</span>
                                         {sitting.endedAt ? <ChevronRight className="size-4 text-fg-muted" aria-hidden="true" /> : null}
                                     </button>
+                                    <SittingPieces sitting={sitting} open={pieces} />
+                                    </div>
                                 );
                             })}
                     </div>
@@ -209,7 +345,8 @@ function activeMs(from: number, to: number, pauses: { from: number; to: number }
 function estimate(sitting: AppStudySitting, from: number, to: number): { seconds: number; added: number; removed: boolean } {
     const oldFrom = new Date(sitting.startedAt).getTime();
     const oldTo = new Date(sitting.endedAt as string).getTime();
-    const known = sitting.pauses?.map((pause) => ({ from: new Date(pause.from).getTime(), to: new Date(pause.to).getTime() }));
+    // Without `breaks` (a pomodoro from before) only the sum is known.
+    const known = (sitting.pauses && sitting.breaks !== null ? restsOf(sitting) : undefined)?.map((pause) => ({ from: new Date(pause.from).getTime(), to: new Date(pause.to).getTime() }));
     const overlapFrom = Math.max(from, oldFrom);
     const overlapTo = Math.min(to, oldTo);
     const wall = Math.max(1, oldTo - oldFrom);

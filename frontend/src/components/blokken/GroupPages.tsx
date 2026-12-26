@@ -21,14 +21,15 @@ import { askForBreak, GroupBoard, GroupPicker, isAutomaticGroup, type Scope } fr
 import { BreakCard } from './Pause';
 import { useGo } from './nav';
 import { PeriodStepper, rangeText } from './Period';
-import { Timeline } from './Sittings';
+import { SittingPieces, Timeline } from './Sittings';
 import { buildingName, minutesOf } from './lib/buildings';
 import type { Plot } from './lib/layout';
+import { useStrollers, type Stroller } from './lib/stroll';
 import { islandSky, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
 import { cityMaxPlots, lookAt } from './lib/sprites';
 import { brussels, clockText, count, formatSpan, formatTime, intlLocale, isEnglish, shortDay, t } from './lib/lang';
-import type { AppStudyBirds, AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyLook, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
+import type { AppStudyBirds, AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
 
 /** The study groups: one group, a new one, its settings, and one member. Ported from `studiegroep*` and `studiegenoot` in vtk-app. */
 
@@ -125,9 +126,15 @@ export function GroupPage({ id }: { id: string }) {
     const pastDay = view.scope === 'dag' && view.back > 0;
     const dayBoard = useBlokResource(`stand:${id}:dag:${view.back}`, () => fetchStudyGroupBoard(id, 'dag', view.back), pastDay && group !== null);
     const birds = (view.back === 0 ? group?.birds : dayBoard.data?.birds) ?? null;
-    // You walk over the island of the now, and whoever studies with a figure (December 2026).
+    // You walk over the island of the now, and a few group members with a figure at a time (26 December 2026).
     const myLook = overview.look ?? null;
-    const people = useMemo(() => (group && view.back === 0 ? walkersOf(group, myLook) : []), [group, view.back, myLook]);
+    const members = group?.members;
+    const others = useMemo(() => strollersOf(members), [members]);
+    const out = useStrollers(others, OUT);
+    const people = useMemo<(IslandPerson | null)[]>(
+        () => (view.back === 0 ? [myLook ? { key: 'jij', look: myLook } : null, ...out] : []),
+        [view.back, myLook, out],
+    );
 
     // The overview can be older than a group made just now: only after a fetch do we know it is gone.
     useEffect(() => {
@@ -450,13 +457,12 @@ function cityLine(builds: AppStudyGroupBuild[], total: number, islands: number):
     return total > builds.length ? t(`${line}, de nieuwste ${builds.length} staan erop`, `${line}, the newest ${builds.length} are shown`) : line;
 }
 
-/**
- * Who walks over the island of the group: you, once you have a figure, and the others with a figure only
- * while they study. The island takes at most five.
- */
-function walkersOf(group: AppStudyGroup, mine: AppStudyLook | null): IslandPerson[] {
-    const others = group.members.flatMap((member) => (!member.isYou && member.studying && member.look ? [{ key: member.userId, look: member.look }] : []));
-    return [...(mine ? [{ key: 'jij', look: mine }] : []), ...others].slice(0, 5);
+/** This many group members walk over the island at a time, next to you (`lib/stroll.ts` changes them). */
+const OUT = 4;
+
+/** Everyone else in the group with a figure, also who is not studying (26 December 2026; until then only who was). */
+function strollersOf(members: AppStudyGroup['members'] | undefined): Stroller[] {
+    return (members ?? []).flatMap((member) => (!member.isYou && member.look ? [{ key: member.userId, look: member.look }] : []));
 }
 
 /** The birds on the roof of whoever carries them, on their newest building of the period; whoever has more gets them side by side. */
@@ -927,7 +933,7 @@ function MemberDetails({ stats }: { stats: AppStudyMemberStats }) {
             {oneDay ? (
                 <div className="vtk-list">
                     {[...stats.sittings].reverse().map((sitting) => (
-                        <div key={sitting.startedAt} className="vtk-list-row">
+                        <div key={sitting.startedAt} className="vtk-list-row flex-wrap">
                             <span className="min-w-0 flex-1">
                                 <span className="block text-body font-semibold text-fg">
                                     {sitting.endedAt
@@ -938,6 +944,7 @@ function MemberDetails({ stats }: { stats: AppStudyMemberStats }) {
                             </span>
                             {sitting.locked ? <LockKeyhole className="size-3.5 text-success-text" aria-label={t('Met slot', 'Locked')} /> : null}
                             <span className="text-small font-semibold tabular-nums text-fg-secondary">{formatSpan(sitting.seconds)}</span>
+                            <SittingPieces sitting={sitting} />
                         </div>
                     ))}
                 </div>

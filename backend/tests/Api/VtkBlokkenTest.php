@@ -157,8 +157,14 @@ class VtkBlokkenTest extends ApiTestCase
         $this->call($browser, $token, 'GET', '/examens/e1', null, 404);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/groepen/g1/examens', $this->vtkRequests[11]['url']);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/examens/kopie', $this->vtkRequests[13]['url']);
-        // Only the fourteen calls that may pass reached vtk.be.
-        $this->assertCount(14, $this->vtkRequests);
+        // Moving, replacing or demolishing a building on your island.
+        $this->call($browser, $token, 'PATCH', '/gebouwen/b1', ['swapWith' => 'b2']);
+        $this->call($browser, $token, 'DELETE', '/gebouwen/b1');
+        $this->call($browser, $token, 'DELETE', '/gebouwen', null, 404);
+        $this->assertSame('http://vtk.test/api/app/v1/studeren/gebouwen/b1', $this->vtkRequests[14]['url']);
+        $this->assertSame('PATCH', $this->vtkRequests[14]['method']);
+        // Only the sixteen calls that may pass reached vtk.be.
+        $this->assertCount(16, $this->vtkRequests);
     }
 
     public function testNotForAccountsWithoutTheVtkLogin(): void

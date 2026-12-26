@@ -135,7 +135,12 @@ Other subsystems:
   block figure (`/blokken/figuur`) and the group photo, drawing your own avatar (`/blokken/tekenen`), the podium
   per post in the praesidium group, the VTK days on the island (`/feest`), Santa on Christmas Day, and the island
   in full screen. A site that never got finished stands on the island as a ruin, and on Mijn Leuven you clear it
-  for `STUDY_RUIN_CLEAR_PRICE` bricks (`DELETE /ruines/{id}`, December 2026). Since 13 December 2026 also: the
+  for `STUDY_RUIN_CLEAR_PRICE` bricks (`DELETE /ruines/{id}`, December 2026). A finished building you move (swap with
+  another), replace or demolish there, for free (`PATCH` and `DELETE /gebouwen/{id}`, 26 December 2026), so
+  `city.builds` is in the order of the plots and not of time: sort on `startedAt` for the newest. Since that day the
+  timeline zooms in on the hours you studied and every work block and break of a sitting is listed apart
+  (`SittingPieces`, from `pauses` and `breaks`), the picker says small how often you built a building, and a row
+  Friends opens the group with all of them; adding one happens on app.vtk.be. Since 13 December 2026 also: the
 status round an avatar in the leaderboard (two to twelve hours today, `lib/status.ts` and `StudyStatus.tsx`), the
 panda in three drawings (`STUDY_AVATAR_VARIANTS`) and a card in the shop to wear your photo again, breaks in the
 timeline and giving an earlier sitting another start and end (time added earns no bricks), and "Ik kom eraan!" on a
@@ -158,8 +163,8 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   figure code (`lib/avatar/voxel.ts`, `png.ts`, `render.ts`, `drawing.ts`, `mini.ts`, and every piece in
   `lib/avatar/stukken/`, where a file the app dropped is removed), which runs unchanged in the browser;
   `lib/avatar/catalog.ts` is ported by hand, because its names sit behind `perLanguage`. Since 20 December 2026
-  your figure also walks over your island and over the group's (with whoever studies, at most five: `people` of
-  `Island`, `useMiniWalker` from `render.ts`), and the extras in the figure picker are grouped by their place.
+  your figure also walks over your island and over the group's, with a few others at a time (`lib/stroll.ts`: four group members with a figure, and now
+  and then a few friends on your own island; at most five, `people` of `Island`, `useMiniWalker` from `render.ts`), and the extras in the figure picker are grouped by their place.
 - **VTK POC polls**: the polls student representatives run on vtk.be also show here, as a sidebar tab
   that only exists while one is open for the member (`useVtkPolls`, `components/polls/`). Burgieclan stores
   nothing: `VtkPolls` asks `{VTK_URL}/api/burgieclan/v1/polls` on the member's behalf, signed with the same

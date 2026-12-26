@@ -2816,7 +2816,10 @@ export type AppStudyCity = {
   from: string;
   to: string;
   seconds: number;
-  /** Oudste eerst. */
+  /**
+   * In de volgorde waarin ze op het eiland staan: het oudste in het midden, tenzij het lid
+   * ze verplaatste (`PATCH /studeren/gebouwen/:id`). Zoek het laatste gebouw op `startedAt`.
+   */
   builds: AppStudyBuild[];
   /** Tijd per vak, meeste eerst. `name` is null voor tijd zonder vak. */
   subjects: { name: string | null; seconds: number }[];
@@ -3033,13 +3036,19 @@ export type AppStudySitting = {
   pausedSeconds?: number;
   /** Wanneer die pauzes vielen. Zie `AppStudyPause`. */
   pauses?: AppStudyPause[] | null;
+  /**
+   * De pauzes die een pomodoro zelf nam (26 december 2026, intake #68), zodat elk werkblok
+   * apart te tonen is. `null`: niet te weten (een oude keer waarin je een pauze oversloeg).
+   * Leeg bij een timer of stopwatch, en ontbreekt bij een oudere server.
+   */
+  breaks?: AppStudyPause[] | null;
 };
 
 /**
  * Een pauze die je zelf nam, binnen een keer (december 2026): van het einde van de marge
  * van een minuut tot je hervatte of stopte, dus samen precies `pausedSeconds`. Een lijst
  * is `null` voor een keer van voor de server dat bewaarde: dan is enkel de som bekend.
- * De pauzes van een pomodoro staan er niet in.
+ * De pauzes van een pomodoro staan niet in `pauses` maar in `breaks`.
  */
 export type AppStudyPause = { from: string; to: string };
 
@@ -3085,6 +3094,23 @@ export const STUDY_SITTING_ERRORS = [
 export type AppStudySittingErrorCode = (typeof STUDY_SITTING_ERRORS)[number];
 
 /**
+ * Een gebouw op je eiland aanpassen (26 december 2026, intake #40 en #65).
+ *
+ * `PATCH /studeren/gebouwen/:id` met `{ swapWith }` wisselt het van plaats met een ander
+ * gebouw van jou (een ruïne mag ook), overal waar je eiland te zien is. Met `{ building }`
+ * wordt een gebouw dat af is een ander, dat niet langer duurt dan de tijd die je eraan zat en
+ * dat niet dicht is (`NOT_REACHED`): zo ruil je een dubbel gebouw voor een dat je nog niet had.
+ *
+ * `DELETE /studeren/gebouwen/:id` breekt een gebouw af dat af is, gratis. Een ruïne ruim je
+ * met `DELETE /studeren/ruines/:id`.
+ *
+ * Je tijd, je bakstenen en je cijfers blijven bij alle drie gelijk, en een afgebroken gebouw
+ * telt nog in je verzameling. `NOT_FOUND`: niet van jou, al weg, of nog in aanbouw.
+ */
+export type AppStudyBuildChange = { swapWith: string } | { building: string };
+export type AppStudyBuildChanged = { id: string };
+
+/**
  * `GET /studeren/groepen/:id/leden/:userId?periode=dag|week|maand&terug=`: de cijfers van
  * een groepsgenoot, zoals in YeolPumTa. Enkel wat ook in de ranglijst telt, niet van voor
  * de groep bestond, en een verborgen vak blijft verborgen.
@@ -3116,6 +3142,8 @@ export type AppStudyMemberStats = {
     locked: boolean;
     /** Zie `AppStudyPause`. Ontbreekt bij een oudere server. */
     pauses?: AppStudyPause[] | null;
+    /** De pauzes die een pomodoro zelf nam; zie `AppStudySitting.breaks`. */
+    breaks?: AppStudyPause[] | null;
   }[];
   /**
    * De apps die open bleven terwijl de rest op slot stond, zoals het lid ze laatst
@@ -5118,6 +5146,31 @@ export type AppQuiz = AppQuizSummary & {
 
 /** `POST /spel/quiz/antwoord`. */
 export type AppQuizAnswerResult = AppQuizAnswer & { index: number; quiz: AppQuiz };
+
+/** Zoveel regels toont het algemene klassement. */
+export const SPEL_EVERYONE_ROWS = 30;
+
+/**
+ * `GET /spel/iedereen?bord=<spel>|quiz|almadle`: het algemene klassement (26 december 2026,
+ * intake #58 en #69), de beste dertig van alle leden in dezelfde periode als de ranglijst met
+ * je vrienden (de quiz en Almadle: vandaag). Een ander lid staat er met zijn voornaam en de
+ * eerste letter van zijn achternaam; een vriend zoals in je eigen ranglijst.
+ *
+ * Iedereen staat er standaard in. `PUT /spel/iedereen` met `{ hidden: true }` haalt je uit elk
+ * algemeen klassement; bij je vrienden blijf je staan.
+ */
+export type AppEveryoneBoard = {
+  board: AppGameKey | "quiz" | "almadle";
+  /** Beste eerst, hoogstens `SPEL_EVERYONE_ROWS`; de plaats is de index plus een. */
+  rows: AppBoardRow[];
+  /** Hoeveel leden er meetellen. */
+  players: number;
+  /** Je eigen plaats als je niet bij die eersten staat; anders `null`. */
+  mine: { rank: number; row: AppBoardRow } | null;
+  /** Je staat er zelf niet in, omdat je dat uitzette. */
+  hidden: boolean;
+};
+export type AppEveryoneSetting = { hidden: boolean };
 
 /** `GET /spel/scores/:spel` en het antwoord op `POST /spel/scores`. */
 export type AppGameBoard = {

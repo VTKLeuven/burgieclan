@@ -34,7 +34,7 @@ class VtkBlokken
         . '|/examens|/examens/succes|/examens/kopie'
         . '|/groepen|/groepen/deelnemen|/groepen/praesidium'
         . '|/groepen/[A-Za-z0-9_-]{1,64}(?:/bericht|/stand|/eiland|/examens|/leden/[A-Za-z0-9_-]{1,64}(?:/eiland|/bezoek)?)?'
-        . '|/sessies/[A-Za-z0-9_-]{1,64}|/bezoek/[A-Za-z0-9_-]{1,64}|/ruines/[A-Za-z0-9_-]{1,64}'
+        . '|/sessies/[A-Za-z0-9_-]{1,64}|/bezoek/[A-Za-z0-9_-]{1,64}|/ruines/[A-Za-z0-9_-]{1,64}|/gebouwen/[A-Za-z0-9_-]{1,64}'
         . '|/pauzes/[A-Za-z0-9_-]{1,64}(?:/kom)?'
         . ')$~';
 

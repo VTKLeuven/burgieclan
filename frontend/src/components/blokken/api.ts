@@ -6,6 +6,7 @@ import { captureException } from '@sentry/nextjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { blokLanguage, t } from './lib/lang';
 import type {
+    AppStudyBuildChanged,
     AppStudyExamWishResult,
     AppStudyGroupExams,
     AppStudyBreakRequest,
@@ -203,6 +204,15 @@ export const findStudyVisitor = (key: AppStudyVisitorKey) => call<AppStudyVisito
 
 /** Clear a ruin from your island, for `STUDY_RUIN_CLEAR_PRICE` bricks. */
 export const clearStudyRuin = (id: string) => call<AppStudyRuinCleared>('DELETE', `/ruines/${encodeURIComponent(id)}`);
+
+/** Swap two buildings of place on your island (26 December 2026); free, like the next two. */
+export const swapStudyBuilds = (id: string, swapWith: string) => call<AppStudyBuildChanged>('PATCH', `/gebouwen/${encodeURIComponent(id)}`, { swapWith });
+
+/** Make a finished building another one, that takes no longer than the time you spent on it. */
+export const replaceStudyBuild = (id: string, building: string) => call<AppStudyBuildChanged>('PATCH', `/gebouwen/${encodeURIComponent(id)}`, { building });
+
+/** Take a finished building off your island; your time, bricks and collection stay. */
+export const demolishStudyBuild = (id: string) => call<AppStudyBuildChanged>('DELETE', `/gebouwen/${encodeURIComponent(id)}`);
 
 /** Buy a day off (`yyyy-mm-dd`), so the streak holds. */
 export const buyStudyFreeDay = (date: string) => call<AppStudyOverview>('POST', '/vrije-dag', { date });

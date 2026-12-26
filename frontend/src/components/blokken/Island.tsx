@@ -45,7 +45,7 @@ import type { AppStudyFestivity, AppStudyLandmark, AppStudyLook, AppStudyVisitor
  * in the street (`lib/feest.ts`, `Feest.tsx`), on Christmas Day Santa flies over (`Kerstman.tsx`), the
  * birds of a group stand on their roofs and what a group member left stands in front of a building
  * (`figures`), a finished landmark gets a parade for a day, a click on a building says which it is
- * (`onPlot`), and your figure walks along, on a group's island also whoever studies (`people`, at most
+ * (`onPlot`), and your figure walks along, on a group's island also a few members (`people`, at most
  * five, December 2026).
  *
  * The traffic moves without React: one animation frame (`useClock`) moves every figure by setting its
@@ -56,7 +56,7 @@ const CARS = 8;
 const WALKERS = 7;
 /** On the day of the 24 hour run this many runners run on every ring, instead of the cars. */
 const RUNNERS = 4;
-/** Figures that walk along (you, whoever in your group studies): more makes the island heavy. */
+/** Figures that walk along (you, and a few group members or friends, `lib/stroll.ts`): more makes the island heavy. */
 const PEOPLE = 5;
 /** How high the road and the pavement lie (`LAND` in `kaart.py`). */
 const ROAD = 3;
@@ -188,7 +188,8 @@ type IslandProps = {
     /** A landmark that was just finished: your avatars and visitors walk around it for a day (`AppStudyCity.parade`). */
     parade?: { landmark: string; avatars: string[]; visitors: AppStudyVisitorKey[] } | null;
     /** Figures that walk along (`FigureWalker`), with two steps on the pavement. */
-    people?: IslandPerson[];
+    /** Every index is a street of its own; `null` is an empty place, so nobody jumps when another goes in. */
+    people?: (IslandPerson | null)[];
 };
 
 export function Island(props: IslandProps) {
@@ -254,7 +255,7 @@ function LoadedIsland({
         parade: plaza && parade ? `${parade.avatars.join(',')}|${parade.visitors.join(',')}` : '',
     });
 
-    const walkers = alive && plan.walks.length > 0 ? people.slice(0, PEOPLE) : [];
+    const walkers = alive && plan.walks.length > 0 ? people.slice(0, PEOPLE).flatMap((person, place) => (person ? [{ person, place }] : [])) : [];
     const clock = useClock(alive && !still && (moves.length > 0 || walkers.length > 0 || Boolean(flight) || Boolean(venue)));
     const layer = useRef<HTMLDivElement>(null);
     const stage = { scale, left: plan.left, top: plan.top + headroom };
@@ -322,14 +323,14 @@ function LoadedIsland({
                 {moves.map((move) => (
                     <MoverShape key={move.key} move={move} stage={stage} />
                 ))}
-                {walkers.map((person, index) => (
+                {walkers.map(({ person, place }) => (
                     <FigureWalker
                         key={person.key}
                         id={`figuur-${person.key}`}
                         look={person.look}
                         dusk={duskOf(look)}
-                        lane={plan.walks[(WALKERS + index) % plan.walks.length]}
-                        start={chance(index * 17 + 97)}
+                        lane={plan.walks[(WALKERS + place) % plan.walks.length]}
+                        start={chance(place * 17 + 97)}
                         layer={layer}
                         stage={stage}
                         clock={clock}

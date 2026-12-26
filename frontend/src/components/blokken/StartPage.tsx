@@ -3,7 +3,7 @@
 import Link from '@/components/ui/Link';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
-import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Lock, Pause, Play, SkipForward, Square, Users } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Lock, Pause, Play, SkipForward, Square, UserPlus, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
     chooseOvertimeBuilding,
@@ -22,6 +22,7 @@ import {
     useBlokResource,
 } from './api';
 import { AvatarImage, BuildingImage, Card, CardTitle, Choices, Coins, Confirm, LandmarkImage, ProgressBar, Segments, Sheet } from './Art';
+import { BuildingChoice } from './BuildingChoice';
 import { Collapse } from './Collapse';
 import { useBlokken } from './BlokkenShell';
 import { currentGroup, getPref, liveLine, presentMembers, setPref, shopErrorText } from './groups';
@@ -37,7 +38,7 @@ import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildi
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
 import { darkness, skyCss, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
-import { formatSpan, shortClock, t } from './lib/lang';
+import { count, formatSpan, shortClock, t } from './lib/lang';
 import { plotsOf } from './lib/layout';
 import { lookAt } from './lib/sprites';
 import {
@@ -45,12 +46,16 @@ import {
     STUDY_RUIN_CLEAR_PRICE,
     isSecretStudyBuilding,
     studyBuildingsFor,
+    type AppStudyCollection,
     type AppStudyMode,
     type AppStudyOverview,
     type AppStudySession,
     type AppStudyStopResult,
     type AppStudyTask,
 } from './lib/vtkContract';
+
+/** Where you add a friend: the VTK app in the browser, with the search field ready. */
+const ADD_FRIENDS = 'https://app.vtk.be/vrienden?zoek=1';
 
 /** The site behind the building you are working on by day, as `bg-vtk-yellow/25`; at sunset it follows the sky (`skyCss`). */
 const YELLOW_SITE = 'color-mix(in srgb, var(--color-vtk-yellow) 25%, transparent)';
@@ -162,6 +167,7 @@ export default function StartPage() {
                     onStart={(input) => void call(() => startStudySession(input))}
                     onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
                     onOverview={apply}
+                    collection={collection.data}
                 />
             )}
 
@@ -191,6 +197,7 @@ export default function StartPage() {
                     }
                 />
             </div>
+            <FriendsRow overview={overview} />
             <ShowcaseTiles overview={overview} collection={collection.data} />
             {/* Your next exam, or the question to fill them in (December 2026): under the tiles, above your landmark. */}
             {!session && exams ? <NextExamCard exams={exams} /> : null}
@@ -213,6 +220,41 @@ export default function StartPage() {
                     onClose={() => setFinished(null)}
                 />
             ) : null}
+        </div>
+    );
+}
+
+/**
+ * Your friends, under the two tiles (26 December 2026): how many you have, which opens the group with all
+ * of them, and where to add one. Adding happens in the VTK app, which also runs in the browser.
+ */
+function FriendsRow({ overview }: { overview: AppStudyOverview }) {
+    const group = overview.groups.find((entry) => entry.kind === 'allFriends');
+    const friends = group ? group.members.filter((member) => !member.isYou).length : 0;
+    const text = (
+        <>
+            <Users className="size-6 shrink-0 text-page-title" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold text-page-title">{t('Vrienden', 'Friends')}</span>
+                <span className="block truncate text-small text-fg-muted">
+                    {friends > 0 ? count(friends, t('vriend', 'friend'), t('vrienden', 'friends')) : t('Zie van elkaar wie er studeert', 'See who of you is studying')}
+                </span>
+            </span>
+        </>
+    );
+    return (
+        <div className="vtk-card flex items-center gap-3">
+            {group ? (
+                <Link href={`/blokken/groep/${encodeURIComponent(group.id)}`} className="flex min-w-0 flex-1 items-center gap-3">
+                    {text}
+                </Link>
+            ) : (
+                <div className="flex min-w-0 flex-1 items-center gap-3">{text}</div>
+            )}
+            <a href={ADD_FRIENDS} target="_blank" rel="noreferrer" className="vtk-button shrink-0" title={t('Opent de VTK-app in je browser', 'Opens the VTK app in your browser')}>
+                <UserPlus aria-hidden="true" />
+                {t('Toevoegen', 'Add')}
+            </a>
         </div>
     );
 }
@@ -260,6 +302,7 @@ function Start({
     onStart,
     onSaveSubjects,
     onOverview,
+    collection,
 }: {
     overview: AppStudyOverview;
     timetable: ReturnType<typeof useTimetable>;
@@ -267,7 +310,10 @@ function Start({
     onStart: (input: StartInput) => void;
     onSaveSubjects: (subjects: string[]) => Promise<void>;
     onOverview: (next: AppStudyOverview) => void;
+    /** How often you built each building, to show small next to its name. */
+    collection: AppStudyCollection | null;
 }) {
+    const had = collection ? new Map(collection.buildings.map((entry) => [entry.key as string, entry.count])) : null;
     const [mode, setMode] = useState<AppStudyMode>('timer');
     const [picked, setBuilding] = useState('cba');
     // With the hidden buildings you may build; what you picked and no longer may, becomes the CBA.
@@ -441,6 +487,12 @@ function Start({
                 </div>
                 <div className="text-body text-fg-secondary">
                     {mode === 'stopwatch' ? t('Je gebouw groeit mee met je tijd', 'Your building grows with your time') : buildingName(building)}
+                    {/* How often you already built it (26 December 2026): on purpose small and quiet. */}
+                    {mode !== 'stopwatch' && had ? (
+                        <span className="ml-2 text-caption text-fg-muted">
+                            {had.get(building) ? t(`${had.get(building)}× gebouwd`, `built ${had.get(building)}×`) : t('nog niet gebouwd', 'not built yet')}
+                        </span>
+                    ) : null}
                 </div>
             </div>
 
@@ -562,7 +614,10 @@ function Start({
                                         </span>
                                         {lockedBuildings.has(key) ? <LockBadge price={lockedBuildings.get(key) ?? 0} /> : null}
                                         <span className="mt-1 w-full truncate text-caption font-semibold text-fg">{buildingName(key)}</span>
-                                        <span className="text-caption text-fg-muted">{buildingSpan(key)}</span>
+                                        <span className="text-caption text-fg-muted">
+                                            {buildingSpan(key)}
+                                            {had?.get(key) ? `, ${had.get(key)}×` : ''}
+                                        </span>
                                     </button>
                                 );
                             })}
@@ -815,63 +870,6 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
 }
 
 // ── Finished ────────────────────────────────────────────────────────────────
-
-/** Buildings to choose from, as tiles side by side: after a stopwatch, or for your extra time. */
-function BuildingChoice({
-    options,
-    value,
-    had,
-    saving,
-    theme,
-    onPick,
-}: {
-    options: string[];
-    value: string | null;
-    /** How often you already had each building, or null while that is not known. */
-    had: Map<string, number> | null;
-    saving: boolean;
-    theme: string;
-    onPick: (key: string) => void;
-}) {
-    return (
-        <div role="radiogroup" className="flex gap-2 overflow-x-auto pb-1">
-            {options.map((key) => {
-                const active = key === value;
-                const count = had ? (had.get(key) ?? 0) : null;
-                const owned = count === null ? null : count === 0 ? t('Nieuw', 'New') : t(`Heb je al ${count}×`, `You have ${count}`);
-                return (
-                    <button
-                        key={key}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        aria-label={[buildingName(key), buildingSpan(key), owned].filter(Boolean).join(', ')}
-                        disabled={saving}
-                        onClick={() => onPick(key)}
-                        className={cn(
-                            'flex w-26 shrink-0 flex-col items-center gap-0.5 rounded-card border-2 bg-surface-muted p-2',
-                            active ? 'border-page-title' : 'border-transparent hover:bg-surface-hover',
-                        )}
-                    >
-                        <BuildingImage building={key} width={72} look={{ theme, night: false }} />
-                        <span className="w-full truncate text-center text-small font-semibold text-fg">{buildingName(key)}</span>
-                        <span className="text-caption text-fg-muted">{buildingSpan(key)}</span>
-                        {owned ? (
-                            <span
-                                className={cn(
-                                    'mt-0.5 rounded-full px-2 text-caption font-semibold',
-                                    count === 0 ? 'bg-page-title text-vtk-yellow' : 'bg-surface text-fg-muted',
-                                )}
-                            >
-                                {owned}
-                            </span>
-                        ) : null}
-                    </button>
-                );
-            })}
-        </div>
-    );
-}
 
 /**
  * After stopping: what you built, the bricks line by line, and your tasks to tick off. Who stayed

@@ -144,7 +144,7 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
                 <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
             ) : null}
 
-            {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} /> : null}
+            {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} pieces={oneDay} /> : null}
 
             {stats.rhythm ? (
                 <Card>
