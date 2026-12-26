@@ -2190,6 +2190,9 @@ export const STUDY_LOOK_ITEMS = {
     fanfarejas: 200,
     drakenhoodie: 200,
     harnas: 200,
+    prinses: 200,
+    prinses_bal: 200,
+    prinses_tule: 200,
     exoskelet: 300,
     toga: 300,
   },
@@ -2535,10 +2538,38 @@ export type AppStudyLookPrice = number | "praesidium" | "kring";
 export type AppStudyLookPart = keyof typeof STUDY_LOOK_ITEMS;
 export const STUDY_LOOK_PARTS = Object.keys(STUDY_LOOK_ITEMS) as AppStudyLookPart[];
 /**
- * Wie het ene heeft, heeft ook het andere: dezelfde pet, achterstevoren. Zo betaal je
- * niet twee keer voor wat je enkel anders opzet.
+ * Stukken van je figuur in meer dan één versie (26 december 2026), zoals `STUDY_AVATAR_VARIANTS`
+ * bij de panda en de eenden: je koopt het stuk één keer en kiest zelf welke je draagt. De
+ * sleutel is het stuk in de winkel, de waarden zijn de namen van de andere versies in hetzelfde
+ * deel. Elke versie staat ook in `STUDY_LOOK_ITEMS`, met dezelfde prijs.
  */
-export const STUDY_LOOK_SAME: Partial<Record<string, string>> = { "head.petachter": "head.pet" };
+export const STUDY_LOOK_VARIANTS: Readonly<Record<string, readonly string[]>> = {
+  "top.prinses": ["prinses_bal", "prinses_tule"],
+};
+
+/**
+ * Wie het ene heeft, heeft ook het andere: dezelfde pet, achterstevoren, en elke versie van een
+ * stuk uit `STUDY_LOOK_VARIANTS`. Zo betaal je niet twee keer voor wat je enkel anders opzet.
+ */
+export const STUDY_LOOK_SAME: Partial<Record<string, string>> = {
+  "head.petachter": "head.pet",
+  ...Object.fromEntries(
+    Object.entries(STUDY_LOOK_VARIANTS).flatMap(([base, names]) =>
+      names.map((name) => [`${base.slice(0, base.indexOf("."))}.${name}`, base]),
+    ),
+  ),
+};
+
+/** Elke versie van een stuk, die uit de winkel eerst: `["prinses", "prinses_bal", "prinses_tule"]`. */
+export function studyLookVariants(part: AppStudyLookPart, base: string): string[] {
+  return [base, ...(STUDY_LOOK_VARIANTS[`${part}.${base}`] ?? [])];
+}
+
+/** Het stuk in de winkel waar `name` een versie van is: `prinses` voor `prinses_bal`, de naam zelf voor de rest. */
+export function studyLookBase(part: AppStudyLookPart, name: string): string {
+  const same = STUDY_LOOK_SAME[`${part}.${name}`];
+  return same && STUDY_LOOK_VARIANTS[same]?.includes(name) ? same.slice(part.length + 1) : name;
+}
 
 export const STUDY_LOOK_BODIES = ["man", "vrouw", "neutraal"] as const;
 export type AppStudyLookBody = (typeof STUDY_LOOK_BODIES)[number];

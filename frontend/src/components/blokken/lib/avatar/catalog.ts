@@ -1,4 +1,4 @@
-import { STUDY_LOOK_ITEMS, STUDY_LOOK_MAX_EXTRAS, STUDY_LOOK_SAME, type AppStudyLook, type AppStudyLookPart, type AppStudyLookPrice, type AppStudyShop } from '../vtkContract';
+import { STUDY_LOOK_ITEMS, STUDY_LOOK_MAX_EXTRAS, STUDY_LOOK_SAME, studyLookBase, type AppStudyLook, type AppStudyLookPart, type AppStudyLookPrice, type AppStudyShop } from '../vtkContract';
 import { perLanguage, t } from '../lang';
 import { NAMEN as BAARD_NAMEN } from './stukken/baard';
 import { NAMEN as BRIL_NAMEN } from './stukken/bril';
@@ -20,12 +20,22 @@ import { NAMEN as TOP_NAMEN } from './stukken/top';
  * `hint` zegt bij een stuk voor een studierichting welke, zoals de avatars per richting
  * in de winkel.
  */
-type Label = { name: string; hint?: string };
+type Label = {
+  name: string;
+  hint?: string;
+  /** Hoe dit stuk heet tussen zijn andere versies (`STUDY_LOOK_VARIANTS`), als dat niet `name` is. */
+  version?: string;
+};
 
 /** De namen uit een bestand in `stukken/`, als `Label`. Called inside `LABELS`, so `t` reads the language of then. */
 function labels(namen: Record<string, Naam>): Record<string, Label> {
   const out: Record<string, Label> = {};
-  for (const [key, naam] of Object.entries(namen)) out[key] = { name: t(naam.nl, naam.en), ...(naam.hint ? { hint: t(naam.hint[0], naam.hint[1]) } : {}) };
+  for (const [key, naam] of Object.entries(namen))
+    out[key] = {
+      name: t(naam.nl, naam.en),
+      ...(naam.hint ? { hint: t(naam.hint[0], naam.hint[1]) } : {}),
+      ...(naam.versie ? { version: t(naam.versie[0], naam.versie[1]) } : {}),
+    };
   return out;
 }
 
@@ -314,6 +324,8 @@ export function choicesOf(part: AppStudyLookPart, shop: AppStudyShop | null): st
   const items = STUDY_LOOK_ITEMS[part] as Record<string, LookPrice>;
   return Object.keys(items).filter((name) => {
     if (!LABELS()[part][name]) return false;
+    // Een andere versie van een stuk heeft geen eigen tegel: die kies je onder het stuk zelf.
+    if (studyLookBase(part, name) !== name) return false;
     // Regel 11: wat je niet mag, zie je niet. Het praesidium ziet wat van hen is, een
     // praeses van een andere kring het lint van zijn kring.
     if (typeof items[name] === 'string') return granted(shop, part, name, items[name]);

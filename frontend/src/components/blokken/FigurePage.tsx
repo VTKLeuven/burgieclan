@@ -3,7 +3,7 @@
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 import { Check, RotateCw } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { fetchStudyShop, messageFor, updateStudyShop, useBlokResource } from './api';
 import { Card, Coins, Hint, Pixel, Segments } from './Art';
 import { useBlokken } from './BlokkenShell';
@@ -13,7 +13,7 @@ import { lookKey, useFigureImage } from './lib/avatar/render';
 import { EYES, HAIR, SKINS, type FigurePart } from './lib/avatar/voxel';
 import { t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
-import { STUDY_AVATAR_FIGURE, STUDY_LOOK_DEFAULT, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from './lib/vtkContract';
+import { STUDY_AVATAR_FIGURE, STUDY_LOOK_DEFAULT, studyLookBase, studyLookVariants, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from './lib/vtkContract';
 
 type Tab = 'lichaam' | 'gezicht' | 'haar' | 'kleren' | 'hoofd' | 'extra';
 const TABS = (): { value: Tab; label: string }[] => [
@@ -417,24 +417,69 @@ function Tiles({
     const labels = LABELS();
     const names = choicesOf(part, shop).filter((name) => !only || only(name));
     if (names.length === 0 && !none) return null;
+    // When you wear a piece with more versions, those stand under the row of its tile.
+    const worn = current === null ? null : studyLookBase(part, current);
+    const versions = worn === null ? [] : studyLookVariants(part, worn);
     return (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        <div className="grid grid-flow-row-dense grid-cols-3 gap-2 sm:grid-cols-4">
             {none ? <Tile part={part} look={look} name={null} label={none} on={current === null} preview={preview} onClick={() => onPick(null)} /> : null}
-            {names.map((name) => (
-                <Tile
-                    key={name}
-                    part={part}
-                    look={look}
-                    name={name}
-                    label={labels[part][name].name}
-                    hint={labels[part][name].hint}
-                    price={owns(shop, part, name) ? undefined : priceOf(part, name)}
-                    on={selected ? selected.includes(name) : current === name}
-                    preview={preview}
-                    onClick={() => onPick(name)}
-                />
-            ))}
+            {names.map((name) => {
+                const on = selected ? selected.includes(name) : worn === name;
+                // The tile of what you wear shows the version you chose.
+                const shown = on && current !== null ? current : name;
+                return (
+                    <Fragment key={name}>
+                        <Tile
+                            part={part}
+                            look={look}
+                            name={shown}
+                            label={labels[part][name].name}
+                            hint={labels[part][name].hint}
+                            price={owns(shop, part, name) ? undefined : priceOf(part, name)}
+                            on={on}
+                            preview={studyLookVariants(part, name).length > 1 ? 'figuur' : preview}
+                            onClick={() => onPick(shown)}
+                        />
+                        {worn === name && current !== null && versions.length > 1 ? <Versions part={part} look={look} names={versions} current={current} onPick={onPick} /> : null}
+                    </Fragment>
+                );
+            })}
         </div>
+    );
+}
+
+/** The versions of a piece you wear (`STUDY_LOOK_VARIANTS`), like the panda in the shop. */
+function Versions({ part, look, names, current, onPick }: { part: AppStudyLookPart; look: AppStudyLook; names: string[]; current: string; onPick: (name: string) => void }) {
+    return (
+        <div className="col-span-full grid gap-2 rounded-2xl border border-border bg-surface p-3">
+            <Hint>{t(`${names.length} versies in één: je kiest zelf welke je draagt.`, `${names.length} versions in one: you choose which one you wear.`)}</Hint>
+            <div role="radiogroup" className="grid grid-cols-3 gap-2">
+                {names.map((name) => (
+                    <Version key={name} part={part} look={look} name={name} on={name === current} onClick={() => onPick(name)} />
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function Version({ part, look, name, on, onClick }: { part: AppStudyLookPart; look: AppStudyLook; name: string; on: boolean; onClick: () => void }) {
+    const image = useFigureImage({ ...look, [part]: name }, 'figuur', 3);
+    const labels = LABELS()[part][name];
+    const height = 104;
+    const fit = image ? Math.min(92 / image.w, (height - 12) / image.h) : 0;
+    return (
+        <button
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={onClick}
+            className={cn('flex flex-col items-center gap-1 rounded-2xl border-2 bg-surface p-1.5 transition-colors', on ? 'border-page-title' : 'border-border hover:border-border-strong')}
+        >
+            <span className="flex w-full items-center justify-center rounded-lg" style={{ height, background: PIXEL.tiles.sky }}>
+                {image ? <Pixel src={image.uri} style={{ width: image.w * fit, height: image.h * fit }} /> : null}
+            </span>
+            <span className="line-clamp-2 text-center text-caption font-semibold text-fg">{labels?.version ?? labels?.name ?? name}</span>
+        </button>
     );
 }
 

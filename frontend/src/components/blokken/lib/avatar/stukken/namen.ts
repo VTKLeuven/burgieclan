@@ -9,6 +9,8 @@ export type Naam = {
   en: string;
   /** Een korte uitleg onder de naam, in beide talen. */
   hint?: [string, string];
+  /** Bij een stuk met meer versies (`STUDY_LOOK_VARIANTS`): hoe de versie heet die `nl` en `en` zelf is. */
+  versie?: [string, string];
   /** In bakstenen; 0 is gratis. */
   prijs: number;
   /** Enkel bij een extra: waar het zit. Twee extra's op dezelfde plaats kan niet. */
