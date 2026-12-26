@@ -57,7 +57,9 @@ type Query = Record<string, string | number | undefined>;
 
 async function call<T>(method: string, path: string, body?: unknown, query: Query = {}): Promise<T> {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries({ ...query, locale: blokLanguage() })) {
+    // `vrienden`: this version knows the group with all your friends. Without it vtk.be leaves the group out,
+    // because an older version would show "Suggest a break" there.
+    for (const [key, value] of Object.entries({ ...query, locale: blokLanguage(), vrienden: 1 })) {
         if (value !== undefined) params.set(key, String(value));
     }
     const result: unknown = await ApiClient(method, `/api/vtk_blokken${path}?${params.toString()}`, body);
