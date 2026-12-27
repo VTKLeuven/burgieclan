@@ -6,7 +6,8 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * A zip that is queued or being built, or a program zip that is scheduled to be built again.
+ * A zip that is queued or being built, a program or course zip that is scheduled to be built
+ * again, or the zip of a course that was made ahead of time.
  *
  * Only here so the table is part of the schema: App\Service\ZipExport\ZipExportJobs reads and
  * writes the rows with plain SQL, because claiming one has to be a single atomic statement (two
@@ -20,12 +21,12 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'zip_export_job')]
 class ZipExportJob
 {
-    /** The zip's content hash, or "prewarm:program:{id}" for a scheduled rebuild. */
+    /** The zip's content hash, or a prefixed key for the other kinds (see ZipExportJobs). */
     #[ORM\Id]
-    #[ORM\Column(length: 64)]
+    #[ORM\Column(length: 128)]
     private string $jobKey;
 
-    /** queued, building, failed or scheduled (see ZipExportJobs). */
+    /** One of the constants of ZipExportJobs. */
     #[ORM\Column(length: 16)]
     private string $status;
 

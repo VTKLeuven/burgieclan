@@ -9,11 +9,15 @@ use App\Factory\DocumentFactory;
 use App\Factory\ModuleFactory;
 use App\Factory\ProgramFactory;
 use App\Factory\UserFactory;
+use App\Message\RebuildCourseZip;
 use App\Message\RebuildProgramZip;
 use App\MessageHandler\BuildZipExportHandler;
 use App\Repository\DocumentRepository;
 use App\Service\ZipExport\ZipExportBuilder;
 use App\Service\ZipExport\ZipExportJobs;
+use Doctrine\DBAL\Connection;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use ZipArchive;
@@ -653,6 +657,77 @@ class DownloadZipResourceTest extends ApiTestCase
         $this->assertNotSame($first, $rebuilt);
         $this->assertFileExists($this->exportPath($rebuilt));
         $this->assertNull(self::getContainer()->get(ZipExportJobs::class)->find(ZipExportJobs::scheduleKey($program->getId())));
+    }
+
+    public function testCourseZipIsRebuiltRightAfterAnUpload(): void
+    {
+        $course = CourseFactory::createOne();
+        $courseId = (int) $course->getId();
+        $upload = fn (string $name) => DocumentFactory::createOne(
+            [
+            'course' => $course,
+            'file_name' => $this->storeFile("zip-course-$name.pdf", "%PDF-1.7\n$name"),
+            'under_review' => false,
+            ]
+        );
+
+        $upload('imported');
+        $this->assertCount(0, $this->courseRebuilds()->getSent(), 'Nothing is scheduled outside a request, like an import');
+
+        $requests = self::getContainer()->get(RequestStack::class);
+        $requests->push(new Request());
+        $upload('first');
+        $upload('second');
+        $requests->pop();
+
+        // Two files after each other, one rebuild shortly after.
+        $sent = $this->courseRebuilds()->getSent();
+        $this->assertCount(1, $sent);
+        $message = $sent[0]->getMessage();
+        $this->assertInstanceOf(RebuildCourseZip::class, $message);
+        $this->assertSame($courseId, $message->courseId);
+        $this->assertSame(60_000, $sent[0]->last(DelayStamp::class)?->getDelay());
+
+        // Built before anyone asked, and the next upload schedules again.
+        $handler = self::getContainer()->get(BuildZipExportHandler::class);
+        $exports = self::getContainer()->get('exports.storage');
+        $handler->rebuildCourse($message);
+        $jobs = self::getContainer()->get(ZipExportJobs::class);
+        $this->assertNull($jobs->find(ZipExportJobs::courseScheduleKey($courseId)));
+        $first = $this->readyZip($courseId);
+        $this->assertTrue($exports->fileExists($first . '.zip'));
+
+        // A newer one leaves the old one for whoever is still downloading it, but not forever.
+        $upload('third');
+        $handler->rebuildCourse($message);
+        $second = $this->readyZip($courseId);
+        $this->assertNotSame($first, $second);
+        $this->assertTrue($exports->fileExists($first . '.zip'));
+
+        self::getContainer()->get(Connection::class)->executeStatement(
+            "UPDATE zip_export_job SET updated_at = updated_at - INTERVAL '3 hours' WHERE status = 'superseded'"
+        );
+        $handler->rebuildCourse($message);
+        $this->assertFalse($exports->fileExists($first . '.zip'));
+        $this->assertTrue($exports->fileExists($second . '.zip'));
+
+        $this->assertSame($second . '.zip', basename($this->exportPath($this->requestExport(['courses' => ['/api/courses/' . $courseId]]))));
+    }
+
+    private function readyZip(int $courseId): string
+    {
+        $key = self::getContainer()->get(Connection::class)->fetchOne(
+            "SELECT job_key FROM zip_export_job WHERE status = 'ready' AND job_key LIKE ?",
+            ["course:$courseId:%"]
+        );
+        $this->assertIsString($key);
+
+        return substr($key, \strlen("course:$courseId:"));
+    }
+
+    private function courseRebuilds(): InMemoryTransport
+    {
+        return self::getContainer()->get('messenger.transport.zip_prewarm');
     }
 
     private function rebuilds(): InMemoryTransport

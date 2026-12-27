@@ -225,6 +225,14 @@ final class ZipExportBuilder
     }
 
     /**
+     * Removes a zip that nobody asks for anymore; one that is gone already is fine.
+     */
+    public function delete(string $hash): void
+    {
+        $this->exportsStorage->delete($hash . '.zip');
+    }
+
+    /**
      * The name the browser saves the zip under.
      */
     public function downloadName(ZipExportPlan $plan): string

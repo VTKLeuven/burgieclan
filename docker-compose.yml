@@ -126,14 +126,14 @@ services:
       - burgieclan-network
       - converter
 
-  # Builds zip downloads (the `zips` queue), apart from the previews so a whole program never
+  # Builds zip downloads (the `zips` queue, then `zip_prewarm`), apart from the previews so a whole program never
   # holds them up. Restart it after changing its handler: it does not reload code.
   zip-worker:
     container_name: burgieclan-zip-worker
     build:
       context: .
       dockerfile: ./backend/.docker/dev/Dockerfile
-    command: ["php", "bin/console", "messenger:consume", "zips", "-vv", "--time-limit=3600", "--memory-limit=192M"]
+    command: ["php", "bin/console", "messenger:consume", "zips", "zip_prewarm", "-vv", "--time-limit=3600", "--memory-limit=192M"]
     restart: unless-stopped
     volumes:
       - .:/app

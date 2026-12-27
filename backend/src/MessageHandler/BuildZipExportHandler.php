@@ -8,11 +8,13 @@ use App\Entity\DocumentCategory;
 use App\Entity\Module;
 use App\Entity\Program;
 use App\Message\BuildZipExport;
+use App\Message\RebuildCourseZip;
 use App\Message\RebuildProgramZip;
 use App\Service\ZipExport\ZipExportBuilder;
 use App\Service\ZipExport\ZipExportJobs;
 use App\Service\ZipExport\ZipExportPlan;
 use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
@@ -62,6 +64,28 @@ final class BuildZipExportHandler
         $this->jobs->finish($message->scheduleKey);
 
         $this->buildIfMissing($this->builder->plan($this->load(Program::class, [$message->programId]), [], [], []));
+    }
+
+    #[AsMessageHandler]
+    public function rebuildCourse(RebuildCourseZip $message): void
+    {
+        // From here on, a change to the course schedules the next rebuild.
+        $this->jobs->finish($message->scheduleKey);
+
+        $plan = $this->builder->plan([], [], $this->load(Course::class, [$message->courseId]), []);
+        if (null === $plan || [] === $plan->documentIds) {
+            return;
+        }
+        $this->buildIfMissing($plan);
+
+        foreach ($this->jobs->courseZipReady($message->courseId, $plan->hash) as $hash) {
+            try {
+                $this->builder->delete($hash);
+            } catch (FilesystemException $e) {
+                // It expires by itself (ZipExport).
+                $this->logger->warning('Could not delete zip {hash}: {error}', ['hash' => $hash, 'error' => $e->getMessage()]);
+            }
+        }
     }
 
     private function buildIfMissing(?ZipExportPlan $plan): void

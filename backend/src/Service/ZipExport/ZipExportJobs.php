@@ -2,15 +2,17 @@
 
 namespace App\Service\ZipExport;
 
+use App\Constants\ZipExport;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
 /**
  * The zip_export_job rows (see App\Entity\ZipExportJob): which zips are queued or being built,
- * and which program zips are scheduled to be built again.
+ * and which program and course zips are scheduled to be built again.
  *
- * Keys are a zip's content hash, "rebuild:program:{id}" for a scheduled rebuild and
- * "wanted:program:{id}" for when that program's zip was last downloaded.
+ * Keys are a zip's content hash, "rebuild:program:{id}" and "rebuild:course:{id}" for a scheduled
+ * rebuild, "wanted:program:{id}" for when that program's zip was last downloaded, and
+ * "course:{id}:{hash}" for a course zip made ahead of time.
  *
  * A key is claimed with one INSERT .. ON CONFLICT, so of two requests at the same moment only one
  * queues a build. A row whose worker stopped giving signs of life (a deploy, a crash) goes stale
@@ -22,11 +24,21 @@ final class ZipExportJobs
     public const QUEUED = 'queued';
     public const BUILDING = 'building';
     public const FAILED = 'failed';
-    /** A program zip that is rebuilt at night (ZipPrewarmListener). */
+    /** A program zip that is rebuilt at night, or a course zip in a minute (ZipPrewarmListener). */
     public const SCHEDULED = 'scheduled';
     /** A program whose zip someone downloaded: when, to know whether rebuilding it is worth it. */
     private const WANTED = 'wanted';
     private const WANTED_PREFIX = 'wanted:program:';
+    /** A course's zip as its documents are now, made ahead of time. */
+    private const READY = 'ready';
+    /** One made ahead of time for documents that changed since. */
+    private const SUPERSEDED = 'superseded';
+
+    /**
+     * How long a superseded course zip stays: links to it work for ten minutes
+     * (DocumentFileUrlGenerator), and a big download that started may take a while longer.
+     */
+    private const SUPERSEDED_SECONDS = 2 * 3600;
 
     /**
      * How long a status holds before the key can be claimed again, in seconds. A queued zip may
@@ -172,6 +184,52 @@ final class ZipExportJobs
         return 'rebuild:program:' . $programId;
     }
 
+    public static function courseScheduleKey(int $courseId): string
+    {
+        return 'rebuild:course:' . $courseId;
+    }
+
+    /**
+     * Remembers which zip a course has ready, and which earlier ones nobody can still be
+     * downloading. Zips are cached by content, so without this every upload to a course would
+     * leave a whole copy of it behind until zips expire.
+     *
+     * @return string[] the hashes of the zips to delete
+     */
+    public function courseZipReady(int $courseId, string $hash): array
+    {
+        $prefix = 'course:' . $courseId . ':';
+        $this->connection->executeStatement(
+            'UPDATE zip_export_job SET status = :superseded, updated_at = :now
+             WHERE job_key LIKE :prefix AND job_key <> :key AND status = :ready',
+            [
+                'superseded' => self::SUPERSEDED,
+                'ready' => self::READY,
+                'now' => $this->now(),
+                'prefix' => $prefix . '%',
+                'key' => $prefix . $hash,
+            ],
+        );
+        $this->connection->executeStatement(
+            'INSERT INTO zip_export_job (job_key, status, done, total, updated_at)
+             VALUES (:key, :status, 0, 0, :now)
+             ON CONFLICT (job_key) DO UPDATE SET status = EXCLUDED.status, updated_at = EXCLUDED.updated_at',
+            ['key' => $prefix . $hash, 'status' => self::READY, 'now' => $this->now()],
+        );
+        $dropped = $this->connection->fetchFirstColumn(
+            'DELETE FROM zip_export_job
+             WHERE job_key LIKE :prefix AND status = :superseded AND updated_at < :before
+             RETURNING job_key',
+            [
+                'prefix' => $prefix . '%',
+                'superseded' => self::SUPERSEDED,
+                'before' => (new \DateTimeImmutable())->modify(sprintf('-%d seconds', self::SUPERSEDED_SECONDS))->format('Y-m-d H:i:s'),
+            ],
+        );
+
+        return array_map(static fn (string $key): string => substr($key, \strlen($prefix)), $dropped);
+    }
+
     private static function wantedKey(int $programId): string
     {
         return self::WANTED_PREFIX . $programId;
@@ -179,7 +237,8 @@ final class ZipExportJobs
 
     /**
      * Drops rows of builds that ended long ago without cleaning up after themselves (a failed
-     * build, or a request whose content changed before the worker got to it).
+     * build, or a request whose content changed before the worker got to it), and of course zips
+     * that have expired since.
      */
     public function prune(): void
     {
@@ -188,6 +247,14 @@ final class ZipExportJobs
             [
                 'statuses' => [self::QUEUED, self::BUILDING, self::FAILED],
                 'before' => (new \DateTimeImmutable('-1 day'))->format('Y-m-d H:i:s'),
+            ],
+            ['statuses' => ArrayParameterType::STRING],
+        );
+        $this->connection->executeStatement(
+            'DELETE FROM zip_export_job WHERE status IN (:statuses) AND updated_at < :before',
+            [
+                'statuses' => [self::READY, self::SUPERSEDED],
+                'before' => (new \DateTimeImmutable())->modify(sprintf('-%d days', ZipExport::MAX_AGE_DAYS))->format('Y-m-d H:i:s'),
             ],
             ['statuses' => ArrayParameterType::STRING],
         );

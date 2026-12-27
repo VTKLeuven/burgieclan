@@ -186,7 +186,8 @@ services:
   zip-worker:
     # Builds zip downloads (the `zips` queue of Symfony Messenger), which for a whole program copies
     # every file out of the bucket and takes minutes: the page that asked waits and polls
-    # (DownloadZipController), and changed programs are rebuilt at night (ZipPrewarmListener). Apart
+    # (DownloadZipController). Changed courses are rebuilt right after an upload when nobody waits
+    # (`zip_prewarm`), changed programs at night (ZipPrewarmListener). Apart
     # from `worker`, so a long build never holds up document previews. Waits for the migrations
     # like `worker`. The zip is written to /tmp first, so the host needs free disk for the largest one.
     image: ghcr.io/vtkleuven/burgieclan/backend:${IMAGE_TAG:-dev}
@@ -197,7 +198,7 @@ services:
       - -c
       - >-
         until console doctrine:migrations:up-to-date >/dev/null 2>&1; do sleep 5; done;
-        exec console messenger:consume zips --time-limit=3600 --memory-limit=192M
+        exec console messenger:consume zips zip_prewarm --time-limit=3600 --memory-limit=192M
     environment:
       <<: *backend-environment
     volumes: *backend-volumes

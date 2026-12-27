@@ -1,11 +1,13 @@
 # Background work, run by the `worker` container (`messenger:consume async`).
 #
 # The queue is a table in the app's own database (messenger_messages), so there is no broker
-# to run. Two queues, each with its own consumer, so a long one never holds up the other:
+# to run. Three queues over two consumers, so a long one never holds up the others:
 #  - async (`worker`): document previews; converting an office file to PDF takes seconds to a
 #    minute, which must not hold a PHP-FPM worker (see App\Message\GenerateDocumentPreview).
 #  - zips (`zip-worker`): zip downloads, which take minutes for a whole program
 #    (see App\Controller\Api\DownloadZipController).
+#  - zip_prewarm (`zip-worker` too, but only when `zips` is empty): course zips made ahead of
+#    time after an upload, which must not hold up someone who is waiting for a zip.
 
 parameters:
     env(MESSENGER_TRANSPORT_DSN): 'doctrine://default?auto_setup=0'
@@ -32,6 +34,12 @@ framework:
                 # (App\Service\ZipExport\ZipExportJobs); retrying here would only build it twice.
                 retry_strategy:
                     max_retries: 0
+            zip_prewarm:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    queue_name: zip_prewarm
+                retry_strategy:
+                    max_retries: 0
             failed: 'doctrine://default?queue_name=failed&auto_setup=0'
 
         routing:
@@ -39,6 +47,7 @@ framework:
             'App\Message\GenerateToledoPreview': async
             'App\Message\BuildZipExport': zips
             'App\Message\RebuildProgramZip': zips
+            'App\Message\RebuildCourseZip': zip_prewarm
 
 when@test:
     framework:
@@ -50,5 +59,6 @@ when@test:
                 zips: 'sync://'
                 # Not run: every document a test creates would build its programs' zips.
                 zip_rebuilds: 'in-memory://'
+                zip_prewarm: 'in-memory://'
             routing:
                 'App\Message\RebuildProgramZip': zip_rebuilds
