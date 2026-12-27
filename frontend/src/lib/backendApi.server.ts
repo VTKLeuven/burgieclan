@@ -87,7 +87,7 @@ type SharedAnnouncementCacheEntry = {
 
 // Announcements are identical for every authenticated reader. Keep one response per locale/time
 // bucket in the Next server process, so different users do not all repeat the same backend query.
-const SHARED_ANNOUNCEMENT_TTL_MS = 5 * 60_000;
+const SHARED_ANNOUNCEMENT_TTL_MS = 60_000;
 const sharedAnnouncementCache = new Map<string, SharedAnnouncementCacheEntry>();
 
 export const usesSharedAnnouncementCache = (method: string, endpoint: string, jwt: string | null): boolean => (
@@ -105,6 +105,11 @@ export const readSharedAnnouncement = (endpoint: string): unknown | undefined =>
 };
 
 export const writeSharedAnnouncement = (endpoint: string, value: unknown): void => {
+    // Every minute brings a new key, and an old one is never read again: drop what has expired.
+    const now = Date.now();
+    for (const [key, entry] of sharedAnnouncementCache) {
+        if (entry.expiresAt <= now) sharedAnnouncementCache.delete(key);
+    }
     sharedAnnouncementCache.set(endpoint, { value, expiresAt: Date.now() + SHARED_ANNOUNCEMENT_TTL_MS });
 };
 

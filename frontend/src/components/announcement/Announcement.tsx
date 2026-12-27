@@ -15,7 +15,7 @@ export default function Announcement(props: Announcement) {
             <div className="min-w-0 flex-1">
                 <h2 className="m-0 text-body font-semibold text-fg">{title}</h2>
                 <div
-                    className="mt-0.5 text-body text-fg-secondary [&_p]:m-0 [&_p]:text-body"
+                    className="mt-0.5 text-body text-fg-secondary [&_p]:m-0 [&_p]:text-body [&_a]:font-medium [&_a]:text-link [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
                     dangerouslySetInnerHTML={{ __html: content || '' }}
                 />
             </div>

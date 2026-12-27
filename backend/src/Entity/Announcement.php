@@ -27,7 +27,6 @@ class Announcement extends Node
     private ?string $content_en = null;
 
     #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    #[Assert\GreaterThanOrEqual('now Europe/Brussels')]
     private DateTime $startTime;
 
     #[ORM\Column(type: Types::DATETIME_MUTABLE)]

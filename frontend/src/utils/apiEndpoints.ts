@@ -55,14 +55,13 @@ export const apiEndpoints = {
     athensCourse: (id: number | string) => `/api/exchange/athens/courses/${id}`,
 
     /**
-     * The announcements showing now. The time is rounded down to five minutes (Brussels time,
-     * wherever this runs), so the server and the browser, and readers within the same five
-     * minutes, ask the same question and share an answer.
+     * The announcements showing now. The time is rounded down to the minute (Brussels time,
+     * wherever this runs), so the server and the browser, and readers within the same
+     * minute, ask the same question and share an answer.
      */
     announcements: (lang: string, now = new Date()) => {
         const bucket = new Date(now);
         bucket.setSeconds(0, 0);
-        bucket.setMinutes(Math.floor(bucket.getMinutes() / 5) * 5);
         const formatted = bucket.toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace('T', ' ');
         const params = new URLSearchParams({
             'startTime[strictly_before]': formatted,

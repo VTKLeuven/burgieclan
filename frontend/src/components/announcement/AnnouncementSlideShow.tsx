@@ -26,7 +26,7 @@ export default function AnnouncementSlideShow() {
         // all: that used to hide the announcement for a frame on every homepage revisit.
         const cached = readPreloadedApi(endpoint) as HydraCollection<unknown> | undefined;
         if (cached !== undefined) {
-            // The endpoint also changes when the language or five-minute time bucket changes.
+            // The endpoint also changes when the language or one-minute time bucket changes.
             // In that case this component can stay mounted, so copy that endpoint's cached value
             // into state instead of retaining the previous locale/bucket.
             // eslint-disable-next-line react-hooks/set-state-in-effect
