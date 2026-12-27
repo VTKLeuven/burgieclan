@@ -39,11 +39,11 @@ const page = (sky: string, scenery: string): Drawing => ({
 const G = PAGE.ground;
 
 const DRAWINGS = {
-    /** All three buildings, for Home. */
+    /** All three buildings, for Home. No stars on the left, where the greeting stands. */
     leuven: () => ({
         width: WIDTH,
         height: HOME.height,
-        markup: stars([[500, 34], [452, 70], [560, 88], [606, 24], [690, 50], [742, 20], [926, 26], [1052, 30], [1104, 66], [1160, 28], [380, 44]])
+        markup: stars([[590, 92], [606, 24], [690, 50], [742, 20], [926, 26], [1052, 30], [1104, 66], [1160, 28]])
             + sunAndMoon(752, 46, 27)
             + houses(0, WIDTH, HOME.ground, SCENE.far, 11)
             + houses(560, WIDTH, HOME.ground, SCENE.mid, 29, true)
@@ -105,7 +105,7 @@ interface PageBandProps {
     title: ReactNode;
     subtitle?: ReactNode;
     scene: Scene;
-    /** Draws the night in light mode too: Home, once it is evening. Dark mode is always night. */
+    /** Draws the city at dusk in light mode: Home, once it is evening. Dark mode is always night. */
     night?: boolean;
     children?: ReactNode;
     className?: string;

@@ -16,7 +16,7 @@ const LARGE: Record<number, string> = { 2: '@[46rem]:grid-cols-2', 3: '@[46rem]:
 const WIDE: Record<number, string> = { 2: '@[60rem]:grid-cols-2', 3: '@[60rem]:grid-cols-3', 4: '@[60rem]:grid-cols-4', 5: '@[60rem]:grid-cols-5' };
 
 /**
- * The grid of `ColorTile`s. `compact` for short names (courses): two next to each other on a phone,
+ * The grid of `ColorTile`s and `ProgramTile`s. `compact` for short names (courses): two next to each other on a phone,
  * up to five on a wide page. Otherwise wide tiles for programmes, with another column only once
  * "Master ingenieurswetenschappen" fits on one line in it.
  */

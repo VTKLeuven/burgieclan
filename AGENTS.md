@@ -279,8 +279,10 @@ Zenstruck Browser. DAMA rolls the database back between tests.
   because `@layer utilities` comes after `@layer components`.
 - **House colours** (`#0f1a36`, `#ffd23f`, `#e6ecf5`) come in through a few shared pieces: `scenery/PageBand` (the band
   with Leuven drawn as inline SVG, `scenery/leuven.ts`) on top of a main page, `ui/SymbolBand` on course, programme and
-  module pages, `ui/ColorTile` in a `ui/TileGrid` (which picks the number of columns that fills the last row) and
-  `ui/IconTile`. A course gets its symbol from its title, by the keyword rules in `utils/courseSymbol.ts`; nothing is
+  module pages, `ui/ColorTile` (courses) and `ui/ProgramTile` (programmes) in a `ui/TileGrid` (which picks the number
+  of columns that fills the last row) and `ui/IconTile`. The tiles use the house colours in pastel (`--color-pastel-*`),
+  as full navy and yellow are too loud on the white panel. A programme gets its drawing from its name too, by the rules
+  in `scenery/programmes.ts`; one no rule knows gets gears. A course gets its symbol from its title, by the keyword rules in `utils/courseSymbol.ts`; nothing is
   stored, and a title no rule knows gets an open book.
 - **The sidebar never scrolls**: `Sidebar.tsx` measures how many favourite courses fit and puts the rest behind one row.
 

@@ -9,8 +9,9 @@ import { FavoriteCurriculum, TileGroupHeading } from '@/components/homepage/Favo
 import TileGrid from '@/components/ui/TileGrid';
 import PageHeader from '@/components/layout/PageHeader';
 import FavoriteButton from '@/components/ui/FavoriteButton';
-import ColorTile from '@/components/ui/ColorTile';
+import ProgramTile from '@/components/ui/ProgramTile';
 import PageBand from '@/components/scenery/PageBand';
+import { programDrawing } from '@/components/scenery/programmes';
 import { useUser } from "@/components/UserContext";
 import { HydraCollection, useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
@@ -18,7 +19,6 @@ import type { Course, Module, Program } from '@/types/entities';
 import { convertToProgram } from "@/utils/convertToEntity";
 import { searchCourses } from '@/utils/courseSearch';
 import { filtersFromParams, isEmptySearch, paramsFromFilters } from '@/utils/courseSearchParams';
-import { programSymbol } from '@/utils/courseSymbol';
 import { programQualifier, programTitle, shortProgramName } from '@/utils/curriculumLabels';
 import { GraduationCap } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -244,22 +244,19 @@ export default function CurriculumNavigator() {
                       // "(Leuven)" or "(programme for students started in …)" only where it tells two apart.
                       const twin = group.programs.some((other) => other !== program && shortProgramName(other.name) === shortProgramName(program.name));
                       return (
-                        <ColorTile
+                        <ProgramTile
                           key={program.id}
                           href={curriculumHref.program(program)}
                           apiEndpoints={apiEndpoints.programTree(program.id)}
                           kicker={[kicker, twin && programQualifier(program.name)].filter(Boolean).join(' · ')}
                           title={title}
-                          icon={programSymbol(program.name)}
-                          tone={group.key === 'bachelor' ? 'navy' : 'soft'}
-                          className="min-h-[88px]"
-                          actions={
-                            <>
-                              <span className="reveal-on-hover flex">
-                                <DownloadButton programs={[program]} className="size-7! text-current! hover:bg-current/10!" />
-                              </span>
-                              <FavoriteButton itemId={program.id} itemType="program" size={16} colorScheme="tile" />
-                            </>
+                          drawing={programDrawing(program.name)}
+                          tone={group.key === 'bachelor' ? 'navy' : 'blue'}
+                          star={<FavoriteButton itemId={program.id} itemType="program" size={16} colorScheme="tile" />}
+                          download={
+                            <span className="reveal-on-hover flex">
+                              <DownloadButton programs={[program]} className="size-7! text-current! hover:bg-current/10!" />
+                            </span>
                           }
                         />
                       );

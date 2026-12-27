@@ -218,7 +218,7 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
                     <div key={tiles} className="mt-7">
                         <Bone className="mb-3 h-5 w-28" />
                         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-3">
-                            {Array.from({ length: tiles }, (_, index) => <Bone key={index} className="h-[84px] rounded-card" />)}
+                            {Array.from({ length: tiles }, (_, index) => <Bone key={index} className="h-24 rounded-card" />)}
                         </div>
                     </div>
                 ))}

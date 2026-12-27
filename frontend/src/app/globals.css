@@ -126,8 +126,8 @@
   --color-star: #ffd23f;
   --color-star-edge: #d9a400;
 
-  /* The house colours as fills (components/ui/ColorTile, IconTile). Yellow is what is yours, new
-     or now; navy what is done or on top; the light blue everything else. `mark` is the symbol
+  /* The house colours as fills (components/ui/IconTile, the planner, exchanges). Yellow is what is
+     yours, new or now; navy what is done or on top; the light blue everything else. `mark` is the symbol
      in the corner, `muted` the small text on the fill. */
   --color-tile-soft: #e6ecf5;
   --color-on-tile-soft: #0f1a36;
@@ -139,8 +139,25 @@
   --color-tile-navy-mark: #ffd23f;
   --color-tile-yellow: #ffd23f;
   --color-on-tile-yellow: #0f1a36;
-  --color-tile-yellow-muted: #4a3f10;
-  --color-tile-yellow-mark: #c99700;
+  /* The same three in pastel, for the courses on Home and the programmes (components/ui/ColorTile and
+     ProgramTile): full navy and yellow were too loud side by side on the white panel. Text on them is
+     that of the light blue above; `panel` lies behind the drawing of a programme. */
+  --color-pastel-blue: #e6ecf5;
+  --color-pastel-blue-mark: #93a6cc;
+  --color-pastel-blue-panel: #d5dfef;
+  --color-pastel-navy: #cbd5eb;
+  --color-pastel-navy-mark: #7488b9;
+  --color-pastel-navy-panel: #b7c4e2;
+  --color-pastel-yellow: #fff0c4;
+  --color-pastel-yellow-mark: #d3a02a;
+  --color-pastel-yellow-panel: #ffe49b;
+  /* The edge of a yellow star on them, yellow on yellow included. */
+  --color-pastel-star-edge: #a87c00;
+  /* The drawings of the programmes (components/scenery/programmes.ts). */
+  --color-drawing-line: #3f5189;
+  --color-drawing-paper: #ffffff;
+  --color-drawing-shade: #aebde0;
+  --color-drawing-light: #ffd96a;
   /* A row that is new, and the column of today: the yellow at a whisper. */
   --color-highlight: #fff9e3;
   /* Under a link in running text, and under the chosen tab. */
@@ -390,8 +407,20 @@
   --color-tile-navy-mark: #ffd23f;
   --color-tile-yellow: #f0c53a;
   --color-on-tile-yellow: #0f1a36;
-  --color-tile-yellow-muted: #4a3f10;
-  --color-tile-yellow-mark: #b08300;
+  --color-pastel-blue: #222835;
+  --color-pastel-blue-mark: #7488b8;
+  --color-pastel-blue-panel: #2c3445;
+  --color-pastel-navy: #2b3657;
+  --color-pastel-navy-mark: #8ba0d6;
+  --color-pastel-navy-panel: #36436b;
+  --color-pastel-yellow: #3a3429;
+  --color-pastel-yellow-mark: #d3b469;
+  --color-pastel-yellow-panel: #494133;
+  --color-pastel-star-edge: #ffd23f;
+  --color-drawing-line: #a9bae4;
+  --color-drawing-paper: #3a4770;
+  --color-drawing-shade: #53649a;
+  --color-drawing-light: #e2c274;
   --color-highlight: #2a2820;
   --color-accent-line: #f0c53a;
 
@@ -713,8 +742,9 @@
 
   /* ---------------------------------------------------------------------
      The band at the top of a page, with Leuven drawn in it (components/scenery).
-     The drawings paint with these variables only, so one drawing serves day and
-     night: night in dark mode, and on Home once it is evening (.scene-night).
+     The drawings paint with these variables only, so one drawing serves day,
+     dusk and night: dusk on Home once it is evening (.scene-night), night
+     always in dark mode.
      --------------------------------------------------------------------- */
   .scene {
     --scene-sky: #e6ecf5;
@@ -751,33 +781,65 @@
     display: none;
   }
 
-  .scene-night,
-  :root.dark .scene {
-    --scene-sky: #0f1a36;
-    --scene-fg: #ffffff;
-    --scene-muted: #c3cde2;
-    --scene-far: #18254a;
-    --scene-mid: #1f2d58;
-    --scene-tree: #1b2950;
-    --scene-tree-2: #223262;
-    --scene-ground: #1a2748;
-    --scene-stone: #b9c7e2;
-    --scene-stone-shade: #93a5cb;
-    --scene-line: #6c81b0;
-    --scene-brick: #4a5d92;
-    --scene-brick-shade: #3d4f82;
-    --scene-wall: #54689e;
-    --scene-wall-shade: #465a8f;
-    --scene-roof: #26376b;
-    --scene-roof-light: #3d4f86;
+  /* Dusk: the city as one blue silhouette with its lights on, before a sky that turns to peach.
+     Light enough to sit on the white panel, where a night sky was one heavy dark block. */
+  .scene-night {
+    --scene-sky: linear-gradient(#cfdcf2, #e9e4ee 55%, #ffe2c4);
+    --scene-muted: #3f4a66;
+    --scene-far: #d5d3e4;
+    --scene-mid: #b9bfdb;
+    --scene-tree: #9dabd0;
+    --scene-tree-2: #8e9ec8;
+    --scene-ground: #8e9ec8;
+    --scene-stone: #8ea0cc;
+    --scene-stone-shade: #8395c4;
+    --scene-line: #a3b2d7;
+    --scene-brick: #8092c2;
+    --scene-brick-shade: #7587b9;
+    --scene-wall: #8697c6;
+    --scene-wall-shade: #798bbc;
+    --scene-roof: #6b7eb1;
+    --scene-roof-light: #7587b9;
     --scene-window: #ffd23f;
     --scene-window-2: #ffd23f;
-    --scene-arcade: #26376b;
+    --scene-arcade: #6b7eb1;
     --scene-clock: #ffd23f;
-    --scene-clock-hand: #26376b;
-    --scene-trim: #c9d5ea;
-    --scene-mark: #33447a;
-    --scene-pill: #1f2d54;
+    --scene-clock-hand: #6b7eb1;
+    --scene-trim: #a3b2d7;
+    --scene-moon: #ffffff;
+    --scene-star: #ffffff;
+  }
+
+  /* The same dusk an hour later: dim enough for the dark panel, with the last of the warm light. */
+  :root.dark .scene {
+    --scene-sky: linear-gradient(#1a2236, #2b2b45 55%, #4a3944);
+    --scene-fg: #ffffff;
+    --scene-muted: #c5cbdb;
+    --scene-far: #2d304b;
+    --scene-mid: #343a5a;
+    --scene-tree: #2d385b;
+    --scene-tree-2: #283255;
+    --scene-ground: #232c4a;
+    --scene-stone: #53639a;
+    --scene-stone-shade: #4a598d;
+    --scene-line: #6676aa;
+    --scene-brick: #4a598d;
+    --scene-brick-shade: #414f80;
+    --scene-wall: #4f5f94;
+    --scene-wall-shade: #455487;
+    --scene-roof: #35426f;
+    --scene-roof-light: #3f4d7e;
+    --scene-window: #f0cf7a;
+    --scene-window-2: #f0cf7a;
+    --scene-arcade: #35426f;
+    --scene-clock: #f0cf7a;
+    --scene-clock-hand: #35426f;
+    --scene-gold: #f0cf7a;
+    --scene-trim: #6676aa;
+    --scene-mark: #3d4a78;
+    --scene-pill: #343d63;
+    --scene-moon: #f3eee2;
+    --scene-star: #b9c3dc;
   }
 
   .scene-night .scene-sun,

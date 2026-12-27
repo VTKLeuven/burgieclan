@@ -12,7 +12,7 @@ interface FavoriteButtonProps {
     onToggle?: (isFavorite: boolean) => void;
     className?: string;
     size?: number;
-    /** `tile`: on a coloured tile, in the tile's own text colour. */
+    /** `tile`: on a coloured tile, in the tile's own text colour until it is starred. */
     colorScheme?: 'default' | 'gray' | 'tile';
 }
 
@@ -89,7 +89,8 @@ const FavoriteButton: React.FC<FavoriteButtonProps> = ({
         fillColor = isFavorite ? "fill-vtk-muted" : "";
     } else if (colorScheme === 'tile') {
         baseClasses = "grid size-7 cursor-pointer place-items-center rounded-chip transition-colors hover:bg-current/10";
-        fillColor = isFavorite ? "fill-current" : "";
+        favoriteClasses = isFavorite ? "text-pastel-star-edge" : "";
+        fillColor = isFavorite ? "fill-star" : "";
     } else {
         baseClasses += " hover:bg-vtk-paper-2";
         favoriteClasses = isFavorite

@@ -5,8 +5,8 @@
  *
  * They are strings rather than JSX: hundreds of windows and dormers that never change, which React
  * then neither builds nor compares. Everything is drawn from constants in this file, never from
- * data. The colours are the `--scene-*` variables of globals.css, so one drawing serves day and
- * night.
+ * data. The colours are the `--scene-*` variables of globals.css, so one drawing serves day, dusk
+ * and night.
  */
 
 const paint = (name: string) => `var(--scene-${name})`;
@@ -33,6 +33,8 @@ export const SCENE = {
     clockHand: paint('clock-hand'),
     gold: paint('gold'),
     trim: paint('trim'),
+    moon: paint('moon'),
+    star: paint('star'),
 } as const;
 
 const range = (length: number) => Array.from({ length }, (_, index) => index);
@@ -296,7 +298,7 @@ export function houses(from: number, to: number, ground: number, fill: string, s
 export const sunAndMoon = (x: number, y: number, radius: number) =>
     `<g class="scene-sun">${circle(x, y, radius, SCENE.gold)}</g>`
     + `<g class="scene-moon"><path d="M${r(x + radius * 0.1)} ${r(y - radius * 0.7)}a${r(radius * 0.7)} ${r(radius * 0.7)} 0 1 0 ${r(radius * 0.62)} ${r(radius * 0.98)}`
-    + `a${r(radius * 0.6)} ${r(radius * 0.6)} 0 0 1 ${r(-radius * 0.62)} ${r(-radius * 0.98)}z" fill="#f4f7fc"/></g>`;
+    + `a${r(radius * 0.6)} ${r(radius * 0.6)} 0 0 1 ${r(-radius * 0.62)} ${r(-radius * 0.98)}z" fill="${SCENE.moon}"/></g>`;
 
 export const stars = (points: [x: number, y: number][]) =>
-    `<g class="scene-moon">${points.map(([x, y], i) => circle(x, y, i % 3 ? 1.1 : 1.6, i % 4 ? '#b9c7e2' : SCENE.gold)).join('')}</g>`;
+    `<g class="scene-moon">${points.map(([x, y], i) => circle(x, y, i % 3 ? 1.1 : 1.6, i % 4 ? SCENE.star : SCENE.gold)).join('')}</g>`;

@@ -59,7 +59,6 @@ export default function MyCourses() {
                                 icon={courseSymbol(course)}
                                 tone={tileTone(index)}
                                 className="min-h-[92px]"
-                                mouseOnly
                                 actions={
                                     // All of these are starred, so the star only shows for whoever reaches for it.
                                     <span className="reveal-on-hover">

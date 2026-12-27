@@ -200,11 +200,20 @@ export function courseSymbol(course: Pick<Course, 'name' | 'nameNl' | 'nameEn'> 
     return match(names) ?? BookOpen;
 }
 
+/**
+ * What a programme is about, for matching words in it. Every one of them is an engineering degree: only
+ * what comes after that tells them apart.
+ */
+export function programSubject(name = ''): string {
+    return normalize(name.replace(/\(.*/, ''))
+        .replace(/^master (of|in)( de| het| the)?( ingenieurswetenschappen| engineering)?:?/, '')
+        .trim();
+}
+
 /** The symbol of a programme, from its specialisation: "Master in de ingenieurswetenschappen: bouwkunde". */
 export function programSymbol(name: string | undefined): LucideIcon {
     if (!name) return GraduationCap;
     const plain = normalize(name.replace(/\(.*/, ''));
     const own = PROGRAM_RULES.find(([, pattern]) => pattern.test(plain))?.[0];
-    // Every one of them is an engineering degree: only what comes after that tells them apart.
-    return own ?? match(plain.replace(/^master (of|in)( de| het| the)?( ingenieurswetenschappen| engineering)?:?/, '').trim()) ?? GraduationCap;
+    return own ?? match(programSubject(name)) ?? GraduationCap;
 }

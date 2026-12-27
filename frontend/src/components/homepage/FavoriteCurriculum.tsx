@@ -5,10 +5,11 @@ import { useUser } from '@/components/UserContext';
 import { curriculumHref } from '@/components/curriculum/curriculumLinks';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
-import ColorTile from '@/components/ui/ColorTile';
 import IconTile from '@/components/ui/IconTile';
+import ProgramTile from '@/components/ui/ProgramTile';
 import TileGrid from '@/components/ui/TileGrid';
 import SectionHeader from '@/components/ui/SectionHeader';
+import { programDrawing } from '@/components/scenery/programmes';
 import { programTitle, shortProgramName } from '@/utils/curriculumLabels';
 import { programSymbol } from '@/utils/courseSymbol';
 import { ArrowRight, Layers, Star } from 'lucide-react';
@@ -80,30 +81,28 @@ export const FavoriteCurriculum = ({ tiles = false }: { tiles?: boolean }) => {
                     {programs.map((program) => {
                         const { kicker, title } = programTitle(program.name);
                         return (
-                            <ColorTile
+                            <ProgramTile
                                 key={`program-${program.id}`}
                                 href={curriculumHref.program(program)}
                                 apiEndpoints={apiEndpoints.programTree(program.id)}
                                 kicker={kicker}
                                 title={title}
-                                icon={programSymbol(program.name)}
+                                drawing={programDrawing(program.name)}
                                 tone="yellow"
-                                className="min-h-[88px]"
-                                actions={<FavoriteButton itemId={program.id} itemType="program" size={16} colorScheme="tile" />}
+                                star={<FavoriteButton itemId={program.id} itemType="program" size={16} colorScheme="tile" />}
                             />
                         );
                     })}
                     {modules.map((module) => (
-                        <ColorTile
+                        <ProgramTile
                             key={`module-${module.id}`}
                             href={curriculumHref.module(module)}
                             apiEndpoints={apiEndpoints.moduleTree(module.id)}
                             kicker={t('home.favorite_module_label')}
                             title={module.name ?? ''}
-                            icon={Layers}
+                            drawing="books"
                             tone="yellow"
-                            className="min-h-[88px]"
-                            actions={<FavoriteButton itemId={module.id} itemType="module" size={16} colorScheme="tile" />}
+                            star={<FavoriteButton itemId={module.id} itemType="module" size={16} colorScheme="tile" />}
                         />
                     ))}
                 </TileGrid>
