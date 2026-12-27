@@ -7,6 +7,8 @@ interface SearchProps {
     onSearch: (filters: SearchFilters) => void | Promise<void>;
     clearSearch: () => void;
     loading?: boolean;
+    /** What to start with: the search in the address. */
+    initialFilters: SearchFilters;
 }
 
 export interface SearchFilters {
@@ -22,14 +24,14 @@ export interface SearchFilters {
  * for semester, credits and favourites. Searching is client-side once the tree is loaded, so a
  * short pause after typing is enough; Enter searches straight away.
  */
-export default function CurriculumSearchBar({ onSearch, clearSearch, loading = false }: SearchProps) {
+export default function CurriculumSearchBar({ onSearch, clearSearch, loading = false, initialFilters }: SearchProps) {
     const { t } = useTranslation();
-    const [query, setQuery] = useState('');
+    const [query, setQuery] = useState(initialFilters.query);
     const [showFilters, setShowFilters] = useState(false);
-    const [semester, setSemester] = useState<number | null>(null);
-    const [minCredits, setMinCredits] = useState<string>('');
-    const [maxCredits, setMaxCredits] = useState<string>('');
-    const [showOnlyFavorites, setShowOnlyFavorites] = useState(false);
+    const [semester, setSemester] = useState<number | null>(initialFilters.semester ?? null);
+    const [minCredits, setMinCredits] = useState<string>(initialFilters.minCredits?.toString() ?? '');
+    const [maxCredits, setMaxCredits] = useState<string>(initialFilters.maxCredits?.toString() ?? '');
+    const [showOnlyFavorites, setShowOnlyFavorites] = useState(initialFilters.showOnlyFavorites);
     const onSearchRef = useRef(onSearch);
     const clearRef = useRef(clearSearch);
     useEffect(() => {

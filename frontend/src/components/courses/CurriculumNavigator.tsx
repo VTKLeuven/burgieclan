@@ -1,6 +1,6 @@
 'use client'
 
-import Loading from '@/components/loading/LoadingPage';
+import Loading, { RowsSkeleton } from '@/components/loading/LoadingPage';
 import CurriculumSearchBar, { SearchFilters } from '@/components/courses/CurriculumSearchBar';
 import CurriculumSearchResults, { CourseHit } from '@/components/curriculum/CurriculumSearchResults';
 import { curriculumHref } from '@/components/curriculum/curriculumLinks';
@@ -16,12 +16,17 @@ import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Course, Module, Program } from '@/types/entities';
 import { convertToProgram } from "@/utils/convertToEntity";
 import { matchedAlternateTitle } from '@/utils/courseName';
+import { filtersFromParams, isEmptySearch, paramsFromFilters } from '@/utils/courseSearchParams';
 import { programQualifier, shortProgramName } from '@/utils/curriculumLabels';
 import { courseMatchesFilters, initializeFuseInstances } from '@/utils/curriculumSearchUtils';
 import { ChevronRight, GraduationCap } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiEndpoints } from '@/utils/apiEndpoints';
+
+/** The whole curriculum, which a search looks through. */
+const TREE_ENDPOINT = '/api/programs/tree?pagination=false&order[name]=asc';
 
 /** Every course in the curriculum, each with the branch it hangs under. */
 function flatten(programs: Program[]): CourseHit[] {
@@ -40,6 +45,20 @@ function flatten(programs: Program[]): CourseHit[] {
   return hits;
 }
 
+/** The courses that match, those only found by their other-language title last. */
+function search(hits: CourseHit[], filters: SearchFilters, favorites: Course[]): CourseHit[] {
+  const filtered = hits.filter((hit) => courseMatchesFilters(hit.course, filters, favorites));
+  const query = filters.query;
+  if (query) {
+    filtered.sort((a, b) => {
+      const aAlt = matchedAlternateTitle(a.course, query) ? 1 : 0;
+      const bAlt = matchedAlternateTitle(b.course, query) ? 1 : 0;
+      return aAlt - bAlt;
+    });
+  }
+  return filtered;
+}
+
 /**
  * The top of the curriculum: the list of programmes, and a search that answers with courses.
  *
@@ -54,16 +73,51 @@ export default function CurriculumNavigator() {
     const preloaded = readPreloadedApi(programsEndpoint) as HydraCollection<unknown> | undefined;
     return preloaded?.['hydra:member'].map(convertToProgram) ?? [];
   });
-  const [allHits, setAllHits] = useState<CourseHit[] | null>(null);
-  const [results, setResults] = useState<CourseHit[] | null>(null);
-  const [activeQuery, setActiveQuery] = useState('');
-  const [searching, setSearching] = useState(false);
+  const { user } = useUser();
+  const searchParams = useSearchParams();
+  const address = searchParams.toString();
+  // Coming back from a course: the search in the address, answered on the first frame when the
+  // curriculum is still in memory.
+  const [initialFilters, setInitialFilters] = useState(() => filtersFromParams(searchParams));
+  const [allHits, setAllHits] = useState<CourseHit[] | null>(() => {
+    const preloaded = readPreloadedApi(TREE_ENDPOINT) as HydraCollection<unknown> | undefined;
+    return preloaded && !isEmptySearch(initialFilters)
+      ? flatten(preloaded['hydra:member'].map(convertToProgram))
+      : null;
+  });
+  const [results, setResults] = useState<CourseHit[] | null>(() =>
+    allHits ? search(allHits, initialFilters, user?.favoriteCourses ?? []) : null);
+  const [activeQuery, setActiveQuery] = useState(initialFilters.query);
+  const [searching, setSearching] = useState(!isEmptySearch(initialFilters) && !allHits);
   const searchVersion = useRef(0);
+  // Remounts the search bar when the address changes from outside, see below.
+  const [barKey, setBarKey] = useState(0);
+  const written = useRef<string[]>([address]);
 
   const { request: requestPrograms, loading: initialLoading, error: programError } = useApi<HydraCollection<unknown>>();
   const { request: requestTree, error: treeError } = useApi<HydraCollection<unknown>>();
   const { t } = useTranslation();
-  const { user } = useUser();
+
+  /** Replaces rather than pushes: back should leave the search, not undo it letter by letter. */
+  const writeAddress = (filters: SearchFilters | null) => {
+    const query = filters ? paramsFromFilters(filters) : '';
+    if (query === new URLSearchParams(window.location.search).toString()) return;
+    written.current.push(query);
+    window.history.replaceState(null, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
+  };
+
+  // A search written above comes back here as the new address and needs nothing. Any other
+  // change is a navigation to this same page, such as "Courses" in the sidebar: start from that.
+  useEffect(() => {
+    const index = written.current.indexOf(address);
+    if (index !== -1) {
+      written.current.splice(0, index);
+      return;
+    }
+    written.current = [address];
+    setInitialFilters(filtersFromParams(new URLSearchParams(address)));
+    setBarKey((key) => key + 1);
+  }, [address]);
 
   useEffect(() => {
     if (programs.length > 0) {
@@ -89,7 +143,7 @@ export default function CurriculumNavigator() {
   const loadCurriculum = useCallback(async (): Promise<CourseHit[] | null> => {
     if (allHits) return allHits;
 
-    const result = await requestTree('GET', '/api/programs/tree?pagination=false&order[name]=asc');
+    const result = await requestTree('GET', TREE_ENDPOINT);
     if (!result) return null;
 
     const hits = flatten(result['hydra:member'].map(convertToProgram));
@@ -98,15 +152,13 @@ export default function CurriculumNavigator() {
   }, [allHits, requestTree]);
 
   const handleSearch = async (filters: SearchFilters) => {
-    const version = ++searchVersion.current;
-
-    const isEmpty = !filters.query && !filters.semester && !filters.minCredits
-      && !filters.maxCredits && !filters.showOnlyFavorites;
-    if (isEmpty) {
-      setActiveQuery('');
-      setResults(null);
+    if (isEmptySearch(filters)) {
+      clearSearch();
       return;
     }
+
+    const version = ++searchVersion.current;
+    writeAddress(filters);
 
     setSearching(true);
     const hits = await loadCurriculum();
@@ -114,22 +166,13 @@ export default function CurriculumNavigator() {
     setSearching(false);
     if (!hits) return;
 
-    const favorites: Course[] = user?.favoriteCourses ?? [];
-    const filtered = hits.filter((hit) => courseMatchesFilters(hit.course, filters, favorites));
-    if (filters.query) {
-      const query = filters.query;
-      filtered.sort((a, b) => {
-        const aAlt = matchedAlternateTitle(a.course, query) ? 1 : 0;
-        const bAlt = matchedAlternateTitle(b.course, query) ? 1 : 0;
-        return aAlt - bAlt;
-      });
-    }
-    setActiveQuery(filters.query ?? '');
-    setResults(filtered);
+    setActiveQuery(filters.query);
+    setResults(search(hits, filters, user?.favoriteCourses ?? []));
   };
 
   const clearSearch = () => {
     searchVersion.current += 1;
+    writeAddress(null);
     setSearching(false);
     setActiveQuery('');
     setResults(null);
@@ -154,7 +197,13 @@ export default function CurriculumNavigator() {
         />
 
         <div className="mt-6">
-          <CurriculumSearchBar onSearch={handleSearch} clearSearch={clearSearch} loading={searching} />
+          <CurriculumSearchBar
+            key={barKey}
+            initialFilters={initialFilters}
+            onSearch={handleSearch}
+            clearSearch={clearSearch}
+            loading={searching}
+          />
         </div>
 
         <div className="sr-only" role="status" aria-live="polite">
@@ -167,7 +216,8 @@ export default function CurriculumNavigator() {
 
         {!programError && (results
           ? <CurriculumSearchResults hits={results} query={activeQuery} />
-          : (
+          // Opened on a search: its results are on their way, so not the programmes first.
+          : searching && address !== '' ? <RowsSkeleton rows={6} className="mt-5" /> : (
             // grid-cols-1 is minmax(0, 1fr): an implicit column grows to the longest programme name,
             // which pushed the whole page sideways on a phone instead of truncating the names.
             <div className="mt-5 grid grid-cols-1 gap-8">
