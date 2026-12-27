@@ -23,6 +23,9 @@ enum Feature: string
     /** On refuses videos on the Toledo tab. Links to videos elsewhere stay possible. */
     case TOLEDO_BLOCK_VIDEOS = 'toledo_block_videos';
 
+    /** On refuses links on the Toledo tab, so only files can be shared. */
+    case TOLEDO_BLOCK_LINKS = 'toledo_block_links';
+
     public function label(): string
     {
         return match ($this) {
@@ -30,6 +33,7 @@ enum Feature: string
             self::EXCHANGE => 'Exchanges',
             self::TOLEDO => 'Toledo',
             self::TOLEDO_BLOCK_VIDEOS => 'Toledo: block video uploads',
+            self::TOLEDO_BLOCK_LINKS => 'Toledo: block links',
         };
     }
 
@@ -48,6 +52,8 @@ enum Feature: string
                 . 'moderators keep access in the admin.',
             self::TOLEDO_BLOCK_VIDEOS => 'On refuses video files on the Toledo tab. Videos already there stay, and '
                 . 'links to videos elsewhere stay possible.',
+            self::TOLEDO_BLOCK_LINKS => 'On refuses links on the Toledo tab, so students can only share files. Links '
+                . 'already there stay.',
         };
     }
 }

@@ -210,8 +210,8 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   (`StorageRangeReader`), a few at a time: production has 8 PHP workers for the whole site. Files live under `toledo/`
   in the documents storage (`ToledoFileStore`), deleted with their item (`ToledoFileCleanup`). `ToledoDocumentMover`
   moves approved documents there ("Move to Toledo", per row under Pending Documents or as a batch action); approved
-  ones count as reviewed. Two `Feature` switches: `toledo` (the whole tab and its API) and `toledo_block_videos`
-  (refuses video uploads).
+  ones count as reviewed. Three `Feature` switches: `toledo` (the whole tab and its API), `toledo_block_videos`
+  (refuses video uploads) and `toledo_block_links` (refuses links).
 - **Course notifications**: a favourite course ("Mijn vakken") is a followed course; `User::$mutedCourses` holds
   the exceptions (the bell next to the star). `CourseNotifier` fans out with one DBAL statement per event from
   `CourseNotificationListener` (document out of review, course comment, exam started) and from

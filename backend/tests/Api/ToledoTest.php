@@ -172,6 +172,20 @@ class ToledoTest extends ApiTestCase
         }
     }
 
+    public function testLinksAreOnlyRefusedWhileBlocked(): void
+    {
+        $course = CourseFactory::createOne();
+        $this->link($course, 'https://example.com/a')->assertStatus(201);
+
+        self::enableFeature(Feature::TOLEDO_BLOCK_LINKS);
+        $this->link($course, 'https://example.com/b')->assertStatus(422)->assertJsonMatches('reason', 'link');
+        $this->upload($course, 'les.txt', 'Les 1')->assertStatus(201);
+        // The link from before stays.
+        $this->browser()->get('/api/toledo/courses/' . $course->getId(), $this->auth())
+            ->assertStatus(200)
+            ->assertJsonMatches('length(items)', 2);
+    }
+
     public function testACourseIsRequired(): void
     {
         $this->browser()->post(

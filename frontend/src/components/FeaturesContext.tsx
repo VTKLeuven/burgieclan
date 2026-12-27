@@ -8,6 +8,7 @@ const FeaturesContext = createContext<Features>({
     exchange: false,
     toledo: false,
     toledo_block_videos: false,
+    toledo_block_links: false,
 });
 
 /** The feature switches, read once by the root layout (getFeatures) for every page below it. */

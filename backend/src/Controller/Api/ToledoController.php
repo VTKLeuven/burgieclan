@@ -128,9 +128,13 @@ class ToledoController extends AbstractController
     }
 
     #[Route('/api/toledo/links', name: 'api_toledo_link', methods: ['POST'])]
-    public function shareLink(Request $request): JsonResponse
+    public function shareLink(Request $request, FeatureFlags $features): JsonResponse
     {
         $this->rateLimiter->consume($this->shareLimiter, 'You are sharing a lot at once. Try again later.');
+
+        if ($features->isEnabled(Feature::TOLEDO_BLOCK_LINKS)) {
+            return self::invalid('Links cannot be shared.', 'link');
+        }
 
         $body = json_decode($request->getContent(), true);
         $body = is_array($body) ? $body : [];

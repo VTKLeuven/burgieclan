@@ -54,7 +54,7 @@ export function useToledoCourse(id: string | null): { detail: ToledoCourseDetail
     return { detail: value, failed: failed || id === null };
 }
 
-export type ToledoProblem = 'video' | 'file' | 'size' | 'course' | 'url' | 'rate' | 'unavailable' | 'other';
+export type ToledoProblem = 'video' | 'link' | 'file' | 'size' | 'course' | 'url' | 'rate' | 'unavailable' | 'other';
 export type ToledoShareResult = 'shared' | 'duplicate' | { problem: ToledoProblem };
 
 const share = async (endpoint: string, body: unknown): Promise<ToledoShareResult> => {
@@ -70,7 +70,7 @@ const share = async (endpoint: string, body: unknown): Promise<ToledoShareResult
         if (status === 413) return { problem: 'size' };
         if (status === 429) return { problem: 'rate' };
         if (status === 404) return { problem: 'unavailable' };
-        const known = (['video', 'file', 'course', 'url'] as const).find((name) => name === reason);
+        const known = (['video', 'link', 'file', 'course', 'url'] as const).find((name) => name === reason);
         return { problem: known ?? 'other' };
     }
     return (result as { duplicate?: unknown } | null)?.duplicate === true ? 'duplicate' : 'shared';
