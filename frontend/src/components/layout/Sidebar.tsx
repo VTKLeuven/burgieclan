@@ -32,6 +32,7 @@ import {
     CircleHelp,
     Earth,
     ExternalLink,
+    FolderDown,
     GraduationCap,
     House,
     Languages,
@@ -176,6 +177,7 @@ export default function Sidebar({ onNavigate, onCollapse }: {
     const { t, i18n } = useTranslation();
     const { user, isAdmin } = useUser();
     const exchangeOn = useFeature('exchange');
+    const toledoOn = useFeature('toledo');
     const blokkenOn = useBlokkenAvailable();
     const router = useRouter();
     const path = stripLocale(usePathname());
@@ -288,6 +290,15 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                     active={shownActive('/courses', inCurriculum && !courses.some((c) => c.id === activeCourseId))}
                     onNavigate={follow('/courses')}
                 />
+                {user && toledoOn && (
+                    <NavItem
+                        href="/toledo"
+                        icon={<FolderDown />}
+                        label={t('toledo.nav')}
+                        active={shownActive('/toledo', isActive('/toledo'))}
+                        onNavigate={follow('/toledo')}
+                    />
+                )}
                 {user && (
                     <NavItem
                         href="/planner"

@@ -47,7 +47,7 @@ final class DocumentFactory extends PersistentObjectFactory
                 'creator' => UserFactory::randomOrCreate(),
                 // Selects a random file from the 'data/documents' directory and assigns its basename to 'file_name'.
                 // Uses the 'glob' function to get all files in the directory and 'randomElement' to pick one randomly.
-                'file_name' => basename(self::faker()->randomElement(glob('data/documents/*'))),
+                'file_name' => basename(self::faker()->randomElement(array_filter(glob('data/documents/*'), is_file(...)))),
                 'year' => $this->generateYear(),
                 'tags' => TagFactory::randomSet($tagsNeeded),
             ];

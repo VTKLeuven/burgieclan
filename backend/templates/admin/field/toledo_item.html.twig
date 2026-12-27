@@ -1,0 +1,14 @@
+{# @var entity \EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto #}
+{# Opens what a student shared on the Toledo tab: a link in full, so a moderator sees where it goes,
+   or the file through the admin session (ToledoFileController::forAdmin). #}
+{% set item = entity.instance %}
+{% if item.isLink %}
+    <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-link"></i> {{ item.url }}</a>
+{% else %}
+    <a href="{{ path('admin_toledo_file', {fileName: item.fileName}) }}" target="_blank" rel="noopener">
+        <i class="fa-regular fa-file"></i> {{ item.extension|upper }}
+    </a>
+    {% if item.fileSize is not null %}
+        <span class="text-muted">({{ (item.fileSize / 1024 / 1024)|number_format(1) }} MB)</span>
+    {% endif %}
+{% endif %}

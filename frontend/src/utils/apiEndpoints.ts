@@ -47,6 +47,9 @@ export const apiEndpoints = {
     /** Every exchange destination with its number of reports, and the latest reports. */
     exchange: () => '/api/exchange',
     exchangeDestination: (id: number | string) => `/api/exchange/destinations/${id}`,
+    /** The temporary Toledo tab: which courses have material, and one course's. */
+    toledo: () => '/api/toledo',
+    toledoCourse: (id: number | string) => `/api/toledo/courses/${id}`,
     /** The ATHENS courses of the current catalogue, with the reader's own stars. */
     athens: () => '/api/exchange/athens',
     athensCourse: (id: number | string) => `/api/exchange/athens/courses/${id}`,

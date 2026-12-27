@@ -17,11 +17,19 @@ enum Feature: string
     /** Exchanges: the destinations and reports of students who studied abroad, and the short options. */
     case EXCHANGE = 'exchange';
 
+    /** The temporary Toledo tab, where students share course material while Toledo is down. */
+    case TOLEDO = 'toledo';
+
+    /** On refuses videos on the Toledo tab. Links to videos elsewhere stay possible. */
+    case TOLEDO_BLOCK_VIDEOS = 'toledo_block_videos';
+
     public function label(): string
     {
         return match ($this) {
             self::EXAM_RECONSTRUCTIONS => 'Exam reconstructions',
             self::EXCHANGE => 'Exchanges',
+            self::TOLEDO => 'Toledo',
+            self::TOLEDO_BLOCK_VIDEOS => 'Toledo: block video uploads',
         };
     }
 
@@ -34,6 +42,11 @@ enum Feature: string
             self::EXCHANGE => 'The Uitwisselingen pages: exchange destinations with the reports of students who went '
                 . 'there, and the shorter options abroad. Off hides the sidebar item and the pages, and the API '
                 . 'refuses exchange requests. Moderators keep reviewing reports in the admin.',
+            self::TOLEDO => 'The temporary Toledo tab: students share course material per course, anonymously and '
+                . 'without review, while Toledo is down. Off hides the sidebar item and the pages, and the API '
+                . 'refuses Toledo requests. Nothing is deleted, and moderators keep access in the admin.',
+            self::TOLEDO_BLOCK_VIDEOS => 'On refuses video files on the Toledo tab. Videos already there stay, and '
+                . 'links to videos elsewhere stay possible.',
         };
     }
 }

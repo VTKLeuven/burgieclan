@@ -639,6 +639,30 @@ export interface NotificationFeed {
     items: AppNotification[];
 }
 
+export type ToledoCourse = Pick<Course, 'id' | 'code' | 'name' | 'nameNl' | 'nameEn'>;
+
+/** A course on the Toledo tab, with how much was shared for it. */
+export interface ToledoCourseCount extends ToledoCourse {
+    files: number;
+    links: number;
+}
+
+/** A shared file, or a link when `url` is set. Never says who shared it. */
+export interface ToledoItem {
+    id: number;
+    title: string;
+    url: string | null;
+    extension: string | null;
+    size: number | null;
+    /** A day, as YYYY-MM-DD. */
+    addedOn: string;
+}
+
+export interface ToledoCourseDetail {
+    course: ToledoCourse;
+    items: ToledoItem[];
+}
+
 /** How an exchange is arranged, from the destination's country. */
 export type ExchangeScheme = 'erasmus' | 'semp' | 'bilateral' | 'belgium';
 

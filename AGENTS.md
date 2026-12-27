@@ -198,6 +198,13 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   (`ZipExportJobs`, plain SQL) tells a request what the worker is doing. Programs downloaded in the last 30 days
   are rebuilt the night after a change (`ZipPrewarmListener`, `RebuildProgramZip`). In tests `zips` is `sync://`.
   Restart `zip-worker` after changing the builder or handler.
+- **Toledo** (`/toledo`, temporary, while KU Leuven's Toledo is down): files and links students share per course,
+  apart from `Document` on purpose, so nothing of it reaches search, zips, course pages or notifications.
+  `ToledoItem` stores no uploader and the API only gives the day it was added: sharing is anonymous, also to admins.
+  No review; moderators delete afterwards (admin, Toledo). Files live under `toledo/` in the documents storage
+  (`ToledoFileStore`), deleted with their item (`ToledoFileCleanup`). `ToledoDocumentMover` moves approved
+  documents there (batch action "Move to Toledo"). Two `Feature` switches: `toledo` (the whole tab and its API) and
+  `toledo_block_videos` (refuses video uploads).
 - **Course notifications**: a favourite course ("Mijn vakken") is a followed course; `User::$mutedCourses` holds
   the exceptions (the bell next to the star). `CourseNotifier` fans out with one DBAL statement per event from
   `CourseNotificationListener` (document out of review, course comment, exam started) and from

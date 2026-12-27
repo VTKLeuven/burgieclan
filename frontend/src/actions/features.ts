@@ -3,11 +3,16 @@
 import { captureException } from '@sentry/nextjs';
 
 /** The admin's feature switches (backend App\Constants\Feature), keyed by name. */
-export type Feature = 'exam_reconstructions' | 'exchange';
+export type Feature = 'exam_reconstructions' | 'exchange' | 'toledo' | 'toledo_block_videos';
 export type Features = Record<Feature, boolean>;
 
 /** What a page sees when the switches cannot be read: everything off, like a feature without a row. */
-const ALL_OFF: Features = { exam_reconstructions: false, exchange: false };
+const ALL_OFF: Features = {
+    exam_reconstructions: false,
+    exchange: false,
+    toledo: false,
+    toledo_block_videos: false,
+};
 
 /**
  * Reads which features are switched on. Public on the backend, so no token is needed; uncached,
