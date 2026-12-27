@@ -4,8 +4,10 @@ import DocumentList from "@/components/documentcategorypage/DocumentList";
 import FavoriteDocuments from "@/components/documentcategorypage/FavoriteDocuments";
 import CreateDocumentButton from "@/components/ui/CreateDocumentButton";
 import DownloadButton from "@/components/ui/DownloadButton";
+import KindTile from "@/components/ui/KindTile";
 import CurriculumPageHeader from "@/components/ui/DynamicBreadcrumb";
 import type { Course, DocumentCategory } from "@/types/entities";
+import { kindLook } from '@/utils/documentKinds';
 import { courseTitle } from '@/utils/courseName';
 import Link from '@/components/ui/Link';
 
@@ -25,20 +27,26 @@ export default function DocumentCategoryPage({ category, course }: DocumentCateg
     return (
         <>
             <CurriculumPageHeader
-                actions={<CreateDocumentButton initialData={{ course, category }} size={16} />}
+                actions={
+                    <CreateDocumentButton initialData={{ course, category }} size={16} />
+                }
             />
 
             <div className="vtk-shell">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <h1 className="vtk-page-title">{category.name}</h1>
-                    <DownloadButton courses={[course]} category={category} size={20} />
+                <div className="flex items-center gap-3.5">
+                    <KindTile look={kindLook(category)} size="xl" className="hidden sm:grid" />
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <h1 className="vtk-page-title">{category.name}</h1>
+                            <DownloadButton courses={[course]} category={category} showText className="vtk-button-sm" />
+                        </div>
+                        <p className="vtk-page-subtitle m-0">
+                            <Link href={`/course/${course.id}`} className="hover:text-fg hover:underline">
+                                {courseName}
+                            </Link>
+                        </p>
+                    </div>
                 </div>
-                <p className="vtk-page-subtitle m-0">
-                    <Link href={`/course/${course.id}`} className="hover:text-fg hover:underline">
-                        {courseName}
-                    </Link>
-                    {course.code && <span className="tabular"> · {course.code}</span>}
-                </p>
 
                 <div className="mt-6 grid gap-8">
                     <FavoriteDocuments category={category} course={course} />

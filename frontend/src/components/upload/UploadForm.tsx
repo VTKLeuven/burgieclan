@@ -1,17 +1,20 @@
 import { Checkbox } from "@/components/ui/Checkbox";
 import FormField from '@/components/ui/FormField';
 import { Text } from '@/components/ui/Text';
+import CategoryPicker from '@/components/upload/CategoryPicker';
 import { UploadField } from '@/components/upload/UploadField';
 import UploadTagFilter from '@/components/upload/UploadTagFilter';
 import { useUser } from '@/components/UserContext';
 import { useFormFields } from '@/hooks/useFormFields';
-import { COURSE_SEARCH_MIN_LENGTH, useCourseSearch } from '@/hooks/useCourseSearch';
+import { useCourseSearch } from '@/hooks/useCourseSearch';
+import { useCourseIndex } from '@/hooks/useCourseIndex';
 import { useYearOptions } from '@/hooks/useYearOptions';
 import { Course, DocumentCategory } from '@/types/entities';
 import { UploadFormData } from '@/types/upload';
+import { suggestCategory } from '@/utils/documentKinds';
 import { getSuggestedNameFromFilename } from '@/utils/documentNameSuggestion';
 import { documentSchema } from '@/utils/validation/documentSchema';
-import { courseTitle } from '@/utils/courseName';
+import { courseTitle, sortCoursesByName } from '@/utils/courseName';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useForm, useWatch, type FieldError } from 'react-hook-form';
@@ -45,12 +48,14 @@ export default function UploadForm({
         register,
         handleSubmit,
         setValue,
+        getValues,
         control,
         formState: { errors },
     } = useForm<UploadFormData>({
         resolver: yupResolver<UploadFormData, unknown, UploadFormData>(documentSchema(t)),
         defaultValues: {
             anonymous: user?.defaultAnonymous,
+            aiGenerated: false,
             tagIds: [],
             tagQueries: [],
             parts: []
@@ -61,50 +66,49 @@ export default function UploadForm({
     const {
         courses,
         isSearching: isSearchingCourses,
-        error: courseSearchError,
+        failed: courseSearchFailed,
     } = useCourseSearch(courseQuery);
+    const { index } = useCourseIndex();
     const yearOptions = useYearOptions();
     const initialCourse = initialData?.course;
 
-    const availableCourses = useMemo(
-        () => (initialCourse && !courses.some(course => course.id === initialCourse.id)
-            ? [initialCourse, ...courses]
-            : courses),
-        [courses, initialCourse],
-    );
+    // Before anything is typed: the course this was opened from, then the reader's own.
+    const availableCourses = useMemo(() => {
+        if (courseQuery.trim()) return courses;
+        const own = sortCoursesByName(user?.favoriteCourses ?? [], i18n.language)
+            .filter((course) => course.id !== initialCourse?.id);
+        return initialCourse ? [initialCourse, ...own] : own;
+    }, [courseQuery, courses, i18n.language, initialCourse, user?.favoriteCourses]);
 
-    // Sort the small result set by its localized display label, including accents.
-    const courseOptions = useMemo(() => {
-        return availableCourses
-            .map(course => ({
-                id: course.id,
-                name: (() => {
-                    const title = courseTitle(course) || course.name;
-                    if (title && course.code) return `${title} (${course.code})`;
-                    return title || course.code || `${t('upload.form.course.label')} #${course.id}`;
-                })(),
-            }))
-            .sort((a, b) => a.name.localeCompare(b.name, i18n.language));
-    }, [availableCourses, i18n.language, t]);
-
-    const categoryOptions = useMemo(() => {
-        return categories.map(cat => ({
-            id: cat.id,
-            name: cat.name || `${t('upload.form.category.label')} #${cat.id}`
-        }));
-    }, [categories, t]);
+    // In the order of the search, the best match first.
+    const courseOptions = useMemo(() => availableCourses.map(course => {
+        const title = courseTitle(course);
+        return {
+            id: course.id,
+            name: title && course.code ? `${title} (${course.code})` : title || course.code || `${t('upload.form.course.label')} #${course.id}`,
+        };
+    }), [availableCourses, t]);
 
     // Watch the file, name, course and parts fields using useWatch for better memoization compatibility
     const watchedFile = useWatch({ control, name: 'file' });
     const watchedName = useWatch({ control, name: 'name' });
+    const watchedCategory = useWatch({ control, name: 'category' });
+    const filename = watchedFile instanceof File ? watchedFile.name : '';
+    const isArchive = /\.(zip|rar|7z)$/i.test(filename);
+    const suggestedCategory = useMemo(
+        () => (filename ? suggestCategory(filename, categories) : undefined),
+        [filename, categories],
+    );
     const watchedCourseId = useWatch({ control, name: 'course' });
     const watchedParts = useWatch({ control, name: 'parts' });
     const selectedParts = useMemo(() => watchedParts ?? [], [watchedParts]);
 
     const selectedCourseParts = useMemo(() => {
-        const matched = availableCourses.find(course => course.id === watchedCourseId);
-        return matched?.parts ?? [];
-    }, [availableCourses, watchedCourseId]);
+        if (watchedCourseId === undefined) return [];
+        return index?.courseById.get(Number(watchedCourseId))?.parts
+            ?? (initialCourse?.id === watchedCourseId ? initialCourse?.parts : undefined)
+            ?? [];
+    }, [index, initialCourse, watchedCourseId]);
 
     const allPartsSelected = selectedCourseParts.length > 0
         && selectedCourseParts.every(part => selectedParts.includes(part));
@@ -140,6 +144,13 @@ export default function UploadForm({
         }
     }, [watchedFile, watchedName, setValue]);
 
+    // The folder its name points to, unless one is chosen already or the form came with one.
+    useEffect(() => {
+        if (suggestedCategory && !initialData?.category && !getValues('category')) {
+            setValue('category', suggestedCategory.id, { shouldValidate: true });
+        }
+    }, [suggestedCategory, initialData?.category, getValues, setValue]);
+
     // Preset values already identify the selected API resources. They do not need the full
     // course catalogue to be downloaded before React Hook Form can accept them.
     useEffect(() => {
@@ -170,13 +181,22 @@ export default function UploadForm({
 
     return (
         <form id="upload-form" onSubmit={handleSubmit(onSubmit)}>
-            {(error || courseSearchError) && (
+            {(error || courseSearchFailed) && (
                 <div className="mb-4">
                     <Text className="vtk-error-text">{error || t('form.errors.fetch_failed')}</Text>
                 </div>
             )}
 
-            <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-6">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-6">
+                <div className="col-span-full">
+                    <UploadField
+                        error={errors.file as FieldError | undefined}
+                        setValue={setValue}
+                        initialFile={initialFile}
+                    />
+                    {isArchive && <p className="vtk-help m-0 mt-1.5">{t('upload.form.zip-hint')}</p>}
+                </div>
+
                 <div className="col-span-full">
                     <FormField
                         label={t('upload.form.name.label')}
@@ -197,9 +217,8 @@ export default function UploadForm({
                         name="course"
                         control={control}
                         disabled={isLoading}
-                        placeholder={t('upload.form.course.placeholder', { count: COURSE_SEARCH_MIN_LENGTH })}
+                        placeholder={t('upload.form.course.placeholder')}
                         onQueryChange={setCourseQuery}
-                        minimumQueryLength={COURSE_SEARCH_MIN_LENGTH}
                         optionsLoading={isSearchingCourses}
                     />
                 </div>
@@ -216,22 +235,22 @@ export default function UploadForm({
                         name="year"
                         control={control}
                         disabled={isLoading}
+                        placeholder={t('upload.form.year.placeholder')}
                     />
                 </div>
 
-                <div className="md:col-span-3">
-                    <FormField
-                        label={t('upload.form.category.label')}
-                        type="combobox"
-                        options={categoryOptions}
-                        error={errors.category}
-                        name="category"
-                        control={control}
+                <div className="col-span-full">
+                    <CategoryPicker
+                        categories={categories}
+                        value={watchedCategory === undefined ? undefined : Number(watchedCategory)}
+                        onChange={(id) => setValue('category', id, { shouldValidate: true })}
+                        suggested={suggestedCategory}
                         disabled={isLoading || isLoadingFields}
+                        error={errors.category?.message}
                     />
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="col-span-full">
                     <label className="block text-sm font-medium text-vtk-ink">
                         {t('upload.form.tags.label')}
                     </label>
@@ -284,20 +303,19 @@ export default function UploadForm({
                     </div>
                 )}
 
-                <div className="col-span-full">
-                    <UploadField
-                        error={errors.file as FieldError | undefined}
-                        setValue={setValue}
-                        initialFile={initialFile}
-                    />
-                </div>
-
                 <div className="col-span-full mt-1 flex flex-col gap-4 border-t border-vtk-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-                    <Checkbox
-                        label={t('upload.form.anonymous.label')}
-                        {...register('anonymous')}
-                        disabled={isLoading}
-                    />
+                    <div className="grid gap-2.5">
+                        <Checkbox
+                            label={t('upload.form.ai.label')}
+                            {...register('aiGenerated')}
+                            disabled={isLoading}
+                        />
+                        <Checkbox
+                            label={t('upload.form.anonymous.label')}
+                            {...register('anonymous')}
+                            disabled={isLoading}
+                        />
+                    </div>
                     {submitAction}
                 </div>
             </div>

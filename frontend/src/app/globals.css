@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Before the dark block below, so that one wins over a theme's light values. */
+@import './themes.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -58,9 +60,9 @@
   /* Semantic surfaces and text */
   /* The canvas is a clear step darker than the white panel, so the panel reads as one object
      without a shadow. Text and lines are a step darker too; the placeholder meets WCAG AA. */
-  --color-canvas: #e6e7ec;
+  --color-canvas: #e2e6f0;
   --color-surface: #ffffff;
-  --color-surface-muted: #f4f5f8;
+  --color-surface-muted: #f4f6fb;
   --color-surface-hover: #f1f2f5;
   --color-surface-selected: #deefff;
   /* An object on the panel: a list, an empty state, the upload bar, a form card. Light mode draws
@@ -70,8 +72,8 @@
   --color-border-raised: #d9dae0;
   /* Also used inside the panel (CurriculumPanel, DocumentFolderList), so the active tint stays a
      grey; the sidebar marks its own active item with a navy fill instead. */
-  --color-sidebar-hover: #dcdde3;
-  --color-sidebar-active: #d4d5dc;
+  --color-sidebar-hover: #d6dbe8;
+  --color-sidebar-active: #cdd3e2;
   /* The sidebar's "you are here" row: the primary navy in light mode, a raised grey in dark. */
   --color-nav-active: #0f1a36;
   --color-on-nav-active: #ffffff;
@@ -121,8 +123,14 @@
   --color-info-bg: #f0f8ff;
   --color-info-border: #bee1ff;
 
+  /* The theme's own accent: VTK yellow here, another in each of themes.css. Never behind small
+     text; it marks the active row's icon, it does not say anything. */
+  --color-brand: #f7b512;
+
   /* Favourites: the one warm colour, so a starred item stands out where it matters. */
   --color-star: #f5a524;
+  /* Its edge on a light ground, where the yellow alone is under 2:1. */
+  --color-star-edge: #b86e00;
 
   /* Tag palette: bg-50 / border-200 / text-700 */
   --color-tag-purple-bg: #faf5ff;
@@ -184,8 +192,8 @@
   --color-vtk-blue-muted: #f5f5f6;
   --color-vtk-yellow: #f5a524;
   --color-vtk-yellow-dark: #d9890b;
-  --color-vtk-paper: #e6e7ec;
-  --color-vtk-paper-2: #dcdde3;
+  --color-vtk-paper: #e2e6f0;
+  --color-vtk-paper-2: #d6dbe8;
   --color-vtk-surface: #ffffff;
   --color-vtk-surface-elevated: #ffffff;
   --color-vtk-muted: #4a4a53;
@@ -248,7 +256,7 @@
      is "to catch up"; no brown, it looked muddy. Dark enough for white text on an exam. */
   --color-course-1: #1d5fd1;
   --color-course-2: #c2510c;
-  --color-course-3: #1a8a3c;
+  --color-course-3: #17803a;
   --color-course-4: #7c3aed;
   --color-course-5: #a3229a;
   --color-course-6: #0f7c8c;
@@ -256,15 +264,15 @@
   --color-course-8: #3f4fb8;
   --color-course-9: #4d7c0f;
   --color-course-10: #0369a1;
-  --color-course-11: #9333ea;
+  --color-course-11: #8a6100;
   --color-course-12: #047857;
   --color-on-course: #ffffff;
 
   /* Kept for the few places that read them as plain custom properties. */
   --ink: #18181b;
   --navy: #0f1a36;
-  --paper: #e6e7ec;
-  --paper-2: #dcdde3;
+  --paper: #e2e6f0;
+  --paper-2: #d6dbe8;
   --surface: #ffffff;
   --line: #d9dae0;
   --line-2: #c4c5cd;
@@ -302,55 +310,56 @@
   :root.dark {
     color-scheme: dark;
 
-  --color-sky-50: #15202c;
+  --color-sky-50: #1a1f2c;
   --color-sky-100: #182a3d;
   --color-sky-200: #1f3954;
   --color-sky-300: #2a4d70;
   --color-sky-700: #7dbdff;
 
-  --color-neutral-0: #1a1a1e;
-  --color-neutral-25: #1b1b1f;
-  --color-neutral-50: #1d1d21;
-  --color-neutral-100: #202024;
-  --color-neutral-150: #2c2c31;
-  --color-neutral-200: #29292e;
-  --color-neutral-250: #2f2f34;
-  --color-neutral-300: #38383e;
+  --color-neutral-0: #151a27;
+  --color-neutral-25: #161b28;
+  --color-neutral-50: #181d2a;
+  --color-neutral-100: #1b202d;
+  --color-neutral-150: #272c3a;
+  --color-neutral-200: #242937;
+  --color-neutral-250: #2a2f3d;
+  --color-neutral-300: #333847;
 
-  --color-canvas: #121214;
-  --color-surface: #1a1a1e;
-  --color-surface-muted: #1e1e22;
-  --color-surface-hover: #2a2a2f;
+  --color-canvas: #0d121e;
+  --color-surface: #151a27;
+  --color-surface-muted: #191e2b;
+  --color-surface-hover: #252a38;
   --color-surface-selected: #182a3d;
   /* Lists and the other objects on the panel are a filled step lighter, without a line; their
-     rows are parted by a groove of panel colour. The steps follow Discord's dark theme. */
-  --color-surface-raised: #222327;
+     rows are parted by a groove of panel colour. The greys lean to the navy of the light side, so the default theme stays VTK in the dark. */
+  --color-surface-raised: #1e2330;
   --color-border-raised: transparent;
-  --color-divider-raised: #1a1a1e;
+  --color-divider-raised: #151a27;
   --divider-raised-width: 2px;
-  --color-sidebar-hover: #1e1e22;
-  --color-sidebar-active: #26262a;
-  --color-nav-active: #2c2c30;
+  --color-sidebar-hover: #191e2b;
+  --color-sidebar-active: #212633;
+  --color-nav-active: #26356a;
   --color-on-nav-active: #ffffff;
-  --color-page-title: #f2f3f5;
-  --color-border: #2a2a2e;
-  --color-border-strong: #38383e;
-  --color-border-field: #6f6f78;
-  --color-fg: #f2f3f5;
-  --color-fg-secondary: #dcdde0;
-  --color-fg-muted: #96979e;
-  --color-fg-placeholder: #8c8c95;
-  --color-fg-disabled: #6b6b73;
-  --color-fg-nav: #e6e7ea;
+  --color-page-title: #f1f3f7;
+  --color-star-edge: #f5a524;
+  --color-border: #252a38;
+  --color-border-strong: #333847;
+  --color-border-field: #6a707d;
+  --color-fg: #f1f3f7;
+  --color-fg-secondary: #dbdde1;
+  --color-fg-muted: #9497a1;
+  --color-fg-placeholder: #878d9b;
+  --color-fg-disabled: #666c79;
+  --color-fg-nav: #e5e7eb;
   --color-link: #7dbdff;
   --color-link-underline: #2a4d70;
-  --color-icon: #a3a4ab;
-  --color-icon-strong: #d4d5d9;
+  --color-icon: #a1a4ae;
+  --color-icon-strong: #d3d5d9;
 
-  --color-primary: #f2f3f5;
+  --color-primary: #f1f3f7;
   --color-primary-hover: #ffffff;
-  --color-primary-active: #d4d4d8;
-  --color-on-primary: #16161a;
+  --color-primary-active: #d3d4d9;
+  --color-on-primary: #111622;
   --color-primary-text: #ffffff;
   --color-focus: #7dbdff;
 
@@ -420,27 +429,27 @@
   --color-course-8: #8190ea;
   --color-course-9: #9acd4c;
   --color-course-10: #45b0ea;
-  --color-course-11: #c084fc;
+  --color-course-11: #b8a13c;
   --color-course-12: #34c08f;
   --color-on-course: #16161a;
 
   /* Legacy names. `vtk-ink` was the darkest text and `vtk-paper` the canvas, so a chip that
      paints `bg-vtk-ink text-vtk-paper` simply inverts and still reads. */
-  --color-vtk-ink: #f2f3f5;
+  --color-vtk-ink: #f1f3f7;
   --color-vtk-navy: #ededef;
   --color-vtk-blue: #ededef;
   --color-vtk-blue-dark: #d4d4d8;
   --color-vtk-blue-light: #ffffff;
-  --color-vtk-blue-soft: #212126;
-  --color-vtk-blue-muted: #1e1e22;
-  --color-vtk-paper: #121214;
-  --color-vtk-paper-2: #212126;
-  --color-vtk-surface: #1a1a1e;
-  --color-vtk-surface-elevated: #222327;
-  --color-vtk-muted: #96979e;
-  --color-vtk-body: #dcdde0;
-  --color-vtk-line: #2a2a2e;
-  --color-vtk-line-2: #36363c;
+  --color-vtk-blue-soft: #1b202d;
+  --color-vtk-blue-muted: #191e2b;
+  --color-vtk-paper: #0d121e;
+  --color-vtk-paper-2: #1b202d;
+  --color-vtk-surface: #151a27;
+  --color-vtk-surface-elevated: #1e2330;
+  --color-vtk-muted: #9497a1;
+  --color-vtk-body: #dbdde1;
+  --color-vtk-line: #252a38;
+  --color-vtk-line-2: #303544;
 
   /* On a near-black ground a shadow barely shows, so floating layers also get a faint light edge. */
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.2);
@@ -448,15 +457,15 @@
   --shadow-popover: 0 8px 24px -6px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
   --shadow-dialog: 0 24px 64px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06);
 
-  --ink: #f2f3f5;
+  --ink: #f1f3f7;
   --navy: #ededef;
-  --paper: #121214;
-  --paper-2: #212126;
-  --surface: #1a1a1e;
-  --line: #2a2a2e;
-  --line-2: #36363c;
-  --muted: #96979e;
-  --body: #dcdde0;
+  --paper: #0d121e;
+  --paper-2: #1b202d;
+  --surface: #151a27;
+  --line: #252a38;
+  --line-2: #303544;
+  --muted: #9497a1;
+  --body: #dbdde1;
   --accent: #7dbdff;
   --danger: #fca5a5;
   }
@@ -600,6 +609,25 @@
   .plan-course-text {
     color: color-mix(in oklab, var(--course) 55%, var(--color-fg));
   }
+  /* The same three tones for anything else with a colour of its own: a kind of document, a kind of
+     file. The element sets --course, as in the planner. */
+  /* A line numbered by hand ("1) …") in an exam: what wraps lines up behind the number. */
+  .exam-numbered {
+    padding-left: 1.5rem;
+    text-indent: -1.5rem;
+  }
+  .exam-numbered > * {
+    text-indent: 0;
+  }
+  .tint-tile {
+    background-color: color-mix(in oklab, var(--course) 15%, var(--color-surface));
+    color: color-mix(in oklab, var(--course) 78%, var(--color-fg));
+  }
+  /* On a dark row 15% is not a colour any more. */
+  .dark .tint-tile {
+    background-color: color-mix(in oklab, var(--course) 28%, var(--color-surface));
+    color: color-mix(in oklab, var(--course) 70%, var(--color-fg));
+  }
   .plan-course-fill {
     background-color: var(--course);
   }
@@ -634,9 +662,10 @@
     }
   }
 
-  /* A narrower reading column for forms, settings and long text. */
-  .vtk-shell-narrow {
-    max-width: 880px;
+  /* A narrower reading column for forms, settings and long text. It starts at the same left edge
+     as every other page, so the title does not jump sideways from page to page. */
+  .vtk-shell-narrow > * {
+    max-width: 816px;
   }
 
   .vtk-page-title {
@@ -705,6 +734,18 @@
     border: 1px solid var(--color-border-raised);
     border-radius: var(--radius-card);
     background: var(--color-surface-raised);
+  }
+
+  /* The same object with rows that part themselves: a list of documents. */
+  .vtk-doc-list {
+    overflow: hidden;
+    border: 1px solid var(--color-border-raised);
+    border-radius: var(--radius-card);
+    background: var(--color-surface-raised);
+  }
+
+  .vtk-doc-list .vtk-rows > * + * {
+    border-top: var(--divider-raised-width) solid var(--color-divider-raised);
   }
 
   .vtk-list > * + * {
@@ -1265,6 +1306,7 @@
     border-radius: 5px;
     background: var(--color-surface);
     color: var(--color-fg-muted);
+    font-family: inherit;
     font-size: 11px;
     font-weight: 500;
     line-height: 1;
@@ -1625,6 +1667,11 @@
 
     .exam-question__body {
       @apply px-4 pt-1 pb-3;
+    }
+
+    /* The text behind a formula drawn in its place (plainFormulas). */
+    .exam-formula__source {
+      @apply hidden;
     }
 
     /* A question opened from a link (#q-{uid}, e.g. a search result) lights up for a moment. */

@@ -22,7 +22,7 @@ export function filtersFromParams(params: Pick<URLSearchParams, 'get'>): SearchF
 
 export function paramsFromFilters(filters: SearchFilters): string {
     const params = new URLSearchParams();
-    if (filters.query) params.set('q', filters.query);
+    if (filters.query.trim()) params.set('q', filters.query.trim());
     if (filters.semester) params.set('semester', String(filters.semester));
     if (filters.minCredits) params.set('min', String(filters.minCredits));
     if (filters.maxCredits) params.set('max', String(filters.maxCredits));
@@ -31,3 +31,8 @@ export function paramsFromFilters(filters: SearchFilters): string {
 }
 
 export const isEmptySearch = (filters: SearchFilters): boolean => paramsFromFilters(filters) === '';
+
+export const EMPTY_FILTERS: SearchFilters = { query: '', semester: null, minCredits: null, maxCredits: null, showOnlyFavorites: false };
+
+/** Whether anything besides the words narrows the search. */
+export const hasFilters = (filters: SearchFilters): boolean => !isEmptySearch({ ...filters, query: '' });

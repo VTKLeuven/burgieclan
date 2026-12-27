@@ -726,6 +726,7 @@ export default function ExamWikiView({
                                 ) : (
                                     <ExamJsonRenderer
                                         content={exam.content}
+                                        foldLong
                                         sittings={exam.sittings}
                                         examId={exam.id}
                                         courseId={courseId}

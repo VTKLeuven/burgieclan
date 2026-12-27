@@ -89,6 +89,7 @@ export const useDocumentUpload = () => {
             formData.append('category', `/api/document_categories/${data.category}`);
             formData.append('year', data.year);
             formData.append('anonymous', data.anonymous.toString()); // Converting the boolean to string since FormData values must be strings
+            formData.append('aiGenerated', data.aiGenerated.toString());
 
             // Process existing tags
             if (data.tagIds && data.tagIds.length > 0) {

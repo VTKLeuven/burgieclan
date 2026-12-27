@@ -2,6 +2,8 @@
 
 import FaqAccordion from '@/components/faq/FaqAccordion';
 import FaqQuestionForm from '@/components/faq/FaqQuestionForm';
+import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
+import { useUser } from '@/components/UserContext';
 import PageHeader from '@/components/layout/PageHeader';
 import { CircleHelp } from 'lucide-react';
 import PageHead from '@/components/ui/PageHead';
@@ -16,6 +18,7 @@ import { apiEndpoints } from '@/utils/apiEndpoints';
 export default function FaqPage() {
     const readPreloadedApi = usePreloadedApi();
     const { t, i18n } = useTranslation();
+    const { user } = useUser();
     const currentLocale = i18n.language;
     const endpoint = apiEndpoints.faqItems(currentLocale);
     const [faqItems, setFaqItems] = useState<FaqItem[]>(() => {
@@ -43,7 +46,7 @@ export default function FaqPage() {
 
     return (
         <>
-            <PageHeader crumbs={[{ label: t('FAQ'), icon: <CircleHelp /> }]} />
+            <PageHeader crumbs={[{ label: t('FAQ'), icon: <CircleHelp /> }]} actions={user && <CreateDocumentButton size={16} />} />
             <div className="vtk-shell vtk-shell-narrow">
                 <PageHead title={t('faq.title')} subtitle={t('faq.description')} />
 

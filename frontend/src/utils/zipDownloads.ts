@@ -147,7 +147,7 @@ async function waitForZip(key: string, run: symbol, selection: ZipSelection): Pr
         try {
             // Through ApiClient, so an expired 1-hour JWT refreshes by itself with the 30-day
             // refresh token instead of ending a long wait with a 401.
-            result = await ApiClient('POST', '/api/zip', payload);
+            result = await ApiClient('POST', `/api/zip?lang=${document.documentElement.lang}`, payload);
         } catch (err) {
             if (isRedirect(err)) {
                 dismissZipDownload(key);

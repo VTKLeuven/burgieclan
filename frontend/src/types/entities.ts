@@ -32,6 +32,8 @@ export interface Course extends BaseEntity {
     /** Courses teaching the same subject under another code, e.g. a sister-faculty variant. */
     identicalCourses?: Course[];
     documentCounts?: Record<number, number>;
+    /** Bytes per category of the same documents: how large a download is. */
+    documentSizes?: Record<number, number>;
     /**
      * Per category, the published documents of the identical and older courses, which the
      * category page lists below this course's own. Only on a full course response.
@@ -229,6 +231,8 @@ export interface Document extends NodeEntity {
     previewStatus?: PreviewStatus;
     tags?: Tag[];
     parts?: string[];
+    /** Made with AI, as said by the uploader or a moderator. Listed apart, after the rest. */
+    aiGenerated?: boolean;
     /** At least the threshold of people flagged it as outdated; the reasons are in OutdatedSummary. */
     outdated?: boolean;
 }

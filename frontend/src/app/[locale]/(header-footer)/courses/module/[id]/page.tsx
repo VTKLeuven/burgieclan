@@ -1,15 +1,17 @@
 import { ApiSeed } from '@/components/ApiSeed';
 import ModulePage from '@/components/curriculum/ModulePage';
-import { curriculumTreeEndpoints, curriculumTreeOpen, mergeSeeds, seedApi } from '@/lib/seedApi.server';
-import { convertToModulePath } from '@/utils/convertToEntity';
+import { curriculumTreeEndpoints, curriculumTreeOpen, mergeSeeds, seedApi, titleMetadata } from '@/lib/seedApi.server';
+import { convertToModule, convertToModulePath } from '@/utils/convertToEntity';
 import { apiEndpoints, numericId } from '@/utils/apiEndpoints';
-
-export const metadata = {
-    title: 'Module | Burgieclan',
-    description: 'Browse the groups and courses of a module on Burgieclan.',
-};
+import type { Metadata } from 'next';
 
 type Params = Promise<{ id: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+    const id = numericId((await params).id);
+
+    return titleMetadata(id && apiEndpoints.module(id), (raw) => convertToModule(raw).name);
+}
 
 export default async function Page({ params }: { params: Params }) {
     const { id } = await params;

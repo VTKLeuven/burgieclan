@@ -61,13 +61,13 @@ export default function BlockPlanner({ api }: { api: PlannerApi }) {
         <>
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="min-w-0">
-                    <h2 className="m-0 text-title-lg font-semibold text-page-title">
+                    <h1 className="m-0 text-title-lg font-semibold text-page-title">
                         {view.next
                             ? view.next.days === 0
                                 ? t('study_planner.block.exam_today', { course: nextLabel })
                                 : t('study_planner.block.countdown', { count: view.next.days })
                             : t('study_planner.block.title')}
-                    </h2>
+                    </h1>
                     <p className="m-0 mt-0.5 text-body text-fg-secondary">
                         {view.next && view.next.days > 0
                             ? t('study_planner.block.next_exam', { course: nextLabel, date: shortDay(view.next.exam.date, locale) })

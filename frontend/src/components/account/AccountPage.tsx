@@ -6,6 +6,7 @@ import { useUser } from "@/components/UserContext";
 import AnonymousSetting from "@/components/account/AnonymousSetting";
 import DocumentList from "@/components/account/DocumentList";
 import FavoriteList from "@/components/account/FavoriteList";
+import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
 import PageHeader from "@/components/layout/PageHeader";
 import { LogOut, UserRound } from "lucide-react";
 import { useState } from "react";
@@ -60,7 +61,7 @@ export default function AccountPage() {
     const router = useRouter();
     const [tab, setTab] = useState<Tab>('documents');
 
-    const header = <PageHeader crumbs={[{ label: t('shell.my_account'), icon: <UserRound /> }]} />;
+    const header = <PageHeader crumbs={[{ label: t('shell.my_account'), icon: <UserRound /> }]} actions={<CreateDocumentButton size={16} />} />;
 
     if (loading || !user) {
         return <>{header}<Loading variant="list" /></>;

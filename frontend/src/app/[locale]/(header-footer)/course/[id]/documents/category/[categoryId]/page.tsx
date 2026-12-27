@@ -1,15 +1,22 @@
 import { ApiSeed } from '@/components/ApiSeed';
 import CourseDocumentsContent from '@/components/coursepage/CourseDocumentsContent';
-import { curriculumTreeOpen, mergeSeeds, seedApi, treeEndpointsForCoursePaths } from '@/lib/seedApi.server';
+import { curriculumTreeOpen, mergeSeeds, seedApi, titleMetadata, treeEndpointsForCoursePaths } from '@/lib/seedApi.server';
 import { apiEndpoints, numericId } from '@/utils/apiEndpoints';
+import { convertToDocumentCategory } from '@/utils/convertToEntity';
 import { categoryPageCourseEndpoint } from '@/utils/courseEndpoints';
-
-export const metadata = {
-    title: 'Course Documents | Burgieclan',
-    description: 'Browse documents for this course and category on Burgieclan.',
-};
+import type { Metadata } from 'next';
 
 type Params = Promise<{ locale: string; id: number, categoryId: number }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+    const { locale, categoryId } = await params;
+    const category = numericId(String(categoryId));
+
+    return titleMetadata(
+        category && `/api/document_categories/${category}?lang=${locale}`,
+        (raw) => convertToDocumentCategory(raw).name,
+    );
+}
 
 export default async function CourseDocumentsPage({ params }: { params: Params }) {
     const { locale, id: courseId, categoryId } = await params;

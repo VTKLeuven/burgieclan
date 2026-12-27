@@ -17,6 +17,8 @@ export const COOKIE_NAMES = {
     DOCUMENT_ASIDE: isDev ? 'BUR_DEV_document_aside' : 'BUR_document_aside',
     // Light, dark or follow the system. A cookie so the server already renders a chosen theme.
     THEME: isDev ? 'BUR_DEV_theme' : 'BUR_theme',
+    // Which of the colour themes, see components/theme/themePreference.ts.
+    COLOR_THEME: isDev ? 'BUR_DEV_color_theme' : 'BUR_color_theme',
 } as const;
 
 // LocalStorage keys with environment-specific prefixes

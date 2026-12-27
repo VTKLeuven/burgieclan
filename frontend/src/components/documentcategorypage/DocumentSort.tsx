@@ -37,16 +37,18 @@ const DocumentSort: React.FC<DocumentSortProps> = ({ currentSort, onSortChange }
     };
 
     const handleFieldChange = (field: string) => {
+        if (field === currentSort.field) return;
+        // Names read from A to Z, years and dates start at the newest.
         onSortChange({
             field,
-            direction: currentSort.direction
+            direction: field === 'name' || field === 'creator.fullName' ? 'asc' : 'desc',
         });
     };
 
     const currentFieldLabel = sortableFields.find(f => f.value === currentSort.field)?.label || t('document.sort-by');
 
     // Common button style to ensure consistent height
-    const buttonStyle = "h-8 flex items-center gap-1.5 border border-border-strong bg-surface px-2.5 text-body text-fg shadow-xs transition-colors hover:bg-surface-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus";
+    const buttonStyle = "h-8 flex items-center gap-1.5 border border-border-field bg-surface px-2.5 text-body text-fg shadow-xs transition-colors hover:bg-surface-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus";
 
     return (
         <div className="relative">

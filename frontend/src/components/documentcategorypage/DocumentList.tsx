@@ -5,12 +5,14 @@ import DownloadButton from '@/components/ui/DownloadButton';
 import { DocumentFilters, DocumentSortOptions } from '@/hooks/useRetrieveDocuments';
 import type { Course, Document, DocumentCategory, Tag } from '@/types/entities';
 import { courseTitle } from '@/utils/courseName';
-import { X } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, X } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-const MAX_TAG_CHIPS = 8;
+const MAX_TAG_CHIPS = 12;
 const AUTO_OPEN_OLDER_THRESHOLD = 5;
+const NO_FILES: ReadonlySet<string> = new Set();
+const TOOLS_THRESHOLD = 8;
 
 function sameTagList(prev: Tag[] | undefined, next: Tag[]): boolean {
     if (!prev || prev.length !== next.length) {
@@ -39,8 +41,12 @@ function sameStringList(prev: string[] | undefined, next: string[]): boolean {
 interface DocumentListProps {
     course?: Course;
     category?: DocumentCategory;
-    /** Extra controls at the right end of the toolbar, e.g. a link to the folder's own page. */
+    /** At the right end of the bar above the rows while nothing is selected, e.g. a link to the folder's own page. */
     toolbarEnd?: React.ReactNode;
+    /** Shown inside an opened folder of the course page, whose own row already says how much it holds. */
+    embedded?: boolean;
+    /** Documents of identical and older courses the list also shows. */
+    relatedCount?: number;
     /** How many documents the folder is known to hold, so the skeleton has the list's height. */
     expectedCount?: number;
     /**
@@ -54,17 +60,27 @@ interface DocumentListProps {
  * A folder of one course, the way the old Burgieclan folder showed it: the course's own files
  * first, then the files of the courses it replaced.
  *
- * - "This course" also lists the identical courses (the same subject under another code, e.g.
- *   the Dutch and English version), because a student cannot tell them apart. A Seafile file
- *   on both is shown once.
+ * - The identical courses (the same subject under another code, e.g. the Dutch and English
+ *   version) follow in one group of their own, each file with the name of its course: mixed in,
+ *   an "Oefenzitting 1" of the other course reads as this one's. A Seafile file on both is only
+ *   shown with the course itself.
  * - Every older course gets its own collapsible section, named by its code, so a 2015 exam of
  *   H01S4A stays recognisable as such instead of mixing in with the current course's.
  *
  * Filters, sorting and the download selection apply to every section at once. A course
  * without identical or older courses renders exactly one section, without headings.
  */
-const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEnd, expectedCount, onlyThisCourse = false }) => {
+const DocumentList: React.FC<DocumentListProps> = ({
+    course,
+    category,
+    toolbarEnd,
+    expectedCount,
+    relatedCount = 0,
+    embedded = false,
+    onlyThisCourse = false,
+}) => {
     const { t } = useTranslation();
+    const identicalId = useId();
     const [filters, setFilters] = useState<DocumentFilters>({});
     // Newest academic year first, so a course that has been collecting notes for a
     // decade opens on the material that is still relevant. `year` is stored as
@@ -97,7 +113,7 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
     );
 
     const activeTagIds = filters.tagIds ?? [];
-    const hasActiveTagFilter = activeTagIds.length > 0 || (filters.tagNames?.length ?? 0) > 0;
+    const hasActiveTagFilter = activeTagIds.length > 0;
     const hasActiveTagFilterRef = useRef(hasActiveTagFilter);
     useEffect(() => {
         hasActiveTagFilterRef.current = hasActiveTagFilter;
@@ -130,14 +146,13 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
         setSelectedDocuments([]);
     };
 
-    const ownCourses = useMemo(
-        () => {
-            if (!course) return [];
-            if (onlyThisCourse) return [course];
-            return [course, ...(course.identicalCourses ?? []).filter((c) => c.id !== course.id)];
-        },
+    const ownCourses = useMemo(() => (course ? [course] : []), [course]);
+    const identicalCourses = useMemo(
+        () => (onlyThisCourse ? [] : (course?.identicalCourses ?? []).filter((c) => c.id !== course?.id)),
         [course, onlyThisCourse],
     );
+    const [identicalTotal, setIdenticalTotal] = useState(0);
+    const [ownFiles, setOwnFiles] = useState<ReadonlySet<string>>(NO_FILES);
     const olderCourses = useMemo(() => (onlyThisCourse ? [] : course?.oldCourses ?? []), [course, onlyThisCourse]);
 
     // Returns the same object when nothing changed, so a section reporting its total on every
@@ -194,6 +209,9 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
         (courseId: number, parts: string[]) => reportSectionParts(String(courseId), parts),
         [reportSectionParts],
     );
+
+    const reportIdenticalTags = useCallback((tags: Tag[]) => reportSectionTags('identical', tags), [reportSectionTags]);
+    const reportIdenticalParts = useCallback((parts: string[]) => reportSectionParts('identical', parts), [reportSectionParts]);
 
     const topTags = useMemo(() => {
         const counts = new Map<number, { tag: Tag; count: number }>();
@@ -264,7 +282,6 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
         handleFilterChange({
             ...filters,
             tagIds: [],
-            tagNames: [],
         });
     };
 
@@ -274,36 +291,41 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
     const ownIsEmpty = ownTotal === 0;
     const autoOpenOlder = ownTotal !== null && ownTotal < AUTO_OPEN_OLDER_THRESHOLD;
 
-    const toolbarActions = (
+    // At the right end of the bar above the rows, so a selection never pushes the list down.
+    const barEnd = selectedDocuments.length > 0 ? (
+        <span className="flex items-center gap-1.5">
+            <span className="hidden sm:inline">
+                {t('course-page.documents.selected', { amount: selectedDocuments.length })}
+            </span>
+            <DownloadButton documents={selectedDocuments} size={14} showText={true} className="vtk-button-sm h-7!" />
+            <button
+                type="button"
+                onClick={() => setSelectedDocuments([])}
+                className="vtk-icon-button size-7!"
+                title={t('course-page.documents.clear-selection')}
+                aria-label={t('course-page.documents.clear-selection')}
+            >
+                <X size={16} />
+            </button>
+        </span>
+    ) : (
         <>
-            {selectedDocuments.length > 0 && (
-                <div className="ml-auto flex items-center gap-1.5">
-                    <span className="text-small text-fg-muted">
-                        {t('course-page.documents.selected', { amount: selectedDocuments.length })}
-                    </span>
-                    <DownloadButton documents={selectedDocuments} size={16} showText={true} className="vtk-button-sm" />
-                    <button
-                        type="button"
-                        onClick={() => setSelectedDocuments([])}
-                        className="vtk-icon-button"
-                        title={t('course-page.documents.clear-selection')}
-                        aria-label={t('course-page.documents.clear-selection')}
-                    >
-                        <X size={16} />
-                    </button>
-                </div>
+            {identicalTotal > 0 && (
+                <a href={`#${identicalId}`} className="inline-flex items-center gap-1 font-medium text-link tabular hover:underline">
+                    {t('course-page.documents.more-identical', { count: identicalTotal })}
+                    <ArrowDown className="size-3.5" aria-hidden="true" />
+                </a>
             )}
-            {toolbarEnd && (
-                <div className={selectedDocuments.length > 0 ? 'flex items-center' : 'ml-auto flex items-center'}>
-                    {toolbarEnd}
-                </div>
-            )}
+            {toolbarEnd}
         </>
     );
 
+    // A handful of files is read at a glance: controls to search them only stand in the way.
+    const showTools = !embedded || (expectedCount ?? 0) + relatedCount > TOOLS_THRESHOLD || hasAnyFilter;
+
     const tagChips = topTags.length > 0 && (
         <div
-            className="flex flex-wrap items-center gap-1.5"
+            className="flex items-center gap-1.5 max-sm:-mx-4 max-sm:w-screen max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:scrollbar-none sm:flex-wrap"
             role="group"
             aria-label={t('course-page.documents.filter-by-tag')}
         >
@@ -339,69 +361,42 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
 
     return (
         <section aria-label={t('course-page.documents.header')}>
-            {hasTaggedParts ? (
-                <>
-                    {/* Row 1: primary part switcher on the left, selection + "open as page" anchored on the right. */}
-                    <div className="mb-2.5 flex min-h-8 flex-wrap items-center gap-2">
-                        <div
-                            className="vtk-tabs max-w-full overflow-x-auto"
-                            role="tablist"
-                            aria-label={t('course-page.documents.filter-by-part')}
+            {hasTaggedParts && (
+                <div
+                    className="vtk-tabs mb-2.5 max-w-full overflow-x-auto"
+                    role="tablist"
+                    aria-label={t('course-page.documents.filter-by-part')}
+                >
+                    {[null, ...courseParts].map((part) => (
+                        <button
+                            key={part ?? ''}
+                            type="button"
+                            role="tab"
+                            aria-selected={activePart === part}
+                            onClick={() => handlePartChange(part)}
+                            className="vtk-tab shrink-0"
                         >
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={activePart === null}
-                                onClick={() => handlePartChange(null)}
-                                className="vtk-tab shrink-0"
-                            >
-                                {t('course-page.documents.all-parts')}
-                            </button>
-                            {courseParts.map((part) => (
-                                <button
-                                    key={part}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={activePart === part}
-                                    onClick={() => handlePartChange(part)}
-                                    className="vtk-tab shrink-0"
-                                >
-                                    {part}
-                                </button>
-                            ))}
-                        </div>
-                        {toolbarActions}
-                    </div>
+                            {part ?? t('course-page.documents.all-parts')}
+                        </button>
+                    ))}
+                </div>
+            )}
 
-                    {/* Row 2: filter, sort, and dynamic tag chips wrap freely without pushing actions down. */}
-                    <div className="mb-3 flex min-h-8 flex-wrap items-center gap-2">
-                        <DocumentFilter
-                            filters={filters}
-                            onFilterChange={handleFilterChange}
-                            onClearFilters={handleClearFilters}
-                            course={course}
-                            category={category}
-                        />
-                        <DocumentSort currentSort={sort} onSortChange={handleSortChange} />
-                        {tagChips}
-                    </div>
-                </>
-            ) : (
-                <>
-                    {/* Row 1: filter & sort on the left, selection + "open as page" anchored on the right. */}
-                    <div className={`flex min-h-8 flex-wrap items-center gap-2 ${tagChips ? 'mb-2' : 'mb-3'}`}>
-                        <DocumentFilter
-                            filters={filters}
-                            onFilterChange={handleFilterChange}
-                            onClearFilters={handleClearFilters}
-                            course={course}
-                            category={category}
-                        />
-                        <DocumentSort currentSort={sort} onSortChange={handleSortChange} />
-                        {toolbarActions}
-                    </div>
-                    {tagChips && <div className="mb-3">{tagChips}</div>}
-                </>
+            {showTools && (
+                <div className="mb-3 flex min-h-8 flex-wrap items-center gap-2">
+                    <DocumentFilter
+                        filters={filters}
+                        onFilterChange={handleFilterChange}
+                        onClearFilters={handleClearFilters}
+                    />
+                    <DocumentSort currentSort={sort} onSortChange={handleSortChange} />
+                    {tagChips}
+                </div>
+            )}
+
+            {/* An empty list has no bar of its own to hold them. */}
+            {ownIsEmpty && barEnd && (
+                <div className="mb-3 flex justify-end text-small text-fg-muted">{barEnd}</div>
             )}
 
             <div className="flex flex-col gap-3">
@@ -424,8 +419,33 @@ const DocumentList: React.FC<DocumentListProps> = ({ course, category, toolbarEn
                         onTotal={setOwnTotal}
                         onTags={reportOwnTags}
                         onParts={reportOwnParts}
+                        onFiles={setOwnFiles}
                         expectedCount={expectedCount}
+                        hideCount={embedded && !hasOlder && !hasAnyFilter}
+                        barEnd={barEnd}
                     />
+                )}
+
+                {identicalCourses.length > 0 && (
+                    <div id={identicalId} className="scroll-mt-24">
+                        <DocumentSection
+                            courses={identicalCourses}
+                            category={category}
+                            filters={filters}
+                            sort={sort}
+                            selectedPart={activePart}
+                            title={t('course-page.documents.identical-courses')}
+                            openByDefault
+                            nameCourses
+                            hideFiles={ownFiles}
+                            isSelected={isSelected}
+                            onToggleSelect={handleToggleSelect}
+                            onSelectMany={handleSelectMany}
+                            onTotal={setIdenticalTotal}
+                            onTags={reportIdenticalTags}
+                            onParts={reportIdenticalParts}
+                        />
+                    </div>
                 )}
 
                 {hasOlder && (
@@ -492,9 +512,8 @@ function OlderCourseSection({ older, onTotal, onTags, onParts, ...rest }: OlderC
             titleLinkLabel={t('course-page.documents.open-course', { code: older.code })}
             title={(
                 <>
-                    <span className="font-mono text-fg-muted">{older.code}</span>
-                    {' '}
                     {courseTitle(older)}
+                    <span className="ml-2 font-normal text-fg-muted tabular">{older.code}</span>
                 </>
             )}
         />

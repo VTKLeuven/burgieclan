@@ -4,6 +4,8 @@ export interface UploadFormData {
     category: number;
     year: string;
     anonymous: boolean;
+    /** Made with AI, for the greater part: listed apart and marked. */
+    aiGenerated: boolean;
     file: File | null;
     tagIds: number[];
     tagQueries: string[];

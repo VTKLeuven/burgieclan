@@ -115,7 +115,7 @@ export default function ToledoCoursePage() {
             <PageHeader
                 crumbs={[{ label: t('toledo.title'), href: '/toledo', icon: <FolderDown /> }, { label: name }]}
                 actions={detail && (
-                    <button type="button" onClick={() => setSharing(true)} className="vtk-button vtk-button-primary vtk-button-sm">
+                    <button type="button" onClick={() => setSharing(true)} className="vtk-button vtk-button-primary">
                         <Plus className="size-4" aria-hidden="true" />
                         {t('toledo.share')}
                     </button>

@@ -3,6 +3,7 @@
 import PageHeader from '@/components/layout/PageHeader';
 import { RowsSkeleton } from '@/components/loading/LoadingPage';
 import ToledoShareDialog from '@/components/toledo/ToledoShareDialog';
+import CourseTile from '@/components/ui/CourseTile';
 import Link from '@/components/ui/Link';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useUser } from '@/components/UserContext';
@@ -27,9 +28,9 @@ function CourseList({ courses }: { courses: Row[] }) {
                 return (
                     <li key={course.id}>
                         <Link href={`/toledo/${course.id}`} className="vtk-list-row group">
-                            <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="truncate text-body font-medium text-fg">{courseTitle(course) || course.code}</span>
-                                <span className="text-caption text-fg-muted tabular">{course.code}</span>
+                            <CourseTile course={course} />
+                            <span className="line-clamp-2 min-w-0 flex-1 text-body font-medium text-fg" title={course.code}>
+                                {courseTitle(course) || course.code}
                             </span>
                             <span className={`shrink-0 text-small tabular ${counts ? 'text-fg-secondary' : 'text-fg-placeholder'}`}>
                                 {counts || t('toledo.nothing_yet')}
@@ -74,7 +75,7 @@ export default function ToledoPage() {
             <PageHeader
                 crumbs={[{ label: t('toledo.title'), icon: <FolderDown /> }]}
                 actions={
-                    <button type="button" onClick={() => setSharing(true)} className="vtk-button vtk-button-primary vtk-button-sm">
+                    <button type="button" onClick={() => setSharing(true)} className="vtk-button vtk-button-primary">
                         <Plus className="size-4" aria-hidden="true" />
                         {t('toledo.share')}
                     </button>

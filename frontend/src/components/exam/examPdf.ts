@@ -3,6 +3,7 @@
 import { apiGet, isErrorResponse } from '@/hooks/useApi';
 import type { ExamBundleImage, ExamSitting } from '@/types/entities';
 import { examCalendarYear } from '@/utils/examPeriods';
+import { withMathNodes } from '@/utils/plainMath';
 import type { JSONContent } from '@tiptap/react';
 import { jsPDF } from 'jspdf';
 import { svg2pdf } from 'svg2pdf.js';
@@ -1651,7 +1652,7 @@ class LatexExamPdfWriter {
 }
 
 function visiblePdfNodes(source: ExamPdfSource): JSONContent[] {
-    const topNodes = source.content?.content ?? [];
+    const topNodes = (source.content && withMathNodes(source.content).content) ?? [];
     const activeId = source.activeSitting?.id ?? null;
     if (!activeId) {
         return topNodes;

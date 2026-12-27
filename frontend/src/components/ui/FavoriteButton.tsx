@@ -89,9 +89,9 @@ const FavoriteButton: React.FC<FavoriteButtonProps> = ({
     } else {
         baseClasses += " hover:bg-vtk-paper-2";
         favoriteClasses = isFavorite
-            ? "text-vtk-yellow hover:text-vtk-yellow-dark"
-            : "text-vtk-muted hover:text-vtk-yellow";
-        fillColor = isFavorite ? "fill-vtk-yellow" : "";
+            ? "text-star-edge [&.is-nav-active]:text-star"
+            : "text-fg-muted hover:text-star-edge";
+        fillColor = isFavorite ? "fill-star" : "";
     }
 
     const label = isFavorite
@@ -105,7 +105,7 @@ const FavoriteButton: React.FC<FavoriteButtonProps> = ({
             disabled={!user}
             aria-label={label}
             aria-pressed={isFavorite}
-            className={`${baseClasses} ${favoriteClasses} ${className} focus:outline-hidden focus-visible:ring-2 focus-visible:ring-vtk-navy disabled:opacity-50`}
+            className={`${baseClasses} ${favoriteClasses} ${className} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus [&.is-nav-active]:focus-visible:outline-on-nav-active disabled:opacity-50`}
             title={label}
         >
             <Star

@@ -3,15 +3,17 @@ import DeleteDocumentButton from '@/components/document/DeleteDocumentButton';
 import VoteButton from '@/components/ui/buttons/VoteButton';
 import Loading from '@/components/loading/LoadingPage';
 import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
+import KindTile from '@/components/ui/KindTile';
 import Pagination from '@/components/ui/Pagination';
 import useRetrieveDocuments from '@/hooks/useRetrieveDocuments';
 import type { Document } from '@/types/entities';
-import { ChevronDown, ChevronUp, FileText } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { courseTitle } from '@/utils/courseName';
+import { fileLook } from '@/utils/documentKinds';
 
 const PDFPages = dynamic(() => import('@/components/document/pdf/PDFPages'), { ssr: false });
 
@@ -56,20 +58,20 @@ function AccountDocumentCard({ document, onDeleted }: { document: Document; onDe
     return (
         <div ref={containerRef} className="group/row">
             <div className="flex min-h-[52px] items-center gap-3 px-4 py-2 transition-colors hover:bg-surface-hover">
-                <FileText className="size-4 shrink-0 text-icon" aria-hidden="true" />
+                <KindTile look={fileLook(document.filename ?? document.contentUrl)} />
                 <div className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-2">
                         <ApiPrefetchLink
                             href={`/document/${document.id}`}
                             apiEndpoints={docEndpoints}
-                            className="min-w-0 truncate text-body font-medium text-fg hover:underline"
+                            className="min-w-0 text-body font-medium break-words text-fg hover:underline"
                         >
                             {document.name}
                         </ApiPrefetchLink>
                         {document.underReview && <Badge text={t('document.under_review')} color="yellow" />}
                     </span>
                     {(courseName || document.category?.name) && (
-                        <p className="m-0 truncate text-caption text-fg-muted">
+                        <p className="m-0 text-caption text-fg-muted">
                             {[courseName, document.category?.name].filter(Boolean).join(' · ')}
                         </p>
                     )}
@@ -77,7 +79,7 @@ function AccountDocumentCard({ document, onDeleted }: { document: Document; onDe
                 {created && (
                     <span className="hidden w-24 shrink-0 text-right text-small text-fg-muted tabular sm:block">{created}</span>
                 )}
-                <VoteButton type="document" objectId={document.id} size="small" />
+                <VoteButton type="document" objectId={document.id} size="small" quiet />
                 <span className="flex shrink-0 items-center gap-0.5">
                     {isPdf && document.contentUrl && (
                         <button
@@ -162,7 +164,7 @@ const DocumentList: React.FC = () => {
         return (
             <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-border-strong px-4 py-10 text-center">
                 <p className="m-0 text-body text-fg-muted">{t('account.documents.no_uploads')}</p>
-                <CreateDocumentButton size={16} className="vtk-button-sm" />
+                <CreateDocumentButton size={16} className="vtk-button-sm" pageDrop={false} />
             </div>
         );
     }

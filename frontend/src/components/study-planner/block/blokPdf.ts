@@ -5,7 +5,7 @@ import { addDays, shortDay, weekdayName, weekdayOf } from '../time';
 import type { BlokView } from './model';
 
 /** The light theme's --color-course-1 … 12 in globals.css; print has no dark mode. */
-const COURSE_HEX = ['#1d5fd1', '#c2510c', '#1a8a3c', '#7c3aed', '#a3229a', '#0f7c8c', '#a3372a', '#3f4fb8', '#4d7c0f', '#0369a1', '#9333ea', '#047857'];
+const COURSE_HEX = ['#1d5fd1', '#c2510c', '#17803a', '#7c3aed', '#a3229a', '#0f7c8c', '#a3372a', '#3f4fb8', '#4d7c0f', '#0369a1', '#8a6100', '#047857'];
 const INK: Rgb = [24, 24, 27];
 const MUTED: Rgb = [113, 113, 122];
 const LINE: Rgb = [228, 228, 231];

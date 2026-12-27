@@ -8,7 +8,6 @@ import { useEffect, useState } from 'react';
 export interface DocumentFilters {
     name?: string;
     tagIds?: number[];
-    tagNames?: string[];
     creator?: string;
     year?: string;
     part?: string;
@@ -82,11 +81,6 @@ export function buildDocumentsQueryUrl({
                 url += `&tags[]=/api/tags/${tagId}`;
             });
         }
-        if (filters.tagNames && filters.tagNames.length > 0) {
-            filters.tagNames.forEach(tagName => {
-                url += `&tags.name[]=${encodeURIComponent(tagName)}`;
-            });
-        }
         if (filters.creator) {
             url += `&creator.fullName=${encodeURIComponent(filters.creator)}`;
         }
@@ -97,6 +91,9 @@ export function buildDocumentsQueryUrl({
             url += `&part=${encodeURIComponent(filters.part)}`;
         }
     }
+
+    // What was made with AI always comes last, on the last pages of a long list
+    url += '&order[ai_generated]=asc';
 
     // Add sorting if provided
     if (sort) {
@@ -142,6 +139,8 @@ const useRetrieveDocuments = (
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
+        // An earlier question may be answered last; its answer must not replace the newer one.
+        let outdated = false;
         const fetchDocuments = async () => {
             try {
                 setError(null);
@@ -158,6 +157,7 @@ const useRetrieveDocuments = (
                 });
 
                 const response = await request('GET', url);
+                if (outdated) return;
 
                 if (!response) {
                     throw new ApiError('Failed to fetch documents', 500);
@@ -172,11 +172,14 @@ const useRetrieveDocuments = (
                 setDocuments(documents);
                 setTotalItems(totalItems);
             } catch (err) {
-                setError(err instanceof Error ? err.message : 'Failed to fetch documents');
+                if (!outdated) setError(err instanceof Error ? err.message : 'Failed to fetch documents');
             }
         };
 
         fetchDocuments();
+        return () => {
+            outdated = true;
+        };
     }, [user, page, itemsPerPage, course, category, onlyUserDocuments, filters, sort, includeFileMetadata, request]);
 
     return { documents, totalItems, loading, error };

@@ -60,7 +60,7 @@ export default function ExchangeShell({
                     </div>
                 }
                 actions={
-                    <button type="button" onClick={() => share(athens ? courseId : destinationId)} className="vtk-button vtk-button-primary vtk-button-sm">
+                    <button type="button" onClick={() => share(athens ? courseId : destinationId)} className="vtk-button vtk-button-primary">
                         <Plus className="size-4" aria-hidden="true" />
                         <span className="hidden sm:inline">{t(athens ? 'exchange.athens.share' : 'exchange.share')}</span>
                     </button>
@@ -68,6 +68,7 @@ export default function ExchangeShell({
             />
 
             <div className="vtk-shell">
+                {crumbs.length === 0 && <h1 className="sr-only">{t('exchange.title')}</h1>}
                 {tab && (
                     <nav aria-label={t('exchange.title')} className="mb-6 flex items-center gap-5 border-b border-border">
                         {(['erasmus', 'athens', 'short'] as const).map((key) => (

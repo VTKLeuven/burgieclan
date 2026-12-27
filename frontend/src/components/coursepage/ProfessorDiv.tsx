@@ -3,6 +3,7 @@
 import { captureException } from '@sentry/nextjs';
 import Image from 'next/image';
 import Link from '@/components/ui/Link';
+import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -26,21 +27,6 @@ function getInitials(name: string): string {
     return (parts[0]?.replace(/[^a-zA-Z]/g, '').slice(0, 2) || 'N.').toUpperCase();
 }
 
-// Fallback avatars stay on the navy scale rather than introducing a rainbow
-// of accent colours; only the tone varies per person.
-function getAvatarColor(name: string): string {
-    const tones = [
-        'bg-tag-blue-bg text-tag-blue-text',
-        'bg-tag-green-bg text-tag-green-text',
-        'bg-tag-purple-bg text-tag-purple-text',
-        'bg-tag-amber-bg text-tag-amber-text',
-        'bg-tag-teal-bg text-tag-teal-text',
-        'bg-tag-pink-bg text-tag-pink-text',
-    ];
-    const hash = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    return tones[hash % tones.length];
-}
-
 export default function ProfessorDiv({
     unumber,
     index,
@@ -54,7 +40,7 @@ export default function ProfessorDiv({
     const sanitizedUnumber = String(unumber ?? '').replace(/\D/g, '').padStart(7, '0').slice(-7);
     const imgSrc = `https://www.kuleuven.be/wieiswie/nl/person/0${sanitizedUnumber}/photo`;
     const [professorName, setProfessorName] = useState("N.");
-    const [imageError, setImageError] = useState(false);
+    const [imageLoaded, setImageLoaded] = useState(false);
 
     useEffect(() => {
         async function fetchProfessorName(): Promise<string> {
@@ -86,31 +72,27 @@ export default function ProfessorDiv({
     const roleText = index === 0 ? t('course-page.coordinator') : t('course-page.professor');
     const borderClass = size < 36 ? 'border border-surface' : 'border-2 border-surface';
 
-    const avatarContent = !imageError ? (
+    const avatarContent = (
         <div
-            className={`rounded-full overflow-hidden bg-neutral-150 ${borderClass} 
-                ${linkToProfile && variant === 'avatar' ? 'cursor-pointer transition-transform duration-200 hover:scale-105' : ''}
-                relative z-10 group-hover:z-20 group-focus-within:z-20`}
-            style={{ width: size, height: size }}
+            className={cn(
+                'relative z-10 grid place-items-center overflow-hidden rounded-full bg-neutral-150 font-semibold text-fg-secondary group-focus-within:z-20 group-hover:z-20',
+                borderClass,
+                linkToProfile && variant === 'avatar' && 'cursor-pointer transition-transform duration-200 hover:scale-105',
+            )}
+            style={{ width: size, height: size, fontSize: size * 0.28 }}
         >
+            <span aria-hidden="true">{getInitials(professorName)}</span>
+            {/* Over the initials once it is there: many have no photo, and a broken image would flash. */}
             <Image
                 src={imgSrc}
-                onError={() => setImageError(true)}
-                className="w-full h-full object-cover"
-                alt={professorName}
+                // next/image also reports a load when a photo failed before hydration.
+                onLoad={(event) => setImageLoaded(event.currentTarget.naturalWidth > 0)}
+                className={cn('absolute inset-0 size-full object-cover', !imageLoaded && 'opacity-0')}
+                alt=""
                 width={size}
                 height={size}
                 unoptimized
             />
-        </div>
-    ) : (
-        <div
-            className={`relative z-10 flex items-center justify-center rounded-full ${borderClass} font-semibold 
-                ${linkToProfile && variant === 'avatar' ? 'cursor-pointer transition-transform duration-200 hover:scale-105' : ''}
-                group-hover:z-20 group-focus-within:z-20 ${getAvatarColor(professorName)}`}
-            style={{ width: size, height: size, fontSize: size * 0.28 }}
-        >
-            {getInitials(professorName)}
         </div>
     );
 

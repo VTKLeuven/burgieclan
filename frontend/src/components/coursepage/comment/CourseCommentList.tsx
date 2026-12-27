@@ -2,7 +2,6 @@ import CommentPartPicker from '@/components/coursepage/comment/CommentPartPicker
 import CommentRow from '@/components/coursepage/comment/CommentRow';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { useToast } from '@/components/ui/Toast';
-import Tooltip from '@/components/ui/Tooltip';
 import { useUser } from '@/components/UserContext';
 import { useApi } from '@/hooks/useApi';
 import RatingSummary from '@/components/coursepage/comment/RatingSummary';
@@ -321,35 +320,26 @@ const CourseCommentList = ({
                 {/* Visible without expanding: the score is the thing most people came for. */}
                 {rating && <RatingSummary rating={rating} recentYearCount={recentYearCount} compact />}
 
-                {/* Add comment button */}
-                {onCommentAdded && (
-                    <Tooltip content={t('course-page.comments.add-new')}>
-                        <button
-                            type="button"
-                            onClick={handleAddButtonClick}
-                            onKeyDown={(e) => {
-                                e.stopPropagation();
-                            }}
-                            className="vtk-icon-button"
-                            aria-label={t('course-page.comments.add-new')}
-                        >
-                            <MessageSquarePlus size={15} />
-                        </button>
-                    </Tooltip>
-                )}
-
-                {/* Comment count */}
-                <span
-                    className="min-w-5 shrink-0 text-right text-small text-fg-muted tabular"
-                    title={comments.length === 1
+                <span className="shrink-0 text-small text-fg-muted tabular">
+                    {comments.length === 1
                         ? t('course-page.comments.comment-single', { count: 1 })
                         : t('course-page.comments.comment-multiple', { count: comments.length })}
-                    aria-label={comments.length === 1
-                        ? t('course-page.comments.comment-single', { count: 1 })
-                        : t('course-page.comments.comment-multiple', { count: comments.length })}
-                >
-                    {comments.length}
                 </span>
+
+                {onCommentAdded && (
+                    <button
+                        type="button"
+                        onClick={handleAddButtonClick}
+                        onKeyDown={(e) => {
+                            e.stopPropagation();
+                        }}
+                        className="vtk-button vtk-button-sm h-7! shrink-0"
+                        aria-label={t('course-page.comments.add-new')}
+                    >
+                        <MessageSquarePlus size={14} aria-hidden="true" />
+                        <span className="hidden sm:inline">{t('course-page.comments.add-short')}</span>
+                    </button>
+                )}
             </div>
 
 

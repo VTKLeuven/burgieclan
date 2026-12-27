@@ -9,7 +9,9 @@ import type { Course, Document, DocumentCategory } from '@/types/entities';
 import { convertToDocument } from '@/utils/convertToEntity';
 import { captureException } from '@sentry/nextjs';
 import SectionHeader from '@/components/ui/SectionHeader';
-import { ChevronRight, FileText, Star } from 'lucide-react';
+import { ChevronRight, Star } from 'lucide-react';
+import KindTile from '@/components/ui/KindTile';
+import { fileLook } from '@/utils/documentKinds';
 import Link from '@/components/ui/Link';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -106,7 +108,7 @@ const FavoriteDocuments: React.FC<FavoriteDocumentsProps> = ({ category, course 
             <div className="vtk-list">
                 {favoriteDocuments.slice(0, 4).map((document) => (
                     <div key={document.id} className="group/row vtk-list-row vtk-list-row-hover">
-                        <FileText className="size-4 shrink-0 text-icon" aria-hidden="true" />
+                        <KindTile look={fileLook(document.filename ?? document.contentUrl)} />
                         <Link href={`/document/${document.id}`} className="min-w-0 flex-1 truncate text-body font-medium text-fg hover:underline">
                             {document.name}
                         </Link>
@@ -130,9 +132,7 @@ const FavoriteDocuments: React.FC<FavoriteDocumentsProps> = ({ category, course 
                                     }
                                 }}
                             />
-                            <span className="reveal-on-hover">
-                                <DownloadButton documents={[document]} size={16} />
-                            </span>
+                            <DownloadButton documents={[document]} size={16} />
                         </span>
                     </div>
                 ))}

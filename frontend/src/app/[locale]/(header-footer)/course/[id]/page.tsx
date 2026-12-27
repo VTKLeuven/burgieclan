@@ -1,16 +1,19 @@
 import { getFeatures } from '@/actions/features';
 import { ApiSeed } from '@/components/ApiSeed';
 import CoursePage from '@/components/coursepage/CoursePage';
-import { curriculumTreeOpen, mergeSeeds, seedApi, treeEndpointsForCoursePaths } from '@/lib/seedApi.server';
+import { curriculumTreeOpen, mergeSeeds, seedApi, titleMetadata, treeEndpointsForCoursePaths } from '@/lib/seedApi.server';
 import { apiEndpoints, numericId } from '@/utils/apiEndpoints';
+import { convertToCourse } from '@/utils/convertToEntity';
+import { courseTitle } from '@/utils/courseName';
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = {
-    title: 'Course | Burgieclan',
-    description: 'View course details, documents, professors, and comments on Burgieclan.',
-};
-
 type Params = Promise<{ locale: string; id: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+    const id = numericId((await params).id);
+
+    return titleMetadata(id && apiEndpoints.course(id), (raw) => courseTitle(convertToCourse(raw)));
+}
 
 /**
  * Everything the course page draws above the fold is fetched here, side by side, so a click on a

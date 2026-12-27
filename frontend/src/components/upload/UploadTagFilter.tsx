@@ -200,7 +200,7 @@ const UploadTagFilter: React.FC<TagFilterProps> = ({
     return (
         <div className="relative mt-2" ref={containerRef}>
             <div
-                className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-control border border-border-strong bg-surface shadow-xs px-3 py-1.5 text-sm text-vtk-ink focus-within:border-focus focus-within:shadow-[0_0_0_3px_rgb(66_176_255_/_0.28)] cursor-text"
+                className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-control border border-border-field bg-surface shadow-xs px-3 py-1.5 text-sm text-vtk-ink focus-within:border-focus focus-within:shadow-[0_0_0_3px_rgb(66_176_255_/_0.28)] cursor-text"
                 onClick={handleContainerClick}
             >
                 {/* Display selected tags by ID */}

@@ -1,52 +1,32 @@
-import ApiPrefetchLink from "@/components/ui/ApiPrefetchLink";
-import { FileText } from "lucide-react";
-import React from "react";
-import { useTranslation } from "react-i18next";
-import { format, register } from 'timeago.js';
+import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
+import KindTile from '@/components/ui/KindTile';
+import type { Document } from '@/types/entities';
+import { courseTitle } from '@/utils/courseName';
+import { fileLook, kindLook } from '@/utils/documentKinds';
+import { relativeTime } from '@/utils/relativeTime';
+import { useTranslation } from 'react-i18next';
 
-// Register a custom 'minimal' locale for timeago.js that displays compact time units
-register('minimal', (number: number, index: number): [string, string] => {
-    // Define short unit abbreviations: seconds, minutes, hours, days, weeks, months, years
-    const units = ['s', 'm', 'h', 'd', 'w', 'mo', 'y'];
-    // Convert timeago index to unit abbreviation (index/2 maps to correct unit)
-    const value = `${number}${units[Math.floor(index / 2)]}`;
-    return [value, value];
-});
-
-interface ActivityProps {
-    documentId?: number;
-    documentName: string;
-    courseName: string;
-    timestamp: string;
-    link: string;
-}
-
-export const Activity: React.FC<ActivityProps> = ({
-    documentId,
-    documentName,
-    courseName,
-    timestamp,
-    link
-}) => {
+/** A document you opened lately: what kind it is, its name, and its course and when below it. */
+export function Activity({ document, viewed }: { document: Document; viewed?: Date }) {
     const { i18n } = useTranslation();
-    const apiEndpoints = documentId ? [
-        `/api/documents/${documentId}?lang=${i18n.language}`,
-        `/api/document_comments?document=/api/documents/${documentId}`,
-    ] : undefined;
+    const file = fileLook(document.filename ?? document.contentUrl);
 
     return (
         <ApiPrefetchLink
-            className="flex min-h-12 items-center gap-3 px-4 py-2 transition-colors hover:bg-surface-hover"
-            href={link}
-            apiEndpoints={apiEndpoints}
+            className="flex min-h-14 items-center gap-3 px-4 py-2 transition-colors hover:bg-surface-hover"
+            href={`/document/${document.id}`}
+            apiEndpoints={[
+                `/api/documents/${document.id}?lang=${i18n.language}`,
+                `/api/document_comments?document=/api/documents/${document.id}`,
+            ]}
         >
-            <FileText aria-hidden="true" className="size-4 shrink-0 text-icon" />
-            <span className="min-w-0 flex-1 truncate text-body font-medium text-fg">{documentName}</span>
-            <span className="hidden max-w-[45%] shrink truncate text-small text-fg-muted sm:block">{courseName}</span>
-            {/* Compact relative time (e.g. "2h", "3d") right-aligned as a spec value. */}
-            <span className="w-10 shrink-0 text-right text-small text-fg-muted tabular">
-                {format(timestamp, 'minimal')}
+            <KindTile look={document.category?.name ? kindLook(document.category) : file} title={document.category?.name ?? file.label} />
+            <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 text-body font-medium break-words text-fg">{document.name}</span>
+                <span className="block text-caption text-fg-muted" suppressHydrationWarning>
+                    {[courseTitle(document.course), viewed && relativeTime(viewed, i18n.language)].filter(Boolean).join(' · ')}
+                </span>
             </span>
         </ApiPrefetchLink>
     );
-};
+}

@@ -16,7 +16,9 @@
     "skip_to_content": "Ga naar hoofdinhoud",
     "common": {
         "upvote": "Omhoog stemmen",
-        "downvote": "Omlaag stemmen"
+        "downvote": "Omlaag stemmen",
+        "show-all": "Volledig tonen",
+        "show-less": "Inklappen"
     },
     "profile": "Profiel",
     "go_home": "Ga terug naar de startpagina",
@@ -43,13 +45,11 @@
         "close": "Sluiten"
     },
     "upload": {
-        "drag_drop_title": "Sleep & zet je bestanden hier neer",
         "supported_formats": ".pdf, .docx, .jpg, .png, .zip (max {{size}}MB)",
         "errors": {
             "unsupported_format": "Niet-ondersteund bestandsformaat. Upload een PDF-, Word-, JPG-, PNG- of ZIP-bestand.",
             "file_too_large": "Bestandsgrootte overschrijdt de limiet van {{size}}MB. Kies een kleiner bestand.",
             "no_file": "Geen bestand gedetecteerd. Probeer het opnieuw.",
-            "no_file_selected": "Geen bestand geselecteerd. Probeer het opnieuw.",
             "unusable_body": "Er is een probleem opgetreden bij het verwerken van je document. Probeer opnieuw te uploaden.",
             "payload_too_large": "De bestandsgrootte overschrijdt de limiet van {{size}}MB. Comprimeer je bestand of upload een kleiner bestand.",
             "rate_limit": "Te veel uploadpogingen. Wacht even voordat je het opnieuw probeert."
@@ -58,14 +58,14 @@
             "create_document": "Document toevoegen"
         },
         "dialog": {
-            "title": "Document uploaden",
-            "description": "Upload hier je geweldige document. Je kunt een PDF-, Word- of Markdown-bestand uploaden. We controleren of het voldoet aan de richtlijnen. Bedankt voor het delen van je kennis met de wereld!",
+            "title": "Document toevoegen",
+            "description": "Deel een samenvatting, examen of oefening met andere studenten. We kijken elk document na voor het online komt.",
             "button": {
-                "send": "Document verzenden",
-                "uploading": "Uploaden..."
+                "send": "Toevoegen",
+                "uploading": "Bezig met uploaden…"
             },
-            "success": "Document succesvol geüpload!",
-            "error": "Document uploaden mislukt. Probeer het opnieuw."
+            "success": "Bedankt! We kijken je document na voor het online komt.",
+            "error": "Document toevoegen mislukt. Probeer het opnieuw."
         },
         "field": {
             "label": "Bestand",
@@ -79,13 +79,24 @@
             },
             "course": {
                 "label": "Vak",
-                "placeholder": "Zoek op vaknaam of vakcode (min. {{count}} tekens)"
+                "placeholder": "Zoek op vaknaam, afkorting of code"
             },
             "category": {
-                "label": "Categorie"
+                "label": "Categorie",
+                "other-likely": "Aan de bestandsnaam te zien hoort dit in een andere map.",
+                "choose": "Kies {{name}}",
+                "hint": {
+                    "summary": "Notities en samenvattingen",
+                    "exam": "Examens en tests, met of zonder oplossing",
+                    "exercise": "Opgaven en oplossingen van oefenzittingen",
+                    "lecture": "Slides, cursus en theorie per hoofdstuk",
+                    "lab": "Verslagen, labo's en projecten",
+                    "misc": "Wat nergens anders past"
+                }
             },
             "year": {
-                "label": "Academiejaar"
+                "label": "Academiejaar",
+                "placeholder": "Kies een jaar"
             },
             "anonymous": {
                 "label": "Anoniem"
@@ -121,9 +132,13 @@
                     "size": "Bestand moet kleiner zijn dan {{size}}MB",
                     "type": "Bestandstype wordt niet ondersteund"
                 }
+            },
+            "zip-hint": "Zitten er scans of pdf's in deze zip? Voeg ze samen tot één pdf: die kan iedereen meteen bekijken, zonder downloaden en uitpakken.",
+            "ai": {
+                "label": "(Grotendeels) gemaakt met AI"
             }
         },
-        "drag_drop_bar": "Sleep een bestand hierheen, of klik om een document toe te voegen"
+        "drop_anywhere": "Laat los om dit document toe te voegen"
     },
     "home": {
         "title": "Home",
@@ -141,18 +156,18 @@
         "news": "Nieuws",
         "navigate_to": "Navigeer naar",
         "no_quick_links": "Geen snelkoppelingen gevonden",
-        "feedback_title": "Vraag of klacht voor Team Onderwijs",
-        "feedback_description": "Probleem met een oefenzitting, vak of examen? Meld het hier rechtstreeks aan het VTK Onderwijsteam.",
+        "feedback_title": "Vraag of klacht",
+        "feedback_description": "Probleem met een oefenzitting, vak of examen? Team Onderwijs van VTK helpt je.",
         "feedback_type_label": "Categorie",
-        "feedback_label": "Je feedback of klacht",
+        "feedback_label": "Je vraag of klacht",
         "feedback_placeholder": "Beschrijf wat er misging of wat beter kan...",
-        "feedback_button": "Feedback versturen",
-        "feedback_mail_subject": "Feedback via Burgieclan",
-        "feedback_success": "Je feedback is verstuurd naar Team Onderwijs.",
-        "feedback_success_title": "Bedankt voor je feedback!",
+        "feedback_button": "Versturen",
+        "feedback_mail_subject": "Vraag of klacht via Burgieclan",
+        "feedback_success": "Je vraag of klacht is verstuurd naar Team Onderwijs.",
+        "feedback_success_title": "Bedankt, we hebben het goed ontvangen!",
         "feedback_success_description": "Het VTK Onderwijsteam bekijkt je melding zo snel mogelijk.",
-        "feedback_another": "Nog een melding versturen",
-        "feedback_error": "Kon je feedback niet versturen. Probeer het later opnieuw.",
+        "feedback_another": "Nog iets versturen",
+        "feedback_error": "Versturen lukte niet. Probeer het later opnieuw.",
         "favorite_curriculum": "Je favorieten",
         "favorite_curriculum_all": "Bekijk alle favorieten",
         "favorite_program_label": "Opleiding",
@@ -170,7 +185,8 @@
         "feedback_chip_exam": "Examen",
         "feedback_chip_general": "Algemene vraag",
         "feedback_chip_other": "Andere",
-        "feedback_mail_prefix": "Liever mailen?"
+        "feedback_mail_prefix": "Liever mailen?",
+        "feedback_open": "Vraag of klacht versturen"
     },
     "form": {
         "errors": {
@@ -201,7 +217,7 @@
             "no-comments": "Nog geen opmerkingen geplaatst",
             "anonymous": "Anoniem",
             "title": "Vakevaluatie",
-            "description": "Elk van deze opmerkingen is iemands mening. Wees respectvol. Als je een vraag hebt over de cursus, neem dan contact op met de cursuscoördinator.",
+            "description": "Elk van deze opmerkingen is iemands mening. Wees respectvol. Heb je een vraag over het vak zelf, neem dan contact op met de docent.",
             "add-new": "Opmerking toevoegen",
             "success": "Opmerking succesvol toegevoegd",
             "error": "Opmerking toevoegen mislukt",
@@ -265,7 +281,10 @@
                 "intro": "Opmerkingen van studenten op Burgieclan (VTK Leuven), gedownload op {{date}}. Elke opmerking is de mening van één student.",
                 "rating": "Beoordeling over alle jaren: {{average}} op 5 (aantal beoordelingen: {{count}})",
                 "error": "De opmerkingen konden niet allemaal geladen worden. Probeer het opnieuw."
-            }
+            },
+            "edited": "aangepast op {{date}}",
+            "to-documents": "Naar de documenten van dit vak",
+            "add-short": "Toevoegen"
         },
         "documents": {
             "header": "Documenten",
@@ -275,7 +294,6 @@
             "download": "Download",
             "download-all": "Download alle documenten",
             "downloading": "Downloaden...",
-            "select": "Selecteer document",
             "selected": "{{amount}} geselecteerd",
             "select-all": "Selecteer alles",
             "deselect-all": "Deselecteer alles",
@@ -285,29 +303,30 @@
             "older-courses": "Vroeger gegeven als",
             "none-see-older": "Nog geen documenten onder deze code. Bekijk de vorige vakken hieronder.",
             "no-year": "Jaar onbekend",
-            "from-course": "Staat op {{code}}, een gelijkwaardig vak",
             "open-course": "Open de vakpagina van {{code}}",
             "all-tags": "Alles",
             "filter-by-tag": "Filter op tag",
             "all-parts": "Alles",
             "full-course": "Volledig vak",
-            "filter-by-part": "Filter op vakonderdeel"
+            "filter-by-part": "Filter op vakonderdeel",
+            "select-named": "Selecteer {{name}}",
+            "identical-courses": "Uit gelijkwaardige vakken",
+            "more-identical_one": "{{count}} uit een gelijkwaardig vak",
+            "more-identical_other": "{{count}} uit gelijkwaardige vakken"
         },
         "related": {
             "predecessors": "Vroeger gegeven als",
             "successors": "Nu gegeven als",
             "equivalents": "Gelijkwaardig aan",
-            "documents_one": "{{count}} document",
-            "documents_other": "{{count}} documenten",
             "tabs-documents": "Documenten per vakcode",
             "tabs-evaluations": "Vakevaluaties per vakcode",
             "tabs-exams": "Examenreconstructies per vakcode",
             "open-course": "Open vakpagina",
             "load-error": "Het materiaal van {{code}} kon niet geladen worden. Je vindt het nog op de vakpagina.",
             "short": {
-                "predecessors": "vorige code",
-                "successors": "nieuwe code",
-                "equivalents": "gelijkwaardig"
+                "predecessors": "Vroeger:",
+                "successors": "Nu:",
+                "equivalents": "Gelijkwaardig:"
             }
         },
         "show-empty-categories": "Toon lege mappen ({{count}})",
@@ -323,7 +342,11 @@
             "other-short_other": "+{{count}} andere"
         },
         "ects-sheet": "ECTS-fiche",
-        "open-category": "Openen als pagina"
+        "open-category": "Map op volledige pagina",
+        "first-half": "Eerste jaarhelft",
+        "second-half": "Tweede jaarhelft",
+        "exam-questions-hint": "Vragen die studenten na hun examen opschreven, staan apart:",
+        "exam-questions-link": "naar de examenreconstructies"
     },
     "download": {
         "download": "Download",
@@ -361,24 +384,19 @@
         "remove-favorite": "Verwijder uit favorieten"
     },
     "curriculum-navigator": {
-        "search-placeholder": "Zoeken naar vakken, modules, richtingen...",
-        "no-search-results": "Geen zoekresultaten gevonden",
+        "search-placeholder": "Zoek een vak op naam, afkorting of code",
+        "no-search-results": "Geen vak gevonden. Controleer de spelling of probeer een ander woord.",
         "no-programs": "Geen richtingen gevonden die overeenkomen met je zoekopdracht.",
         "no-modules": "Geen modules gevonden die overeenkomen met je zoekopdracht.",
         "no-courses": "Geen vakken gevonden die overeenkomen met je zoekopdracht.",
-        "program": "Richting",
-        "programs": "Richtingen",
-        "module": "Module",
         "modules": "Modules",
         "course": "Vak",
         "courses": "Vakken",
         "clear-search": "Wis",
-        "advanced-filters": "Geavanceerde filters",
-        "search-submit": "Zoeken",
         "semester": "Semester",
-        "any-semester": "Elk semester",
+        "any-semester": "Alle",
         "credits": "Studiepunten",
-        "show-only-favorites": "Toon alleen favorieten",
+        "show-only-favorites": "Enkel mijn vakken",
         "matches-found": "Gevonden overeenkomsten",
         "no-modules-in-program": "Deze richting bevat geen modules.",
         "no-courses-in-module": "Deze module bevat geen vakken.",
@@ -393,27 +411,29 @@
             "already-added": "Alle vakken van deze module staan al in Mijn vakken.",
             "error": "Favorieten konden niet worden bijgewerkt. Probeer opnieuw."
         },
-        "groups": "Onderdelen",
-        "result-count": "{{count}} vakken gevonden",
+        "groups": "Semesters en delen",
         "meta-programs_one": "richting",
         "meta-programs_other": "richtingen",
         "meta-modules_one": "onderdeel",
         "meta-modules_other": "onderdelen",
         "meta-courses_one": "vak",
         "meta-courses_other": "vakken",
-        "subtitle_one": "{{count}} richting. Zoek een vak of blader per richting.",
-        "subtitle_other": "{{count}} richtingen. Zoek een vak of blader per richting.",
-        "filters": "Filters",
+        "filters": "Vakken filteren",
         "credits-short": "SP",
         "group": {
             "bachelor": "Bachelor",
             "master": "Master",
-            "other": "Andere opleidingen"
+            "other": "Andere opleidingen",
+            "own": "Jouw richting"
         },
-        "meta-modules-count_one": "{{count}} onderdeel",
-        "meta-modules-count_other": "{{count}} onderdelen",
         "meta-courses-count_one": "{{count}} vak",
-        "meta-courses-count_other": "{{count}} vakken"
+        "meta-courses-count_other": "{{count}} vakken",
+        "title": "Alle vakken",
+        "elective": "Keuze",
+        "filter-here": "Zoek in deze {{count}} vakken",
+        "search-everywhere": "Zoek in alle richtingen",
+        "result-count_one": "{{count}} vak gevonden",
+        "result-count_other": "{{count}} vakken gevonden"
     },
     "account": {
         "menu": "Gebruikersmenu",
@@ -457,7 +477,6 @@
         "create-date": "Aangemaakt op",
         "creator": "Maker",
         "year": "Academiejaar",
-        "tags": "Tags",
         "anonymous": "Anoniem",
         "under_review": "In behandeling",
         "approved": "Goedgekeurd",
@@ -485,8 +504,6 @@
         "search-by-tags": "Zoeken op tags",
         "search-by-creator": "Zoeken op maker",
         "search-by-year": "Zoeken op academiejaar",
-        "match-all-tags": "Alle tags moeten overeenkomen",
-        "add-tags": "Voeg tags toe",
         "cancel": "Annuleren",
         "apply": "Toepassen",
         "no-preview": "Geen voorbeeld beschikbaar voor {{filename}}",
@@ -562,31 +579,44 @@
                 "rate": "Even rustig aan: probeer het over een paar minuten opnieuw.",
                 "failed": "Dat lukte niet. Probeer het later opnieuw."
             }
-        }
+        },
+        "ai": {
+            "badge": "AI",
+            "group": "Gemaakt met AI.",
+            "hint": "Niemand heeft dit nagekeken: de antwoorden kunnen fout zijn."
+        },
+        "added-on": "toegevoegd {{date}}"
     },
     "pagination": {
         "previous": "Vorige",
         "next": "Volgende",
-        "showing": "Toont {{start}} tot {{end}} van {{total}} resultaten"
+        "showing": "Toont {{start}} tot {{end}} van {{total}} resultaten",
+        "label": "Pagina's"
     },
     "search": {
-        "placeholder": "Zoeken...",
-        "info": "Zoek naar vakken, modules, opleidingen, documenten, examenvragen...",
-        "info_no_exams": "Zoek naar vakken, modules, opleidingen, documenten...",
-        "info_sub": "Krijg snel toegang tot elke pagina door een globale zoekopdracht uit te voeren.",
+        "placeholder": "Zoek een vak, document of examenvraag",
+        "info": "Typ een vaknaam of afkorting (“E&P”), een richting, een document of een stuk van een examenvraag.",
+        "info_no_exams": "Typ een vaknaam of afkorting (“E&P”), een richting of een document.",
         "no_results": "Geen resultaten gevonden",
-        "no_results_sub": "Probeer een andere zoekopdracht of navigeer naar een andere pagina.",
+        "no_results_sub": "Controleer de spelling of probeer een ander woord.",
         "exam_questions": "Examenvragen",
-        "also_known_as": "ook: {{title}}"
+        "also_known_as": "ook: {{title}}",
+        "short": "Zoeken",
+        "all_courses": "Alle {{count}} vakken bekijken",
+        "curriculum": "Richtingen en semesters",
+        "results": "Zoekresultaten",
+        "found_one": "{{count}} resultaat",
+        "found_other": "{{count}} resultaten"
     },
     "header": {
         "admin": "Beheer",
         "my_vtk": "Mijn VTK",
         "old_burgieclan": "Oude Burgieclan",
-        "new_burgieclan_feedback": "Feedback Nieuwe Burgieclan",
+        "new_burgieclan_feedback": "Feedback over Burgieclan",
         "feedback_loading": "Formulier laden…",
         "feedback_open_in_tab": "Open in een nieuw tabblad",
-        "feedback_close": "Sluiten"
+        "feedback_close": "Sluiten",
+        "feedback_short": "Feedback"
     },
     "sidebar": {
         "home": "Home",
@@ -758,7 +788,7 @@
             "intro-locked": "Deze reconstructie is vergrendeld en alleen nog te lezen. Je kan wel nog reacties plaatsen of aanduiden welke vragen jij kreeg.",
             "privacy": "Vink bovenaan \"Anoniem\" aan (of stel het in op je account) om hier onder een schuilnaam zoals \"Anonieme Pinguïn\" te verschijnen. Elke wijziging wordt bijgehouden; moderatoren kunnen eerdere versies terugzetten.",
             "privacy-locked": "Vink bovenaan \"Anoniem\" aan (of stel het in op je account) om onder een schuilnaam zoals \"Anonieme Pinguïn\" te reageren.",
-            "all-exams": "Alle examens",
+            "all-exams": "Alle reconstructies",
             "older": "Ouder",
             "newer": "Nieuwer",
             "sibling-nav": "Andere examens van dit vak"
@@ -834,7 +864,8 @@
                 "undo": "Per ongeluk verwijderd? Met Ctrl/⌘ + Z in de vragen haal je ze meteen terug.",
                 "submit": "Vraag verwijderen"
             },
-            "remove-from-day": "Weghalen bij {{label}}"
+            "remove-from-day": "Weghalen bij {{label}}",
+            "show-all": "Volledige vraag tonen"
         },
         "images": {
             "add": "Afbeelding toevoegen",
@@ -934,7 +965,7 @@
             "wiki": "Alle vragen"
         },
         "selection": {
-            "select-all": "Alles selecteren",
+            "select-all": "Selecteer alles",
             "deselect-all": "Alles deselecteren",
             "select-exam": "{{exam}} selecteren",
             "count_one": "1 geselecteerd",
@@ -957,26 +988,25 @@
             "edit-exam": "Openen / bewerken",
             "load-error": "De examenvragen konden niet geladen worden.",
             "retry": "Probeer opnieuw",
-            "crumb": "Alle examens",
-            "page-title": "Alle examens",
-            "meta-title": "Alle examens",
+            "crumb": "Alle examenreconstructies",
+            "page-title": "Alle examenreconstructies",
+            "meta-title": "Alle examenreconstructies",
             "meta-description": "Lees alle examenreconstructies van dit vak op één pagina of exporteer ze als PDF."
         }
     },
     "shell": {
-        "theme": "Thema",
         "theme_light": "Licht",
         "theme_dark": "Donker",
         "theme_system": "Systeem",
         "my_account": "Mijn account",
         "my_courses": "Mijn vakken",
-        "browse": "Bekijk alle",
         "no_courses": "Markeer een vak met een ster om het hier vast te zetten.",
         "show_all": "Alle {{count}} bekijken",
-        "feedback": "Feedback geven",
-        "hide_sidebar": "Menu verbergen",
-        "show_sidebar": "Menu tonen",
-        "resize_sidebar": "Breedte van het menu aanpassen"
+        "feedback": "Feedback over Burgieclan",
+        "hide_sidebar": "Menu inklappen tot iconen",
+        "show_sidebar": "Menu uitklappen",
+        "resize_sidebar": "Breedte van het menu aanpassen",
+        "faq": "Veelgestelde vragen"
     },
     "blokken": {
         "nav": "Blokken"
@@ -986,7 +1016,7 @@
         "info": {
             "button": "Hoe werkt de planner?",
             "title": "Hoe werkt de planner?",
-            "link": "Koppel je lessenrooster één keer met de iCal-link uit KU Loket › Agenda › Agenda Sync.",
+            "link": "Koppel je lessenrooster één keer met de roosterlink uit KU Loket › Agenda › Agenda Sync.",
             "marks": "Vink lessen af die je gevolgd hebt, verberg wat je niet volgt, en duid labo's of oefenzittingen aan als verplicht.",
             "track": "Houd je deadlines en verplichte lessen bij, en zie per vak hoeveel lessen je al gevolgd hebt en hoeveel er nog komen.",
             "subscribe": "Abonneer je via Toevoegen aan agenda in Google of Apple Agenda: daar zie je dan alleen wat voor jou telt."
@@ -999,7 +1029,7 @@
             "week": "Week",
             "courses": "Per vak",
             "grid": "Semester",
-            "block": "Blok"
+            "block": "Examens"
         },
         "type": {
             "college": "Hoorcollege",
@@ -1044,8 +1074,8 @@
             "today": "Vandaag",
             "no_sessions": "Geen lessen",
             "hint": "Klik op een les om ze af te vinken, te verbergen of als verplicht aan te duiden.",
-            "blok": "Blok",
-            "blok_open": "Blok op {{day}}: toevoegen of aanpassen"
+            "blok": "Examens",
+            "blok_open": "Examenplanning op {{day}}: toevoegen of aanpassen"
         },
         "event": {
             "when": "Wanneer",
@@ -1176,23 +1206,23 @@
             "subscribe": "Abonneren"
         },
         "setup": {
-            "title": "Je lessenrooster in Burgieclan",
-            "intro": "Voeg je KU Leuven-lessenrooster één keer toe en houd hier je semester bij.",
-            "feature_week": "Bekijk je week en vink de lessen af die je gevolgd of ingehaald hebt.",
-            "feature_marks": "Verberg wat je niet volgt (\"ik ga naar deze groep, verberg de rest\") en duid aan wat verplicht is.",
-            "feature_overview": "Zie per vak wat je gevolgd hebt, wat je nog moet inhalen en wat er nog komt.",
-            "feature_export": "Abonneer je in je eigen agenda-app op het opgekuiste rooster.",
-            "how_title": "Waar vind je de link?",
-            "how_1": "Open KU Loket en ga naar Agenda › Agenda Sync.",
-            "how_2": "Kopieer de iCal-link van je lessenrooster.",
-            "how_3": "Plak hem hieronder.",
-            "link_label": "Abonnementslink van je KU Leuven-lessenrooster",
+            "title": "Begin met je planner",
+            "feature_week": "Lessen afvinken die je gevolgd of ingehaald hebt",
+            "feature_marks": "Verbergen wat je niet volgt, aanduiden wat verplicht is",
+            "feature_overview": "Per vak zien wat je nog moet inhalen",
+            "feature_export": "Het opgekuiste rooster in je eigen agenda zetten",
+            "how_1": "Ga in KU Loket naar Agenda › Agenda Sync en kopieer daar je roosterlink.",
+            "link_label": "Plak je roosterlink",
             "submit": "Rooster toevoegen",
             "loading": "Rooster laden…",
-            "privacy": "Alleen jij ziet je planner. Burgieclan kijkt ongeveer elk uur of de link gewijzigd is.",
-            "exams_title": "Alleen je blok plannen?",
-            "exams_text": "Daarvoor heb je geen lessenrooster nodig: zet je examens in de kalender en plan per dag wat je wilt doen.",
-            "exams_button": "Naar je blok"
+            "privacy": "Alleen jij ziet je planner. Wijzigt je rooster, dan volgt de planner binnen het uur.",
+            "exams_title": "Alleen je examens plannen?",
+            "exams_text": "Dat kan zonder lessenrooster: zet je examens in de kalender en plan per dag wat je wilt doen.",
+            "exams_button": "Examens plannen",
+            "timetable_title": "Je lessenrooster toevoegen",
+            "open_loket": "KU Loket openen",
+            "link_placeholder": "webcal://…",
+            "features_title": "Wat je met je rooster kunt"
         },
         "settings": {
             "title": "Roosterinstellingen",
@@ -1214,7 +1244,7 @@
             "imported_none": "Geen lessen toegevoegd: alles in dit bestand stond er al, of valt in de periode die je roosterlink zelf bijhoudt.",
             "import_unreadable": "Dit bestand kon niet gelezen worden.",
             "stop_title": "Stoppen met de planner",
-            "stop_help": "Verwijdert je rooster, afvinkingen, deadlines en de agendalink. Je blok blijft staan.",
+            "stop_help": "Verwijdert je rooster, afvinkingen, deadlines en de agendalink. Je examenplanning blijft staan.",
             "stop": "Verwijder mijn planner",
             "stop_confirm": "Alles verwijderen"
         },
@@ -1239,7 +1269,7 @@
             "empty": "Er staat op dit moment niets gepland bij VTK."
         },
         "block": {
-            "title": "Je blok",
+            "title": "Je examenplanning",
             "intro": "Zet je examens in de kalender en plan per dag wat je wilt doen. Klik op een dag om te beginnen.",
             "countdown_one": "Nog 1 dag tot je volgende examen",
             "countdown_other": "Nog {{count}} dagen tot je volgende examen",
@@ -1266,13 +1296,13 @@
             "file": {
                 "button": "Importeren / exporteren",
                 "title": "Importeren en exporteren",
-                "intro": "Je blok kan ook als JSON-bestand. Download de template of je huidige blok, vul het aan buiten Burgieclan en importeer het hier.",
+                "intro": "Je examenplanning kan ook als JSON-bestand. Download de template of je huidige planning, vul ze aan buiten Burgieclan en importeer ze hier.",
                 "template": "Template downloaden",
-                "export": "Je blok exporteren",
+                "export": "Je planning exporteren",
                 "import": "Importeren",
                 "choose": "Kies een JSON-bestand",
                 "paste": "Of plak de JSON hier",
-                "about": "Een blok voor Burgieclan (Planner, Blok, Importeren / exporteren). exams: course, date (JJJJ-MM-DD) en time (UU:MM, of null), en optioneel duration (minuten, standaard 180). tasks: date, course (of null), title en done. freeDays: datums (JJJJ-MM-DD). courses (optioneel): per vak de name en de code van het vak op Burgieclan, om het eraan te koppelen. Andere velden worden genegeerd.",
+                "about": "Een examenplanning voor Burgieclan (Planner, Examens, Importeren / exporteren). exams: course, date (JJJJ-MM-DD) en time (UU:MM, of null), en optioneel duration (minuten, standaard 180). tasks: date, course (of null), title en done. freeDays: datums (JJJJ-MM-DD). courses (optioneel): per vak de name en de code van het vak op Burgieclan, om het eraan te koppelen. Andere velden worden genegeerd.",
                 "example_first": "Thermodynamica",
                 "example_second": "Elektrische netwerken",
                 "example_review": "Algemene herhaling",
@@ -1302,22 +1332,22 @@
                     "empty": "geen vak en geen titel",
                     "long": "te lang"
                 },
-                "mode": "Wat met je huidige blok?",
-                "add": "Toevoegen aan je blok",
+                "mode": "Wat met je huidige planning?",
+                "add": "Toevoegen aan je planning",
                 "add_hint": "Wat er al staat, blijft staan.",
-                "replace": "Je blok vervangen",
+                "replace": "Je planning vervangen",
                 "replace_hint": "Je huidige examens, taken en vrije dagen worden gewist. Je gemeten studietijd blijft.",
                 "submit": "Importeren",
                 "error": {
                     "json": "Dit is geen geldige JSON.",
-                    "format": "Dit bestand is geen blok van Burgieclan.",
+                    "format": "Dit bestand is geen examenplanning van Burgieclan.",
                     "version": "Dit bestand is gemaakt voor een nieuwere versie van Burgieclan.",
                     "empty": "Er staan geen examens, taken of vrije dagen in."
                 }
             },
             "sheet": {
                 "hint": "Klik op een cel en typ. Enter gaat naar beneden, Tab naar rechts, Esc maakt ongedaan. Typ in een lege rij om een taak toe te voegen.",
-                "label": "Je blok als lijst",
+                "label": "Je examenplanning als lijst",
                 "date": "Datum",
                 "day": "Dag",
                 "course": "Vak",
@@ -2076,5 +2106,37 @@
                 "other": "Mislukt, probeer opnieuw"
             }
         }
+    },
+    "settings": {
+        "title": "Instellingen",
+        "color_theme": "Kleurthema",
+        "color_theme_description": "Elk thema heeft een lichte en een donkere kant.",
+        "brightness": "Weergave",
+        "color_vtk": "VTK",
+        "color_arenberg": "Arenberg",
+        "color_baksteen": "Baksteen",
+        "color_elixir": "Elixir"
+    },
+    "courses-table": {
+        "taught": "Wanneer",
+        "actions": "Acties",
+        "none": "Geen",
+        "documents_one": "{{count}} document",
+        "documents_other": "{{count}} documenten",
+        "more-programs_one": "en {{count}} andere richting",
+        "more-programs_other": "en {{count}} andere richtingen",
+        "same-as": "Gelijkwaardig aan:",
+        "same-count_one": "{{count}} gelijkwaardig vak",
+        "same-count_other": "{{count}} gelijkwaardige vakken",
+        "show-more": "Nog {{count}} tonen",
+        "sort": "Sorteer op",
+        "sort-relevance": "Beste overeenkomst",
+        "sort-name": "Naam",
+        "sort-documents": "Meeste documenten",
+        "min": "Min.",
+        "max": "Max.",
+        "reset-filters": "Filters wissen",
+        "first-half": "1e helft",
+        "second-half": "2e helft"
     }
 }

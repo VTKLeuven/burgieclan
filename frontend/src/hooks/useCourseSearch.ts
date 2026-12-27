@@ -1,76 +1,36 @@
 'use client';
 
-import { useApi } from '@/hooks/useApi';
+import { useCourseIndex } from '@/hooks/useCourseIndex';
+import { useOwnPrograms } from '@/hooks/useOwnPrograms';
 import type { Course } from '@/types/entities';
-import { convertToCourse } from '@/utils/convertToEntity';
-import { useEffect, useState } from 'react';
+import { searchCourses } from '@/utils/courseIndex';
+import { useDeferredValue, useMemo } from 'react';
 
-type SearchApiResponse = {
-    courses?: unknown[];
-};
-
-export const COURSE_SEARCH_MIN_LENGTH = 3;
-
-type CourseSearchState = {
-    query: string;
-    courses: Course[];
-    status: 'idle' | 'loading' | 'done';
-};
+/** From the first letter: the whole catalogue is in memory, so there is no request to save. */
+export const COURSE_SEARCH_MIN_LENGTH = 1;
+const MAX_RESULTS = 50;
 
 /**
- * Search courses through the global search endpoint instead of downloading the full catalogue.
- * This deliberately shares the website search semantics for translated names and course codes.
+ * Courses for a picker (uploading, the planner, Toledo), found the way the search window finds
+ * them: on names in both languages, abbreviations and codes, forgiving a typo.
  */
-export function useCourseSearch(query: string) {
-    const [search, setSearch] = useState<CourseSearchState>({
-        query: '',
-        courses: [],
-        status: 'idle',
-    });
-    const { request, error } = useApi<SearchApiResponse>();
+export function useCourseSearch(query: string): { courses: Course[]; isSearching: boolean; failed: boolean } {
+    const { index, failed } = useCourseIndex();
+    const ownPrograms = useOwnPrograms(index);
+    const search = useDeferredValue(query.trim());
 
-    useEffect(() => {
-        const searchQuery = query.trim();
-
-        if (searchQuery.length < COURSE_SEARCH_MIN_LENGTH) {
-            return;
-        }
-
-        let active = true;
-
-        const timer = window.setTimeout(async () => {
-            setSearch({ query: searchQuery, courses: [], status: 'loading' });
-            const result = await request(
-                'GET',
-                `/api/search?searchText=${encodeURIComponent(searchQuery)}`,
-            );
-
-            if (!active) return;
-
-            setSearch({
-                query: searchQuery,
-                courses: result?.courses?.map(convertToCourse) ?? [],
-                status: 'done',
-            });
-        }, 300);
-
-        return () => {
-            active = false;
-            window.clearTimeout(timer);
-        };
-    }, [query, request]);
-
-    const searchQuery = query.trim();
-    const meetsMinimumLength = searchQuery.length >= COURSE_SEARCH_MIN_LENGTH;
-    const isCurrentSearch = search.query === searchQuery;
+    const courses = useMemo(
+        () => (index && search
+            ? searchCourses(index, search, { ownPrograms })
+                .flatMap((hit) => [hit.course, ...hit.equivalents])
+                .slice(0, MAX_RESULTS)
+            : []),
+        [index, search, ownPrograms],
+    );
 
     return {
-        // Keep the last result available while the input is closed so the selected option
-        // retains its label. The combobox itself hides these until three characters are typed.
-        courses: meetsMinimumLength
-            ? (isCurrentSearch && search.status === 'done' ? search.courses : [])
-            : search.courses,
-        isSearching: meetsMinimumLength && (!isCurrentSearch || search.status !== 'done'),
-        error: isCurrentSearch ? error : null,
+        courses,
+        isSearching: !index && !failed && query.trim() !== '',
+        failed: !index && failed,
     };
 }

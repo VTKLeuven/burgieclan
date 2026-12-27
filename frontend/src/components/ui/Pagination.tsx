@@ -8,6 +8,13 @@ interface PaginationProps {
     onPageChange: (page: number) => void;
 }
 
+/** The first and last page and those beside the current one, null for what is left out between. */
+function pagesAround(current: number, total: number): (number | null)[] {
+    const pages = Array.from({ length: total }, (_, index) => index + 1)
+        .filter((page) => total <= 7 || page === 1 || page === total || Math.abs(page - current) <= 1);
+    return pages.flatMap((page, index) => (index > 0 && page - pages[index - 1] > 1 ? [null, page] : [page]));
+}
+
 export default function Pagination({ totalAmount, currentPage, itemsPerPage, onPageChange }: PaginationProps) {
     const { t } = useTranslation();
 
@@ -15,8 +22,6 @@ export default function Pagination({ totalAmount, currentPage, itemsPerPage, onP
     const currentEnd = Math.min(currentPage * itemsPerPage, totalAmount);
     const totalPages = Math.ceil(totalAmount / itemsPerPage);
     return (
-        // Pill controls on paper; the active page is an ink fill, never a
-        // third accent colour.
         <div className="flex items-center justify-between gap-3">
             <p className="m-0 hidden text-sm text-vtk-muted sm:block">
                 {t('pagination.showing', { start: currentStart, end: currentEnd, total: totalAmount })}
@@ -27,7 +32,7 @@ export default function Pagination({ totalAmount, currentPage, itemsPerPage, onP
                 <span className="font-medium text-vtk-ink">{totalPages}</span>
             </p>
 
-            <nav aria-label="Pagination" className="flex items-center gap-1">
+            <nav aria-label={t('pagination.label')} className="flex items-center gap-1">
                 <button
                     onClick={() => onPageChange(currentPage - 1)}
                     className="vtk-icon-button h-8 w-8"
@@ -38,17 +43,19 @@ export default function Pagination({ totalAmount, currentPage, itemsPerPage, onP
                 </button>
 
                 <div className="hidden items-center gap-1 sm:flex">
-                    {Array.from({ length: totalPages }, (_, index) => (
+                    {pagesAround(currentPage, totalPages).map((page, index) => page === null ? (
+                        <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-small text-fg-muted">…</span>
+                    ) : (
                         <button
-                            key={index + 1}
-                            onClick={() => onPageChange(index + 1)}
-                            aria-current={currentPage === index + 1 ? 'page' : undefined}
-                            className={`h-8 min-w-8 rounded-full px-2.5 text-sm font-semibold transition-colors ${currentPage === index + 1
-                                ? 'bg-vtk-ink text-vtk-paper'
-                                : 'text-vtk-body hover:bg-vtk-paper-2 hover:text-vtk-ink'
+                            key={page}
+                            onClick={() => onPageChange(page)}
+                            aria-current={currentPage === page ? 'page' : undefined}
+                            className={`h-8 min-w-8 rounded-control px-2.5 text-sm font-semibold transition-colors ${currentPage === page
+                                ? 'bg-primary text-on-primary'
+                                : 'text-fg-secondary hover:bg-surface-hover hover:text-fg'
                                 }`}
                         >
-                            {index + 1}
+                            {page}
                         </button>
                     ))}
                 </div>

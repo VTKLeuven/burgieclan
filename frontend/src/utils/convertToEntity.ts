@@ -160,6 +160,7 @@ export function convertToCourse(course: unknown): Course {
         modules: asArray(data.modules)?.map(convertToModule),
         courseComments: asArray(data.courseComments)?.map(convertToCourseComment),
         documentCounts: asCountMap(data.documentCounts),
+        documentSizes: asCountMap(data.documentSizes),
         relatedDocumentCounts: asCountMap(data.relatedDocumentCounts),
         documentCount: typeof data.documentCount === 'number' ? data.documentCount : undefined,
         commentCount: typeof data.commentCount === 'number' ? data.commentCount : undefined,
@@ -233,6 +234,7 @@ export function convertToDocument(doc: unknown): Document {
         tags: asArray(data.tags)?.map(convertToTag),
         parts: asArray(data.parts)?.filter((p): p is string => typeof p === 'string'),
         outdated: typeof data.outdated === 'boolean' ? data.outdated : undefined,
+        aiGenerated: data['ai_generated'] === true,
     };
 }
 
@@ -553,7 +555,10 @@ export function convertToTag(tag: unknown): Tag {
     return {
         id: parseId(data['@id']),
         name: typeof data.name === 'string' ? data.name : undefined,
-        hidden: typeof data.hidden === 'boolean' ? data.hidden : undefined,
+        // Files moved over from the old site carry its name as a tag, which tells a student nothing.
+        hidden: typeof data.name === 'string' && /^old[- ]?burgieclan$/i.test(data.name)
+            ? true
+            : (typeof data.hidden === 'boolean' ? data.hidden : undefined),
     };
 }
 

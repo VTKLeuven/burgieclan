@@ -40,6 +40,8 @@ export default function ResizeHandle({
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { startX: event.clientX, startWidth: panel.width, raw: panel.width };
+        // The column's width follows the pointer; the slide it opens and shuts with would lag behind.
+        if (targetRef.current) targetRef.current.dataset.resizing = '';
         setDragging(true);
         setDragCursor(true);
     };
@@ -57,6 +59,7 @@ export default function ResizeHandle({
         const current = drag.current;
         if (!current) return;
         drag.current = null;
+        delete targetRef.current?.dataset.resizing;
         setDragging(false);
         setDragCursor(false);
 

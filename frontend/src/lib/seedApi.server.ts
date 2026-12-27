@@ -5,13 +5,35 @@ import { readBackend } from '@/lib/backendApi.server';
 import type { CurriculumPath } from '@/types/entities';
 import { apiEndpoints } from '@/utils/apiEndpoints';
 import { convertToCurriculumPaths } from '@/utils/convertToEntity';
+import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 
 /**
  * How long a page render waits for any one read. Past this the page is sent without it and the
  * component fetches it itself, behind its own skeleton: a slow endpoint must not hold up a click.
  */
 const SEED_TIMEOUT_MS = 2500;
+
+/** One read per endpoint per request: a page and its title ask for the same thing. */
+const readOnce = cache((endpoint: string, jwt: string | null) =>
+    readBackend(endpoint, { jwt, signal: AbortSignal.timeout(SEED_TIMEOUT_MS) }));
+
+/**
+ * The browser tab of a page about one thing, by its name: "Numerieke wiskunde | Burgieclan". Reads
+ * the endpoint the page seeds anyway, so it costs no request.
+ */
+export async function titleMetadata(endpoint: string | false | null | undefined, nameOf: (raw: unknown) => string | undefined): Promise<Metadata> {
+    let name: string | undefined;
+    try {
+        const raw = endpoint ? (await seedApi([endpoint])).values[endpoint] : undefined;
+        name = raw ? nameOf(raw) : undefined;
+    } catch {
+        // Unreadable answer: the page itself says what is wrong.
+    }
+
+    return { title: name ? `${name} | Burgieclan` : 'Burgieclan' };
+}
 
 /**
  * Fetches, in parallel and while the page renders on the server, the endpoints its client
@@ -29,7 +51,7 @@ export async function seedApi(endpoints: ReadonlyArray<string | false | null | u
     const jwt = await getServerJWT();
     const results = await Promise.all(wanted.map(async (endpoint) => {
         try {
-            const result = await readBackend(endpoint, { jwt, signal: AbortSignal.timeout(SEED_TIMEOUT_MS) });
+            const result = await readOnce(endpoint, jwt);
             return result.ok ? [endpoint, result.value] as const : null;
         } catch {
             return null;

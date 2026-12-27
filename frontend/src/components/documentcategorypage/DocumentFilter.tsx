@@ -1,35 +1,27 @@
 import Input from '@/components/ui/Input';
 import { DocumentFilters } from '@/hooks/useRetrieveDocuments';
-import { Course, DocumentCategory } from '@/types/entities';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import { Filter, X } from 'lucide-react';
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import TagFilter from './TagFilter';
 
 interface DocumentFilterProps {
   filters: DocumentFilters;
   onFilterChange: (filters: DocumentFilters) => void;
   onClearFilters: () => void;
-  course?: Course;
-  category?: DocumentCategory;
 }
 
 const DocumentFilter: React.FC<DocumentFilterProps> = ({
   filters,
   onFilterChange,
   onClearFilters,
-  course,
-  category
 }) => {
   const { t } = useTranslation();
   const idPrefix = useId();
   const [tempFilters, setTempFilters] = useState<DocumentFilters>(filters);
 
-  const activeFilterCount = Object.values(filters).filter(value =>
-    value !== undefined && value !== '' &&
-    (Array.isArray(value) ? value.length > 0 : value !== false)
-  ).length;
+  // The labels are chips beside this button, which show for themselves which are on.
+  const activeFilterCount = [filters.name, filters.creator, filters.year].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -37,15 +29,6 @@ const DocumentFilter: React.FC<DocumentFilterProps> = ({
     setTempFilters(prev => ({
       ...prev,
       [name]: value
-    }));
-  };
-
-  // Handle tag filter changes
-  const handleTagChange = (tagIds: number[], tagQueries: string[]) => {
-    setTempFilters(prev => ({
-      ...prev,
-      tagIds,
-      tagNames: tagQueries
     }));
   };
 
@@ -58,7 +41,6 @@ const DocumentFilter: React.FC<DocumentFilterProps> = ({
     const emptyFilters: DocumentFilters = {
       name: '',
       tagIds: [],
-      tagNames: [],
       creator: '',
       year: ''
     };
@@ -139,22 +121,6 @@ const DocumentFilter: React.FC<DocumentFilterProps> = ({
                       placeholder={t('document.search-by-year')}
                       value={tempFilters.year || ''}
                       onChange={handleInputChange}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="vtk-field-label mb-1.5 block">
-                      {t('document.tags')}
-                      <span className="text-xs text-vtk-muted ml-1">
-                        ({t('document.match-all-tags')})
-                      </span>
-                    </label>
-                    <TagFilter
-                      selectedTagIds={tempFilters.tagIds || []}
-                      selectedTagQueries={tempFilters.tagNames || []}
-                      onTagSelectionChange={handleTagChange}
-                      course={course}
-                      category={category}
                     />
                   </div>
 

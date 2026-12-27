@@ -45,7 +45,7 @@ export default function BlockCalendar({
                     <button type="button" onClick={() => onMonth(shiftMonth(month, -1))} aria-label={t('study_planner.block.previous_month')} className="vtk-icon-button">
                         <ChevronLeft className="size-[18px]" aria-hidden="true" />
                     </button>
-                    <h3 className="m-0 min-w-36 text-center text-title font-semibold text-fg first-letter:uppercase">{title}</h3>
+                    <h2 className="m-0 min-w-36 text-center text-title font-semibold text-fg first-letter:uppercase">{title}</h2>
                     <button type="button" onClick={() => onMonth(shiftMonth(month, 1))} aria-label={t('study_planner.block.next_month')} className="vtk-icon-button">
                         <ChevronRight className="size-[18px]" aria-hidden="true" />
                     </button>
@@ -94,11 +94,11 @@ export default function BlockCalendar({
                                 day.free ? 'border-dashed border-border-strong bg-surface-muted' : 'border-border bg-surface',
                                 isSelected && 'border-2 border-primary',
                                 !isSelected && isToday && 'border-2 border-focus bg-info-bg',
-                                !date.startsWith(month) && 'opacity-50',
+                                !date.startsWith(month) && 'border-transparent bg-surface-muted',
                             )}
                         >
                             <span className="flex items-center justify-between gap-1 px-0.5">
-                                <span className={cn('text-caption tabular', isToday ? 'font-bold text-info-text' : 'font-medium text-fg-secondary')}>
+                                <span className={cn('text-caption tabular', isToday ? 'font-bold text-info-text' : date.startsWith(month) ? 'font-medium text-fg-secondary' : 'text-fg-muted')}>
                                     {date.endsWith('-01') ? dayMonth(date, locale) : Number(date.slice(8))}
                                 </span>
                                 {studied > 0 && <span className="text-[10px] font-medium tabular text-fg-muted">{duration(studied, locale)}</span>}

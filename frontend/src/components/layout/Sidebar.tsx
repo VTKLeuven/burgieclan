@@ -2,11 +2,10 @@
 
 import { recordOldBurgieclanClick } from '@/actions/analytics';
 import { logOut } from '@/actions/auth';
-import FeedbackDialog from '@/components/header/FeedbackDialog';
 import LanguageSwitcher from '@/components/header/LanguageSwitcher';
-import ThemeSwitcher from '@/components/theme/ThemeSwitcher';
 import { useCurriculumLocation } from '@/components/curriculum/CurriculumLocationContext';
-import { openSearch } from '@/components/layout/navEvents';
+import { openFeedback, openSearch, openSettings } from '@/components/layout/navEvents';
+import CourseTile from '@/components/ui/CourseTile';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -15,9 +14,11 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import Tooltip from '@/components/ui/Tooltip';
 import { useUser } from '@/components/UserContext';
 import { useFeature } from '@/components/FeaturesContext';
 import { useNotifications } from '@/hooks/useNotifications';
+import { useShortcutKey } from '@/hooks/useShortcutLabel';
 import { useVtkPolls } from '@/hooks/useVtkPolls';
 import { useBlokkenAvailable } from '@/components/blokken/useAvailable';
 import FavoriteButton from '@/components/ui/FavoriteButton';
@@ -35,96 +36,77 @@ import {
     FolderDown,
     GraduationCap,
     House,
-    Languages,
     LogOut,
     MessageSquareText,
     PanelLeftClose,
-    Palette,
+    PanelLeftOpen,
     Search,
+    Settings,
     Shield,
     UserRound,
     Vote,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from '@/components/ui/Link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+const OLD_BURGIECLAN = 'https://burgieclan-backup.vtk.be';
+
 function stripLocale(pathname: string) {
     return pathname.replace(/^\/(?:en|nl)(?=\/|$)/, '') || '/';
 }
 
-function NavItem({
-    href,
-    icon,
-    label,
-    active,
-    onNavigate,
-    trailing,
-    external,
-    title,
-    onClick,
-}: {
+interface NavItemProps {
     href: string;
     icon: ReactNode;
     label: string;
     active?: boolean;
     onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
-    trailing?: ReactNode;
-    external?: boolean;
-    title?: string;
-    onClick?: () => void;
-}) {
-    return (
+    /** How many things wait there: open polls, unread notifications. */
+    count?: number;
+    countLabel?: string;
+    /** Only the icon, with the label beside it on hover. */
+    rail: boolean;
+}
+
+function NavItem({ href, icon, label, active, onNavigate, count = 0, countLabel, rail }: NavItemProps) {
+    const link = (
         <Link
             href={href}
-            onClick={(event) => {
-                onClick?.();
-                onNavigate?.(event);
-            }}
-            target={external ? '_blank' : undefined}
-            rel={external ? 'noopener noreferrer' : undefined}
+            onClick={onNavigate}
             aria-current={active ? 'page' : undefined}
-            title={title}
+            aria-label={rail ? (count > 0 ? `${label} (${countLabel})` : label) : undefined}
             className={cn(
-                'group flex h-7 items-center gap-2.5 rounded-control px-2.5 text-small font-medium text-fg-nav',
+                'relative flex items-center rounded-control text-small font-medium text-fg-nav',
+                rail ? 'size-10 justify-center [&_svg]:size-5' : 'h-8 gap-2.5 px-2.5 [&_svg]:size-4',
                 // No colour transition: the highlight moves from one row to the next in a single
                 // frame. Faded, both rows sat half-highlighted in between.
-                '[&_svg]:size-4 [&_svg]:shrink-0',
-                // Navy marks where you are, the same navy as the primary button; in dark mode a
-                // raised grey, since a near-white row would shout on every page.
+                '[&_svg]:shrink-0',
+                // Where you are: the primary colour, with the icon in the theme's accent.
                 active
-                    ? 'bg-nav-active text-on-nav-active [&_svg]:text-on-nav-active/80'
+                    ? 'bg-nav-active text-on-nav-active [&_svg]:text-brand'
                     : '[&_svg]:text-icon-strong hover:bg-sidebar-hover',
             )}
         >
             {icon}
-            <span className="min-w-0 flex-1 truncate">{label}</span>
-            {trailing}
+            {!rail && <span className="min-w-0 flex-1 truncate">{label}</span>}
+            {count > 0 && (
+                <span
+                    className={cn(
+                        'flex h-[18px] min-w-[18px] animate-[nav-count-in_180ms_var(--ease-out)] items-center justify-center rounded-full bg-vtk-yellow px-1 text-caption font-semibold text-neutral-950 tabular motion-reduce:animate-none',
+                        rail && 'absolute -top-0.5 -right-0.5 h-4 min-w-4 text-micro',
+                    )}
+                    aria-label={rail ? undefined : countLabel}
+                    aria-hidden={rail}
+                >
+                    {count > 99 ? '99+' : count}
+                </span>
+            )}
         </Link>
     );
-}
 
-/** The amber count at the end of a row: open polls, unread notifications. Pops in rather than appearing. */
-function NavCount({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <span
-            className="flex h-[18px] min-w-[18px] animate-[nav-count-in_180ms_var(--ease-out)] items-center motion-reduce:animate-none justify-center rounded-full bg-vtk-yellow px-1 text-caption font-semibold text-neutral-950 tabular"
-            aria-label={label}
-        >
-            {children}
-        </span>
-    );
-}
-
-function SectionLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
-    return (
-        <div className="mt-4 mb-0.5 flex h-6 items-center justify-between px-2.5">
-            <span className="text-caption font-medium text-fg-muted">{children}</span>
-            {action}
-        </div>
-    );
+    return rail ? <Tooltip content={label} side="right">{link}</Tooltip> : link;
 }
 
 function initials(name?: string) {
@@ -133,46 +115,53 @@ function initials(name?: string) {
     return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
-export function SidebarBrand() {
+export function SidebarBrand({ rail = false }: { rail?: boolean }) {
     const { i18n } = useTranslation();
     return (
         <Link
             href={`/${i18n.language === 'nl' ? '' : i18n.language}`}
+            aria-label={rail ? 'Burgieclan' : undefined}
             className="flex h-11 min-w-0 items-center gap-2.5 rounded-control px-1"
         >
-            <Image
-                src="/images/logos/burgieclan-cloud-navy.svg"
-                alt=""
+            {/* The cloud as a mask, so it takes the colour of the theme. */}
+            <span
                 aria-hidden="true"
-                width={52}
-                height={29}
-                className="h-[26px] w-auto shrink-0 dark:hidden"
-                priority
+                className="h-[26px] w-[46px] shrink-0 bg-page-title [mask:url(/images/logos/burgieclan-cloud-navy.svg)_center/contain_no-repeat]"
             />
-            <Image
-                src="/images/logos/burgieclan-cloud-white.svg"
-                alt=""
-                aria-hidden="true"
-                width={52}
-                height={29}
-                className="hidden h-[26px] w-auto shrink-0 dark:block"
-                priority
-            />
-            <span className="truncate text-[20px] leading-7 font-semibold tracking-[-0.02em] text-fg">Burgieclan</span>
+            {!rail && <span className="truncate text-[20px] leading-7 font-semibold tracking-[-0.02em] text-page-title">Burgieclan</span>}
         </Link>
     );
 }
 
 /**
- * The app's navigation, sitting directly on the grey canvas next to the white panel (Dopl's
- * shell). Top to bottom: brand, search, the few places there are, the reader's own courses, and the
- * account menu. Everything that used to live in the navy header and the
- * footer is in here now, so a page never has to say where else you can go.
+ * Opens a window from the account menu once that menu (and on a phone the drawer around it) has
+ * closed and given focus back; otherwise the closing menu takes focus out of the new window.
  */
-export default function Sidebar({ onNavigate, onCollapse }: {
+const afterMenu = (open: () => void) => {
+    const start = Date.now();
+    const check = () => {
+        const closing = document.querySelector('[data-radix-menu-content], [data-nav-drawer]');
+        if (closing && Date.now() - start < 1000) setTimeout(check, 50);
+        // One more beat: focus returns just after the closed window leaves the page.
+        else setTimeout(open, 100);
+    };
+    setTimeout(check, 50);
+};
+
+/**
+ * The app's navigation, sitting directly on the canvas next to the white panel. Top to bottom:
+ * brand, search, the few places there are and the reader's own courses. What concerns the reader
+ * or the site itself (account, settings, feedback, the old site, logging out) sits in the one menu
+ * at the bottom, so it does not take a line of the screen on every page.
+ *
+ * As a rail it keeps every destination as an icon: a course is its coloured tile.
+ */
+export default function Sidebar({ onNavigate, onCollapse, onExpand, rail = false }: {
     onNavigate?: () => void;
-    /** Hides the desktop sidebar; the mobile drawer closes by other means and leaves it out. */
+    /** Folds the desktop sidebar to icons; the mobile drawer closes by other means. */
     onCollapse?: () => void;
+    onExpand?: () => void;
+    rail?: boolean;
 }) {
     const { t, i18n } = useTranslation();
     const { user, isAdmin } = useUser();
@@ -180,9 +169,9 @@ export default function Sidebar({ onNavigate, onCollapse }: {
     const toledoOn = useFeature('toledo');
     const blokkenOn = useBlokkenAvailable();
     const router = useRouter();
+    const shortcut = useShortcutKey();
     const path = stripLocale(usePathname());
     const { course: currentCourse } = useCurriculumLocation();
-    const [feedbackOpen, setFeedbackOpen] = useState(false);
     // The tab only exists while vtk.be has a poll open for this member.
     const vtkPolls = useVtkPolls();
     const polls = vtkPolls?.polls ?? [];
@@ -238,292 +227,266 @@ export default function Sidebar({ onNavigate, onCollapse }: {
         [user?.favoriteCourses, i18n.language],
     );
     const adminUrl = `${process.env.NEXT_PUBLIC_BACKEND_URL}/admin`;
+    const firstName = user?.fullName?.trim().split(/\s+/)[0] || user?.username;
 
     const handleLogout = async () => {
         await logOut();
         router.push('/login');
     };
 
-    return (
-        <nav aria-label="Burgieclan" className="flex h-full flex-col px-3 pt-3 pb-3">
-            <div className="flex items-center gap-1">
-                <div className="flex min-w-0 flex-1">
-                    <SidebarBrand />
-                </div>
-                {onCollapse && (
-                    <button
-                        type="button"
-                        onClick={onCollapse}
-                        className="vtk-icon-button size-7!"
-                        aria-label={t('shell.hide_sidebar')}
-                        title={t('shell.hide_sidebar')}
-                    >
-                        <PanelLeftClose className="size-4" aria-hidden="true" />
-                    </button>
-                )}
-            </div>
+    const item = (href: string, icon: ReactNode, label: string, extra?: Partial<NavItemProps>) => (
+        <NavItem
+            key={href}
+            href={href}
+            icon={icon}
+            label={label}
+            active={shownActive(href, isActive(href))}
+            onNavigate={follow(href)}
+            rail={rail}
+            {...extra}
+        />
+    );
 
-            {user && (
-                <button
-                    type="button"
-                    onClick={() => {
-                        onNavigate?.();
-                        openSearch();
-                    }}
-                    className="mt-3 flex h-8 w-full items-center gap-2 rounded-control border border-border-field bg-surface px-2.5 text-left text-small text-fg-placeholder shadow-xs transition-colors hover:border-fg-placeholder dark:border-transparent dark:bg-surface-raised dark:shadow-none dark:hover:border-transparent dark:hover:bg-surface-hover"
-                >
-                    <Search className="size-4 text-icon" aria-hidden="true" />
-                    <span className="flex-1 truncate">{t('search.placeholder')}</span>
+    const searchButton = user && (
+        <button
+            type="button"
+            onClick={() => {
+                onNavigate?.();
+                openSearch();
+            }}
+            aria-label={rail ? t('search.short') : undefined}
+            className={cn(
+                'flex items-center rounded-control text-left text-small transition-colors',
+                rail
+                    ? 'size-10 justify-center text-icon-strong hover:bg-sidebar-hover'
+                    : 'mt-2 h-9 w-full gap-2 border border-border-field bg-surface px-2.5 text-fg-placeholder shadow-xs hover:border-fg-placeholder dark:border-transparent dark:bg-surface-raised dark:shadow-none dark:hover:border-transparent dark:hover:bg-surface-hover',
+            )}
+        >
+            <Search className={rail ? 'size-5' : 'size-4 text-icon'} aria-hidden="true" />
+            {!rail && (
+                <>
+                    <span className="flex-1 truncate">{t('search.short')}</span>
                     <span className="flex items-center gap-0.5" aria-hidden="true">
-                        <kbd className="vtk-kbd">⌘</kbd>
+                        <kbd className="vtk-kbd">{shortcut}</kbd>
                         <kbd className="vtk-kbd">K</kbd>
                     </span>
-                </button>
+                </>
+            )}
+        </button>
+    );
+
+    return (
+        <nav aria-label="Burgieclan" className={cn('flex h-full flex-col pt-3 pb-3', rail ? 'items-center px-2' : 'px-3')}>
+            {rail ? (
+                <div className="flex flex-col items-center gap-0.5">
+                    <SidebarBrand rail />
+                    {onExpand && (
+                        <Tooltip content={t('shell.show_sidebar')} side="right">
+                            <button
+                                type="button"
+                                onClick={onExpand}
+                                className="grid size-10 place-items-center rounded-control text-icon-strong hover:bg-sidebar-hover"
+                                aria-label={t('shell.show_sidebar')}
+                            >
+                                <PanelLeftOpen className="size-5" aria-hidden="true" />
+                            </button>
+                        </Tooltip>
+                    )}
+                    {searchButton && <Tooltip content={`${t('search.short')} (${shortcut} K)`} side="right">{searchButton}</Tooltip>}
+                </div>
+            ) : (
+                <>
+                    <div className="flex items-center gap-1">
+                        <div className="flex min-w-0 flex-1">
+                            <SidebarBrand />
+                        </div>
+                        {onCollapse && (
+                            <button
+                                type="button"
+                                onClick={onCollapse}
+                                className="vtk-icon-button"
+                                aria-label={t('shell.hide_sidebar')}
+                                title={t('shell.hide_sidebar')}
+                            >
+                                <PanelLeftClose className="size-[18px]" aria-hidden="true" />
+                            </button>
+                        )}
+                    </div>
+                    {searchButton}
+                </>
             )}
 
-            <div className="mt-3 flex flex-col gap-0.5">
-                <NavItem href="/" icon={<House />} label={t('home.title')} active={shownActive('/', path === '/')} onNavigate={follow('/')} />
-                <NavItem
-                    href="/courses"
-                    icon={<GraduationCap />}
-                    label={t('courses')}
-                    active={shownActive('/courses', inCurriculum && !courses.some((c) => c.id === activeCourseId))}
-                    onNavigate={follow('/courses')}
-                />
-                {user && toledoOn && (
-                    <NavItem
-                        href="/toledo"
-                        icon={<FolderDown />}
-                        label={t('toledo.nav')}
-                        active={shownActive('/toledo', isActive('/toledo'))}
-                        onNavigate={follow('/toledo')}
-                    />
-                )}
-                {user && (
-                    <NavItem
-                        href="/planner"
-                        icon={<CalendarDays />}
-                        label={t('study_planner.nav')}
-                        active={shownActive('/planner', isActive('/planner'))}
-                        onNavigate={follow('/planner')}
-                    />
-                )}
-                {user && blokkenOn && (
-                    <NavItem
-                        href="/blokken"
-                        icon={<Building2 />}
-                        label={t('blokken.nav')}
-                        active={shownActive('/blokken', isActive('/blokken'))}
-                        onNavigate={follow('/blokken')}
-                    />
-                )}
-                {user && exchangeOn && (
-                    <NavItem
-                        href="/exchange"
-                        icon={<Earth />}
-                        label={t('exchange.nav')}
-                        active={shownActive('/exchange', isActive('/exchange'))}
-                        onNavigate={follow('/exchange')}
-                    />
-                )}
-                {user && (
-                    <NavItem
-                        href="/notifications"
-                        icon={<Bell />}
-                        label={t('notifications.nav')}
-                        active={shownActive('/notifications', isActive('/notifications'))}
-                        onNavigate={follow('/notifications')}
-                        trailing={unreadNotifications > 0 ? (
-                            <NavCount label={t('notifications.unread', { count: unreadNotifications })}>
-                                {unreadNotifications > 99 ? '99+' : unreadNotifications}
-                            </NavCount>
-                        ) : undefined}
-                    />
-                )}
-                {polls.length > 0 && (
-                    <NavItem
-                        href="/polls"
-                        icon={<Vote />}
-                        label={t('polls.nav')}
-                        active={shownActive('/polls', isActive('/polls'))}
-                        onNavigate={follow('/polls')}
-                        trailing={unansweredPolls > 0 ? (
-                            <NavCount label={t('polls.unanswered', { count: unansweredPolls })}>{unansweredPolls}</NavCount>
-                        ) : undefined}
-                    />
-                )}
-                {user && (
-                    <NavItem
-                        href="/account"
-                        icon={<UserRound />}
-                        label={t('shell.my_account')}
-                        active={shownActive('/account', isActive('/account'))}
-                        onNavigate={follow('/account')}
-                    />
-                )}
-                <NavItem href="/faq" icon={<CircleHelp />} label={t('FAQ')} active={shownActive('/faq', isActive('/faq'))} onNavigate={follow('/faq')} />
+            <div className={cn('flex flex-col gap-0.5', rail ? 'mt-0.5 items-center' : 'mt-3')}>
+                {item('/', <House />, t('home.title'))}
+                {item('/courses', <GraduationCap />, t('courses'), {
+                    active: shownActive('/courses', inCurriculum && !courses.some((c) => c.id === activeCourseId)),
+                })}
+                {user && toledoOn && item('/toledo', <FolderDown />, t('toledo.nav'))}
+                {user && item('/planner', <CalendarDays />, t('study_planner.nav'))}
+                {user && blokkenOn && item('/blokken', <Building2 />, t('blokken.nav'))}
+                {user && exchangeOn && item('/exchange', <Earth />, t('exchange.nav'))}
+                {user && item('/notifications', <Bell />, t('notifications.nav'), {
+                    count: unreadNotifications,
+                    countLabel: t('notifications.unread', { count: unreadNotifications }),
+                })}
+                {polls.length > 0 && item('/polls', <Vote />, t('polls.nav'), {
+                    count: unansweredPolls,
+                    countLabel: t('polls.unanswered', { count: unansweredPolls }),
+                })}
+                {/* Signed in, the questions sit with the rest of the help in the menu below. */}
+                {!user && item('/faq', <CircleHelp />, t('FAQ'))}
             </div>
 
             {/* Scrolls on its own, so the account menu always stays at the bottom. */}
-            <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 scrollbar-thin">
-                {user && (
-                    <>
-                        <SectionLabel
-                            action={
-                                <Link
-                                    href="/courses"
-                                    onClick={onNavigate}
-                                    className="rounded-[6px] text-caption font-medium text-fg-muted hover:text-fg"
-                                >
-                                    {t('shell.browse')}
-                                </Link>
-                            }
-                        >
-                            {t('shell.my_courses')}
-                        </SectionLabel>
-                        <div className="flex flex-col gap-0.5">
-                            {courses.length === 0 ? (
-                                <p className="m-0 px-2.5 py-1.5 text-small text-fg-muted">{t('shell.no_courses')}</p>
-                            ) : (
-                                courses.map((course) => {
-                                    const name = courseTitle(course) ?? course.code ?? '';
-                                    const active = shownActive(`/course/${course.id}`, activeCourseId === course.id && inCurriculum);
-                                    // The star says why the course is listed here, and clicking it
-                                    // takes it off the list. A sibling laid over the icon slot rather
-                                    // than inside the link, which may not hold a button.
-                                    return (
-                                        <div key={course.id} className="relative">
-                                            <NavItem
-                                                href={`/course/${course.id}`}
-                                                icon={<span className="size-4 shrink-0" aria-hidden="true" />}
-                                                label={name}
-                                                title={name}
-                                                active={active}
-                                                onNavigate={follow(`/course/${course.id}`)}
-                                                trailing={
-                                                    <span className="text-caption font-medium text-fg-muted tabular opacity-0 transition-opacity group-hover:opacity-100 group-aria-[current=page]:text-on-nav-active/70">
-                                                        {course.code}
-                                                    </span>
-                                                }
-                                            />
-                                            <FavoriteButton
-                                                itemId={course.id}
-                                                itemType="course"
-                                                size={14}
-                                                // A light wash on the navy active row: the grey one that suits the
-                                                // canvas reads as a hole punched in it.
-                                                className={`absolute top-1/2 left-1.5 grid size-6 -translate-y-1/2 place-items-center rounded-[6px]! p-0! ${active ? 'hover:bg-white/15!' : 'hover:bg-black/[0.07]!'}`}
-                                            />
-                                        </div>
-                                    );
-                                })
-                            )}
-                        </div>
-
-                    </>
+            <div className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin', rail ? 'mt-2 w-full items-center gap-1 border-t border-border pt-2 [scrollbar-width:none]' : '-mx-1 px-1')}>
+                {user && !rail && (
+                    <div className="mt-4 mb-1 flex h-6 items-center px-2.5 text-caption font-semibold text-fg-muted">
+                        {t('shell.my_courses')}
+                    </div>
                 )}
+                {user && !rail && courses.length === 0 && (
+                    <p className="m-0 px-2.5 py-1.5 text-small text-fg-muted">{t('shell.no_courses')}</p>
+                )}
+                {user && courses.map((course) => {
+                    const name = courseTitle(course) || course.code || '';
+                    const href = `/course/${course.id}`;
+                    const active = shownActive(href, activeCourseId === course.id && inCurriculum);
+                    if (rail) {
+                        return (
+                            <Tooltip key={course.id} content={name} side="right">
+                                <Link
+                                    href={href}
+                                    onClick={follow(href)}
+                                    aria-label={name}
+                                    aria-current={active ? 'page' : undefined}
+                                    className={cn('grid size-10 place-items-center rounded-control', active ? 'bg-nav-active' : 'hover:bg-sidebar-hover')}
+                                >
+                                    <CourseTile course={course} />
+                                </Link>
+                            </Tooltip>
+                        );
+                    }
+                    // The whole name, over more lines if it needs them. The star takes the course off
+                    // the list; a sibling laid over the row, as a link may not hold a button.
+                    return (
+                        <div key={course.id} className="group/course relative mb-0.5">
+                            <Link
+                                href={href}
+                                onClick={follow(href)}
+                                aria-current={active ? 'page' : undefined}
+                                title={name}
+                                className={cn(
+                                    'flex min-h-9 items-center gap-2.5 rounded-control py-1.5 pr-8 pl-1.5 text-small leading-[17px] font-medium',
+                                    active ? 'bg-nav-active text-on-nav-active' : 'text-fg-nav hover:bg-sidebar-hover',
+                                )}
+                            >
+                                <CourseTile course={course} size="sm" />
+                                <span className="line-clamp-3 min-w-0 flex-1 [overflow-wrap:anywhere]">{name}</span>
+                            </Link>
+                            <FavoriteButton
+                                itemId={course.id}
+                                itemType="course"
+                                size={14}
+                                className={cn(
+                                    'absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-[6px]! p-0!',
+                                    active ? 'is-nav-active hover:bg-white/15!' : 'hover:bg-black/[0.07]!',
+                                )}
+                            />
+                        </div>
+                    );
+                })}
             </div>
 
-            <div className="mt-2 flex flex-col gap-0.5 border-t border-border pt-2">
-                <NavItem
-                    href="https://burgieclan-backup.vtk.be"
-                    icon={<ArrowUpRight />}
-                    label={t('header.old_burgieclan')}
-                    external
-                    onClick={() => { void recordOldBurgieclanClick(); }}
-                    onNavigate={onNavigate}
-                />
-                {user && (
-                    <button
-                        type="button"
-                        onClick={() => setFeedbackOpen(true)}
-                        className="flex h-7 items-center gap-2.5 rounded-control px-2.5 text-left text-small font-medium text-fg-nav transition-colors hover:bg-sidebar-hover [&_svg]:size-4 [&_svg]:text-icon-strong"
-                    >
-                        <MessageSquareText aria-hidden="true" />
-                        <span className="truncate">{t('shell.feedback')}</span>
-                    </button>
-                )}
-                {/* Logged out, the switcher sits next to "Inloggen" below instead. */}
-                {user && (
-                    <div className="flex h-8 items-center gap-2.5 pr-0.5 pl-2.5 text-small font-medium text-fg-nav [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon-strong">
-                        <Languages aria-hidden="true" />
-                        <span className="min-w-0 flex-1 truncate">{t('language')}</span>
+            <div className={cn('mt-2 border-t border-border pt-2', rail && 'flex w-full justify-center')}>
+                {user ? (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <button
+                                type="button"
+                                className={cn(
+                                    'flex items-center rounded-control text-left transition-colors hover:bg-sidebar-hover data-[state=open]:bg-sidebar-hover',
+                                    rail ? 'size-10 justify-center' : 'h-10 w-full gap-2.5 px-1.5',
+                                )}
+                                aria-label={t('account.menu')}
+                                title={rail ? t('account.menu') : undefined}
+                            >
+                                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-micro font-semibold text-on-primary">
+                                    {initials(user.fullName)}
+                                </span>
+                                {!rail && (
+                                    <>
+                                        <span className="min-w-0 flex-1 truncate text-small font-medium text-fg">{firstName}</span>
+                                        <ChevronsUpDown className="size-4 shrink-0 text-icon" aria-hidden="true" />
+                                    </>
+                                )}
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent side="top" align="start" className="w-64">
+                            <DropdownMenuLabel className="truncate">{user.fullName ?? user.username}</DropdownMenuLabel>
+                            <DropdownMenuItem onSelect={() => { onNavigate?.(); router.push('/account'); }}>
+                                <UserRound />
+                                {t('shell.my_account')}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => { onNavigate?.(); afterMenu(openSettings); }}>
+                                <Settings />
+                                {t('settings.title')}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => { onNavigate?.(); afterMenu(openFeedback); }}>
+                                <MessageSquareText />
+                                {t('shell.feedback')}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => { onNavigate?.(); router.push('/faq'); }}>
+                                <CircleHelp />
+                                {t('shell.faq')}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem asChild>
+                                <a href={OLD_BURGIECLAN} target="_blank" rel="noopener noreferrer" onClick={() => { void recordOldBurgieclanClick(); }}>
+                                    <ArrowUpRight />
+                                    <span className="flex-1">{t('header.old_burgieclan')}</span>
+                                    <ExternalLink className="size-3.5!" />
+                                </a>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                                <a href="https://vtk.be/account/" target="_blank" rel="noopener noreferrer">
+                                    <ArrowUpRight />
+                                    <span className="flex-1">{t('header.my_vtk')}</span>
+                                    <ExternalLink className="size-3.5!" />
+                                </a>
+                            </DropdownMenuItem>
+                            {isAdmin && (
+                                <DropdownMenuItem asChild>
+                                    <a href={adminUrl} target="_blank" rel="noopener noreferrer">
+                                        <Shield />
+                                        <span className="flex-1">{t('header.admin')}</span>
+                                        <ExternalLink className="size-3.5!" />
+                                    </a>
+                                </DropdownMenuItem>
+                            )}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={handleLogout} className="text-danger-text focus:text-danger-text [&_svg]:text-danger-text!">
+                                <LogOut />
+                                {t('logout')}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                ) : rail ? (
+                    item('/login', <UserRound />, t('login'))
+                ) : (
+                    <div className="flex items-center gap-2">
+                        <Link href="/login" onClick={onNavigate} className="vtk-button vtk-button-primary flex-1">
+                            {t('login')}
+                        </Link>
+                        <button type="button" onClick={() => { onNavigate?.(); afterMenu(openSettings); }} className="vtk-icon-button" aria-label={t('settings.title')} title={t('settings.title')}>
+                            <Settings className="size-[18px]" aria-hidden="true" />
+                        </button>
                         <Suspense fallback={null}>
                             <LanguageSwitcher />
                         </Suspense>
                     </div>
                 )}
-                <div className="flex h-8 items-center gap-2.5 pr-0.5 pl-2.5 text-small font-medium text-fg-nav [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon-strong">
-                    <Palette aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{t('shell.theme')}</span>
-                    <ThemeSwitcher />
-                </div>
             </div>
-
-            {user ? (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <button
-                            type="button"
-                            className="mt-1 flex h-11 w-full items-center gap-2.5 rounded-control px-2 text-left transition-colors hover:bg-sidebar-hover data-[state=open]:bg-sidebar-hover"
-                            aria-label={t('account.menu')}
-                        >
-                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-caption font-semibold text-on-primary">
-                                {initials(user.fullName)}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                                <span className="block truncate text-body font-medium text-fg">{user.fullName}</span>
-                                <span className="block truncate text-caption text-fg-muted">{user.username}</span>
-                            </span>
-                            <ChevronsUpDown className="size-4 shrink-0 text-icon" aria-hidden="true" />
-                        </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent side="top" align="start" className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-56">
-                        <DropdownMenuLabel className="truncate">{user.email ?? user.username}</DropdownMenuLabel>
-                        <DropdownMenuItem
-                            onSelect={() => {
-                                onNavigate?.();
-                                router.push('/account');
-                            }}
-                        >
-                            <UserRound />
-                            {t('shell.my_account')}
-                        </DropdownMenuItem>
-                        {isAdmin && (
-                            <DropdownMenuItem asChild>
-                                <a href={adminUrl} target="_blank" rel="noopener noreferrer">
-                                    <Shield />
-                                    <span className="flex-1">{t('header.admin')}</span>
-                                    <ExternalLink className="size-3.5!" />
-                                </a>
-                            </DropdownMenuItem>
-                        )}
-                        <DropdownMenuItem asChild>
-                            <a href="https://vtk.be/account/" target="_blank" rel="noopener noreferrer">
-                                <ArrowUpRight />
-                                <span className="flex-1">{t('header.my_vtk')}</span>
-                                <ExternalLink className="size-3.5!" />
-                            </a>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={handleLogout} className="text-danger-text focus:text-danger-text [&_svg]:text-danger-text!">
-                            <LogOut />
-                            {t('logout')}
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            ) : (
-                <div className="mt-2 flex items-center gap-2">
-                    <Link href="/login" onClick={onNavigate} className="vtk-button vtk-button-primary flex-1">
-                        {t('login')}
-                    </Link>
-                    <Suspense fallback={null}>
-                        <LanguageSwitcher />
-                    </Suspense>
-                </div>
-            )}
-
-            <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} user={user} />
         </nav>
     );
 }

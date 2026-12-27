@@ -1,6 +1,7 @@
 'use client';
 
 import { useFeature } from '@/components/FeaturesContext';
+import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
 import PageHeader from '@/components/layout/PageHeader';
 import { RowsSkeleton } from '@/components/loading/LoadingPage';
 import Link from '@/components/ui/Link';
@@ -147,7 +148,7 @@ export default function NotificationsPage() {
 
     return (
         <>
-            <PageHeader crumbs={[{ label: t('notifications.title'), icon: <Bell /> }]} />
+            <PageHeader crumbs={[{ label: t('notifications.title'), icon: <Bell /> }]} actions={<CreateDocumentButton size={16} />} />
 
             <div className="vtk-shell vtk-shell-narrow">
                 <h1 className="vtk-page-title">{t('notifications.title')}</h1>

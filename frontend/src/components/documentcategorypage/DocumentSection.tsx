@@ -7,8 +7,9 @@ import type { Course, Document, DocumentCategory, Tag } from '@/types/entities';
 import { convertToDocument } from '@/utils/convertToEntity';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import { Bone } from '@/components/loading/LoadingPage';
-import { ArrowUpRight, ChevronRight } from 'lucide-react';
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import { ArrowUpRight, ChevronRight, Sparkles } from 'lucide-react';
+import { courseTitle } from '@/utils/courseName';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const ITEMS_PER_PAGE = 50;
@@ -36,6 +37,16 @@ interface DocumentSectionProps {
     onParts?: (parts: string[]) => void;
     /** How many documents the section is known to hold, so its skeleton has the list's height. */
     expectedCount?: number;
+    /** Leave the number of documents out of the bar, for a list under a heading that says it. */
+    hideCount?: boolean;
+    /** Say on every row which course it comes from. */
+    nameCourses?: boolean;
+    /** Files (by Seafile id) that stand elsewhere on the page already. */
+    hideFiles?: ReadonlySet<string>;
+    /** The Seafile files this section shows. */
+    onFiles?: (files: ReadonlySet<string>) => void;
+    /** What stands at the right end of the bar above the rows: the selection, a link. */
+    barEnd?: React.ReactNode;
 }
 
 /** Widths that vary from row to row, so the skeleton reads as a list of names. */
@@ -50,7 +61,7 @@ function SectionSkeleton({ rows, yearHeader }: { rows: number; yearHeader: boole
     return (
         <div role="status" aria-busy="true">
             <span className="sr-only">Loading…</span>
-            <div className="flex h-10 items-center gap-3 border-b border-border bg-surface-muted px-4">
+            <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-surface-muted px-4 py-2">
                 <Bone className="size-4 rounded-[4px]" />
                 <Bone className="h-3 w-20" />
                 <Bone className="ml-auto h-3 w-16" />
@@ -62,8 +73,9 @@ function SectionSkeleton({ rows, yearHeader }: { rows: number; yearHeader: boole
             )}
             <div className="vtk-rows">
                 {Array.from({ length: rows }, (_, index) => (
-                    <div key={index} className="flex min-h-[52px] items-center gap-3 px-4 py-2">
-                        <Bone className="h-6 w-9 shrink-0 rounded-[6px]" />
+                    <div key={index} className="flex min-h-14 items-center gap-3 px-4 py-2">
+                        <Bone className="size-4 shrink-0 rounded-[4px]" />
+                        <Bone className="size-8 shrink-0 rounded-[9px]" />
                         <div className="min-w-0 flex-1">
                             <Bone className="h-3.5" style={{ width: ROW_WIDTHS[index % ROW_WIDTHS.length] }} />
                             <Bone className="mt-1.5 h-3 w-24" />
@@ -101,19 +113,61 @@ function dedupeBySeafileFile(documents: Document[], preferredCourseId: number): 
     return result;
 }
 
-/** Consecutive runs of the same academic year, in the order the server sorted them. */
-function groupByYear(documents: Document[]): { year: string | null; documents: Document[] }[] {
-    const groups: { year: string | null; documents: Document[] }[] = [];
+interface RowGroup {
+    kind: 'all' | 'year' | 'ai';
+    year: string | null;
+    documents: Document[];
+}
+
+/**
+ * The rows under their headings: a run per academic year when the list is sorted on it, in the
+ * order the server sorted them, and what was made with AI apart, after everything else (the
+ * server puts it last, see buildDocumentsQueryUrl). With a document or so per year the headings
+ * would outnumber the rows; then the rows say the year themselves.
+ */
+function groupRows(documents: Document[], sortedByYear: boolean): RowGroup[] {
+    const own = documents.filter((document) => !document.aiGenerated);
+    const byYear = sortedByYear && own.length >= 2 * new Set(own.map((document) => document.year?.trim() || null)).size;
+    const groups: RowGroup[] = [];
     for (const document of documents) {
-        const year = document.year?.trim() || null;
+        const kind = document.aiGenerated ? 'ai' : byYear ? 'year' : 'all';
+        const year = kind === 'year' ? document.year?.trim() || null : null;
         const last = groups[groups.length - 1];
-        if (last && last.year === year) {
+        if (last && last.kind === kind && last.year === year) {
             last.documents.push(document);
         } else {
-            groups.push({ year, documents: [document] });
+            groups.push({ kind, year, documents: [document] });
         }
     }
     return groups;
+}
+
+/** A label on this share of the rows or more says nothing about any of them. */
+const COMMON_TAG_SHARE = 0.75;
+
+/**
+ * The labels per document that tell the rows apart, in one fixed order for the whole list, plus
+ * the ones it makes sense to filter on: not those that every document has.
+ */
+function usefulTags(documents: Document[]): { byDocument: Map<number, Tag[]>; filterable: Tag[] } {
+    const counts = new Map<number, number>();
+    for (const document of documents) {
+        for (const tag of document.tags ?? []) {
+            if (!tag.hidden && tag.name) counts.set(tag.id, (counts.get(tag.id) ?? 0) + 1);
+        }
+    }
+    const count = (tag: Tag) => counts.get(tag.id) ?? 0;
+    const several = documents.length >= 4;
+    const byDocument = new Map<number, Tag[]>();
+    const filterable: Tag[] = [];
+    for (const document of documents) {
+        const tags = (document.tags ?? [])
+            .filter((tag) => count(tag) > 0)
+            .sort((a, b) => count(b) - count(a) || (a.name ?? '').localeCompare(b.name ?? ''));
+        byDocument.set(document.id, tags.filter((tag) => !several || count(tag) < documents.length * COMMON_TAG_SHARE));
+        filterable.push(...tags.filter((tag) => count(tag) < documents.length));
+    }
+    return { byDocument, filterable };
 }
 
 const DocumentSection: React.FC<DocumentSectionProps> = ({
@@ -134,6 +188,11 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
     onTags,
     onParts,
     expectedCount,
+    hideCount = false,
+    barEnd,
+    nameCourses = false,
+    hideFiles,
+    onFiles,
 }) => {
     const { t } = useTranslation();
     const contentId = useId();
@@ -153,8 +212,7 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
         filters.name
         || filters.year
         || filters.creator
-        || (filters.tagIds?.length ?? 0) > 0
-        || (filters.tagNames?.length ?? 0) > 0,
+        || (filters.tagIds?.length ?? 0) > 0,
     );
     const queryKey = JSON.stringify([effectiveFilters, sort]);
     const scopeQueryKey = JSON.stringify([courses.map((c) => c.id), category?.id ?? null, effectiveFilters, sort]);
@@ -175,31 +233,33 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
         false,
     );
 
+    const dedupe = useCallback((list: Document[]) => {
+        const once = courses.length > 1 ? dedupeBySeafileFile(list, courses[0].id) : list;
+        return hideFiles?.size ? once.filter((document) => !document.seafileFileId || !hideFiles.has(document.seafileFileId)) : once;
+    }, [courses, hideFiles]);
+    const deduped = useMemo(() => dedupe(documents), [documents, dedupe]);
+    const shown = deduped;
+    const visibleTotal = totalItems - (documents.length - deduped.length);
+
     useEffect(() => {
         if (!loading) {
-            onTotal?.(totalItems);
+            onTotal?.(visibleTotal);
         }
-    }, [loading, totalItems, onTotal]);
-
-    const deduped = useMemo(
-        () => (courses.length > 1 ? dedupeBySeafileFile(documents, courses[0].id) : documents),
-        [documents, courses],
-    );
-    const shown = deduped;
+    }, [loading, visibleTotal, onTotal]);
 
     useEffect(() => {
-        if (!loading && onTags) {
-            const tags: Tag[] = [];
-            for (const doc of shown) {
-                for (const tag of doc.tags ?? []) {
-                    if (!tag.hidden && tag.name) {
-                        tags.push(tag);
-                    }
-                }
-            }
-            onTags(tags);
+        if (!loading) {
+            onFiles?.(new Set(documents.flatMap((document) => document.seafileFileId ?? [])));
         }
-    }, [loading, shown, onTags]);
+    }, [loading, documents, onFiles]);
+
+    const tags = useMemo(() => usefulTags(shown), [shown]);
+
+    useEffect(() => {
+        if (!loading) {
+            onTags?.(tags.filterable);
+        }
+    }, [loading, tags, onTags]);
 
     useEffect(() => {
         // Report tagged parts only from unfiltered queries so active search/tag/part filters
@@ -222,13 +282,9 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
     // Once all pages are fetched for a multi-page selection, the deduped count is exact too.
     const shownTotal = cachedAllSectionDocs
         ? cachedAllSectionDocs.length
-        : totalItems - (documents.length - deduped.length);
+        : visibleTotal;
     const courseParts = courses[0]?.parts;
-    const groups = useMemo(
-        () => (sort.field === 'year' ? groupByYear(shown) : [{ year: null, documents: shown }]),
-        [shown, sort.field],
-    );
-    const showYearHeaders = sort.field === 'year';
+    const groups = useMemo(() => groupRows(shown, sort.field === 'year'), [shown, sort.field]);
     const selectionPool = hasMultiplePages ? cachedAllSectionDocs : shown;
     const allSelected = selectionPool !== null && selectionPool.length > 0 && selectionPool.every(isSelected);
 
@@ -267,7 +323,7 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
                 return;
             }
             const fetched = rawMembers.map(convertToDocument);
-            const allDocs = courses.length > 1 ? dedupeBySeafileFile(fetched, courses[0].id) : fetched;
+            const allDocs = dedupe(fetched);
             setAllSectionCache({ scopeQueryKey, documents: allDocs });
             const alreadyAllSelected = allDocs.length > 0 && allDocs.every(isSelected);
             onSelectMany(allDocs, !alreadyAllSelected);
@@ -278,7 +334,7 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
 
     // A collapsed section with nothing in it is noise; a section without a title is the
     // course's own list and stays, so its empty message can point at the ones below.
-    if (collapsible && !loading && totalItems === 0) {
+    if (collapsible && !loading && visibleTotal === 0) {
         return null;
     }
 
@@ -288,26 +344,40 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
         <p className="vtk-empty m-0">{emptyMessage ?? t('course-page.documents.no-documents')}</p>
     ) : (
         <>
-            <div className="flex h-10 items-center gap-3 border-b border-border bg-surface-muted px-4">
+            <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-surface-muted px-4 py-2">
                 <Checkbox
                     label={allSelected ? t('course-page.documents.deselect-all') : t('course-page.documents.select-all')}
                     checked={allSelected}
                     disabled={selectingAll}
                     onChange={() => { void handleToggleSelectAll(); }}
                     className="my-0"
-                    labelClassName="text-small font-medium text-fg-muted"
+                    labelClassName="whitespace-nowrap text-small font-medium text-fg-muted"
                 />
-                <span className="ml-auto text-small text-fg-muted tabular">
-                    {shownTotal === 1
-                        ? t('course-page.document-count.one')
-                        : t('course-page.document-count.other', { count: shownTotal })}
-                </span>
+                <div className="ml-auto flex items-center gap-3 text-small whitespace-nowrap text-fg-muted">
+                    {!hideCount && (
+                        <span className="tabular">
+                            {shownTotal === 1
+                                ? t('course-page.document-count.one')
+                                : t('course-page.document-count.other', { count: shownTotal })}
+                        </span>
+                    )}
+                    {barEnd}
+                </div>
             </div>
 
             {groups.map((group, index) => (
-                <div key={`${group.year ?? 'none'}-${index}`}>
-                    {showYearHeaders && (
-                        <h4 className="m-0 border-b border-border bg-surface px-4 py-1.5 text-small font-medium text-fg-muted tabular">
+                <div key={`${group.kind}-${group.year ?? 'none'}-${index}`}>
+                    {group.kind === 'ai' && (
+                        <div className="flex items-start gap-2.5 border-y border-border bg-warning-bg px-4 py-2 text-small text-warning-text">
+                            <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                            <p className="m-0">
+                                <strong className="font-semibold">{t('document.ai.group')}</strong>{' '}
+                                {t('document.ai.hint')}
+                            </p>
+                        </div>
+                    )}
+                    {group.kind === 'year' && (
+                        <h4 className={`m-0 border-b border-border bg-surface px-4 py-1.5 text-small font-medium text-fg-muted tabular ${index > 0 ? 'border-t' : ''}`}>
                             {group.year ?? t('course-page.documents.no-year')}
                         </h4>
                     )}
@@ -318,10 +388,13 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
                                 document={document}
                                 isSelected={isSelected(document)}
                                 onToggleSelect={onToggleSelect}
-                                courseBadge={courses.length > 1 && document.course?.id !== courses[0].id
-                                    ? document.course?.code
+                                courseName={nameCourses
+                                    // Equivalent courses often share one title; the code then tells them apart.
+                                    ? [courseTitle(document.course), document.course?.code].filter(Boolean).join(' ')
                                     : undefined}
                                 courseParts={document.course?.parts ?? courseParts}
+                                showYear={group.kind !== 'year'}
+                                tags={tags.byDocument.get(document.id)}
                             />
                         ))}
                     </div>
@@ -337,11 +410,11 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
     );
 
     if (!collapsible) {
-        return <div className="vtk-panel overflow-hidden">{body}</div>;
+        return <div className="vtk-doc-list @container">{body}</div>;
     }
 
     return (
-        <section className="vtk-panel overflow-hidden">
+        <section className="vtk-doc-list @container">
             {/* The toggle and the link sit side by side: a link inside a button is not valid HTML. */}
             <div className="flex items-center">
             <button
@@ -358,9 +431,9 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
                 <span className="min-w-0 flex-1 truncate text-body font-medium text-fg">{title}</span>
                 {!loading && (
                     <span className="shrink-0 text-small text-fg-muted tabular">
-                        {totalItems === 1
+                        {visibleTotal === 1
                             ? t('course-page.document-count.one')
-                            : t('course-page.document-count.other', { count: totalItems })}
+                            : t('course-page.document-count.other', { count: visibleTotal })}
                     </span>
                 )}
             </button>

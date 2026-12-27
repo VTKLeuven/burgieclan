@@ -48,7 +48,7 @@ const FavoriteList: React.FC<FavoriteListProps> = ({
                                 apiEndpoints={apiEndpointFor(item)}
                                 className="flex min-h-11 min-w-0 flex-1 items-center gap-2"
                             >
-                                <span className="min-w-0 truncate text-body text-fg">{item.name}</span>
+                                <span className="min-w-0 py-2 text-body break-words text-fg">{item.name}</span>
                                 {item.code && <span className="shrink-0 text-small text-fg-muted tabular">{item.code}</span>}
                             </ApiPrefetchLink>
                             <FavoriteButton

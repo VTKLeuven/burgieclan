@@ -12,6 +12,18 @@ export function parseThemePreference(value: string | undefined): ThemePreference
 }
 
 /**
+ * The colour themes. "vtk" is the default in globals.css; the others are blocks in themes.css under
+ * data-theme on <html>. Each has a light and a dark side, so this is a choice next to the one above.
+ */
+export type ColorTheme = 'vtk' | 'arenberg' | 'baksteen' | 'elixir';
+
+export const COLOR_THEMES: readonly ColorTheme[] = ['vtk', 'arenberg', 'baksteen', 'elixir'];
+
+export function parseColorTheme(value: string | undefined): ColorTheme {
+    return COLOR_THEMES.find((theme) => theme === value) ?? 'vtk';
+}
+
+/**
  * Runs in <head> before the first paint. With "system" the server cannot know the answer, so
  * without this the page would paint light and then flip. The preference is written in by the
  * server; the script itself only has to ask the browser.

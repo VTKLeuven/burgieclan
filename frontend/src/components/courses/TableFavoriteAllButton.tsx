@@ -102,7 +102,7 @@ export default function TableFavoriteAllButton({
             ) : isAllFavorited ? (
                 <Star
                     size={size}
-                    className="fill-star text-star"
+                    className="fill-star text-star-edge"
                     aria-hidden="true"
                 />
             ) : (

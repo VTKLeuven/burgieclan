@@ -313,7 +313,7 @@ export default function ExamPage() {
                         aria-label={t('exam.page.all-exams')}
                     >
                         <Layers className="size-4" aria-hidden="true" />
-                        <span className="hidden sm:inline">{t('exam.page.all-exams')}</span>
+                        <span className="hidden min-[90rem]:inline">{t('exam.page.all-exams')}</span>
                     </ApiPrefetchLink>
                     <button
                         type="button"
@@ -323,7 +323,7 @@ export default function ExamPage() {
                         aria-label={previewLabel}
                     >
                         <Eye className="size-4" aria-hidden="true" />
-                        <span className="hidden sm:inline">{t('exam.pdf.preview-short')}</span>
+                        <span className="hidden min-[90rem]:inline">{t('exam.pdf.preview-short')}</span>
                     </button>
                     <button
                         type="button"
@@ -336,7 +336,7 @@ export default function ExamPage() {
                         {savingPdf
                             ? <Loader className="size-4 animate-spin" aria-hidden="true" />
                             : <Download className="size-4" aria-hidden="true" />}
-                        <span className="hidden sm:inline">{t('exam.pdf.save-short')}</span>
+                        <span className="hidden min-[90rem]:inline">{t('exam.pdf.save-short')}</span>
                     </button>
                 </>
             }

@@ -6,12 +6,15 @@ import {
     type ResolvedExamReference,
 } from '@/components/exam/examReferences';
 import type { Exam, ExamBundleImage, ExamSitting } from '@/types/entities';
+import { withMathNodes } from '@/utils/plainMath';
 import type { JSONContent } from '@tiptap/react';
 import clsx from 'clsx';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import Link from '@/components/ui/Link';
-import { Fragment, memo, useMemo, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { Fragment, memo, useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export interface ExamJsonRendererLabels {
     question: string;
@@ -34,6 +37,8 @@ export interface ExamJsonRendererProps {
     onlyQuestionNumber?: number;
     /** Compact mode for inline peeks vs full wiki sheet mode. */
     compact?: boolean;
+    /** Start long questions folded, for a page with every exam on it. */
+    foldLong?: boolean;
     /** Custom callback when a cross-exam reference link is clicked (e.g. smooth scroll in wiki view). */
     onReferenceClick?: (ref: ResolvedExamReference) => void;
     /** Prefix for question DOM ids (e.g. `exam-42-q` -> `exam-42-q-1`). */
@@ -48,6 +53,9 @@ const DEFAULT_LABELS: ExamJsonRendererLabels = {
     imageRemoved: 'Image removed',
     imageUnavailable: 'Image unavailable',
 };
+
+/** A paragraph numbered by hand: "1) …", "b. …", "- …". */
+const HAND_NUMBERED = /^\s*(?:\(?(?:\d{1,2}|[a-z])[.)]|[-•–])\s+\S/;
 
 const INLINE_LINK_CLASS =
     'inline cursor-pointer font-medium text-link underline decoration-link-underline decoration-[1.5px] underline-offset-3 transition-colors hover:decoration-current';
@@ -448,6 +456,7 @@ function renderBlockNodes(nodes: JSONContent[] | undefined, ctx: RenderContext, 
                         className={clsx(
                             'm-0 break-words text-fg-secondary',
                             ctx.compact ? 'text-small leading-relaxed' : 'text-body leading-relaxed',
+                            HAND_NUMBERED.test(node.content?.[0]?.text ?? '') && 'exam-numbered',
                         )}
                     >
                         {children}
@@ -566,6 +575,38 @@ function renderBlockNodes(nodes: JSONContent[] | undefined, ctx: RenderContext, 
     });
 }
 
+/** A question longer than this, in characters, fills a screen by itself. */
+const LONG_QUESTION = 700;
+
+function textLength(node: JSONContent): number {
+    if (typeof node.text === 'string') return node.text.length;
+    // A line of its own takes the room of about sixty characters, however short it is.
+    const own = node.type === 'examImage' ? 400 : node.type === 'paragraph' ? 40 : 0;
+    return (node.content ?? []).reduce((sum, child) => sum + textLength(child), own);
+}
+
+function Foldable({ long, className, children }: { long: boolean; className?: string; children: ReactNode }) {
+    const { t } = useTranslation();
+    const [open, setOpen] = useState(false);
+    if (!long) return <div className={className}>{children}</div>;
+    return (
+        <>
+            <div className={clsx(className, !open && 'max-h-52 overflow-hidden mask-b-from-60% print:max-h-none print:mask-none')}>
+                {children}
+            </div>
+            <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-[6px] text-small font-medium text-link hover:underline print:hidden"
+            >
+                {open ? t('common.show-less') : t('exam.question.show-all')}
+                <ChevronDown className={clsx('size-3.5 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+            </button>
+        </>
+    );
+}
+
 interface TopLevelEntry {
     node: JSONContent;
     questionNumber: number | null;
@@ -614,6 +655,7 @@ const ExamJsonRenderer = memo(function ExamJsonRenderer({
     images,
     onlyQuestionNumber,
     compact = false,
+    foldLong = false,
     onReferenceClick,
     anchorPrefix,
     labels = DEFAULT_LABELS,
@@ -627,7 +669,7 @@ const ExamJsonRenderer = memo(function ExamJsonRenderer({
     }, [sittings]);
 
     const entries = useMemo<TopLevelEntry[]>(
-        () => buildTopLevelEntries(content, onlyQuestionNumber),
+        () => buildTopLevelEntries(content && withMathNodes(content), onlyQuestionNumber),
         [content, onlyQuestionNumber],
     );
 
@@ -718,9 +760,12 @@ const ExamJsonRenderer = memo(function ExamJsonRenderer({
                                     </span>
                                 )}
                             </header>
-                            <div className={compact ? 'space-y-1.5' : 'space-y-2'}>
+                            <Foldable
+                                long={foldLong && textLength(node) > LONG_QUESTION}
+                                className={compact ? 'space-y-1.5' : 'space-y-2'}
+                            >
                                 {renderBlockNodes(displayChildren, ctx, `q-${index}`)}
-                            </div>
+                            </Foldable>
                         </article>
                     );
                 }

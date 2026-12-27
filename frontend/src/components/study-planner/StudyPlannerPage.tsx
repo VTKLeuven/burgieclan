@@ -2,10 +2,12 @@
 
 import Loading from '@/components/loading/LoadingPage';
 import PageHeader, { Breadcrumbs } from '@/components/layout/PageHeader';
+import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
 import PlannerInfo from '@/components/study-planner/PlannerInfo';
 import { cn } from '@/lib/utils';
 import { AlertTriangle, CalendarDays, CalendarPlus, PartyPopper, Settings2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import Deadlines from './Deadlines';
 import EventDialog from './EventDialog';
@@ -26,20 +28,8 @@ const VIEWS: View[] = ['week', 'courses', 'grid', 'block'];
 /** The tab last chosen, kept in this browser: coming back to the planner opens it again. */
 const VIEW_KEY = 'study-planner.view';
 
-/**
- * `view` is the one the address names, else the one last chosen; null when neither: the page then
- * picks one from the planner.
- */
-function initialParams(): { view: View | null; course: string | null; semester: string | null } {
-    if (typeof window === 'undefined') return { view: null, course: null, semester: null };
-    const params = new URLSearchParams(window.location.search);
-    const view = params.get('view') ?? localStorage.getItem(VIEW_KEY);
-    return {
-        view: VIEWS.includes(view as View) ? (view as View) : null,
-        course: params.get('course'),
-        semester: params.get('semester'),
-    };
-}
+const viewOf = (value: string | null): View | null => (VIEWS.includes(value as View) ? (value as View) : null);
+const neverChanges = () => () => {};
 
 /**
  * The study planner: the reader's KU Leuven timetable as a week view with their deadlines and the
@@ -52,8 +42,13 @@ export default function StudyPlannerPage() {
     const { t, i18n } = useTranslation();
     const handle = useStudyPlanner();
     const { state } = handle;
-    const [initial] = useState(initialParams);
-    const [viewChoice, setViewChoice] = useState<View | null>(initial.view);
+    const params = useSearchParams();
+    const [initial] = useState(() => ({ view: viewOf(params.get('view')), course: params.get('course'), semester: params.get('semester') }));
+    // The server renders the timetable already but cannot see this browser's storage, so the tab
+    // kept there comes in right after hydration.
+    const storedView = useSyncExternalStore(neverChanges, () => viewOf(localStorage.getItem(VIEW_KEY)), () => null);
+    const [chosenView, setViewChoice] = useState<View | null>(initial.view);
+    const viewChoice = chosenView ?? storedView;
     const setView = (next: View) => {
         setViewChoice(next);
         localStorage.setItem(VIEW_KEY, next);
@@ -89,17 +84,30 @@ export default function StudyPlannerPage() {
     }, [view, semester, course, fallback]);
 
     const subscribed = state?.subscribed === true;
+    // The timetable views have nothing to show without one, so the tabs only come with it.
+    const setup = Boolean(state) && !subscribed && view !== 'block';
     const header = (
         <PageHeader
             breadcrumb={
                 <div className="flex min-w-0 flex-1 items-center gap-1">
                     <Breadcrumbs crumbs={[{ label: t('study_planner.title'), icon: <CalendarDays /> }]} className="flex-none" />
-                    <PlannerInfo />
+                    {!setup && <PlannerInfo />}
                 </div>
             }
             actions={
-                subscribed && (
-                    <>
+                <>
+                    {state && !subscribed && !setup && (
+                        <button type="button" onClick={() => setView('week')}
+                            title={t('study_planner.setup.submit')}
+                            aria-label={t('study_planner.setup.submit')}
+                            className="vtk-button"
+                        >
+                            <CalendarPlus className="size-4" aria-hidden="true" />
+                            <span className="hidden lg:inline">{t('study_planner.setup.submit')}</span>
+                        </button>
+                    )}
+                    {subscribed && (
+                        <>
                         <button
                             type="button"
                             onClick={() => setSettings(true)}
@@ -109,16 +117,18 @@ export default function StudyPlannerPage() {
                         >
                             <Settings2 className="size-[18px]" aria-hidden="true" />
                         </button>
-                        <button type="button" onClick={() => setPicking(true)} className="vtk-button vtk-button-sm">
+                        <button type="button" onClick={() => setPicking(true)} className="vtk-button">
                             <PartyPopper className="size-4" aria-hidden="true" />
                             <span className="hidden sm:inline">{t('study_planner.vtk.button')}</span>
                         </button>
-                        <button type="button" onClick={() => setExporting(true)} className="vtk-button vtk-button-sm">
+                        <button type="button" onClick={() => setExporting(true)} className="vtk-button">
                             <CalendarPlus className="size-4" aria-hidden="true" />
                             <span className="hidden sm:inline">{t('study_planner.export.button')}</span>
                         </button>
-                    </>
-                )
+                        </>
+                    )}
+                    <CreateDocumentButton size={16} />
+                </>
             }
         />
     );
@@ -157,6 +167,7 @@ export default function StudyPlannerPage() {
         <>
             {header}
             <div className="vtk-shell">
+                {subscribed && view !== 'block' && <h1 className="sr-only">{t('study_planner.title')}</h1>}
                 {state.syncError && (
                     <div role="status" className="mb-5 flex items-start gap-2.5 rounded-card border border-warning-border bg-warning-bg px-4 py-3 text-body text-warning-text">
                         <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -169,30 +180,32 @@ export default function StudyPlannerPage() {
                     </div>
                 )}
 
-                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border">
-                    <div role="tablist" aria-label={t('study_planner.title')} className="flex items-center gap-5">
-                        {VIEWS.map((key) => (
-                            <button
-                                key={key}
-                                type="button"
-                                role="tab"
-                                aria-selected={view === key}
-                                onClick={() => setView(key)}
-                                className={cn(
-                                    'relative -mb-px inline-flex h-10 items-center border-b-2 text-body font-medium transition-colors',
-                                    view === key ? 'border-primary text-primary-text' : 'border-transparent text-fg-muted hover:text-fg',
-                                )}
-                            >
-                                {t(`study_planner.tabs.${key}`)}
-                            </button>
-                        ))}
+                {subscribed && (
+                    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border">
+                        <div role="tablist" aria-label={t('study_planner.title')} className="flex items-center gap-5">
+                            {VIEWS.map((key) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={view === key}
+                                    onClick={() => setView(key)}
+                                    className={cn(
+                                        'relative -mb-px inline-flex h-10 items-center border-b-2 text-body font-medium transition-colors',
+                                        view === key ? 'border-primary text-primary-text' : 'border-transparent text-fg-muted hover:text-fg',
+                                    )}
+                                >
+                                    {t(`study_planner.tabs.${key}`)}
+                                </button>
+                            ))}
+                        </div>
+                        <p className="m-0 hidden pb-2.5 text-small text-fg-muted sm:block">
+                            {state.lastSync && t('study_planner.synced_at', { when: dateTime(state.lastSync, i18n.language) })}
+                        </p>
                     </div>
-                    <p className="m-0 hidden pb-2.5 text-small text-fg-muted sm:block">
-                        {state.lastSync && t('study_planner.synced_at', { when: dateTime(state.lastSync, i18n.language) })}
-                    </p>
-                </div>
+                )}
 
-                <div className="mt-6">
+                <div className={cn(subscribed && 'mt-6')}>
                     {view === 'block' ? (
                         <BlockPlanner api={api} />
                     ) : !state.subscribed ? (

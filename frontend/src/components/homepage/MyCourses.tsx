@@ -1,11 +1,13 @@
 'use client';
 
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
+import CourseTile from '@/components/ui/CourseTile';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useUser } from '@/components/UserContext';
+import { useCourseIndex } from '@/hooks/useCourseIndex';
 import { courseTitle, sortCoursesByName } from '@/utils/courseName';
-import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
+import { ArrowRight, BookOpen } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { useTranslation } from 'react-i18next';
 
@@ -16,15 +18,15 @@ import { useTranslation } from 'react-i18next';
 export default function MyCourses() {
     const { t, i18n } = useTranslation();
     const { user } = useUser();
+    const { index } = useCourseIndex(Boolean(user));
     const courses = sortCoursesByName(user?.favoriteCourses ?? [], i18n.language);
 
     return (
-        <section aria-labelledby="my-courses-heading">
+        <section aria-labelledby="my-courses-heading" className="@container">
             <SectionHeader
                 id="my-courses-heading"
                 icon={<BookOpen />}
                 title={t('shell.my_courses')}
-                count={courses.length}
                 action={
                     <Link href="/courses" className="flex items-center gap-1 text-small font-medium text-fg-muted hover:text-fg">
                         {t('home.all_courses')}
@@ -40,22 +42,30 @@ export default function MyCourses() {
                     </Link>
                 </div>
             ) : (
-                <div className="vtk-list">
+                <div className="grid gap-3 @[34rem]:grid-cols-2">
                     {courses.map((course) => {
-                        const name = courseTitle(course) ?? course.code ?? '';
+                        const documents = index?.courseById.get(course.id)?.documentCount;
                         return (
-                            <div key={course.id} className="group/row vtk-list-row vtk-list-row-hover py-0 pr-2">
+                            <div
+                                key={course.id}
+                                className="group/row relative rounded-card border border-border-raised bg-surface-raised transition-colors hover:border-border-strong hover:bg-surface-hover"
+                            >
                                 <ApiPrefetchLink
                                     href={`/course/${course.id}`}
                                     apiEndpoints={[`/api/courses/${course.id}`, `/api/document_categories?lang=${i18n.language}`]}
-                                    className="flex min-h-12 min-w-0 flex-1 items-center gap-3"
+                                    className="flex h-full min-h-20 items-center gap-3.5 rounded-card py-3 pr-11 pl-3.5"
                                 >
-                                    <BookOpen className="size-4 shrink-0 text-icon" aria-hidden="true" />
-                                    <span className="min-w-0 flex-1 truncate text-body font-medium text-fg">{name}</span>
-                                    <span className="hidden shrink-0 text-small text-fg-muted tabular sm:inline">{course.code}</span>
+                                    <CourseTile course={course} size="lg" />
+                                    <span className="min-w-0">
+                                        <span className="line-clamp-3 text-body font-semibold break-words text-fg">
+                                            {courseTitle(course) || course.code}
+                                        </span>
+                                        <span className="block text-caption text-fg-muted">
+                                            {documents === undefined ? '\u00a0' : t('courses-table.documents', { count: documents })}
+                                        </span>
+                                    </span>
                                 </ApiPrefetchLink>
-                                <FavoriteButton itemId={course.id} itemType="course" size={16} className="vtk-icon-button reveal-on-hover" />
-                                <ChevronRight className="size-4 shrink-0 text-fg-placeholder" aria-hidden="true" />
+                                <FavoriteButton itemId={course.id} itemType="course" size={16} className="vtk-icon-button absolute! top-1.5 right-1.5 reveal-on-hover" />
                             </div>
                         );
                     })}

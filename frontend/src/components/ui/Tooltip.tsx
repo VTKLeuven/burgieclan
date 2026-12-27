@@ -6,6 +6,8 @@ export type TooltipProps = {
   children: ReactNode;
   className?: string;
   disabled?: boolean;
+  /** Below the target, or to its right for the icons of the rail. */
+  side?: 'bottom' | 'right';
 };
 
 const TooltipPortal: React.FC<{
@@ -14,18 +16,18 @@ const TooltipPortal: React.FC<{
   targetRef: React.RefObject<HTMLElement | null>;
   show: boolean;
   className?: string;
-}> = ({ id, content, targetRef, show, className }) => {
+  side: 'bottom' | 'right';
+}> = ({ id, content, targetRef, show, className, side }) => {
   const [position, setPosition] = useState({ top: 0, left: 0 });
 
   useEffect(() => {
     if (show && targetRef.current) {
       const rect = targetRef.current.getBoundingClientRect();
-      setPosition({
-        top: rect.bottom + window.scrollY + 4,
-        left: rect.left + window.scrollX + rect.width / 2
-      });
+      setPosition(side === 'right'
+        ? { top: rect.top + window.scrollY + rect.height / 2, left: rect.right + window.scrollX + 8 }
+        : { top: rect.bottom + window.scrollY + 4, left: rect.left + window.scrollX + rect.width / 2 });
     }
-  }, [show, targetRef]);
+  }, [show, side, targetRef]);
 
   if (!show) return null;
 
@@ -33,7 +35,7 @@ const TooltipPortal: React.FC<{
     <div
       id={id}
       role="tooltip"
-      className={`absolute bg-vtk-ink text-vtk-paper border border-vtk-line rounded-md px-2 py-1 text-xs whitespace-nowrap shadow-lg pointer-events-none transform -translate-x-1/2 transition-opacity ${className || ''}`}
+      className={`absolute bg-vtk-ink text-vtk-paper border border-vtk-line rounded-md px-2 py-1 text-xs whitespace-nowrap shadow-lg pointer-events-none transform ${side === 'right' ? '-translate-y-1/2' : '-translate-x-1/2'} transition-opacity ${className || ''}`}
       style={{ top: position.top, left: position.left, zIndex: 10000 }}
     >
       {content}
@@ -42,7 +44,7 @@ const TooltipPortal: React.FC<{
   );
 };
 
-const Tooltip: React.FC<TooltipProps> = ({ content, children, className, disabled = false }) => {
+const Tooltip: React.FC<TooltipProps> = ({ content, children, className, disabled = false, side = 'bottom' }) => {
   const [showTooltip, setShowTooltip] = useState(false);
   const targetRef = useRef<HTMLElement>(null);
   const tooltipId = useId();
@@ -77,6 +79,7 @@ const Tooltip: React.FC<TooltipProps> = ({ content, children, className, disable
         targetRef={targetRef}
         show={showTooltip && !disabled}
         className={className}
+        side={side}
       />
     </>
   );

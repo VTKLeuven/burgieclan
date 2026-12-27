@@ -17,6 +17,7 @@ export interface VoteButtonProps {
     disabled?: boolean;                         // Whether the vote button is disabled (unclickable)
     className?: string;                         // Custom classes for the outer span element
     size?: 'small' | 'normal';                 // Size variant for the vote button
+    quiet?: boolean;                            // No outline, and only on hover while nobody voted; for a row of a list (group/row)
 }
 
 export default function VoteButton({
@@ -24,7 +25,8 @@ export default function VoteButton({
     objectId,
     disabled = false,
     className = '',
-    size = 'normal'
+    size = 'normal',
+    quiet = false
 }: VoteButtonProps) {
     const { t } = useTranslation();
     const [voteState, setVoteState] = useState<VoteDirection>(VoteDirection.NONE);
@@ -149,7 +151,7 @@ export default function VoteButton({
 
     return (
         // A small outlined chip; an upvote you gave fills in the sky accent, like a selection.
-        <span ref={buttonRef} className={`inline-flex items-center gap-0.5 rounded-chip border border-border bg-surface
+        <span ref={buttonRef} className={`inline-flex items-center gap-0.5 rounded-chip ${quiet ? '' : 'border border-border bg-surface'} ${quiet && displayedVoteCount === 0 && voteState === VoteDirection.NONE ? 'reveal-on-hover' : ''}
             ${height}
             ${disabled ? 'opacity-50' : ''}
             ${className}`}
@@ -174,9 +176,9 @@ export default function VoteButton({
                     `}
                 />
             </button>
-            <div className={`${textSize} min-w-4 text-center tabular-nums ${voteState === VoteDirection.NONE ? 'text-fg-secondary' : 'font-semibold text-fg'
+            <div className={`${textSize} ${quiet && displayedVoteCount === 0 ? '' : 'min-w-4'} text-center tabular-nums ${voteState === VoteDirection.NONE ? 'text-fg-secondary' : 'font-semibold text-fg'
                 }`}>
-                {displayedVoteCount}
+                {quiet && displayedVoteCount === 0 ? '' : displayedVoteCount}
             </div>
             <button
                 type="button"

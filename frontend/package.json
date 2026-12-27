@@ -31,7 +31,6 @@
     "@tiptap/y-tiptap": "^3.0.9",
     "clsx": "^2.1.1",
     "file-type": "^22.0.0",
-    "fuse.js": "^7.1.0",
     "i18next": "^26.0.0",
     "i18next-resources-to-backend": "^1.2.1",
     "jspdf": "^4.2.1",
@@ -48,7 +47,6 @@
     "sharp": "^0.35.3",
     "svg2pdf.js": "^2.9.0",
     "tailwind-merge": "^3.4.0",
-    "timeago.js": "^4.0.2",
     "type-fest": "^5.2.0",
     "yjs": "^13.6.33",
     "yup": "^1.4.0"

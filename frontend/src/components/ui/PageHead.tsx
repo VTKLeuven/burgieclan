@@ -6,7 +6,7 @@ interface PageHeadProps {
     /** A small muted line above the title. The breadcrumb lives in the page header now. */
     kicker?: ReactNode;
     title: ReactNode;
-    /** Drawn as a 40px tile to the left of the title. */
+    /** Drawn as a 48px tile to the left of the title. */
     icon?: LucideIcon;
     /** Inline controls right after the title, such as the favourite star. */
     actions?: ReactNode;
@@ -38,13 +38,13 @@ export default function PageHead({
     return (
         <div className={cn('flex items-start gap-4', className)}>
             {Icon && (
-                <span className="mt-0.5 hidden size-10 shrink-0 place-items-center rounded-card border border-border bg-surface shadow-card sm:grid print:hidden">
-                    <Icon className="size-5 text-icon-strong" strokeWidth={1.75} aria-hidden="true" />
+                <span className="hidden size-12 shrink-0 place-items-center rounded-[13px] bg-info-bg text-info-text sm:grid print:hidden">
+                    <Icon className="size-6" strokeWidth={1.75} aria-hidden="true" />
                 </span>
             )}
             <div className="min-w-0 flex-1">
                 {kicker && <div className="mb-1 text-caption font-medium text-fg-muted">{kicker}</div>}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <h1 className="vtk-page-title min-w-0 break-words">{title}</h1>
                     {actions}
                 </div>

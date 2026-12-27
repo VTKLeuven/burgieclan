@@ -4,14 +4,13 @@ import { HydraCollection, useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { DocumentView } from '@/types/entities';
 import { convertToDocumentView } from '@/utils/convertToEntity';
-import { courseTitle } from '@/utils/courseName';
 import { useEffect, useState } from 'react';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiEndpoints } from '@/utils/apiEndpoints';
 
-/** The panel is a nudge back into recent work, not a history page: four rows is enough. */
+/** The panel is a nudge back into recent work, not a history page: six rows is enough. */
 const MAX_ACTIVITIES = 6;
 
 export const RecentActivities = () => {
@@ -53,15 +52,8 @@ export const RecentActivities = () => {
 
         return (
             <div className="vtk-list">
-                {documentViews.slice(0, MAX_ACTIVITIES).map(documentView => (
-                    <Activity
-                        key={documentView.id}
-                        documentId={documentView.document?.id}
-                        documentName={documentView.document?.name || ''}
-                        courseName={courseTitle(documentView.document?.course)}
-                        timestamp={documentView.lastViewed?.toISOString() || ''}
-                        link={`/document/${documentView.document?.id}`}
-                    />
+                {documentViews.slice(0, MAX_ACTIVITIES).map(({ id, document, lastViewed }) => document && (
+                    <Activity key={id} document={document} viewed={lastViewed} />
                 ))}
             </div>
         );

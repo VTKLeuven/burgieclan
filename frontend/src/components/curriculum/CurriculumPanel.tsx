@@ -6,8 +6,7 @@ import { useFeature } from '@/components/FeaturesContext';
 import ResizeHandle from '@/components/layout/ResizeHandle';
 import SlideColumn from '@/components/layout/SlideColumn';
 import { TreeSkeleton } from '@/components/loading/LoadingPage';
-import { useCurriculumPanel, useSidebarPanel, type PanelState } from '@/components/layout/ShellPanels';
-import ShowSidebarButton from '@/components/layout/ShowSidebarButton';
+import { useCurriculumPanel, type PanelState } from '@/components/layout/ShellPanels';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import {
     DropdownMenu,
@@ -138,7 +137,6 @@ export default function CurriculumPanel() {
 function CurriculumColumn({ panel }: { panel: PanelState }) {
     const { t } = useTranslation();
     const columnRef = useRef<HTMLElement>(null);
-    const sidebar = useSidebarPanel();
     const { activePath } = useCurriculumLocation();
     const programs = usePrograms();
 
@@ -166,12 +164,16 @@ function CurriculumColumn({ panel }: { panel: PanelState }) {
             className="relative flex shrink-0 flex-col border-r border-border bg-surface-muted"
         >
             <ResizeHandle panel={panel} targetRef={columnRef} label={t('curriculum-panel.resize')} />
-            <div className={cn('flex h-[var(--header-height)] shrink-0 items-center gap-2 border-b border-border pr-2.5', sidebar.open ? 'pl-4' : 'pl-3.5')}>
-                <ShowSidebarButton />
+            <div className="flex h-[var(--header-height)] shrink-0 items-center gap-2 border-b border-border pr-2.5 pl-4">
                 <h2 className="m-0 flex-1 text-body font-semibold text-fg">{t('curriculum-tree.label')}</h2>
                 <button
                     type="button"
-                    onClick={() => panel.setOpen(false)}
+                    data-hide-curriculum
+                    onClick={() => {
+                        panel.setOpen(false);
+                        // The button that brings it back takes its place in the page header.
+                        requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-show-curriculum]')?.focus({ preventScroll: true }));
+                    }}
                     className="vtk-icon-button size-7!"
                     aria-label={t('curriculum-panel.hide')}
                     title={t('curriculum-panel.hide')}
@@ -191,7 +193,7 @@ function CurriculumColumn({ panel }: { panel: PanelState }) {
                         onKeyDown={(event) => { if (event.key === 'Escape') setQuery(''); }}
                         placeholder={t('curriculum-panel.filter')}
                         aria-label={t('curriculum-panel.filter')}
-                        className="h-8 w-full rounded-control border border-border-strong bg-surface pr-7 pl-8 text-small text-fg shadow-xs placeholder:text-fg-placeholder focus:border-sky-500 focus:ring-2 focus:ring-sky-100 focus:outline-hidden"
+                        className="h-8 w-full rounded-control border border-border-field bg-surface pr-7 pl-8 text-small text-fg shadow-xs placeholder:text-fg-placeholder focus:border-sky-500 focus:ring-2 focus:ring-sky-100 focus:outline-hidden"
                     />
                     {query && (
                         <button
@@ -207,7 +209,9 @@ function CurriculumColumn({ panel }: { panel: PanelState }) {
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-3 scrollbar-thin">
-                {browsingId === null ? (
+                {browsingId === null && programs.length === 0 ? (
+                    <TreeSkeleton />
+                ) : browsingId === null ? (
                     <p className="m-0 px-2 py-2 text-small text-fg-muted">{t('curriculum-panel.choose-program')}</p>
                 ) : query.trim() ? (
                     <FilterResults programId={browsingId} query={query} />
@@ -270,13 +274,13 @@ function ProgramSwitcher({
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
-                className="flex h-9 w-full items-center gap-2 rounded-control border border-border-strong bg-surface pr-2 pl-2.5 text-left text-small font-medium text-fg shadow-xs transition-colors hover:border-neutral-300 focus-visible:ring-2 focus-visible:ring-sky-100 focus-visible:outline-hidden data-[state=open]:border-neutral-300"
+                className="flex h-9 w-full items-center gap-2 rounded-control border border-border-field bg-surface pr-2 pl-2.5 text-left text-small font-medium text-fg shadow-xs transition-colors hover:border-neutral-300 data-[state=open]:border-neutral-300"
                 title={current?.name}
                 aria-label={t('curriculum-panel.switch-program')}
             >
                 <GraduationCap className="size-4 shrink-0 text-icon-strong" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">
-                    {current ? treeProgramName(current.name) : t('curriculum-panel.choose-program')}
+                    {current ? treeProgramName(current.name) : programs.length > 0 && t('curriculum-panel.choose-program')}
                 </span>
                 <ChevronsUpDown className="size-3.5 shrink-0 text-icon" aria-hidden="true" />
             </DropdownMenuTrigger>
@@ -865,7 +869,7 @@ function TreeRow({
         <div
             ref={rowRef}
             className={cn(
-                'group/row relative flex h-7 items-center pr-1.5 text-small',
+                'group/row relative flex min-h-7 items-center pr-1.5 text-small',
                 active ? 'font-medium text-fg' : muted ? 'text-fg-muted' : 'font-medium text-fg-nav',
             )}
             style={{ paddingLeft: leading ? BASE_PADDING : iconLeft(indent) - LINK_INSET }}
@@ -900,7 +904,7 @@ function TreeRow({
                 className="relative flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-[6px] pl-0.5 focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-hidden [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-icon"
             >
                 {icon}
-                <span className="min-w-0 flex-1 truncate">{label}</span>
+                <span className="line-clamp-3 min-w-0 flex-1 py-1 leading-[18px] break-words hyphens-auto">{label}</span>
                 {count !== undefined && count > 0 && (
                     <span className="shrink-0 text-caption font-medium text-fg-muted tabular">{count}</span>
                 )}

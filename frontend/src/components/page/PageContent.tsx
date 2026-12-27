@@ -2,9 +2,11 @@
 
 import Loading from "@/components/loading/LoadingPage";
 import ErrorPage from "@/components/error/ErrorPage";
+import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
 import PageHeader from '@/components/layout/PageHeader';
 import { FileText } from 'lucide-react';
 import PageHead from "@/components/ui/PageHead";
+import { useUser } from '@/components/UserContext';
 import { useApi } from "@/hooks/useApi";
 import { usePreloadedApi } from '@/components/ApiSeed';
 import { type Page } from "@/types/entities";
@@ -20,6 +22,7 @@ interface PageContentProps {
 export default function PageContent({ url_key }: PageContentProps) {
     const readPreloadedApi = usePreloadedApi();
     const { i18n } = useTranslation();
+    const { user } = useUser();
     const currentLocale = i18n.language;
     const endpoint = apiEndpoints.page(url_key, currentLocale);
     const [page, setPage] = useState<Page | null>(() => {
@@ -70,7 +73,7 @@ export default function PageContent({ url_key }: PageContentProps) {
 
     return (
         <>
-            <PageHeader crumbs={[{ label: page.name ?? '', icon: <FileText /> }]} />
+            <PageHeader crumbs={[{ label: page.name ?? '', icon: <FileText /> }]} actions={user && <CreateDocumentButton size={16} />} />
             <div className="vtk-shell vtk-shell-narrow">
                 <PageHead title={page.name} />
                 <div className="vtk-prose mt-6" dangerouslySetInnerHTML={content} />

@@ -11,9 +11,6 @@ import { RecentActivities } from "@/components/homepage/recent/RecentActivities"
 import PageHeader from '@/components/layout/PageHeader';
 import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
 import { useUser } from '@/components/UserContext';
-import { DragDropZone } from '@/components/upload/DragDropZone';
-import UploadDialog from '@/components/upload/UploadDialog';
-import { useUploadFlow } from '@/hooks/useUploadFlow';
 import { House } from 'lucide-react';
 import { useFeature } from '@/components/FeaturesContext';
 import { useState, useSyncExternalStore } from 'react';
@@ -42,14 +39,13 @@ function greetingKey(hour: number) {
 }
 
 /**
- * Home, laid out like Dopl's: a greeting with one line of what is going on, a single bar to drop
- * a file on, then what you were doing (main column) next to where you can go (side column). Each
- * block is a heading over a plain list, with no card around the block itself.
+ * Home: a greeting with one line of what is going on, then your own courses and what you were
+ * reading (main column) next to where you can go (side column). A file dropped anywhere on the
+ * page opens the upload form, so there is no bar for it.
  */
 export default function HomePage() {
     const { t, i18n } = useTranslation();
     const { user } = useUser();
-    const { isDialogOpen, initialFile, handleFileDrop, closeDialog } = useUploadFlow();
 
     const timeZone = useTimeZone();
     const [now] = useState(() => new Date());
@@ -80,8 +76,7 @@ export default function HomePage() {
                     {[date, user && courseCount > 0 ? t('home.summary_courses', { count: courseCount }) : null].filter(Boolean).join(' · ')}
                 </p>
 
-                <div className="mt-6 grid gap-3">
-                    {user && <DragDropZone onFileDrop={handleFileDrop} variant="bar" />}
+                <div className="mt-6 empty:hidden">
                     <AnnouncementSlideShow />
                 </div>
 
@@ -91,25 +86,19 @@ export default function HomePage() {
                     column beside them. */}
                 <div className="mt-8 grid items-start gap-x-8 gap-y-10 @[52rem]:grid-cols-[minmax(0,1fr)_340px]">
                     <div className="grid min-w-0 gap-10 [&>*]:min-w-0">
-                        {user && <HomePolls />}
                         {examsEnabled && <ExamPrompt />}
-                        <RecentActivities />
                         <MyCourses />
+                        <RecentActivities />
                         <FavoriteCurriculum />
                     </div>
 
                     <div className="grid min-w-0 gap-10 [&>*]:min-w-0">
-                        <DidacticFeedbackForm />
+                        {user && <HomePolls />}
                         <QuickLinks />
+                        <DidacticFeedbackForm />
                     </div>
                 </div>
             </div>
-
-            <UploadDialog
-                isOpen={isDialogOpen}
-                onClose={closeDialog}
-                initialFile={initialFile}
-            />
         </>
     );
 }

@@ -211,7 +211,7 @@ export default function DocumentSections({ course, documentCounts }: DocumentSec
                 id="documents-heading"
                 icon={<FolderOpen />}
                 title={t('course-page.files')}
-                count={documentCounts !== undefined ? ownTotal : undefined}
+                count={documentCounts !== undefined && !tabbed ? ownTotal : undefined}
                 action={headerAction}
             />
             {tabbed ? (

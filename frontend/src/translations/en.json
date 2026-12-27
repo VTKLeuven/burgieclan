@@ -16,7 +16,9 @@
     "skip_to_content": "Skip to main content",
     "common": {
         "upvote": "Upvote",
-        "downvote": "Downvote"
+        "downvote": "Downvote",
+        "show-all": "Show in full",
+        "show-less": "Show less"
     },
     "profile": "Profile",
     "go_home": "Go back home",
@@ -43,29 +45,27 @@
         "close": "Close"
     },
     "upload": {
-        "drag_drop_title": "Drag & drop your files here",
         "supported_formats": ".pdf, .docx, .jpg, .png, .zip (max {{size}}MB)",
         "errors": {
             "unsupported_format": "Unsupported file format. Please upload a PDF, Word, JPG, PNG, or ZIP file.",
             "file_too_large": "File size exceeds {{size}}MB limit. Please choose a smaller file.",
             "no_file": "No file detected. Please try again.",
-            "no_file_selected": "No file selected. Please try again.",
             "unusable_body": "There was an issue processing your document. Please try uploading again.",
             "payload_too_large": "The file size exceeds the {{size}}MB limit. Please compress your file or upload a smaller one.",
             "rate_limit": "Too many upload attempts. Please wait a moment before trying again."
         },
         "button": {
-            "create_document": "Create document"
+            "create_document": "Add document"
         },
         "dialog": {
-            "title": "Upload document",
-            "description": "Upload your awesome document here. You can upload a PDF, Word, or Markdown file. We will check if it follows the guidelines. Thanks for sharing your knowledge with the world!",
+            "title": "Add document",
+            "description": "Share a summary, exam or exercise with other students. We check every document before it goes online.",
             "button": {
-                "send": "Send document",
-                "uploading": "Uploading..."
+                "send": "Add",
+                "uploading": "Uploading…"
             },
-            "success": "Document uploaded successfully!",
-            "error": "Failed to upload document. Please try again."
+            "success": "Thank you! We check your document before it goes online.",
+            "error": "Failed to add the document. Please try again."
         },
         "field": {
             "label": "File",
@@ -79,13 +79,24 @@
             },
             "course": {
                 "label": "Course",
-                "placeholder": "Search by course name or code (min. {{count}} characters)"
+                "placeholder": "Search by name, abbreviation or code"
             },
             "category": {
-                "label": "Category"
+                "label": "Category",
+                "other-likely": "Going by the file name, this belongs in another folder.",
+                "choose": "Choose {{name}}",
+                "hint": {
+                    "summary": "Notes and summaries",
+                    "exam": "Exams and tests, solved or not",
+                    "exercise": "Problems and solutions of exercise sessions",
+                    "lecture": "Slides, course text and theory per chapter",
+                    "lab": "Reports, labs and projects",
+                    "misc": "What fits nowhere else"
+                }
             },
             "year": {
-                "label": "Academic Year"
+                "label": "Academic Year",
+                "placeholder": "Choose a year"
             },
             "anonymous": {
                 "label": "Anonymous"
@@ -121,9 +132,13 @@
                     "size": "File must be smaller than {{size}}MB",
                     "type": "File type is not supported"
                 }
+            },
+            "zip-hint": "Are there scans or PDFs in this zip? Merge them into one PDF: everyone can read that right away, without downloading and unpacking.",
+            "ai": {
+                "label": "(Largely) made with AI"
             }
         },
-        "drag_drop_bar": "Drop a file here, or click to add a document"
+        "drop_anywhere": "Let go to add this document"
     },
     "home": {
         "title": "Home",
@@ -141,18 +156,18 @@
         "news": "News",
         "navigate_to": "Navigate to",
         "no_quick_links": "No quick links found",
-        "feedback_title": "Feedback or complaint for Team Onderwijs",
-        "feedback_description": "Have an issue with an exercise session, course delivery, or exam? Send a report directly to the VTK Didactic team.",
+        "feedback_title": "Question or complaint",
+        "feedback_description": "Problem with an exercise session, course or exam? VTK's education team can help.",
         "feedback_type_label": "Category",
-        "feedback_label": "Your feedback or complaint",
+        "feedback_label": "Your question or complaint",
         "feedback_placeholder": "Describe what went wrong or what can be improved...",
-        "feedback_button": "Send feedback",
-        "feedback_mail_subject": "Feedback via Burgieclan",
-        "feedback_success": "Your feedback has been sent to Team Onderwijs.",
-        "feedback_success_title": "Thank you for your feedback!",
+        "feedback_button": "Send",
+        "feedback_mail_subject": "Question or complaint via Burgieclan",
+        "feedback_success": "Your question or complaint was sent to the education team.",
+        "feedback_success_title": "Thanks, we have received it!",
         "feedback_success_description": "The VTK Didactic team will review your report as soon as possible.",
-        "feedback_another": "Send another report",
-        "feedback_error": "Failed to send feedback. Please try again later.",
+        "feedback_another": "Send something else",
+        "feedback_error": "Sending failed. Please try again later.",
         "favorite_curriculum": "Your favorites",
         "favorite_curriculum_all": "View all favorites",
         "favorite_program_label": "Programme",
@@ -170,7 +185,8 @@
         "feedback_chip_exam": "Exam",
         "feedback_chip_general": "General question",
         "feedback_chip_other": "Other",
-        "feedback_mail_prefix": "Rather send an email?"
+        "feedback_mail_prefix": "Rather send an email?",
+        "feedback_open": "Send a question or complaint"
     },
     "form": {
         "errors": {
@@ -265,7 +281,10 @@
                 "intro": "Comments by students on Burgieclan (VTK Leuven), downloaded on {{date}}. Every comment is one student's opinion.",
                 "rating": "Rating over all years: {{average}} out of 5 (number of ratings: {{count}})",
                 "error": "Not all comments could be loaded. Please try again."
-            }
+            },
+            "edited": "edited on {{date}}",
+            "to-documents": "To the documents of this course",
+            "add-short": "Add"
         },
         "documents": {
             "header": "Documents",
@@ -275,7 +294,6 @@
             "download": "Download",
             "download-all": "Download all documents",
             "downloading": "Downloading...",
-            "select": "Select document",
             "selected": "Selected {{amount}}",
             "select-all": "Select all",
             "deselect-all": "Deselect all",
@@ -285,29 +303,30 @@
             "older-courses": "Previously taught as",
             "none-see-older": "No documents under this code yet. See the previous courses below.",
             "no-year": "Year unknown",
-            "from-course": "On {{code}}, an equivalent course",
             "open-course": "Open the course page of {{code}}",
             "all-tags": "All",
             "filter-by-tag": "Filter by tag",
             "all-parts": "All",
             "full-course": "Full course",
-            "filter-by-part": "Filter by course part"
+            "filter-by-part": "Filter by course part",
+            "select-named": "Select {{name}}",
+            "identical-courses": "From equivalent courses",
+            "more-identical_one": "{{count}} from an equivalent course",
+            "more-identical_other": "{{count}} from equivalent courses"
         },
         "related": {
             "predecessors": "Previously taught as",
             "successors": "Now taught as",
             "equivalents": "Equivalent to",
-            "documents_one": "{{count}} document",
-            "documents_other": "{{count}} documents",
             "tabs-documents": "Documents per course code",
             "tabs-evaluations": "Subject evaluations per course code",
             "tabs-exams": "Exam reconstructions per course code",
             "open-course": "Open course page",
             "load-error": "The material of {{code}} could not be loaded. Its course page still has it.",
             "short": {
-                "predecessors": "previous code",
-                "successors": "new code",
-                "equivalents": "equivalent"
+                "predecessors": "Formerly:",
+                "successors": "Now:",
+                "equivalents": "Equivalent:"
             }
         },
         "show-empty-categories": "Show empty folders ({{count}})",
@@ -323,7 +342,11 @@
             "other-short_other": "+{{count}} others"
         },
         "ects-sheet": "ECTS sheet",
-        "open-category": "Open as page"
+        "open-category": "Folder on a full page",
+        "first-half": "First half of the year",
+        "second-half": "Second half of the year",
+        "exam-questions-hint": "Questions students wrote down after their exam are kept apart:",
+        "exam-questions-link": "to the exam reconstructions"
     },
     "download": {
         "download": "Download",
@@ -361,24 +384,19 @@
         "remove-favorite": "Remove from favorites"
     },
     "curriculum-navigator": {
-        "search-placeholder": "Search for courses, modules, programs...",
-        "no-search-results": "No results found for your search.",
+        "search-placeholder": "Search a course by name, abbreviation or code",
+        "no-search-results": "No course found. Check the spelling or try another word.",
         "no-programs": "No programs found matching your search.",
         "no-modules": "No modules found matching your search.",
         "no-courses": "No courses found matching your search.",
-        "program": "Program",
-        "programs": "Programs",
-        "module": "Module",
         "modules": "Modules",
         "course": "Course",
         "courses": "Courses",
         "clear-search": "Clear",
-        "advanced-filters": "Advanced filters",
-        "search-submit": "Search",
         "semester": "Semester",
-        "any-semester": "Any semester",
+        "any-semester": "Any",
         "credits": "ECTS",
-        "show-only-favorites": "Show only favorites",
+        "show-only-favorites": "Only my courses",
         "matches-found": "Matches found",
         "no-modules-in-program": "No modules available in this program.",
         "no-courses-in-module": "No courses available in this module.",
@@ -393,27 +411,29 @@
             "already-added": "Every course in this module is already in My Courses.",
             "error": "Could not update favorites. Please try again."
         },
-        "groups": "Groups",
-        "result-count": "{{count}} courses found",
+        "groups": "Semesters and parts",
         "meta-programs_one": "program",
         "meta-programs_other": "programs",
         "meta-modules_one": "group",
         "meta-modules_other": "groups",
         "meta-courses_one": "course",
         "meta-courses_other": "courses",
-        "subtitle_one": "{{count}} programme. Search for a course or browse by programme.",
-        "subtitle_other": "{{count}} programmes. Search for a course or browse by programme.",
-        "filters": "Filters",
+        "filters": "Filter courses",
         "credits-short": "ECTS",
         "group": {
             "bachelor": "Bachelor",
             "master": "Master",
-            "other": "Other programmes"
+            "other": "Other programmes",
+            "own": "Your programme"
         },
-        "meta-modules-count_one": "{{count}} group",
-        "meta-modules-count_other": "{{count}} groups",
         "meta-courses-count_one": "{{count}} course",
-        "meta-courses-count_other": "{{count}} courses"
+        "meta-courses-count_other": "{{count}} courses",
+        "title": "All courses",
+        "elective": "Elective",
+        "filter-here": "Search these {{count}} courses",
+        "search-everywhere": "Search all programmes",
+        "result-count_one": "{{count}} course found",
+        "result-count_other": "{{count}} courses found"
     },
     "account": {
         "menu": "User menu",
@@ -457,7 +477,6 @@
         "create-date": "Created on",
         "creator": "Creator",
         "year": "Academic year",
-        "tags": "Tags",
         "anonymous": "Anonymous",
         "under_review": "Under review",
         "approved": "Approved",
@@ -485,8 +504,6 @@
         "search-by-tags": "Search by tags",
         "search-by-creator": "Search by creator",
         "search-by-year": "Search by academic year",
-        "match-all-tags": "Match all tags",
-        "add-tags": "Add tags",
         "cancel": "Cancel",
         "apply": "Apply",
         "no-preview": "No preview available for {{filename}}",
@@ -562,31 +579,44 @@
                 "rate": "Slow down a little: try again in a few minutes.",
                 "failed": "That did not work. Please try again later."
             }
-        }
+        },
+        "ai": {
+            "badge": "AI",
+            "group": "Made with AI.",
+            "hint": "Nobody checked this: the answers may be wrong."
+        },
+        "added-on": "added {{date}}"
     },
     "pagination": {
         "previous": "Previous",
         "next": "Next",
-        "showing": "Showing {{start}} to {{end}} of {{total}} results"
+        "showing": "Showing {{start}} to {{end}} of {{total}} results",
+        "label": "Pages"
     },
     "search": {
-        "placeholder": "Search...",
-        "info": "Search for courses, modules, programs, documents, exam questions...",
-        "info_no_exams": "Search for courses, modules, programs, documents...",
-        "info_sub": "Quickly access any page by running a global search.",
+        "placeholder": "Search a course, document or exam question",
+        "info": "Type a course name or abbreviation (“E&P”), a programme, a document or part of an exam question.",
+        "info_no_exams": "Type a course name or abbreviation (“E&P”), a programme or a document.",
         "no_results": "No results found",
-        "no_results_sub": "Try searching for something else or check your spelling.",
+        "no_results_sub": "Check the spelling or try another word.",
         "exam_questions": "Exam questions",
-        "also_known_as": "also: {{title}}"
+        "also_known_as": "also: {{title}}",
+        "short": "Search",
+        "all_courses": "See all {{count}} courses",
+        "curriculum": "Programmes and semesters",
+        "results": "Search results",
+        "found_one": "{{count}} result",
+        "found_other": "{{count}} results"
     },
     "header": {
         "admin": "Admin",
         "my_vtk": "My VTK",
         "old_burgieclan": "Old Burgieclan",
-        "new_burgieclan_feedback": "Feedback New Burgieclan",
+        "new_burgieclan_feedback": "Feedback about Burgieclan",
         "feedback_loading": "Loading the form…",
         "feedback_open_in_tab": "Open in a new tab",
-        "feedback_close": "Close"
+        "feedback_close": "Close",
+        "feedback_short": "Feedback"
     },
     "sidebar": {
         "home": "Home",
@@ -758,7 +788,7 @@
             "intro-locked": "This reconstruction is locked and read only. You can still leave comments or mark which questions you had.",
             "privacy": "Check \"Anonymous\" at the top (or set it on your account) to appear here under a pseudonym such as \"Anonieme Pinguïn\". Every change is kept; moderators can restore earlier versions.",
             "privacy-locked": "Check \"Anonymous\" at the top (or set it on your account) to comment under a pseudonym such as \"Anonieme Pinguïn\".",
-            "all-exams": "All exams",
+            "all-exams": "All reconstructions",
             "older": "Older",
             "newer": "Newer",
             "sibling-nav": "Other exams for this course"
@@ -834,7 +864,8 @@
                 "undo": "Deleted by mistake? Ctrl/⌘ + Z in the questions brings it right back.",
                 "submit": "Delete question"
             },
-            "remove-from-day": "Remove from {{label}}"
+            "remove-from-day": "Remove from {{label}}",
+            "show-all": "Show the whole question"
         },
         "images": {
             "add": "Add image",
@@ -957,26 +988,25 @@
             "edit-exam": "Open / Edit",
             "load-error": "The exam questions could not be loaded.",
             "retry": "Try again",
-            "crumb": "All exams",
-            "page-title": "All exams",
-            "meta-title": "All exams",
+            "crumb": "All exam reconstructions",
+            "page-title": "All exam reconstructions",
+            "meta-title": "All exam reconstructions",
             "meta-description": "Read all exam reconstructions for this course on one page or export them as PDF."
         }
     },
     "shell": {
-        "theme": "Theme",
         "theme_light": "Light",
         "theme_dark": "Dark",
         "theme_system": "System",
         "my_account": "My account",
         "my_courses": "My courses",
-        "browse": "Browse",
         "no_courses": "Star a course to pin it here.",
         "show_all": "View all {{count}}",
-        "feedback": "Give feedback",
-        "hide_sidebar": "Hide sidebar",
-        "show_sidebar": "Show sidebar",
-        "resize_sidebar": "Resize sidebar"
+        "feedback": "Feedback about Burgieclan",
+        "hide_sidebar": "Fold the menu to icons",
+        "show_sidebar": "Unfold the menu",
+        "resize_sidebar": "Resize sidebar",
+        "faq": "Frequently asked questions"
     },
     "blokken": {
         "nav": "Blokken"
@@ -986,7 +1016,7 @@
         "info": {
             "button": "How does the planner work?",
             "title": "How does the planner work?",
-            "link": "Link your timetable once, with the iCal link from KU Loket › Agenda › Agenda Sync.",
+            "link": "Link your timetable once, with the timetable link from KU Loket › Agenda › Agenda Sync.",
             "marks": "Tick off the classes you attended, hide the ones you don't follow, and mark labs or exercise sessions as mandatory.",
             "track": "Keep track of your deadlines and mandatory sessions, and see per course how many classes you have done and how many are still to come.",
             "subscribe": "Subscribe through Add to calendar in Google or Apple Calendar, so it only shows what matters to you."
@@ -1044,8 +1074,8 @@
             "today": "Today",
             "no_sessions": "No sessions",
             "hint": "Click a session to tick it off, hide it or mark it as mandatory.",
-            "blok": "Blok",
-            "blok_open": "Exam period on {{day}}: add or change"
+            "blok": "Exams",
+            "blok_open": "Exam planning on {{day}}: add or change"
         },
         "event": {
             "when": "When",
@@ -1176,23 +1206,23 @@
             "subscribe": "Subscribe"
         },
         "setup": {
-            "title": "Your timetable in Burgieclan",
-            "intro": "Add your KU Leuven timetable once and keep track of your semester here.",
-            "feature_week": "See your week, and tick off the sessions you attended or caught up on.",
-            "feature_marks": "Hide what you do not attend (\"I attend this group, hide the others\") and mark what is mandatory.",
-            "feature_overview": "See per course what you followed, what to catch up on and what is still to come.",
-            "feature_export": "Subscribe to the cleaned-up timetable in your own calendar app.",
-            "how_title": "Where to find the link",
-            "how_1": "Open KU Loket and go to Agenda › Agenda Sync.",
-            "how_2": "Copy the iCal link of your timetable.",
-            "how_3": "Paste it below.",
-            "link_label": "Subscription link of your KU Leuven timetable",
+            "title": "Start your planner",
+            "feature_week": "Tick off the classes you attended or caught up on",
+            "feature_marks": "Hide what you don't attend, mark what is mandatory",
+            "feature_overview": "See per course what you still have to catch up on",
+            "feature_export": "Put the cleaned-up timetable in your own calendar",
+            "how_1": "In KU Loket, go to Agenda › Agenda Sync and copy your timetable link there.",
+            "link_label": "Paste your timetable link",
             "submit": "Add timetable",
             "loading": "Loading the timetable…",
-            "privacy": "Only you can see your planner. Burgieclan checks the link for changes about once an hour.",
-            "exams_title": "Only planning your exam period?",
-            "exams_text": "You need no timetable for that: put your exams in the calendar and plan what you want to do each day.",
-            "exams_button": "Go to your exam period"
+            "privacy": "Only you can see your planner. When your timetable changes, the planner follows within about an hour.",
+            "exams_title": "Only planning your exams?",
+            "exams_text": "You can do that without a timetable: put your exams in the calendar and plan what you want to do each day.",
+            "exams_button": "Plan exams",
+            "timetable_title": "Add your timetable",
+            "open_loket": "Open KU Loket",
+            "link_placeholder": "webcal://…",
+            "features_title": "What you can do with your timetable"
         },
         "settings": {
             "title": "Timetable settings",
@@ -1214,7 +1244,7 @@
             "imported_none": "No sessions added: everything in this file was already there, or falls in the period your timetable link keeps itself.",
             "import_unreadable": "This file could not be read.",
             "stop_title": "Stop using the planner",
-            "stop_help": "Removes your timetable, ticks, deadlines and the calendar link. Your exam period stays.",
+            "stop_help": "Removes your timetable, ticks, deadlines and the calendar link. Your exam planning stays.",
             "stop": "Remove my planner",
             "stop_confirm": "Remove everything"
         },
@@ -1239,7 +1269,7 @@
             "empty": "Nothing is planned at VTK right now."
         },
         "block": {
-            "title": "Your exam period",
+            "title": "Your exam planning",
             "intro": "Put your exams in the calendar and plan what you want to do each day. Click a day to start.",
             "countdown_one": "1 day to your next exam",
             "countdown_other": "{{count}} days to your next exam",
@@ -1266,13 +1296,13 @@
             "file": {
                 "button": "Import / export",
                 "title": "Import and export",
-                "intro": "Your exam period can also be a JSON file. Download the template or your current plan, fill it in outside Burgieclan and import it here.",
+                "intro": "Your exam planning can also be a JSON file. Download the template or your current planning, fill it in outside Burgieclan and import it here.",
                 "template": "Download template",
-                "export": "Export your plan",
+                "export": "Export your planning",
                 "import": "Import",
                 "choose": "Choose a JSON file",
                 "paste": "Or paste the JSON here",
-                "about": "An exam period plan for Burgieclan (Planner, Blok, Import / export). exams: course, date (YYYY-MM-DD) and time (HH:MM, or null), and optionally duration (minutes, 180 by default). tasks: date, course (or null), title and done. freeDays: dates (YYYY-MM-DD). courses (optional): per course its name and its code on Burgieclan, to link it. Other fields are ignored.",
+                "about": "An exam planning for Burgieclan (Planner, Exams, Import / export). exams: course, date (YYYY-MM-DD) and time (HH:MM, or null), and optionally duration (minutes, 180 by default). tasks: date, course (or null), title and done. freeDays: dates (YYYY-MM-DD). courses (optional): per course its name and its code on Burgieclan, to link it. Other fields are ignored.",
                 "example_first": "Thermodynamics",
                 "example_second": "Electrical networks",
                 "example_review": "General review",
@@ -1302,22 +1332,22 @@
                     "empty": "no course and no title",
                     "long": "too long"
                 },
-                "mode": "What about your current plan?",
-                "add": "Add to your plan",
+                "mode": "What about your current planning?",
+                "add": "Add to your planning",
                 "add_hint": "What is there stays.",
-                "replace": "Replace your plan",
+                "replace": "Replace your planning",
                 "replace_hint": "Your current exams, tasks and free days are deleted. Your timed study stays.",
                 "submit": "Import",
                 "error": {
                     "json": "This is not valid JSON.",
-                    "format": "This file is not a Burgieclan exam period plan.",
+                    "format": "This file is not a Burgieclan exam planning.",
                     "version": "This file was made for a newer version of Burgieclan.",
                     "empty": "It holds no exams, tasks or free days."
                 }
             },
             "sheet": {
                 "hint": "Click a cell and type. Enter goes down, Tab goes right, Esc undoes. Type in an empty row to add a task.",
-                "label": "Your exam period as a list",
+                "label": "Your exam planning as a list",
                 "date": "Date",
                 "day": "Day",
                 "course": "Course",
@@ -2076,5 +2106,37 @@
                 "other": "Failed, try again"
             }
         }
+    },
+    "settings": {
+        "title": "Settings",
+        "color_theme": "Colour theme",
+        "color_theme_description": "Every theme has a light and a dark side.",
+        "brightness": "Appearance",
+        "color_vtk": "VTK",
+        "color_arenberg": "Arenberg",
+        "color_baksteen": "Brick",
+        "color_elixir": "Elixir"
+    },
+    "courses-table": {
+        "taught": "When",
+        "actions": "Actions",
+        "none": "None",
+        "documents_one": "{{count}} document",
+        "documents_other": "{{count}} documents",
+        "more-programs_one": "and {{count}} other programme",
+        "more-programs_other": "and {{count}} other programmes",
+        "same-as": "Equivalent to:",
+        "same-count_one": "{{count}} equivalent course",
+        "same-count_other": "{{count}} equivalent courses",
+        "show-more": "Show {{count}} more",
+        "sort": "Sort by",
+        "sort-relevance": "Best match",
+        "sort-name": "Name",
+        "sort-documents": "Most documents",
+        "min": "Min.",
+        "max": "Max.",
+        "reset-filters": "Clear filters",
+        "first-half": "1st half",
+        "second-half": "2nd half"
     }
 }

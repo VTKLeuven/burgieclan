@@ -9,7 +9,7 @@ import { apiEndpoints } from '@/utils/apiEndpoints';
 import { convertToCourse } from '@/utils/convertToEntity';
 import { courseTitle } from '@/utils/courseName';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Equal } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 type Relation = 'predecessors' | 'successors' | 'equivalents';
@@ -106,14 +106,25 @@ export default function CodeTabs({ tabs, activeId, onSelect, kind, panelId }: {
         <div
             role="tablist"
             aria-label={t(`course-page.related.tabs-${kind}`)}
-            className="mb-3 flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none]"
+            className="mb-3 flex gap-x-1 overflow-x-auto border-b border-border scrollbar-thin"
         >
             {tabs.map((tab, index) => {
                 const selected = tab.id === activeId;
                 const name = courseTitle(tab.course);
+                // The name says which course it is; the code only when two tabs share one.
+                const label = !tab.relation
+                    ? t('course-page.documents.this-course')
+                    : name || tab.code;
+                const showCode = Boolean(name) && tabs.some((other) => other !== tab && courseTitle(other.course) === name);
+                const startsRelation = tab.relation && tab.relation !== tabs[index - 1]?.relation;
                 return (
+                    <Fragment key={tab.id}>
+                    {startsRelation && (
+                        <span role="presentation" className="ml-2 shrink-0 self-center text-caption text-fg-muted">
+                            {t(`course-page.related.short.${tab.relation}`)}
+                        </span>
+                    )}
                     <button
-                        key={tab.id}
                         ref={(element) => { refs.current[index] = element; }}
                         id={tabIdFor(panelId, tab.id)}
                         type="button"
@@ -133,14 +144,11 @@ export default function CodeTabs({ tabs, activeId, onSelect, kind, panelId }: {
                                 : 'border-transparent text-fg-muted hover:border-border-strong hover:text-fg',
                         )}
                     >
-                        <span className="tabular">{tab.code}</span>
+                        <span className="max-w-[18rem] truncate">{label}</span>
+                        {showCode && tab.relation && <span className="text-caption font-normal text-fg-muted tabular">{tab.code}</span>}
                         <span className="text-caption font-normal text-fg-placeholder tabular">{tab.count}</span>
-                        {tab.relation && (
-                            <span className="text-caption font-normal text-fg-placeholder">
-                                {t(`course-page.related.short.${tab.relation}`)}
-                            </span>
-                        )}
                     </button>
+                    </Fragment>
                 );
             })}
         </div>
@@ -194,8 +202,8 @@ export function RelatedTabNote({ tab, hash = '' }: { tab: CodeTab; hash?: string
                 <Icon className="size-3.5 shrink-0 text-icon" aria-hidden="true" />
                 <span className="min-w-0">
                     {t(`course-page.related.${tab.relation}`)}{' '}
-                    <span className="tabular">{tab.code}</span>
-                    {name && <span className="ml-1.5 font-medium text-fg">{name}</span>}
+                    <span className="font-medium text-fg">{name || tab.code}</span>
+                    {name && <span className="ml-1.5 tabular">({tab.code})</span>}
                 </span>
             </span>
             <ApiPrefetchLink

@@ -28,7 +28,7 @@ export default function ExamTimeline({ view, onSelect, onAdd }: { view: BlokView
                 onClick={() => setOpen((v) => !v)}
                 className="flex min-h-11 w-full items-center gap-3 text-left"
             >
-                <h3 className="m-0 flex-1 text-title font-semibold text-fg">{t('study_planner.block.timeline.title')}</h3>
+                <h2 className="m-0 flex-1 text-title font-semibold text-fg">{t('study_planner.block.timeline.title')}</h2>
                 <span className="text-small text-fg-muted">{t('study_planner.block.timeline.count', { count: planned })}</span>
                 <ChevronDown className={cn('size-5 text-icon transition-transform', open && 'rotate-180')} aria-hidden="true" />
             </button>

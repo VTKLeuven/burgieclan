@@ -143,13 +143,11 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
 
     if (variant === 'course') {
         return (
-            <SkeletonFrame className="min-w-0 flex-1 px-4 pt-7 pb-16 md:px-8">
-                <div className="mx-auto max-w-[960px]">
-                    <TitleSkeleton withIcon />
-                    <div className="mt-10 grid gap-10">
-                        <SectionSkeleton rows={4} />
-                        <SectionSkeleton rows={3} />
-                    </div>
+            <SkeletonFrame className="vtk-shell">
+                <TitleSkeleton withIcon />
+                <div className="mt-10 grid gap-10">
+                    <SectionSkeleton rows={4} />
+                    <SectionSkeleton rows={3} />
                 </div>
             </SkeletonFrame>
         );

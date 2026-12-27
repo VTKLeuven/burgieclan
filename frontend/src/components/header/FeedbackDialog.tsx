@@ -1,7 +1,9 @@
 'use client'
 
+import { OPEN_FEEDBACK_EVENT } from '@/components/layout/navEvents';
+import { useUser } from '@/components/UserContext';
+import { ExternalLink, MessageSquareText, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import type { User } from '@/types/entities';
 
@@ -14,12 +16,12 @@ const DOPL_FEEDBACK_FORM = `${DOPL_ORIGIN}/f/burgieclan-burgieclan-feedback`;
  * The form with what we already know: the page language (`?lang=nl`, Dopl is
  * English otherwise) and the signed-in user's email and name, which Dopl shows
  * as one "sending as" line that can still be changed (Dopl D-142). With
- * `embedOrigin` it is the form as Dopl's own `embed.js` loads it in a modal.
+ * `embedOrigin` it is the form without a frame or close button of its own.
  */
-export function doplFeedbackUrl(user: User | null, language: string, embedOrigin?: string): string {
+function doplFeedbackUrl(user: User | null, language: string, embedOrigin?: string): string {
     const params = new URLSearchParams();
     if (embedOrigin) {
-        params.set('embed', 'modal');
+        params.set('embed', '1');
         params.set('origin', embedOrigin);
     }
     if (language === 'nl') params.set('lang', 'nl');
@@ -30,51 +32,84 @@ export function doplFeedbackUrl(user: User | null, language: string, embedOrigin
 }
 
 /**
- * "Feedback Nieuwe Burgieclan" from the header: Dopl's intake form in a modal
- * instead of a new tab, the same way vtk.be shows its website feedback.
+ * "Feedback geven" from the account menu: Dopl's intake form in a window over the page, the same
+ * way vtk.be shows its website feedback.
  *
- * Deliberately not Dopl's `embed.js`, which puts a floating button on every
- * page and loads an external script for everyone. The iframe speaks the same
- * protocol: `?embed=modal`, and the messages `dopl:resize` and `dopl:close`,
- * accepted only from Dopl and only from this iframe. Dopl's form has its own
- * title and close button, so the panel is only a frame.
+ * Deliberately not Dopl's `embed.js`, which puts a floating button on every page and loads an
+ * external script for everyone. The iframe speaks the same protocol: `dopl:resize` and
+ * `dopl:close`, accepted only from Dopl and only from this iframe. The bar above it is ours, so
+ * closing works whatever the form is doing, and the window never grows past the screen: the form
+ * scrolls inside it.
+ *
+ * Closing only hides it. The iframe stays, so what was typed is still there after a look at the
+ * page it is about; it goes when the tab reloads. A native dialog, because that hides without
+ * taking its content out of the page, which would reload the iframe.
  */
-export default function FeedbackDialog({
-    open,
-    onClose,
-    user,
-}: {
-    open: boolean;
-    onClose: () => void;
-    user: User | null;
-}) {
-    const { t } = useTranslation();
+export default function FeedbackDialog() {
+    const { t, i18n } = useTranslation();
+    const { user } = useUser();
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    // Dopl loads on the first click, not with every page.
+    const [src, setSrc] = useState<string | null>(null);
+    const title = t('header.new_burgieclan_feedback');
+
+    useEffect(() => {
+        const onOpen = () => {
+            setSrc((current) => current ?? doplFeedbackUrl(user, i18n.language, window.location.origin));
+            if (!dialogRef.current?.open) dialogRef.current?.showModal();
+        };
+        window.addEventListener(OPEN_FEEDBACK_EVENT, onOpen);
+        return () => window.removeEventListener(OPEN_FEEDBACK_EVENT, onOpen);
+    }, [i18n.language, user]);
+
+    const close = () => dialogRef.current?.close();
 
     return (
-        <Dialog open={open} onClose={onClose} className="relative z-[60]">
-            <DialogBackdrop
-                transition
-                className="fixed inset-0 bg-neutral-900/25 transition-opacity duration-200 data-closed:opacity-0"
-            />
-            <div className="fixed inset-0 flex items-start justify-center overflow-y-auto p-4 sm:items-center">
-                <DialogPanel
-                    transition
-                    className="w-full max-w-[560px] overflow-hidden rounded-panel border border-vtk-line bg-vtk-surface shadow-dialog transition duration-200 data-closed:scale-95 data-closed:opacity-0"
-                >
-                    <DialogTitle className="sr-only">{t('header.new_burgieclan_feedback')}</DialogTitle>
-                    {/* Mounted only while open: Dopl loads on the click, and a
-                        second opening starts from an empty form. */}
-                    {open && <FeedbackFrame user={user} onClose={onClose} />}
-                </DialogPanel>
+        <dialog
+            ref={dialogRef}
+            aria-label={title}
+            // The dialog element itself is only hit on the backdrop: its content covers the rest.
+            onClick={(event) => { if (event.target === event.currentTarget) close(); }}
+            className="m-auto w-[min(600px,calc(100vw-2rem))] overflow-hidden rounded-panel border border-border bg-surface p-0 text-fg shadow-dialog backdrop:bg-neutral-900/40"
+        >
+            <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
+                <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border pr-2.5 pl-4">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-primary text-brand" aria-hidden="true">
+                        <MessageSquareText className="size-[18px]" />
+                    </span>
+                    <h2 className="m-0 min-w-0 flex-1 truncate text-title font-semibold text-page-title">
+                        <span className="sm:hidden">{t('header.feedback_short')}</span>
+                        <span className="max-sm:hidden">{title}</span>
+                    </h2>
+                    <a
+                        href={doplFeedbackUrl(user, i18n.language)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="vtk-icon-button size-9!"
+                        aria-label={t('header.feedback_open_in_tab')}
+                        title={t('header.feedback_open_in_tab')}
+                    >
+                        <ExternalLink className="size-[18px]" aria-hidden="true" />
+                    </a>
+                    <button
+                        type="button"
+                        onClick={close}
+                        className="vtk-icon-button size-9! bg-neutral-150! text-fg!"
+                        aria-label={t('header.feedback_close')}
+                        title={t('header.feedback_close')}
+                    >
+                        <X className="size-5" aria-hidden="true" />
+                    </button>
+                </div>
+                {src && <FeedbackFrame src={src} title={title} onClose={close} />}
             </div>
-        </Dialog>
+        </dialog>
     );
 }
 
-function FeedbackFrame({ user, onClose }: { user: User | null; onClose: () => void }) {
-    const { t, i18n } = useTranslation();
+function FeedbackFrame({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
+    const { t } = useTranslation();
     const frameRef = useRef<HTMLIFrameElement>(null);
-    const [src] = useState(() => doplFeedbackUrl(user, i18n.language, window.location.origin));
     const [height, setHeight] = useState<number | null>(null);
     const [loaded, setLoaded] = useState(false);
 
@@ -85,7 +120,8 @@ function FeedbackFrame({ user, onClose }: { user: User | null; onClose: () => vo
             if (event.origin !== DOPL_ORIGIN || event.source !== frameRef.current?.contentWindow) return;
             const data = (event.data ?? {}) as { type?: unknown; height?: unknown };
             if (data.type === 'dopl:close') onClose();
-            if (data.type === 'dopl:resize' && typeof data.height === 'number') {
+            // Zero while the window is closed and the form has no size.
+            if (data.type === 'dopl:resize' && typeof data.height === 'number' && data.height > 0) {
                 setHeight(Math.ceil(data.height));
             }
         }
@@ -94,40 +130,22 @@ function FeedbackFrame({ user, onClose }: { user: User | null; onClose: () => vo
     }, [onClose]);
 
     return (
-        <>
-            <div className="relative min-h-[420px]">
-                {!loaded && (
-                    <p role="status" className="absolute inset-0 grid place-items-center text-sm text-vtk-muted">
-                        {t('header.feedback_loading')}
-                    </p>
-                )}
-                <iframe
-                    ref={frameRef}
-                    src={src}
-                    title={t('header.new_burgieclan_feedback')}
-                    className="block w-full border-0"
-                    style={{ height: height ?? 560, visibility: loaded ? 'visible' : 'hidden' }}
-                    onLoad={() => {
-                        setLoaded(true);
-                        frameRef.current?.focus();
-                    }}
-                />
-            </div>
-            <p className="flex items-center justify-end gap-3 border-t border-vtk-line px-4 py-2 text-xs text-vtk-muted">
-                <a
-                    href={doplFeedbackUrl(user, i18n.language)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline-offset-2 hover:text-vtk-ink hover:underline"
-                >
-                    {t('header.feedback_open_in_tab')}
-                </a>
-                <span aria-hidden="true">·</span>
-                {/* Also when Dopl does not load, and its own close button is not there. */}
-                <button type="button" onClick={onClose} className="underline-offset-2 hover:text-vtk-ink hover:underline">
-                    {t('header.feedback_close')}
-                </button>
-            </p>
-        </>
+        // Dopl has no dark side, so its ground stays white under it.
+        <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white">
+            {!loaded && (
+                <p role="status" className="absolute inset-0 m-0 grid place-items-center text-body text-neutral-700">
+                    {t('header.feedback_loading')}
+                </p>
+            )}
+            <iframe
+                ref={frameRef}
+                src={src}
+                title={title}
+                className="block w-full border-0"
+                style={{ height: height ?? 560, visibility: loaded ? 'visible' : 'hidden' }}
+                // Focus stays in the bar above: inside the iframe Escape would go to Dopl instead.
+                onLoad={() => setLoaded(true)}
+            />
+        </div>
     );
 }

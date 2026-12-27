@@ -26,6 +26,8 @@ export function DidacticFeedbackForm() {
     const { showToast } = useToast();
     const { t, i18n } = useTranslation();
 
+    // Folded until asked for: your own courses are what you come here for.
+    const [open, setOpen] = useState(false);
     const [question, setQuestion] = useState('');
     const [type, setType] = useState<FeedbackType>('course_issue');
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -91,6 +93,11 @@ export function DidacticFeedbackForm() {
                         </div>
                     </div>
                 </div>
+            ) : !open ? (
+                <button type="button" onClick={() => setOpen(true)} aria-expanded={false} className="vtk-button vtk-button-sm">
+                    <MessageSquarePlus className="size-4" aria-hidden="true" />
+                    {t('home.feedback_open')}
+                </button>
             ) : (
                 <>
                     {/* One block, like the comment boxes elsewhere: the category as chips, the text
@@ -128,6 +135,7 @@ export function DidacticFeedbackForm() {
                         </label>
                         <textarea
                             id="didactic-feedback"
+                            autoFocus
                             value={question}
                             onChange={(e) => setQuestion(e.target.value)}
                             placeholder={t('home.feedback_placeholder')}

@@ -39,6 +39,10 @@ export const documentSchema = (t: TFunction): yup.ObjectSchema<UploadFormData> =
         .boolean()
         .default(false),
 
+    aiGenerated: yup
+        .boolean()
+        .default(false),
+
     tagIds: yup
         .array(
             yup.number()
@@ -93,4 +97,4 @@ export const documentSchema = (t: TFunction): yup.ObjectSchema<UploadFormData> =
 
             return isAllowedFile(value as File);
         })
-}).required();
+}).required();

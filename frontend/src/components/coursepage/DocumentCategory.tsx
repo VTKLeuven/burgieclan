@@ -1,13 +1,16 @@
 'use client'
 
+import { useFeature } from '@/components/FeaturesContext';
 import Collapse from '@/components/ui/Collapse';
 import DocumentList from '@/components/documentcategorypage/DocumentList';
+import KindTile from '@/components/ui/KindTile';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import DownloadButton from '@/components/ui/DownloadButton';
 import { cn } from '@/lib/utils';
 import type { Course, DocumentCategory as DocumentCategoryEntity } from '@/types/entities';
 import { categoryPageCourseEndpoint } from '@/utils/courseEndpoints';
-import { ArrowUpRight, ChevronRight, Folder, FolderOpen } from "lucide-react";
+import { documentKind, kindLook } from '@/utils/documentKinds';
+import { Maximize2, ChevronRight } from "lucide-react";
 import { memo, useId } from 'react';
 import { useTranslation } from "react-i18next";
 
@@ -31,6 +34,7 @@ interface DocumentCategoryProps {
 function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyThisCourse = false, open, onToggle }: DocumentCategoryProps) {
     const { t, i18n } = useTranslation();
     const regionId = useId();
+    const examsEnabled = useFeature('exam_reconstructions');
     const href = `/course/${course.id}/documents/category/${category.id}`;
 
     const ownLabel = count === 0
@@ -41,9 +45,9 @@ function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyT
     const countLabel = relatedCount > 0
         ? `${ownLabel}, ${t('course-page.document-count.related', { count: relatedCount })}`
         : ownLabel;
+    // Exam questions students wrote down themselves live in a section of their own, further down.
+    const hasReconstructions = examsEnabled && documentKind(category) === 'exam' && (course.examCount ?? 0) > 0;
     const isEmpty = count === 0 && relatedCount === 0;
-
-    const FolderIcon = open ? FolderOpen : Folder;
 
     return (
         <div>
@@ -63,13 +67,11 @@ function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyT
                         )}
                         aria-hidden="true"
                     />
-                    <FolderIcon
-                        className={cn('size-4 shrink-0 transition-colors duration-150', open ? 'text-icon-strong' : 'text-icon')}
-                        aria-hidden="true"
-                    />
+                    <KindTile look={kindLook(category)} className={isEmpty ? 'opacity-50' : undefined} />
                     <span className="min-w-0 flex-1 truncate text-body font-medium text-fg">{category.name}</span>
                     <span className={cn('shrink-0 text-small tabular', isEmpty ? 'text-fg-placeholder' : 'text-fg-muted')}>
-                        {countLabel}
+                        <span className="sm:hidden" aria-hidden="true">{count}</span>
+                        <span className="max-sm:sr-only">{countLabel}</span>
                     </span>
                 </button>
                 <span className="grid size-8 shrink-0 place-items-center">
@@ -77,11 +79,13 @@ function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyT
                 </span>
             </div>
 
-            <Collapse open={open} id={regionId} role="region" aria-label={category.name} className="border-t border-border bg-surface-muted p-3 sm:p-4">
+            <Collapse open={open} id={regionId} role="region" aria-label={category.name} className="border-t border-border bg-surface-muted p-2 sm:p-3">
                 <DocumentList
                     course={course}
                     category={category}
                     expectedCount={count}
+                    relatedCount={relatedCount}
+                    embedded
                     onlyThisCourse={onlyThisCourse}
                     toolbarEnd={
                         <ApiPrefetchLink
@@ -90,13 +94,21 @@ function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyT
                                 categoryPageCourseEndpoint(course.id),
                                 `/api/document_categories/${category.id}?lang=${i18n.language}`,
                             ]}
-                            className="inline-flex h-8 items-center gap-1 rounded-control px-2 text-small font-medium text-fg-muted transition-colors hover:bg-neutral-150 hover:text-fg"
+                            className="-mr-1.5 inline-flex h-7 items-center gap-1.5 rounded-[8px] px-1.5 text-small font-medium text-fg-muted transition-colors hover:bg-neutral-150 hover:text-fg"
                         >
+                            <Maximize2 className="size-3.5" aria-hidden="true" />
                             {t('course-page.open-category')}
-                            <ArrowUpRight className="size-3.5" aria-hidden="true" />
                         </ApiPrefetchLink>
                     }
                 />
+                {hasReconstructions && (
+                    <p className="m-0 mt-2.5 px-1 text-small text-fg-muted">
+                        {t('course-page.exam-questions-hint')}{' '}
+                        <a href="#exams-heading" className="font-medium text-link hover:underline">
+                            {t('course-page.exam-questions-link')}
+                        </a>
+                    </p>
+                )}
             </Collapse>
         </div>
     );

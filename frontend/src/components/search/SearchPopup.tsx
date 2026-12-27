@@ -1,27 +1,27 @@
-import FoldableSection from "@/components/common/FoldableSection";
+'use client';
+
+import { useFeature } from '@/components/FeaturesContext';
+import { RowsSkeleton } from '@/components/loading/LoadingPage';
 import {
+    AllCoursesResult,
     CourseSearchResult,
     DocumentSearchResult,
     ExamQuestionSearchResult,
     ModuleSearchResult,
-    ProgramSearchResult
-} from "@/components/search/SearchResult";
-import { useApi } from '@/hooks/useApi';
-import type { Course, Document, ExamQuestionSearchHit, Module, Program } from '@/types/entities';
-import {
-    convertToCourse,
-    convertToDocument,
-    convertToExamQuestionSearchHit,
-    convertToModule,
-    convertToProgram,
-} from '@/utils/convertToEntity';
-import { Combobox, ComboboxInput, ComboboxOptions, Dialog, DialogBackdrop, DialogPanel, } from '@headlessui/react';
-import { Frown, Globe, Search as SearchIcon } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useFeature } from '@/components/FeaturesContext';
+    ProgramSearchResult,
+} from '@/components/search/SearchResult';
 import { localizedHref } from '@/components/ui/Link';
+import { useApi } from '@/hooks/useApi';
+import { useCourseIndex } from '@/hooks/useCourseIndex';
+import { useOwnPrograms } from '@/hooks/useOwnPrograms';
+import type { Document, ExamQuestionSearchHit } from '@/types/entities';
+import { convertToDocument, convertToExamQuestionSearchHit } from '@/utils/convertToEntity';
+import { searchCourses, searchModules, searchPrograms } from '@/utils/courseIndex';
+import { Combobox, ComboboxInput, ComboboxOptions, Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react';
+import { LoaderCircle, Search as SearchIcon, SearchX, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { i18nConfig } from '../../../i18nConfig';
 
 type SearchPopupProps = {
@@ -29,17 +29,21 @@ type SearchPopupProps = {
     setOpen: (open: boolean) => void;
 };
 
-type SearchResults = {
-    courses: Course[];
-    modules: Module[];
-    programs: Program[];
+type SearchApiResponse = Partial<Record<'documents' | 'examQuestions', unknown[]>>;
+
+/** What only the server can find, with the search it answers. */
+interface ServerResults {
+    query: string;
     documents: Document[];
     examQuestions: ExamQuestionSearchHit[];
-};
+}
 
-const NO_RESULTS: SearchResults = { courses: [], modules: [], programs: [], documents: [], examQuestions: [] };
-
-type SearchApiResponse = Partial<Record<keyof SearchResults, unknown[]>>;
+const NOTHING: ServerResults = { query: '', documents: [], examQuestions: [] };
+/** Shorter than this and half of all documents match. */
+const SERVER_MIN_LENGTH = 3;
+const MAX_COURSES = 6;
+const MAX_CURRICULUM = 3;
+const MAX_DOCUMENTS = 6;
 
 const LOCALE_PREFIX = new RegExp(`^/(?:${i18nConfig.locales.join('|')})(?=/|$)`);
 
@@ -53,249 +57,191 @@ function isOnThisPage(redirect: string): boolean {
     return target.hash !== '' && target.pathname === current;
 }
 
+function Group({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <li role="presentation" className="list-none">
+            <div role="presentation" className="px-2 pt-2.5 pb-1 text-caption font-semibold text-fg-muted">{title}</div>
+            <ul role="presentation" className="m-0 list-none p-0 text-body text-fg">{children}</ul>
+        </li>
+    );
+}
+
+/**
+ * The search window. Courses, programmes and modules come from the curriculum in the browser's
+ * memory, so they answer on every letter from the first; each course is one row, however many
+ * programmes teach it. Documents and exam questions follow from the server once typing pauses.
+ */
 export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
+    const closeRef = useRef<HTMLButtonElement>(null);
     const [query, setQuery] = useState('');
-    const [debouncedQuery, setDebouncedQuery] = useState('');
-    const [items, setItems] = useState<SearchResults>(NO_RESULTS);
-    const { error, loading, isRedirecting, request } = useApi<SearchApiResponse | null>();
+    const [server, setServer] = useState<ServerResults>(NOTHING);
+    const { error, request } = useApi<SearchApiResponse | null>();
     const { t, i18n } = useTranslation();
+    const { index } = useCourseIndex();
+    const ownPrograms = useOwnPrograms(index);
     const examsEnabled = useFeature('exam_reconstructions');
     const router = useRouter();
 
-    function convertToObjects(obj: SearchApiResponse): SearchResults {
-        const items: SearchResults = { courses: [], modules: [], programs: [], documents: [], examQuestions: [] };
-        obj['courses']?.forEach((course) => {
-            items.courses.push(convertToCourse(course));
-        });
-        obj['modules']?.forEach((module) => {
-            items.modules.push(convertToModule(module));
-        });
-        obj['programs']?.forEach((program) => {
-            items.programs.push(convertToProgram(program));
-        });
-        obj['documents']?.forEach((document) => {
-            items.documents.push(convertToDocument(document));
-        });
-        obj['examQuestions']?.forEach((hit) => {
-            items.examQuestions.push(convertToExamQuestionSearchHit(hit));
-        });
-        return items;
-    }
-
-    // Setup debouncing for query
-    useEffect(() => {
-        // Wait 300ms after typing stops before executing search
-        const timer = setTimeout(() => {
-            setDebouncedQuery(query);
-        }, 300);
-
-        // Clean up timeout if query changes before timer completes
-        return () => clearTimeout(timer);
-    }, [query]);
-
-    // Fetch data when debounced query changes
-    useEffect(() => {
-        const fetchData = async () => {
-            if (debouncedQuery.length <= 2) {
-                setItems(NO_RESULTS);
-                return;
-            }
-
-            const result = await request('GET', `/api/search?searchText=${encodeURIComponent(debouncedQuery)}`);
-            if (!result) {
-                setItems(NO_RESULTS);
-                return;
-            }
-
-            setItems(convertToObjects(result));
+    const search = useDeferredValue(query.trim());
+    const local = useMemo(() => {
+        if (!index || !search) return null;
+        return {
+            courses: searchCourses(index, search, { ownPrograms }),
+            programs: searchPrograms(index, search, MAX_CURRICULUM),
+            modules: searchModules(index, search, MAX_CURRICULUM),
         };
+    }, [index, search, ownPrograms]);
 
-        fetchData();
-    }, [debouncedQuery, request]);
+    const asksServer = search.length >= SERVER_MIN_LENGTH;
+    useEffect(() => {
+        if (!open || !asksServer) return;
+        let current = true;
+        const timer = setTimeout(async () => {
+            const result = await request('GET', `/api/search?searchText=${encodeURIComponent(search)}`);
+            if (!current) return;
+            setServer({
+                query: search,
+                documents: result?.documents?.map(convertToDocument) ?? [],
+                examQuestions: result?.examQuestions?.map(convertToExamQuestionSearchHit) ?? [],
+            });
+        }, 200);
+        return () => {
+            current = false;
+            clearTimeout(timer);
+        };
+    }, [open, asksServer, search, request]);
+
+    const waiting = asksServer && server.query !== search;
+    // The previous answer stays while the next is on its way, so the list does not jump per letter.
+    const { documents, examQuestions } = asksServer ? server : NOTHING;
+    const found = (local ? local.courses.length + local.programs.length + local.modules.length : 0)
+        + documents.length + examQuestions.length;
+
+    const close = () => {
+        setOpen(false);
+        setQuery('');
+        setServer(NOTHING);
+    };
 
     return (
-        <Dialog
-            transition
-            className="relative z-[60]"
-            open={open}
-            onClose={() => {
-                setOpen(false);
-                setQuery('');
-            }}
-        >
+        <Dialog transition className="relative z-[60]" open={open} onClose={close} aria-label={t('search.short')}>
             <DialogBackdrop
                 transition
                 className="fixed inset-0 bg-neutral-900/25 transition-opacity data-closed:opacity-0 data-enter:duration-200 data-leave:duration-150 data-enter:ease-out data-leave:ease-in"
             />
 
-            <div className="fixed inset-0 z-[60] w-screen overflow-y-auto p-4 sm:p-6 sm:pt-[12vh]">
+            <div className="fixed inset-0 z-[60] w-screen overflow-y-auto p-4 sm:p-6 sm:pt-[10vh]">
                 <DialogPanel
                     transition
-                    className="mx-auto max-w-[640px] transform overflow-hidden rounded-panel border border-border bg-surface shadow-dialog transition-all data-closed:scale-[0.98] data-closed:opacity-0 data-enter:duration-200 data-leave:duration-150 data-enter:ease-out data-leave:ease-in"
+                    className="mx-auto max-w-[720px] transform overflow-hidden rounded-panel border border-border bg-surface shadow-dialog transition-all data-closed:scale-[0.98] data-closed:opacity-0 data-enter:duration-200 data-leave:duration-150 data-enter:ease-out data-leave:ease-in"
                 >
                     <Combobox
                         onChange={(param: { redirect: string } | null) => {
-                            if (param?.redirect) {
-                                setOpen(false);
-                                setQuery('');
-                                if (isOnThisPage(param.redirect)) {
-                                    // router.push would change only the hash, with pushState, which
-                                    // fires no hashchange: the exam page would neither scroll to
-                                    // the question nor highlight it. Do what an anchor does.
-                                    window.history.pushState(null, '', new URL(param.redirect, window.location.href).hash);
-                                    window.dispatchEvent(new HashChangeEvent('hashchange'));
-                                } else {
-                                    router.push(localizedHref(param.redirect, i18n.language));
-                                }
+                            if (!param?.redirect) return;
+                            close();
+                            if (isOnThisPage(param.redirect)) {
+                                // router.push would change only the hash, with pushState, which
+                                // fires no hashchange: the exam page would neither scroll to
+                                // the question nor highlight it. Do what an anchor does.
+                                window.history.pushState(null, '', new URL(param.redirect, window.location.href).hash);
+                                window.dispatchEvent(new HashChangeEvent('hashchange'));
+                            } else {
+                                router.push(localizedHref(param.redirect, i18n.language));
                             }
                         }}
                     >
-                        <div>
-                            <div className="relative">
-                                <SearchIcon
-                                    className="pointer-events-none absolute left-4 top-4 size-[18px] text-icon"
-                                    aria-hidden="true"
-                                />
-                                <ComboboxInput
-                                    autoFocus
-                                    className="h-[52px] w-full border-0 bg-transparent pl-11 pr-4 text-nav text-fg placeholder:text-fg-placeholder focus:ring-0"
-                                    placeholder={t('search.placeholder')}
-                                    onChange={(event) => setQuery(event.target.value)}
-                                />
-                            </div>
-
-                            {loading && (
-                                <div className="flex justify-center border-t border-border py-10">
-                                    <svg className="animate-spin size-5 text-icon" xmlns="http://www.w3.org/2000/svg"
-                                        fill="none" viewBox="0 0 24 24">
-                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
-                                            strokeWidth="4"></circle>
-                                        <path className="opacity-75" fill="currentColor"
-                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                                    </svg>
-                                </div>
+                        <div className="relative">
+                            <SearchIcon className="pointer-events-none absolute top-[17px] left-4 size-[18px] text-icon" aria-hidden="true" />
+                            <ComboboxInput
+                                autoFocus
+                                autoComplete="off"
+                                className="h-[52px] w-full border-0 bg-transparent pr-20 pl-11 text-nav text-fg placeholder:text-fg-placeholder focus:ring-0"
+                                placeholder={t('search.placeholder')}
+                                aria-label={t('search.placeholder')}
+                                onKeyDown={(event) => {
+                                    // The combobox would open the marked result on Tab; only Enter does.
+                                    if (event.key !== 'Tab') return;
+                                    event.preventDefault();
+                                    requestAnimationFrame(() => closeRef.current?.focus());
+                                }}
+                                onChange={(event) => setQuery(event.target.value)}
+                            />
+                            {waiting && (
+                                <LoaderCircle className="absolute top-[17px] right-13 size-[18px] animate-spin text-icon" aria-hidden="true" />
                             )}
-
-                            {/* Show redirecting state */}
-                            {isRedirecting && (
-                                <div className="border-t border-border px-6 py-12 text-center text-body sm:px-14">
-                                    <svg className="mx-auto animate-spin h-6 w-6 text-vtk-muted" xmlns="http://www.w3.org/2000/svg"
-                                        fill="none" viewBox="0 0 24 24">
-                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
-                                            strokeWidth="4"></circle>
-                                        <path className="opacity-75" fill="currentColor"
-                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                                    </svg>
-                                    <p className="m-0 mt-3 font-semibold text-fg">{t('redirecting')}</p>
-                                    <p className="m-0 mt-1 text-fg-muted">{t('session_expired')}</p>
-                                </div>
-                            )}
-
-                            {error && !isRedirecting && (
-                                <div className="border-t border-border px-6 py-12 text-center text-body sm:px-14">
-                                    <Frown className="mx-auto size-5 text-icon" aria-hidden="true" />
-                                    <p className="m-0 mt-3 font-semibold text-fg">{t('unexpected')}</p>
-                                    <p className="m-0 mt-1 text-fg-muted">{error.message}</p>
-                                </div>
-                            )}
-
-                            {!error && !isRedirecting && query.length <= 2 && (
-                                <div className="border-t border-border px-6 py-12 text-center text-body sm:px-14">
-                                    <Globe className="mx-auto size-5 text-icon" aria-hidden="true" />
-                                    <p className="m-0 mt-3 font-semibold text-fg">
-                                        {t(examsEnabled ? 'search.info' : 'search.info_no_exams')}
-                                    </p>
-                                    <p className="m-0 mt-1 text-fg-muted">{t('search.info_sub')}</p>
-                                </div>
-                            )}
-
-                            {!error && !isRedirecting && query.length > 2 && Object.values(items).some(value => Array.isArray(value) && value.length > 0) && (
-                                <div>
-                                    <ComboboxOptions
-                                        static
-                                        as="ul"
-                                        className="m-0 max-h-[min(60vh,560px)] scroll-pb-2 scroll-pt-11 space-y-1 overflow-y-auto border-t border-border p-2 pl-2"
-                                    >
-                                        {items.courses.length > 0 &&
-                                            <FoldableSection key={'courses'} title={t('courses')} defaultOpen={true}>
-                                                <li className="list-none">
-                                                    <ul
-                                                        className="m-0 mt-1 p-0 text-body text-fg"
-                                                    >
-                                                        {items.courses.map((course) => (
-                                                            <CourseSearchResult key={course.id} course={course} query={debouncedQuery} />
-                                                        ))}
-                                                    </ul>
-                                                </li>
-                                            </FoldableSection>
-                                        }
-                                        {items.modules.length > 0 &&
-                                            <FoldableSection key={'modules'} title={t('modules')} defaultOpen={true}>
-                                                <li className="list-none">
-                                                    <ul
-                                                        className="m-0 mt-1 p-0 text-body text-fg"
-                                                    >
-                                                        {items.modules.map((module) => (
-                                                            <ModuleSearchResult key={module.id} module={module} />
-                                                        ))}
-                                                    </ul>
-                                                </li>
-                                            </FoldableSection>
-                                        }
-                                        {items.programs.length > 0 &&
-                                            <FoldableSection key={'programs'} title={t('programs')} defaultOpen={true}>
-                                                <li className="list-none">
-                                                    <ul
-                                                        className="m-0 mt-1 p-0 text-body text-fg"
-                                                    >
-                                                        {items.programs.map((program) => (
-                                                            <ProgramSearchResult key={program.id} program={program} />
-                                                        ))}
-                                                    </ul>
-                                                </li>
-                                            </FoldableSection>
-                                        }
-                                        {items.documents.length > 0 &&
-                                            <FoldableSection key={'documents'} title={t('documents')} defaultOpen={true}>
-                                                <li className="list-none">
-                                                    <ul
-                                                        className="m-0 mt-1 p-0 text-body text-fg"
-                                                    >
-                                                        {items.documents.map((document) => (
-                                                            <DocumentSearchResult key={document.id} document={document} />
-                                                        ))}
-                                                    </ul>
-                                                </li>
-                                            </FoldableSection>
-                                        }
-                                        {items.examQuestions.length > 0 &&
-                                            <FoldableSection key={'examQuestions'} title={t('search.exam_questions')} defaultOpen={true}>
-                                                <li className="list-none">
-                                                    <ul
-                                                        className="m-0 mt-1 p-0 text-body text-fg"
-                                                    >
-                                                        {items.examQuestions.map((hit) => (
-                                                            <ExamQuestionSearchResult key={`${hit.examId}-${hit.uid}`} hit={hit} query={debouncedQuery} />
-                                                        ))}
-                                                    </ul>
-                                                </li>
-                                            </FoldableSection>
-                                        }
-                                    </ComboboxOptions>
-                                </div>
-                            )}
-
-                            {!error && !loading && !isRedirecting && query.length > 2 && Object.values(items).every(value => Array.isArray(value) && value.length === 0) && (
-                                <div className="border-t border-border px-6 py-12 text-center text-body sm:px-14">
-                                    <Frown className="mx-auto size-5 text-icon" aria-hidden="true" />
-                                    <p className="m-0 mt-3 font-semibold text-fg">{t('search.no_results')}</p>
-                                    <p className="m-0 mt-1 text-fg-muted">{t('search.no_results_sub')}</p>
-                                </div>
-                            )}
+                            <button
+                                ref={closeRef}
+                                type="button"
+                                onClick={close}
+                                className="vtk-icon-button absolute top-2 right-2 size-9!"
+                                aria-label={t('dialog.close')}
+                                title={t('dialog.close')}
+                            >
+                                <X className="size-[18px]" aria-hidden="true" />
+                            </button>
                         </div>
+
+                        <p role="status" className="sr-only">
+                            {search && !waiting && index ? t('search.found', { count: found }) : ''}
+                        </p>
+
+                        {!search ? (
+                            <p className="m-0 border-t border-border px-4 py-4 text-small text-fg-muted">
+                                {t(examsEnabled ? 'search.info' : 'search.info_no_exams')}
+                            </p>
+                        ) : found > 0 ? (
+                            <ComboboxOptions
+                                modal={false}
+                                static
+                                as="ul"
+                                aria-label={t('search.results')}
+                                className="m-0 max-h-[min(68vh,640px)] list-none scroll-py-2 overflow-y-auto border-t border-border p-2 pt-0 scrollbar-thin"
+                            >
+                                {local && local.courses.length > 0 && (
+                                    <Group title={t('courses')}>
+                                        {local.courses.slice(0, MAX_COURSES).map((hit) => (
+                                            <CourseSearchResult key={hit.course.id} hit={hit} query={search} ownPrograms={ownPrograms} />
+                                        ))}
+                                        {local.courses.length > MAX_COURSES && (
+                                            <AllCoursesResult query={search} count={local.courses.length} />
+                                        )}
+                                    </Group>
+                                )}
+                                {local && local.programs.length + local.modules.length > 0 && (
+                                    <Group title={t('search.curriculum')}>
+                                        {local.programs.map((program) => <ProgramSearchResult key={`p${program.id}`} program={program} />)}
+                                        {local.modules.map((module) => (
+                                            <ModuleSearchResult key={`m${module.id}`} module={module} program={index?.programOfModule.get(module.id)} />
+                                        ))}
+                                    </Group>
+                                )}
+                                {documents.length > 0 && (
+                                    <Group title={t('documents')}>
+                                        {documents.slice(0, MAX_DOCUMENTS).map((document) => (
+                                            <DocumentSearchResult key={document.id} document={document} />
+                                        ))}
+                                    </Group>
+                                )}
+                                {examQuestions.length > 0 && (
+                                    <Group title={t('search.exam_questions')}>
+                                        {examQuestions.slice(0, MAX_DOCUMENTS).map((hit) => (
+                                            <ExamQuestionSearchResult key={`${hit.examId}-${hit.uid}`} hit={hit} query={search} />
+                                        ))}
+                                    </Group>
+                                )}
+                            </ComboboxOptions>
+                        ) : waiting || !index ? (
+                            <RowsSkeleton rows={3} className="m-3" />
+                        ) : (
+                            <div className="border-t border-border px-6 py-10 text-center text-body sm:px-14">
+                                <SearchX className="mx-auto size-5 text-icon" aria-hidden="true" />
+                                <p className="m-0 mt-3 font-semibold text-fg">{error ? t('unexpected') : t('search.no_results')}</p>
+                                <p className="m-0 mt-1 text-fg-muted">{error ? error.message : t('search.no_results_sub')}</p>
+                            </div>
+                        )}
                     </Combobox>
                 </DialogPanel>
             </div>
         </Dialog>
-    )
+    );
 }

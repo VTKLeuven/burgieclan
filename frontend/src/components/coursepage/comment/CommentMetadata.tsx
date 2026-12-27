@@ -1,54 +1,31 @@
-import React from 'react';
-import { Calendar, RefreshCw } from 'lucide-react';
-import { CourseComment } from '@/types/entities';
-import Tooltip from '@/components/ui/Tooltip';
+import type { CourseComment } from '@/types/entities';
+import { ArrowRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
-export type CommentMetadataProps = {
-  comment: CourseComment;
-};
+/** "Zie Word document onderaan": the file is among the documents, higher up on the same page. */
+const POINTS_TO_FILE = /\b(?:zie|see)\b[^.\n]{0,40}\b(?:word|pdf|document|bestand|bijlage|attachment|file)\b/i;
 
-// Format date as dd/mm/yyyy
-const formatDate = (date?: Date): string => {
-    if (!date) return '';
-    return new Intl.DateTimeFormat('en-GB', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-    }).format(date);
-};
-
-// Format full datetime for tooltip
-const formatFullDateTime = (date?: Date): string => {
-    if (!date) return '';
-    return new Intl.DateTimeFormat('en-GB', {
-        day: '2-digit',
-        month: '2-digit',
+/** Who wrote a comment and when, in words, below it. */
+export default function CommentMetadata({ comment }: { comment: CourseComment }) {
+    const { t, i18n } = useTranslation();
+    const format = (date: Date) => date.toLocaleDateString(i18n.language === 'nl' ? 'nl-BE' : 'en-GB', {
+        day: 'numeric',
+        month: 'short',
         year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false
-    }).format(date);
-};
+    });
+    const edited = comment.updatedAt && comment.createdAt && comment.updatedAt.getTime() !== comment.createdAt.getTime();
 
-const CommentMetadata: React.FC<CommentMetadataProps> = ({ comment }) => (
-  <div className="flex flex-col items-end space-y-1 text-xs text-vtk-muted">
-    <Tooltip content={formatFullDateTime(comment.createdAt)}>
-      <div className="flex items-center">
-        <Calendar className="h-3 w-3 mr-1" />
-        <span>{formatDate(comment.createdAt)}</span>
-      </div>
-    </Tooltip>
-    
-    {comment.updatedAt && comment.createdAt && comment.updatedAt.getTime() !== comment.createdAt.getTime() && (
-      <Tooltip content={formatFullDateTime(comment.updatedAt)}>
-        <div className="flex items-center">
-          <RefreshCw className="h-3 w-3 mr-1" />
-          <span>{formatDate(comment.updatedAt)}</span>
-        </div>
-      </Tooltip>
-    )}
-  </div>
-);
-
-export default CommentMetadata;
+    return (
+        <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-1.5 text-caption text-fg-muted tabular">
+            <span>{(!comment.anonymous && comment.creator?.fullName) || t('course-page.comments.anonymous')}</span>
+            {comment.createdAt && <span>· {format(comment.createdAt)}</span>}
+            {edited && <span>· {t('course-page.comments.edited', { date: format(comment.updatedAt!) })}</span>}
+            {POINTS_TO_FILE.test(comment.content ?? '') && (
+                <a href="#documents-heading" className="ml-1 inline-flex items-center gap-1 font-medium text-link hover:underline">
+                    {t('course-page.comments.to-documents')}
+                    <ArrowRight className="size-3" aria-hidden="true" />
+                </a>
+            )}
+        </p>
+    );
+}

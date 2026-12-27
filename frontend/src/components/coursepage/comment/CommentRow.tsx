@@ -2,7 +2,7 @@ import { useUser } from '@/components/UserContext';
 import CommentActions from '@/components/coursepage/comment/CommentActions';
 import CommentMetadata from '@/components/coursepage/comment/CommentMetadata';
 import CommentPartPicker from '@/components/coursepage/comment/CommentPartPicker';
-import CommentUserIcon from '@/components/coursepage/comment/CommentUserIcon';
+import PlainText from '@/components/ui/PlainText';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog';
 import VoteButton from '@/components/ui/buttons/VoteButton';
@@ -137,14 +137,8 @@ const CommentRow: React.FC<CommentRowProps> = ({
     );
 
     return (
-        <div className="py-2 px-3 leading-tight flex flex-col sm:flex-row overflow-visible relative items-start group/comment">
-            {/* Profile Picture - Left side (desktop only) */}
-            <div className="hidden sm:flex items-center mr-2 pt-1 overflow-visible">
-                <CommentUserIcon anonymous={comment.anonymous ?? true} creatorName={comment.creator?.fullName} />
-            </div>
-
-            {/* Comment content - Center */}
-            <div className="grow mx-3 flex items-start min-w-0 w-full">
+        <div className="group/row group/comment flex flex-col gap-x-4 px-4 py-3 sm:flex-row sm:items-start">
+            <div className="min-w-0 flex-1">
                 {isEditing ? (
                     <form onSubmit={handleEditSubmit} className="space-y-2 w-full">
                         <textarea
@@ -228,34 +222,15 @@ const CommentRow: React.FC<CommentRowProps> = ({
                                 )}
                             </div>
                         )}
-                        <p className="text-sm min-h-[1.4rem] text-vtk-body whitespace-pre-line break-words leading-relaxed">{comment.content}</p>
+                        <PlainText text={comment.content ?? ''} />
+                        <CommentMetadata comment={comment} />
                     </div>
                 )}
             </div>
 
-            {/* Right-side controls (desktop only) */}
-            <div className="hidden sm:flex items-center gap-2.5 shrink-0 pt-0.5 ml-auto">
+            <div className="mt-1 flex shrink-0 items-center gap-1.5 sm:mt-0">
                 <CommentActions onEdit={handleEditClick} onDelete={handleDeleteClick} show={isOwnComment && !isEditing && !readOnly} />
-                <VoteButton
-                    type="course_comment"
-                    objectId={comment.id}
-                    size="small"
-                    className="bg-surface"
-                />
-                <CommentMetadata comment={comment} />
-            </div>
-
-            {/* Mobile: icon, metadata, vote, actions in a row below comment */}
-            <div className="sm:hidden flex flex-row w-full mt-2 gap-2 items-center justify-end">
-                <CommentUserIcon anonymous={comment.anonymous ?? true} creatorName={comment.creator?.fullName} />
-                <CommentMetadata comment={comment} />
-                <VoteButton
-                    type="course_comment"
-                    objectId={comment.id}
-                    size="small"
-                    className="bg-surface"
-                />
-                <CommentActions onEdit={handleEditClick} onDelete={handleDeleteClick} show={isOwnComment && !isEditing && !readOnly} isMobile />
+                <VoteButton type="course_comment" objectId={comment.id} size="small" quiet />
             </div>
 
             <Dialog

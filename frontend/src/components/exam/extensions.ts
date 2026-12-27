@@ -1,6 +1,7 @@
 import { LatexMath } from '@/components/editor/math/latexMath';
 import { ExamImage } from '@/components/exam/ExamImage';
 import { EXAM_QUESTION, ExamQuestion } from '@/components/exam/ExamQuestion';
+import { PlainFormulas } from '@/components/exam/plainFormulas';
 import { isChangeOrigin } from '@tiptap/extension-collaboration';
 import { UniqueID } from '@tiptap/extension-unique-id';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -204,6 +205,7 @@ export function examExtensions({ collaborative }: { collaborative: boolean }): E
         ExamQuestion,
         ExamImage,
         LatexMath,
+        PlainFormulas,
         ExamUniqueID.configure({
             types: [EXAM_QUESTION],
             filterTransaction: collaborative ? (transaction) => !isChangeOrigin(transaction) : null,

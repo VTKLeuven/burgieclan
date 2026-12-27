@@ -7,7 +7,7 @@ import CookieBanner from "@/components/cookie-banner/CookieBanner";
 import { FeaturesProvider } from "@/components/FeaturesContext";
 import TranslationsProvider from "@/components/TranslationProvider";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
-import { parseThemePreference, themeScript } from "@/components/theme/themePreference";
+import { parseColorTheme, parseThemePreference, themeScript } from "@/components/theme/themePreference";
 import { ToastProvider } from "@/components/ui/Toast";
 import ZipDownloads from "@/components/ui/ZipDownloads";
 import { UserProvider } from "@/components/UserContext";
@@ -62,6 +62,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
   const blokkenSeed = userSeed.values[BLOKKEN_AVAILABLE_ENDPOINT] as { available?: unknown } | undefined;
   const blokkenAvailable = userId !== null && blokkenSeed ? blokkenSeed.available === true : null;
   const theme = parseThemePreference(cookieStore.get(COOKIE_NAMES.THEME)?.value);
+  const colorTheme = parseColorTheme(cookieStore.get(COOKIE_NAMES.COLOR_THEME)?.value);
 
   return (
     // UserProvider and TranslationsProvider are server components designed for root-level wrapping.
@@ -74,6 +75,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
             <head> before the first paint, which is why <html> may differ from what was sent. */}
         <html
           lang={locale}
+          data-theme={colorTheme}
           className={`${inter.className} h-full${theme === 'dark' ? ' dark' : ''}`}
           suppressHydrationWarning
         >
@@ -82,7 +84,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
           </head>
           <body className="flex min-h-full flex-col">
             {/* ToastProvider uses client-side hooks (useState, useContext) so must be placed inside body tags */}
-            <ThemeProvider initialPreference={theme}>
+            <ThemeProvider initialPreference={theme} initialColorTheme={colorTheme}>
               <ToastProvider>
                 <FeaturesProvider features={features}>
                   <div className="flex min-h-full w-full flex-1 flex-col">
