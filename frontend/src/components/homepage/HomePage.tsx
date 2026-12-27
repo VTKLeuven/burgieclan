@@ -10,6 +10,7 @@ import { QuickLinks } from '@/components/homepage/QuickLinks';
 import { RecentActivities } from "@/components/homepage/recent/RecentActivities";
 import PageHeader from '@/components/layout/PageHeader';
 import PageBand from '@/components/scenery/PageBand';
+import { isSnowSeason } from '@/components/scenery/snow';
 import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
 import { useUser } from '@/components/UserContext';
 import { DragDropZone } from '@/components/upload/DragDropZone';
@@ -80,6 +81,7 @@ export default function HomePage() {
                 <PageBand
                     scene="leuven"
                     night={isNight(hour)}
+                    snow={isSnowSeason(now, timeZone)}
                     title={user && firstName ? greeting : t('home.title')}
                     subtitle={date.charAt(0).toUpperCase() + date.slice(1)}
                 />

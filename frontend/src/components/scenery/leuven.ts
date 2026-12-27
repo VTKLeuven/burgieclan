@@ -302,3 +302,14 @@ export const sunAndMoon = (x: number, y: number, radius: number) =>
 
 export const stars = (points: [x: number, y: number][]) =>
     `<g class="scene-moon">${points.map(([x, y], i) => circle(x, y, i % 3 ? 1.1 : 1.6, i % 4 ? SCENE.star : SCENE.gold)).join('')}</g>`;
+
+/** Home's drawing in two halves, back to front, so that snow can fall between them. */
+export const HOME = { width: 1200, height: 172, ground: 162 };
+
+export const homeStreet = once(() =>
+    houses(0, HOME.width, HOME.ground, SCENE.far, 11) + houses(560, HOME.width, HOME.ground, SCENE.mid, 29, true));
+
+export const homeBuildings = once(() =>
+    tree(576, 163, 17, SCENE.tree) + tree(602, 163, 12, SCENE.tree2) + tree(796, 163, 14, SCENE.tree) + tree(935, 163, 11, SCENE.tree2)
+    + at(castle(), 620, 163, 0.78) + at(townHall(), 808, 163, 0.76) + at(library(), 942, 163, 0.76)
+    + tree(1116, 163, 18, SCENE.tree) + tree(1146, 163, 12, SCENE.tree2));

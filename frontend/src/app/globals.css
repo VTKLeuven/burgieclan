@@ -842,6 +842,36 @@
     --scene-star: #b9c3dc;
   }
 
+  /* Snow over Home (scenery/snow.ts). The sky is a little deeper, or white flakes do not show on it. */
+  .scene-snow {
+    --scene-sky: linear-gradient(#b7c9e6, #dbe5f4);
+    --scene-far: #c5d3ea;
+    --scene-mid: #afc0de;
+    --scene-ground: #a9bbdb;
+    --scene-snow: #ffffff;
+    --scene-snow-shade: #a9bbdb;
+    --scene-hat: #1f2d54;
+  }
+
+  .scene-snow .scene-sun circle {
+    fill: #ffe591;
+  }
+
+  .scene-snow.scene-night {
+    --scene-sky: linear-gradient(#b9cbea, #dcdaea 58%, #ffe2c4);
+    --scene-far: #d5d3e4;
+    --scene-mid: #b9bfdb;
+    --scene-ground: #8e9ec8;
+    --scene-snow-shade: #b9c4e2;
+    --scene-hat: #2c3b69;
+  }
+
+  :root.dark .scene-snow {
+    --scene-snow: #cdd7ec;
+    --scene-snow-shade: #7685b3;
+    --scene-hat: #6676aa;
+  }
+
   .scene-night .scene-sun,
   :root.dark .scene .scene-sun {
     display: none;

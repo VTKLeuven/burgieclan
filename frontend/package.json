@@ -10,6 +10,7 @@
     "blokken:sync": "scripts/sync-blokken.sh",
     "blokken:check": "scripts/sync-blokken.sh --check",
     "lint:fix": "eslint . --fix",
+    "snow:caps": "node scripts/snow-caps.mjs",
     "test:a11y": "playwright test"
   },
   "dependencies": {

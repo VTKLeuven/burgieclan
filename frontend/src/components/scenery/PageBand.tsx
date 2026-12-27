@@ -1,6 +1,9 @@
 import {
     at,
     castle,
+    HOME,
+    homeBuildings,
+    homeStreet,
     houses,
     library,
     pisaAndParis,
@@ -10,6 +13,9 @@ import {
     townHall,
     tree,
 } from '@/components/scenery/leuven';
+import { snowman, streetSnow } from '@/components/scenery/snow';
+import { BUILDINGS_SNOW, STREET_SNOW } from '@/components/scenery/snowCaps';
+import Snowfall from '@/components/scenery/Snowfall';
 import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 
@@ -20,11 +26,10 @@ interface Drawing {
 }
 
 /** Wider than any page, so the street and the ground always run on to the left edge. */
-const WIDTH = 1200;
-const HOME = { height: 172, ground: 162 };
+const WIDTH = HOME.width;
 const PAGE = { height: 140, ground: 133 };
 
-const ground = ({ height, ground: y }: typeof HOME) => `<rect y="${y - 1}" width="${WIDTH}" height="${height - y + 1}" fill="${SCENE.ground}"/>`;
+const ground = ({ height, ground: y }: typeof PAGE) => `<rect y="${y - 1}" width="${WIDTH}" height="${height - y + 1}" fill="${SCENE.ground}"/>`;
 
 /** The scenes of the other pages are drawn 440 wide against the right edge. */
 const page = (sky: string, scenery: string): Drawing => ({
@@ -45,11 +50,8 @@ const DRAWINGS = {
         height: HOME.height,
         markup: stars([[590, 92], [606, 24], [690, 50], [742, 20], [926, 26], [1052, 30], [1104, 66], [1160, 28]])
             + sunAndMoon(752, 46, 27)
-            + houses(0, WIDTH, HOME.ground, SCENE.far, 11)
-            + houses(560, WIDTH, HOME.ground, SCENE.mid, 29, true)
-            + tree(576, 163, 17, SCENE.tree) + tree(602, 163, 12, SCENE.tree2) + tree(796, 163, 14, SCENE.tree) + tree(935, 163, 11, SCENE.tree2)
-            + at(castle(), 620, 163, 0.78) + at(townHall(), 808, 163, 0.76) + at(library(), 942, 163, 0.76)
-            + tree(1116, 163, 18, SCENE.tree) + tree(1146, 163, 12, SCENE.tree2)
+            + homeStreet()
+            + homeBuildings()
             + ground(HOME),
     }),
     castle: () => page(
@@ -82,6 +84,12 @@ const DRAWINGS = {
 
 export type Scene = keyof typeof DRAWINGS;
 
+/** Home under snow. No stars: standing still between the flakes, they look like snow that hangs. */
+const SNOWY = {
+    behind: sunAndMoon(752, 46, 27) + homeStreet() + STREET_SNOW,
+    front: homeBuildings() + BUILDINGS_SNOW + ground(HOME) + streetSnow() + snowman(534, 163),
+};
+
 /** The text runs on until just before the drawing, and not every drawing takes the same room. */
 const TEXT_WIDTHS: Record<Exclude<Scene, 'leuven'>, string> = {
     castle: '@[44rem]:max-w-[calc(100%-25rem)]',
@@ -107,6 +115,8 @@ interface PageBandProps {
     scene: Scene;
     /** Draws the city at dusk in light mode: Home, once it is evening. Dark mode is always night. */
     night?: boolean;
+    /** Lets it snow over the city. Only Home's drawing has a winter version. */
+    snow?: boolean;
     children?: ReactNode;
     className?: string;
 }
@@ -116,27 +126,37 @@ interface PageBandProps {
  * right. The drawing is decoration, so screen readers skip it. In a narrow page it moves below the
  * text, smaller, instead of behind it.
  */
-export default function PageBand({ title, subtitle, scene, night = false, children, className }: PageBandProps) {
+export default function PageBand({ title, subtitle, scene, night = false, snow = false, children, className }: PageBandProps) {
     const { width, height, markup } = drawing(scene);
     const home = scene === 'leuven';
+    const snowy = home && snow;
+
+    const picture = (content: string) => (
+        <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className={cn(
+                'pointer-events-none absolute bottom-0 w-auto max-w-none print:hidden',
+                // The buildings of Home stand off the right edge; a phone has no room for that.
+                home ? '-right-12 h-[118px] @[54rem]:right-0 @[54rem]:h-[172px]' : 'right-0 h-[88px] @[44rem]:h-[140px]',
+            )}
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: content }}
+        />
+    );
 
     return (
         <div className={cn('@container', className)}>
             {/* On Home the server's clock and the browser's can straddle an hour or midnight. */}
             <div
-                className={cn('scene relative overflow-hidden rounded-card', night && 'scene-night', home ? '@[54rem]:min-h-[172px]' : '@[44rem]:min-h-[140px]')}
+                className={cn('scene relative overflow-hidden rounded-card', night && 'scene-night', snowy && 'scene-snow', home ? '@[54rem]:min-h-[172px]' : '@[44rem]:min-h-[140px]')}
                 suppressHydrationWarning={home}
             >
-                <svg
-                    viewBox={`0 0 ${width} ${height}`}
-                    className={cn(
-                        'pointer-events-none absolute bottom-0 w-auto max-w-none print:hidden',
-                        // The buildings of Home stand off the right edge; a phone has no room for that.
-                        home ? '-right-12 h-[118px] @[54rem]:right-0 @[54rem]:h-[172px]' : 'right-0 h-[88px] @[44rem]:h-[140px]',
-                    )}
-                    aria-hidden="true"
-                    dangerouslySetInnerHTML={{ __html: markup }}
-                />
+                {snowy ? (
+                    <>
+                        {picture(SNOWY.behind)}
+                        <Snowfall>{picture(SNOWY.front)}</Snowfall>
+                    </>
+                ) : picture(markup)}
                 <div
                     className={cn(
                         'relative flex min-w-0 flex-col px-5 pt-5 @[44rem]:px-6 print:p-0',
