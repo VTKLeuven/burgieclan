@@ -111,23 +111,24 @@ function ApplicationRound() {
     ];
 
     return (
-        <section className="rounded-card bg-tile-navy p-4 text-on-tile-navy" aria-labelledby="exchange-round">
+        <section className="rounded-card bg-tile-soft p-4 text-on-tile-soft" aria-labelledby="exchange-round">
             <h2 id="exchange-round" className="m-0 text-title font-semibold text-inherit">
                 {t('exchange.round.title', { from: deadlineYear, to: deadlineYear + 1 })}
             </h2>
-            <p className="m-0 mt-1 text-small text-tile-navy-muted">{t('exchange.round.intro')}</p>
+            <p className="m-0 mt-1 text-small text-tile-soft-muted">{t('exchange.round.intro')}</p>
 
             <ol className="m-0 mt-4 flex list-none flex-col p-0">
                 {steps.map(({ key, year, next }, index) => {
                     const now = index === step;
                     return (
                         <li key={key} className="relative grid grid-cols-[20px_minmax(0,1fr)] gap-x-2.5 pb-4 last:pb-0">
-                            {index < steps.length - 1 && <span className={cn('absolute top-5 bottom-0 left-[9px] w-0.5', index < step ? 'bg-tile-navy-mark' : 'bg-white/20')} aria-hidden="true" />}
+                            {index < steps.length - 1 && <span className={cn('absolute top-5 bottom-0 left-[9px] w-0.5', index < step ? 'bg-tile-navy' : 'bg-tile-soft-mark')} aria-hidden="true" />}
                             <span
                                 className={cn(
                                     'relative grid size-5 place-items-center rounded-full border text-micro font-semibold tabular',
-                                    now || index < step ? 'border-tile-navy-mark bg-tile-navy-mark text-on-tile-yellow' : 'border-white/40 text-tile-navy-muted',
-                                    now && 'ring-3 ring-tile-navy-mark/30',
+                                    now
+                                        ? 'border-tile-yellow bg-tile-yellow text-on-tile-yellow ring-3 ring-tile-yellow/40'
+                                        : index < step ? 'border-tile-navy bg-tile-navy text-tile-navy-mark' : 'border-tile-soft-mark bg-panel text-tile-soft-muted',
                                 )}
                             >
                                 {index < step ? <Check className="size-3" strokeWidth={3.5} aria-hidden="true" /> : index + 1}
@@ -135,20 +136,20 @@ function ApplicationRound() {
                             <div className="min-w-0">
                                 <div className="flex items-baseline justify-between gap-2">
                                     <strong className="text-body font-medium text-inherit">{t(`exchange.round.steps.${key}.title`)}</strong>
-                                    <span className="shrink-0 text-caption text-tile-navy-muted tabular">
-                                        {now && <span className="mr-1.5 font-semibold text-tile-navy-mark">{t('exchange.round.now')}</span>}
+                                    <span className="shrink-0 text-caption text-tile-soft-muted tabular">
+                                        {now && <span className="mr-1.5 rounded-[5px] bg-tile-yellow px-1.5 py-px font-semibold text-on-tile-yellow">{t('exchange.round.now')}</span>}
                                         {t(`exchange.round.steps.${key}.when`, { year, next })}
                                     </span>
                                 </div>
-                                <p className="m-0 text-small text-tile-navy-muted">{t(`exchange.round.steps.${key}.text`)}</p>
+                                <p className="m-0 text-small text-tile-soft-muted">{t(`exchange.round.steps.${key}.text`)}</p>
                             </div>
                         </li>
                     );
                 })}
             </ol>
 
-            <h3 className="m-0 mt-5 border-t border-white/20 pt-4 text-small font-semibold text-inherit">{t('exchange.round.requirements')}</h3>
-            <ul className="m-0 mt-2 flex list-outside list-disc flex-col gap-1 pl-4 text-small text-tile-navy-muted">
+            <h3 className="m-0 mt-5 border-t border-tile-soft-mark pt-4 text-small font-semibold text-inherit">{t('exchange.round.requirements')}</h3>
+            <ul className="m-0 mt-2 flex list-outside list-disc flex-col gap-1 pl-4 text-small text-tile-soft-muted">
                 {(['req_master', 'req_bachelor', 'req_grade', 'req_priority'] as const).map((key) => <li key={key}>{t(`exchange.round.${key}`)}</li>)}
             </ul>
         </section>

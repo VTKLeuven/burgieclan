@@ -1858,9 +1858,8 @@
         },
         "athens": {
             "share": "Schrijf een review",
-            "intro": "Een intensief vak van een week aan een andere Europese technische universiteit, in november of maart. Hier vind je welke vakken uit de catalogus van de faculteit meetellen voor jouw richting, wat studenten die ze volgden ervan vonden, en hoe je je inschrijft.",
+            "intro": "Een intensief vak van een week aan een andere Europese technische universiteit, in november of maart.",
             "courses": "Vakken",
-            "edition": "Catalogus {{edition}} van de faculteit",
             "count_one": "{{count}} vak",
             "count_other": "{{count}} vakken",
             "search": "Zoek een vak, code, universiteit of stad",
@@ -1876,8 +1875,6 @@
             "empty_starred": "Je gaf nog geen enkel vak sterren. Klik op de sterren naast een vak om bij te houden wat je interesseert.",
             "load_failed": "De ATHENS-vakken konden niet geladen worden. Probeer het later opnieuw.",
             "average": "Gemiddeld {{rating}} op 5",
-            "advice_count_one": "positief advies voor {{count}} richting",
-            "advice_count_other": "positief advies voor {{count}} richtingen",
             "advice_none": "voor geen enkele richting",
             "erasmus_too": "Ook een Erasmus-bestemming",
             "recent_hint": "Uit de reviews van studenten die al een ATHENS-week deden",
@@ -1996,6 +1993,7 @@
             "edition_program": "Catalogus {{edition}} · enkel vakken met een positief advies voor {{program}}",
             "all_programs": "Alle richtingen",
             "filter": {
+                "title": "Filters",
                 "starred": "Mijn sterren",
                 "reviews": "Met reviews",
                 "starred_hint": "De sterren naast elk vak zijn enkel voor jou: hoe graag je het zou doen. Niemand anders ziet ze."
