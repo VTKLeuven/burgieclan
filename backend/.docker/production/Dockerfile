@@ -12,9 +12,11 @@ FROM php:8.4.27-fpm-alpine3.23@sha256:2ad688857a54c3ce8cae9c1bdc439f674ff5ede011
 # onward, which is why php_base is pinned to alpine3.23 rather than 3.22.
 #
 # su-exec drops root to www-data for the `console` wrapper below.
+# poppler-utils supplies pdfinfo/pdftotext/pdftoppm for Kenny OER document screening.
 RUN apk update && \
     apk add --no-cache \
     curl \
+    poppler-utils \
     libpq \
     libzip \
     icu \

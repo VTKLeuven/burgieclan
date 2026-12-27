@@ -188,6 +188,19 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   `/files/{download,signed}/{name}/pdf` serve it. Which extensions convert is `PreviewableFile::convertsToPdf()`,
   mirrored in `frontend/src/utils/previewableFile.ts`. Older documents: `app:documents:generate-previews`. The
   worker does not reload code: `docker compose restart worker` after changing a handler. Prod: PRODUCTION.md.
+- **Kenny OER compliance screening, AI descriptions & embeddings**: uploaded `Document` files (never `ToledoItem`,
+  which has a separate exception) can be screened asynchronously on **Kenny** (`oer_screening` Messenger queue,
+  consumed by `oer-worker`) against a versioned policy rubric (`backend/resources/oer/rubric.json`, covering KU Leuven
+  OER Art. 84/98/99, FIRW exam-copy rules, copyright, GDPR, and explicit allowed exceptions). Uses the same
+  OpenAI-compatible `AI_API_URL` / `AI_API_KEY` / `AI_MODEL` (`kenny-active`) conventions as `vtk-website-new`
+  (`KennyClient`, `DocumentAnalyzer`). PDFs (native or Gotenberg-converted for Office files, dispatched from
+  `GenerateDocumentPreviewHandler` once `PREVIEW_READY`) are extracted page-by-page with `poppler-utils`
+  (`pdftotext` + `pdftoppm` for scanned pages) and analyzed in multi-page map-reduce chunks + batched VLM calls to
+  produce cited compliance findings, a concise AI description/topics, and an optional semantic embedding vector
+  (`AI_EMBEDDING_MODEL`, stored as JSONB in `DocumentAnalysis`). Strictly human-in-the-loop: never deletes documents
+  or blocks approval; surfaced as moderator-only badges, filters, evidence + page-jump panel, and dismiss/confirm/re-screen
+  actions in EasyAdmin (`DocumentPendingCrudController` / `DocumentCrudController`). Automatic queueing requires both
+  `AI_API_URL` and `Feature::DOCUMENT_OER_SCREENING`; backfill/manual runs use `app:documents:screen-oer`.
 - **Zip downloads**: `POST /api/zip` (`DownloadZipController`) never builds in the request: a whole program
   takes minutes. It answers 200 with a signed link when the zip (cached by content hash, `ZipExportBuilder`) is
   there, otherwise queues `BuildZipExport` on the `zips` transport and answers 202 with progress; the browser asks

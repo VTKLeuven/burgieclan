@@ -9,6 +9,10 @@
     {% set document = entity.instance %}
     {% set filename = document.fileName %}
 
+    {# Kenny OER compliance + AI description card — right above the inline preview so findings and
+       page jump buttons sit next to the PDF viewer. #}
+    {% include 'admin/_document_oer_panel.html.twig' with { document: document } %}
+
     {# Which extensions count lives in App\Constants\PreviewableFile, not here. #}
     {% set kind = preview_kind(filename) %}
     {# Office files are shown through their generated PDF copy, once the worker has made it. #}
@@ -188,6 +192,19 @@
                     });
                     nextBtn.addEventListener('click', function() {
                         if (currentPage < totalPages) showPage(currentPage + 1);
+                    });
+
+                    document.querySelectorAll('[data-bc-jump-page]').forEach(function(jumpBtn) {
+                        jumpBtn.addEventListener('click', function() {
+                            var target = parseInt(jumpBtn.getAttribute('data-bc-jump-page') || '', 10);
+                            if (!isNaN(target) && target >= 1 && target <= totalPages) {
+                                if (container.style.display === 'none' && toggleBtn) {
+                                    toggleBtn.click();
+                                }
+                                showPage(target);
+                                container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }
+                        });
                     });
 
                     showPage(1);

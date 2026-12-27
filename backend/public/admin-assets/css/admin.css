@@ -496,3 +496,190 @@
     display: inline-block;
     margin: 0;
 }
+
+/* ---- Kenny OER compliance & AI analysis ---- */
+
+.bc-oer-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.3em 0.6em;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.bc-oer-badge--high {
+    background: #dc2626;
+    color: #fff;
+}
+
+.bc-oer-badge--medium {
+    background: #d97706;
+    color: #fff;
+}
+
+.bc-oer-badge--low {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+}
+
+.bc-oer-badge--clean {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+.bc-oer-badge--pending {
+    background: var(--gray-200, #e9ecef);
+    color: var(--text-color-light, #495057);
+}
+
+.bc-oer-badge--error {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.bc-oer-badge--skipped {
+    background: var(--gray-100, #f1f5f9);
+    color: var(--text-color-light, #64748b);
+    border: 1px solid var(--border-color, #cbd5e1);
+}
+
+.bc-oer-badge--topic {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    font-weight: 500;
+}
+
+.bc-oer-badge--disposition-dismissed {
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #6ee7b7;
+}
+
+.bc-oer-badge--disposition-confirmed {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.ea-dark-scheme .bc-oer-badge--low {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fcd34d;
+    border-color: rgba(245, 158, 11, 0.45);
+}
+
+.ea-dark-scheme .bc-oer-badge--clean {
+    background: rgba(34, 197, 94, 0.18);
+    color: #86efac;
+    border-color: rgba(34, 197, 94, 0.4);
+}
+
+.ea-dark-scheme .bc-oer-badge--pending,
+.ea-dark-scheme .bc-oer-badge--skipped {
+    background: var(--gray-800, #1e293b);
+    color: var(--gray-300, #cbd5e1);
+    border-color: var(--gray-700, #334155);
+}
+
+.ea-dark-scheme .bc-oer-badge--error,
+.ea-dark-scheme .bc-oer-badge--disposition-confirmed {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.45);
+}
+
+.ea-dark-scheme .bc-oer-badge--topic {
+    background: rgba(59, 130, 246, 0.18);
+    color: #93c5fd;
+    border-color: rgba(59, 130, 246, 0.4);
+}
+
+.ea-dark-scheme .bc-oer-badge--disposition-dismissed {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+    border-color: rgba(16, 185, 129, 0.4);
+}
+
+.bc-oer-card--flagged {
+    border-color: #f59e0b;
+}
+
+.bc-oer-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    font-size: 0.8125rem;
+    color: var(--text-color-light, #6c757d);
+}
+
+.bc-oer-findings {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.bc-oer-finding {
+    border: 1px solid var(--border-color, #dee2e6);
+    border-left-width: 4px;
+    border-radius: 6px;
+    padding: 12px 14px;
+    background: var(--content-bg, #fff);
+}
+
+.bc-oer-finding--high {
+    border-left-color: #dc2626;
+}
+
+.bc-oer-finding--medium {
+    border-left-color: #d97706;
+}
+
+.bc-oer-finding--low {
+    border-left-color: #eab308;
+}
+
+.bc-oer-rule-id {
+    font-size: 0.78rem;
+}
+
+.bc-oer-quote {
+    margin: 0;
+    padding: 8px 12px;
+    border-left: 3px solid var(--border-color, #cbd5e1);
+    background: var(--gray-100, #f8fafc);
+    border-radius: 0 4px 4px 0;
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.ea-dark-scheme .bc-oer-quote {
+    background: var(--gray-900, #0f172a);
+}
+
+.bc-oer-review-box {
+    padding: 12px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color, #dee2e6);
+    background: var(--gray-100, #f8fafc);
+}
+
+.ea-dark-scheme .bc-oer-review-box {
+    background: var(--gray-900, #0f172a);
+}
+
+.bc-oer-note-input {
+    flex: 1 1 260px;
+    min-width: 200px;
+}
+
+.bc-oer-description-box {
+    padding: 12px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color, #dee2e6);
+    background: var(--content-bg, #fff);
+}

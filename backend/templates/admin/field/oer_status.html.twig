@@ -1,0 +1,37 @@
+{# @var entity \EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto #}
+{% set status = entity.instance.oerStatus %}
+{% set risk = entity.instance.oerRiskLevel %}
+
+{% if status == 'flagged' %}
+    {% if risk == 'high' %}
+        <span class="badge bc-oer-badge bc-oer-badge--high" title="Kenny flagged a high-risk OER/copyright concern">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>High
+        </span>
+    {% elseif risk == 'medium' %}
+        <span class="badge bc-oer-badge bc-oer-badge--medium" title="Kenny flagged a medium-risk OER/copyright concern">
+            <i class="fa-solid fa-flag me-1"></i>Medium
+        </span>
+    {% else %}
+        <span class="badge bc-oer-badge bc-oer-badge--low" title="Kenny flagged a low-risk OER/copyright concern">
+            <i class="fa-solid fa-circle-info me-1"></i>Low
+        </span>
+    {% endif %}
+{% elseif status == 'clean' %}
+    <span class="badge bc-oer-badge bc-oer-badge--clean" title="No OER/copyright violations detected by Kenny">
+        <i class="fa-solid fa-check me-1"></i>Clean
+    </span>
+{% elseif status == 'pending' %}
+    <span class="badge bc-oer-badge bc-oer-badge--pending" title="Queued for Kenny OER screening">
+        <i class="fa-solid fa-clock me-1"></i>Pending
+    </span>
+{% elseif status == 'error' %}
+    <span class="badge bc-oer-badge bc-oer-badge--error" title="Kenny screening failed — open document for details">
+        <i class="fa-solid fa-circle-exclamation me-1"></i>Error
+    </span>
+{% elseif status == 'skipped' %}
+    <span class="badge bc-oer-badge bc-oer-badge--skipped" title="File was skipped by automated screening">
+        Skipped
+    </span>
+{% else %}
+    <span class="text-muted small">—</span>
+{% endif %}

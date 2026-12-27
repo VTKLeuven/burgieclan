@@ -4,6 +4,7 @@ FROM php:8.4.27-apache@sha256:884f64b47174de2c0e813270fe7b24a18605729fcebe201302
 RUN apt-get update && apt-get install -y \
     git \
     curl \
+    poppler-utils \
     libpng-dev \
     libjpeg62-turbo-dev \
     libwebp-dev \

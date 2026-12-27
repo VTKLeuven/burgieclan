@@ -40,6 +40,16 @@ framework:
                     queue_name: zip_prewarm
                 retry_strategy:
                     max_retries: 0
+            oer_screening:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    queue_name: oer_screening
+                # Kenny may be rebooting, swapping a model, or busy with another request:
+                # retry after 2 min, 6 min, and 18 min before marking the check as error.
+                retry_strategy:
+                    max_retries: 3
+                    delay: 120000
+                    multiplier: 3
             failed: 'doctrine://default?queue_name=failed&auto_setup=0'
 
         routing:
@@ -48,6 +58,7 @@ framework:
             'App\Message\BuildZipExport': zips
             'App\Message\RebuildProgramZip': zips
             'App\Message\RebuildCourseZip': zip_prewarm
+            'App\Message\ScreenDocumentForOer': oer_screening
 
 when@test:
     framework:
@@ -60,5 +71,6 @@ when@test:
                 # Not run: every document a test creates would build its programs' zips.
                 zip_rebuilds: 'in-memory://'
                 zip_prewarm: 'in-memory://'
+                oer_screening: 'in-memory://'
             routing:
                 'App\Message\RebuildProgramZip': zip_rebuilds

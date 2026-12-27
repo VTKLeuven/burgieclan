@@ -26,6 +26,9 @@ enum Feature: string
     /** On refuses links on the Toledo tab, so only files can be shared. */
     case TOLEDO_BLOCK_LINKS = 'toledo_block_links';
 
+    /** On queues uploaded documents for OER screening, AI summary, and embedding on Kenny. */
+    case DOCUMENT_OER_SCREENING = 'document_oer_screening';
+
     public function label(): string
     {
         return match ($this) {
@@ -34,6 +37,7 @@ enum Feature: string
             self::TOLEDO => 'Toledo',
             self::TOLEDO_BLOCK_VIDEOS => 'Toledo: block video uploads',
             self::TOLEDO_BLOCK_LINKS => 'Toledo: block links',
+            self::DOCUMENT_OER_SCREENING => 'Kenny OER document screening',
         };
     }
 
@@ -54,6 +58,10 @@ enum Feature: string
                 . 'links to videos elsewhere stay possible.',
             self::TOLEDO_BLOCK_LINKS => 'On refuses links on the Toledo tab, so students can only share files. Links '
                 . 'already there stay.',
+            self::DOCUMENT_OER_SCREENING => 'Automatically queues newly uploaded documents for OER/copyright '
+                . 'screening, AI description, and optional embedding on Kenny (requires AI_API_URL). Strictly '
+                . 'advisory: never deletes documents or blocks manual approval. Manual re-screens and the CLI '
+                . 'remain available when switched off.',
         };
     }
 }

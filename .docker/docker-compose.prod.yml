@@ -104,6 +104,17 @@ services:
       S3_BACKUP_ACCESS_KEY: ${S3_BACKUP_ACCESS_KEY:-}
       S3_BACKUP_SECRET_KEY: ${S3_BACKUP_SECRET_KEY:-}
 
+      # Kenny (VTK's local GPU/AI server) for OER screening, AI descriptions, and embeddings.
+      # Empty AI_API_URL keeps automatic screening disabled.
+      AI_API_URL: ${AI_API_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-kenny-active}
+      AI_VISION_MODEL: ${AI_VISION_MODEL:-}
+      AI_EMBEDDING_API_URL: ${AI_EMBEDDING_API_URL:-}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-}
+      AI_MAX_VISION_PAGES: ${AI_MAX_VISION_PAGES:-40}
+      AI_CHUNK_MAX_CHARS: ${AI_CHUNK_MAX_CHARS:-16000}
+
     # Volume mounts
     volumes: &backend-volumes
       # Data directory - where uploaded files are stored
@@ -211,6 +222,39 @@ services:
     # A build cut short by a stop is queued again by the next request that asks for it
     # (ZipExportJobs), so it need not wait for one to finish.
     stop_grace_period: 30s
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+        compress: "true"
+
+  oer-worker:
+    # Consumes the low-priority `oer_screening` queue (Kenny OER compliance screening, AI
+    # descriptions, and semantic embeddings). Kept separate from `worker` so long multi-page or
+    # vision calls to Kenny never stall Gotenberg PDF previews.
+    image: ghcr.io/vtkleuven/burgieclan/backend:${IMAGE_TAG:-dev}
+    container_name: burgieclan-oer-worker
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - >-
+        until console doctrine:migrations:up-to-date >/dev/null 2>&1; do sleep 5; done;
+        exec console messenger:consume oer_screening --time-limit=3600 --memory-limit=256M
+    environment:
+      <<: *backend-environment
+    volumes: *backend-volumes
+    healthcheck:
+      test: [ "CMD-SHELL", "kill -0 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    stop_grace_period: 120s
     depends_on:
       backend:
         condition: service_healthy

@@ -1,0 +1,142 @@
+{
+  "version": "2026-2027.1",
+  "academic_year": "2026 - 2027",
+  "effective_from": "2026-09-01",
+  "description": "KU Leuven OER (Onderwijs- en Examenreglement), FIRW aanvullingen, Belgisch auteursrecht (WER Boek XI), GDPR en VTK Onderwijs-moderatiebeleid voor Burgieclan-documenten.",
+  "allowed_exceptions": [
+    {
+      "id": "ALLOW-STUDENT-SUMMARY",
+      "title": "Zelfgeschreven samenvattingen, lesnotities en formularia",
+      "description": "Door studenten in eigen woorden geschreven samenvattingen, lesnotities, formuleschema's, eigen uitgewerkte voorbeelden of code/LaTeX-scripts zijn toegelaten, ook wanneer zij hoofdstuktitels, formules, stellingen, de naam van het vak/de docent of beperkte citaten/verwijzingen naar het handboek vermelden."
+    },
+    {
+      "id": "ALLOW-EXAM-RECONSTRUCTION",
+      "title": "Door studenten gereconstrueerde examenvragen en eigen uitwerkingen",
+      "description": "Uit het geheugen gereconstrueerde examenvragen, zelfgemaakte oefeningen en eigen uitwerkingen die niet-commercieel onder studenten worden gedeeld voor studiedoeleinden (OER Art. 99 didactische doeleinden / Peer Assisted Learning) zijn toegelaten, zolang ze geen verbatim kopie/scan van een officiële, niet-vrijgegeven examenbundel of verbetersleutel vormen."
+    },
+    {
+      "id": "ALLOW-PUBLIC-OER",
+      "title": "Uitdrukkelijk vrijgegeven of open gelicentieerd materiaal",
+      "description": "Materiaal onder een open licentie (bv. Creative Commons CC-BY / CC-BY-SA / CC0 / MIT), openbare oefenexamens die de docent uitdrukkelijk publiek verspreidt voor alle studenten, of openbare wetenschappelijke artikels (bv. arXiv open access) zijn toegelaten."
+    }
+  ],
+  "rules": [
+    {
+      "id": "OER-98-EXAM-COPY",
+      "title": "Officiële examenkopij, examenblad of niet-vrijgegeven verbetersleutel",
+      "category": "oer_exam",
+      "source": "KU Leuven OER Art. 98 (Inzage- en kopierecht) & FIRW facultaire aanvulling",
+      "source_url": "https://www.kuleuven.be/onderwijs/oer/",
+      "default_severity": "high",
+      "what_is_forbidden": "Officiële examenbundels, ingevulde of verbeterde examenkopijen verkregen via inzage/kopierecht (enkel voor strikt persoonlijk gebruik ondertekend op het ontvangstbewijs), officiële niet-publieke verbetersleutels of scans van het originele examenformulier mogen niet openbaar worden verspreid.",
+      "signals": [
+        "Officiële KU Leuven / Faculteit Ingenieurswetenschappen examenhoofding met velden voor naam, r-nummer, reeks, puntenverdeling of 'Niets op deze bladzijde schrijven'",
+        "Gescande of gefotografeerde verbeterde examenkopij met rode/groene correctiemarkeringen, puntentotaal of handtekening van de examinator",
+        "Document gelabeld als 'Verbetersleutel', 'Modeloplossing (intern)', 'Confidential exam', 'Niet meenemen uit het examenlokaal' of 'Uitsluitend voor persoonlijk gebruik'",
+        "Screenshot of export uit een examenplatform (Ans, Wiseflow, Möbius, Toledo-toets) van een echt examen"
+      ],
+      "what_is_allowed": "Door studenten zelf gereconstrueerde examenvragen in eigen tekst of een voorbeeldexamen dat de docent expliciet als open oefenmateriaal zonder verspreidingsverbod heeft vrijgegeven."
+    },
+    {
+      "id": "OER-99-RECORDING-PHOTO",
+      "title": "Ongeoorloofde opname of foto van examen of les",
+      "category": "oer_recording",
+      "source": "KU Leuven OER Art. 99 (Opnames van onderwijs- en examenactiviteiten)",
+      "source_url": "https://www.kuleuven.be/onderwijs/oer/",
+      "default_severity": "high",
+      "what_is_forbidden": "Het maken en verspreiden van foto's, screenshots of opnames van examenactiviteiten (altijd verboden) of van lessen, slides op een projectiescherm of bordschema's zonder uitdrukkelijke toestemming van de docent.",
+      "signals": [
+        "Foto genomen in een examenlokaal of van een computerscherm tijdens een examen",
+        "Bundel met onbewerkte gsm-foto's van een projectiescherm/auditorium of lesopname-screenshots (bv. Kaltura/Panopto-speler met docent zichtbaar)"
+      ],
+      "what_is_allowed": "Foto's of scans van eigen handgeschreven notities, eigen kladpapier of zelf getekende schema's."
+    },
+    {
+      "id": "OER-99-COMMERCIAL",
+      "title": "Commercieel materiaal of winstoogmerk",
+      "category": "oer_commercial",
+      "source": "KU Leuven OER Art. 99 (Verbod op commercieel gebruik van leer- en examenmateriaal)",
+      "source_url": "https://www.kuleuven.be/onderwijs/oer/",
+      "default_severity": "medium",
+      "what_is_forbidden": "Leer- of examenmateriaal dat afkomstig is van betaalde commerciële nota-platformen of bedoeld is voor commercieel voordeel/verkoop (bv. watermerken, betaalmuren, reclame om samenvattingen te kopen).",
+      "signals": [
+        "Watermerken of kop-/voetteksten van commerciële platformen zoals 'Downloaded from Studocu', 'Stuvia', 'Knoowy', 'Course Hero', 'Chegg'",
+        "Prijsvermeldingen, betaallinks of oproepen om volledige versies tegen betaling aan te kopen"
+      ],
+      "what_is_allowed": "Kosteloos door studenten gedeeld studiemateriaal op Burgieclan zonder winstoogmerk."
+    },
+    {
+      "id": "COPYRIGHT-TEXTBOOK",
+      "title": "Auteursrechtelijk beschermd handboek of uitgeversmateriaal",
+      "category": "copyright",
+      "source": "Belgisch Wetboek van Economisch Recht Boek XI (Auteursrecht) & OER Art. 99",
+      "source_url": "https://www.kuleuven.be/onderwijs/oer/",
+      "default_severity": "high",
+      "what_is_forbidden": "Volledige of substantiële kopieën/scans/PDF's van commercieel uitgegeven handboeken, oefeningenboeken of officiële 'Instructor's Solutions Manuals' van uitgeverijen.",
+      "signals": [
+        "Colofon, ISBN, uitgeverslogo of copyrightvermelding zoals '© Pearson', '© Springer', '© McGraw-Hill', '© Wiley', '© Elsevier', '© Acco', '© LannooCampus', 'All rights reserved. No part of this publication may be reproduced'",
+        "'Instructor's Solutions Manual' of 'Solutions Manual to accompany...' met uitgeversopmaak",
+        "Professioneel gezette boekpagina's met hoofdstukheaders, lopende titels en paginanummers van een gepubliceerd boek (of LibGen / Z-Library / Anna's Archive watermerken)"
+      ],
+      "what_is_allowed": "Een studenten-samenvatting gebaseerd op een handboek, of korte geciteerde definities/formules met eigen uitleg."
+    },
+    {
+      "id": "COPYRIGHT-COURSE-MATERIAL",
+      "title": "Ongewijzigde slides, syllabus of cursusmateriaal van docent zonder toelating",
+      "category": "copyright",
+      "source": "Belgisch Auteursrecht (WER Boek XI) & KU Leuven OER Art. 99",
+      "source_url": "https://www.kuleuven.be/onderwijs/oer/",
+      "default_severity": "medium",
+      "what_is_forbidden": "Rechtstreeks van Toledo gedownloade en ongewijzigd hergeüploade officiële cursusnota's, syllabi, labohandleidingen of PowerPoint/Beamer-slidedecks van docenten — zeker wanneer er een copyrightvermelding of verspreidingsverbod ('Niet verspreiden', 'Enkel voor studenten ingeschreven voor dit OPO') op staat.",
+      "signals": [
+        "Officiële KU Leuven slidetemplate (Sedes Sapientiae / KU Leuven logo op elke slide) met auteursnaam van de professor/onderzoeksgroep en nauwelijks of geen eigen studentennotities",
+        "Expliete beperking zoals '© KU Leuven', '© Prof. ...', 'Niet verspreiden zonder toestemming', 'For internal course use only' of 'Do not distribute'",
+        "Volledige officiële cursustekst/syllabus (bv. Acco-cursus of departementale reader) zonder noemenswaardige eigen bewerking"
+      ],
+      "what_is_allowed": "Geannoteerde samenvattingen in eigen woorden van een student, eigen oplossingen bij publieke oefeningenreeksen, of slides/nota's met een expliciete open licentie (bv. CC-BY) of schriftelijke toestemming van de docent."
+    },
+    {
+      "id": "OER-84-FRAUD-INTEGRITY",
+      "title": "Examenfraude, plagiaat of ongeoorloofde oplossing van lopende evaluatie",
+      "category": "oer_integrity",
+      "source": "KU Leuven OER Art. 84 (Onregelmatigheden en plagiaat)",
+      "source_url": "https://www.kuleuven.be/onderwijs/oer/",
+      "default_severity": "high",
+      "what_is_forbidden": "Documenten die duidelijk bedoeld zijn om examen- of evaluatiefraude te faciliteren, zoals een uitgelekt actief examen, instructies om spiek- of examenbeveiliging te omzeilen, of een letterlijk in te dienen individueel laboverslag/projectopdracht van een lopend academiejaar gepresenteerd om te kopiëren.",
+      "signals": [
+        "Teksten over gelekte examenvragen voor een nog af te leggen examen of omzeilen van SEB/examenbeveiliging",
+        "Ingevuld individueel project/laboverslag of examenopdracht met een recente indieningsdatum en oproep om rechtstreeks over te nemen"
+      ],
+      "what_is_allowed": "Oudere geanonimiseerde voorbeeldoplossingen van oefenzittingen of voorbije projecten die duidelijk als studiereferentie dienen (zonder persoonsgegevens van derden)."
+    },
+    {
+      "id": "PRIVACY-GDPR",
+      "title": "Persoonsgegevens van derden of vertrouwelijke communicatie (GDPR)",
+      "category": "privacy",
+      "source": "AVG / GDPR & KU Leuven privacybeleid",
+      "source_url": "https://www.kuleuven.be/privacy/",
+      "default_severity": "medium",
+      "what_is_forbidden": "Documenten die onnodige of gevoelige persoonsgegevens van medestudenten, assistenten of docenten bevatten, zoals puntenlijsten, studentnummers (r-/s-/u-nummers) met namen/scores, privé-e-mails, of medische/persoonlijke attesten.",
+      "signals": [
+        "Lijst met namen van studenten gekoppeld aan r-nummers, examenpunten, e-mailadressen of telefoonnummers",
+        "Gescande examenkopij of taak waarop naam en studentennummer van een student samen met de behaalde score zichtbaar zijn",
+        "Privé-e-mailcorrespondentie met een docent of ombudsdienst zonder toestemming"
+      ],
+      "what_is_allowed": "De naam van een docent als lesgever van een vak of de eigen naam van de auteur van een samenvatting op het voorblad."
+    },
+    {
+      "id": "POLICY-OFFTOPIC-ILLEGAL",
+      "title": "Illegale, beledigende of niet-studiegerelateerde inhoud",
+      "category": "policy",
+      "source": "Burgieclan & VTK Onderwijs moderatiebeleid",
+      "source_url": null,
+      "default_severity": "high",
+      "what_is_forbidden": "Materiaal dat niets met het vak of studeren te maken heeft (spam, reclame, willekeurige privébestanden), lasterlijke of beledigende uitspraken over docenten of studenten, of inhoud die illegaal/schadelijk is.",
+      "signals": [
+        "Volledig niet-academisch bestand (factuur, reclamefolder, spam, ongerelateerde memes/persoonlijke documenten)",
+        "Grove beledigingen, haatspraak, doxxing of laster gericht tegen specifieke personen"
+      ],
+      "what_is_allowed": "Luchtige informele opmerkingen of studietips in een verder inhoudelijke studentensamenvatting."
+    }
+  ]
+}

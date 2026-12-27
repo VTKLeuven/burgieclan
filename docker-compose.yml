@@ -56,6 +56,16 @@ services:
       S3_BUCKET: "burgieclan"
       S3_ACCESS_KEY: "burgieclan"
       S3_SECRET_KEY: "burgieclan-dev-secret"
+      # Kenny (VTK's local GPU/AI server) for OER screening, AI descriptions, and embeddings.
+      # Same OpenAI-compatible convention as vtk.be: https://llm.vtk.be/api or http://kenny:8000/v1.
+      AI_API_URL: ${AI_API_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-kenny-active}
+      AI_VISION_MODEL: ${AI_VISION_MODEL:-}
+      AI_EMBEDDING_API_URL: ${AI_EMBEDDING_API_URL:-}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-}
+      AI_MAX_VISION_PAGES: ${AI_MAX_VISION_PAGES:-40}
+      AI_CHUNK_MAX_CHARS: ${AI_CHUNK_MAX_CHARS:-16000}
     networks:
       - burgieclan-network
     # The backend exchanges the code and fetches userinfo server to server, so
@@ -146,6 +156,31 @@ services:
       <<: *backend-environment
     networks:
       - burgieclan-network
+
+  # Runs Kenny OER compliance screening, AI descriptions, and semantic embeddings on the
+  # low-priority `oer_screening` queue, separate from `worker` so slow VLM/multi-page scans never
+  # delay Office-to-PDF previews. Restart after changing its handler: it does not reload code.
+  oer-worker:
+    container_name: burgieclan-oer-worker
+    build:
+      context: .
+      dockerfile: ./backend/.docker/dev/Dockerfile
+    command: ["php", "bin/console", "messenger:consume", "oer_screening", "-vv", "--time-limit=3600", "--memory-limit=256M"]
+    restart: unless-stopped
+    volumes:
+      - .:/app
+      - backend-vendor:/app/backend/vendor
+      - backend-var:/app/backend/var
+      - ./backend/php.dev.ini:/usr/local/etc/php/conf.d/php.dev.ini:ro
+    depends_on:
+      - db
+    environment:
+      <<: *backend-environment
+    networks:
+      - burgieclan-network
+    extra_hosts:
+      - "localhost:host-gateway"
+      - "host.docker.internal:host-gateway"
 
   # Converts office documents to PDF (LibreOffice behind an HTTP API), for the worker only.
   # Office files are untrusted, so it sits alone on the `converter` network, which has no route

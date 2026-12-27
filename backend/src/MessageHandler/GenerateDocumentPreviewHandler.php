@@ -2,19 +2,26 @@
 
 namespace App\MessageHandler;
 
+use App\Constants\DocumentOerRiskLevel;
+use App\Constants\DocumentOerStatus;
+use App\Constants\Feature;
 use App\Constants\PreviewableFile;
 use App\Entity\Document;
 use App\Message\GenerateDocumentPreview;
+use App\Message\ScreenDocumentForOer;
 use App\Repository\DocumentRepository;
+use App\Service\DocumentAnalysis\KennyConfig;
 use App\Service\DocumentPreview\ConversionFailedException;
 use App\Service\DocumentPreview\DocumentPreviewStore;
 use App\Service\DocumentPreview\GotenbergConverter;
+use App\Service\Feature\FeatureFlags;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * Converts a document's office file to PDF and stores the copy, run by the worker.
@@ -35,6 +42,9 @@ final class GenerateDocumentPreviewHandler
         #[Autowire(service: 'default.storage')]
         private readonly FilesystemOperator $documentStorage,
         private readonly LoggerInterface $logger,
+        private readonly ?MessageBusInterface $bus = null,
+        private readonly ?KennyConfig $kennyConfig = null,
+        private readonly ?FeatureFlags $features = null,
     ) {
     }
 
@@ -61,6 +71,7 @@ final class GenerateDocumentPreviewHandler
                 $document->setPreviewStatus(Document::PREVIEW_READY);
                 $this->entityManager->flush();
             }
+            $this->queueOerScreeningIfEnabled($document, $fileName);
 
             return;
         }
@@ -124,6 +135,35 @@ final class GenerateDocumentPreviewHandler
 
         $document->setPreviewStatus(Document::PREVIEW_READY);
         $this->entityManager->flush();
+        $this->queueOerScreeningIfEnabled($document, $fileName);
+    }
+
+    private function queueOerScreeningIfEnabled(Document $document, string $fileName): void
+    {
+        if (
+            null === $this->bus
+            || null === $this->kennyConfig
+            || null === $this->features
+            || !$this->kennyConfig->isConfigured()
+            || !$this->features->isEnabled(Feature::DOCUMENT_OER_SCREENING)
+        ) {
+            return;
+        }
+
+        $id = $document->getId();
+        if (null === $id) {
+            return;
+        }
+
+        if (null === $document->getOerStatus()) {
+            $document->setOerStatus(DocumentOerStatus::PENDING->value);
+            $document->setOerRiskLevel(DocumentOerRiskLevel::NONE->value);
+            $this->entityManager->flush();
+        }
+
+        if (DocumentOerStatus::PENDING->value === $document->getOerStatus()) {
+            $this->bus->dispatch(new ScreenDocumentForOer($id, $fileName));
+        }
     }
 
     private function fail(Document $document, string $reason): void
@@ -136,6 +176,10 @@ final class GenerateDocumentPreviewHandler
             ]
         );
         $document->setPreviewStatus(Document::PREVIEW_FAILED);
+        if (DocumentOerStatus::PENDING->value === $document->getOerStatus()) {
+            $document->setOerStatus(DocumentOerStatus::SKIPPED->value);
+            $document->setOerRiskLevel(DocumentOerRiskLevel::NONE->value);
+        }
         $this->entityManager->flush();
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\EventListener;
 
+use App\Constants\DocumentOerRiskLevel;
+use App\Constants\DocumentOerStatus;
 use App\Entity\Document;
 use App\Message\GenerateDocumentPreview;
 use App\Message\GenerateToledoPreview;
@@ -51,11 +53,17 @@ final class DocumentPreviewFailureListener
 
         // Only while it is still about the same file and still waiting for this conversion.
         $this->connection->executeStatement(
-            'UPDATE document SET preview_status = :failed
+            'UPDATE document
+             SET preview_status = :failed,
+                 oer_status = CASE WHEN oer_status = :oerPending THEN :oerSkipped ELSE oer_status END,
+                 oer_risk_level = CASE WHEN oer_status = :oerPending THEN :oerNone ELSE oer_risk_level END
              WHERE id = :id AND file_name = :file AND preview_status = :pending',
             [
                 'failed' => Document::PREVIEW_FAILED,
                 'pending' => Document::PREVIEW_PENDING,
+                'oerPending' => DocumentOerStatus::PENDING->value,
+                'oerSkipped' => DocumentOerStatus::SKIPPED->value,
+                'oerNone' => DocumentOerRiskLevel::NONE->value,
                 'id' => $message->documentId,
                 'file' => $message->fileName,
             ],

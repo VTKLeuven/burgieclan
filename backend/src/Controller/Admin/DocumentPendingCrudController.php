@@ -3,6 +3,8 @@
 namespace App\Controller\Admin;
 
 use App\Constants\AdminActionCsrf;
+use App\Constants\DocumentOerRiskLevel;
+use App\Constants\DocumentOerStatus;
 use App\Controller\Admin\Filter\EntityContainsFilter;
 use App\Entity\Course;
 use App\Entity\Document;
@@ -33,6 +35,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use LogicException;
 use RuntimeException;
@@ -223,6 +226,9 @@ class DocumentPendingCrudController extends DocumentCrudController
                 ]
             )
             ->hideOnIndex();
+        yield TextField::new('oer_status', 'OER')
+            ->setTemplatePath('admin/field/oer_status.html.twig')
+            ->onlyOnIndex();
         yield TextField::new('file_name', 'File Name')
             ->onlyOnIndex();
         yield TextField::new('file_name', 'Preview')
@@ -700,6 +706,8 @@ class DocumentPendingCrudController extends DocumentCrudController
             ->add(EntityContainsFilter::new('category', DocumentCategory::class))
             ->add(EntityContainsFilter::new('tags', Tag::class))
             ->add('under_review')
-            ->add('anonymous');
+            ->add('anonymous')
+            ->add(ChoiceFilter::new('oer_status', 'OER status')->setChoices(DocumentOerStatus::choices()))
+            ->add(ChoiceFilter::new('oer_risk_level', 'OER risk')->setChoices(DocumentOerRiskLevel::choices()));
     }
 }

@@ -29,6 +29,18 @@ parameters:
     # Shared secret for signed usage syncs pushed from the legacy Seafile backup VM
     # (`burgieclan-backup.vtk.be`). Empty leaves the ingest endpoint disabled (503).
     env(LEGACY_BACKUP_SYNC_SECRET): ''
+    # Kenny (VTK's local GPU/AI server) for OER compliance screening, AI descriptions, and
+    # semantic embeddings. Uses the same OpenAI-compatible env vars as vtk.be:
+    # `https://llm.vtk.be/api` (Open WebUI + API key) or `http://kenny:8000/v1` (Tailscale vLLM).
+    # Empty AI_API_URL switches screening off cleanly.
+    env(AI_API_URL): ''
+    env(AI_API_KEY): ''
+    env(AI_MODEL): 'kenny-active'
+    env(AI_VISION_MODEL): ''
+    env(AI_EMBEDDING_API_URL): ''
+    env(AI_EMBEDDING_MODEL): ''
+    env(AI_MAX_VISION_PAGES): '40'
+    env(AI_CHUNK_MAX_CHARS): '16000'
 
 services:
     # default configuration for services in *this* file

@@ -70,6 +70,21 @@ class Document extends Node implements VotableInterface
     #[ORM\Column(length: 16, nullable: true)]
     private ?string $preview_status = null;
 
+    /**
+     * Summary state of Kenny's latest OER/copyright compliance analysis for the current file
+     * (App\Constants\DocumentOerStatus values), or null if never queued. Full findings, AI
+     * description, and embedding live in App\Entity\DocumentAnalysis. Moderator-only; never
+     * exposed in DocumentApi.
+     */
+    #[ORM\Column(length: 16, nullable: true)]
+    private ?string $oer_status = null;
+
+    /**
+     * Highest risk level from Kenny's latest analysis (App\Constants\DocumentOerRiskLevel values).
+     */
+    #[ORM\Column(length: 16, nullable: true)]
+    private ?string $oer_risk_level = null;
+
     #[ORM\Column(length: 11, nullable: true)]
     private ?string $year = null; // Ex. 2024 - 2025
 
@@ -241,6 +256,30 @@ class Document extends Node implements VotableInterface
     public function setPreviewStatus(?string $previewStatus): static
     {
         $this->preview_status = $previewStatus;
+
+        return $this;
+    }
+
+    public function getOerStatus(): ?string
+    {
+        return $this->oer_status;
+    }
+
+    public function setOerStatus(?string $oerStatus): static
+    {
+        $this->oer_status = $oerStatus;
+
+        return $this;
+    }
+
+    public function getOerRiskLevel(): ?string
+    {
+        return $this->oer_risk_level;
+    }
+
+    public function setOerRiskLevel(?string $oerRiskLevel): static
+    {
+        $this->oer_risk_level = $oerRiskLevel;
 
         return $this;
     }
