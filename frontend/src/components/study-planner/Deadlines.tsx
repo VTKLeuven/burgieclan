@@ -32,6 +32,7 @@ export default function Deadlines({ api, onSelect }: { api: PlannerApi; onSelect
             <SectionHeader
                 id="deadlines-h"
                 icon={<ClipboardList aria-hidden="true" />}
+                tile
                 title={t('study_planner.deadlines.title')}
                 description={t('study_planner.deadlines.description')}
                 action={
@@ -152,13 +153,16 @@ function EntryRow({
             <span
                 aria-hidden="true"
                 className={cn(
-                    'flex w-12 flex-col items-center rounded-control border py-1.5 leading-none',
-                    entry.done ? 'border-border text-fg-muted' : 'border-border-strong text-fg',
+                    'flex w-12 flex-col items-center rounded-control py-1.5 leading-none',
+                    // Yellow for the coming week, as on the rest of the site: what is now.
+                    entry.done
+                        ? 'bg-surface-muted text-fg-muted'
+                        : days >= 0 && days <= 7 ? 'bg-tile-yellow text-on-tile-yellow' : 'bg-tile-soft text-on-tile-soft',
                 )}
             >
-                <span className="text-micro font-semibold text-fg-muted">{weekdayName(entry.date, locale, true)}</span>
+                <span className="text-micro font-semibold opacity-75">{weekdayName(entry.date, locale, true)}</span>
                 <span className="mt-1 text-title-lg font-semibold tabular">{d}</span>
-                <span className="mt-0.5 text-micro text-fg-muted">{month}</span>
+                <span className="mt-0.5 text-micro opacity-75">{month}</span>
             </span>
 
             <div className="min-w-0">

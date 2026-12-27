@@ -88,7 +88,7 @@ export default function SetupPanel({
             <span className="grid size-10 place-items-center rounded-control border border-border bg-surface-muted text-icon-strong">
                 <CalendarDays className="size-5" aria-hidden="true" />
             </span>
-            <h1 className="vtk-page-title mt-4">{t('study_planner.setup.title')}</h1>
+            <h2 className="vtk-page-title mt-4">{t('study_planner.setup.title')}</h2>
             <p className="vtk-page-subtitle">{t('study_planner.setup.intro')}</p>
 
             <ul className="m-0 mt-4 list-disc space-y-1 pl-5 text-body text-fg-secondary marker:text-fg-placeholder">

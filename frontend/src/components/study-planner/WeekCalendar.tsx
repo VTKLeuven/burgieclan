@@ -21,6 +21,15 @@ const VIEW_TO = 21;
 /** Room above the first hour in view, so its label is not cut in half by the edge. */
 const VIEW_PAD = 10;
 
+/** Attended: the one spot of navy and yellow in a week that is otherwise all blues. */
+function DoneMark({ className }: { className?: string }) {
+    return (
+        <span className={cn('grid size-4 shrink-0 place-items-center rounded-full bg-tile-navy text-tile-navy-mark', className)} aria-hidden="true">
+            <Check className="size-2.5" strokeWidth={4} />
+        </span>
+    );
+}
+
 const SWATCH: Record<SessionTone, string> = {
     lecture: 'border-plan-lecture-border bg-plan-lecture-bg',
     practice: 'border-plan-practice-border bg-plan-practice-bg',
@@ -183,7 +192,6 @@ export default function WeekCalendar({
         cn(
             TONE_BLOCK[sessionTone(e.type)],
             e.hidden && 'border-dashed opacity-50',
-            e.done && !e.hidden && 'opacity-60',
             e.mandatory && MANDATORY_MARK,
         );
 
@@ -192,7 +200,7 @@ export default function WeekCalendar({
             <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
                 <div>
                     <p className="m-0 text-small font-medium text-fg-muted">{label}</p>
-                    <h2 id="week-h" className="vtk-page-title">
+                    <h2 id="week-h" className="m-0 text-title-lg font-semibold text-page-title">
                         {weekRange(monday, locale)}
                     </h2>
                 </div>
@@ -252,14 +260,17 @@ export default function WeekCalendar({
                         {days.map((d) => {
                             const today = d === now.date;
                             return (
-                                <div key={d} className="border-l border-border px-2 py-2 text-center">
+                                <div
+                                    key={d}
+                                    className={cn('border-l border-border px-2 py-2 text-center', today ? 'bg-tile-soft' : 'bg-surface-muted')}
+                                >
                                     <span className={cn('text-small font-medium', today ? 'text-fg' : 'text-fg-muted')}>
                                         {weekdayName(d, locale, true)}
                                     </span>{' '}
                                     <span
                                         className={cn(
                                             'inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-body font-semibold tabular',
-                                            today ? 'bg-primary text-on-primary' : 'text-fg',
+                                            today ? 'bg-tile-yellow text-on-tile-yellow' : 'text-fg',
                                         )}
                                     >
                                         {Number(d.slice(8))}
@@ -366,7 +377,7 @@ export default function WeekCalendar({
                                                             <GraduationCap className="size-3.5" aria-hidden="true" />
                                                             {item.exam.time}–{end}
                                                         </span>
-                                                        <span className={cn('mt-0.5 block text-small font-semibold leading-tight', h > 70 ? 'line-clamp-3' : 'line-clamp-2')}>
+                                                        <span className={cn('mt-0.5 block text-small font-semibold leading-tight [overflow-wrap:anywhere] hyphens-auto', h > 70 ? 'line-clamp-3' : 'line-clamp-2')}>
                                                             {t('study_planner.block.exam')} {name}
                                                         </span>
                                                     </button>
@@ -416,13 +427,13 @@ export default function WeekCalendar({
                                                     <span className="flex items-center gap-1 text-caption font-semibold tabular">
                                                         {e.start}
                                                         {e.mandatory && <Flag className="size-3 text-danger" aria-hidden="true" />}
-                                                        {e.done && <Check className="size-3" aria-hidden="true" />}
+                                                        {e.done && <DoneMark className="ml-auto" />}
                                                     </span>
                                                     <span
                                                         className={cn(
-                                                            'mt-0.5 block text-small font-semibold leading-tight text-fg',
+                                                            'mt-0.5 block text-small font-semibold leading-tight [overflow-wrap:anywhere] hyphens-auto',
                                                             h > 70 ? 'line-clamp-3' : 'line-clamp-2',
-                                                            e.done && 'line-through decoration-1',
+                                                            e.done && !e.hidden ? 'text-fg-secondary' : 'text-fg',
                                                         )}
                                                     >
                                                         {e.course}
@@ -436,10 +447,10 @@ export default function WeekCalendar({
                                         {today && now.minutes >= minH * 60 && now.minutes <= maxH * 60 && (
                                             <span
                                                 aria-hidden="true"
-                                                className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-danger"
+                                                className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-page-title"
                                                 style={{ top: y(now.minutes) }}
                                             >
-                                                <span className="absolute -left-1 -top-[5px] size-2 rounded-full bg-danger" />
+                                                <span className="absolute -left-1 -top-[5px] size-2 rounded-full bg-page-title" />
                                             </span>
                                         )}
                                     </div>
@@ -511,7 +522,7 @@ export default function WeekCalendar({
                                                 >
                                                     <span className="text-small font-semibold tabular">{e.start}</span>
                                                     <span className="min-w-0">
-                                                        <span className="block text-body font-semibold text-fg">{e.course}</span>
+                                                        <span className={cn('block text-body font-semibold', e.done && !e.hidden ? 'text-fg-secondary' : 'text-fg')}>{e.course}</span>
                                                         <span className="block text-small">
                                                             {[
                                                                 t(typeKey(e.type)),
@@ -542,6 +553,10 @@ export default function WeekCalendar({
                             {t(`study_planner.tone.${tone}`)}
                         </span>
                     ))}
+                    <span className="inline-flex items-center gap-1.5">
+                        <DoneMark />
+                        {t('study_planner.mark.done_cap')}
+                    </span>
                     <span className="inline-flex items-center gap-1.5">
                         <span aria-hidden="true" className={cn('size-3 rounded-[3px] border', SWATCH.lecture, MANDATORY_MARK)} />
                         {t('study_planner.mark.mandatory_cap')}

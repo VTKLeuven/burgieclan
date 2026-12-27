@@ -38,14 +38,14 @@ export default function CoursePlacement() {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
-                className="-mx-1.5 -my-0.5 inline-flex max-w-full items-center gap-1.5 rounded-[8px] px-1.5 py-0.5 text-left transition-colors hover:bg-neutral-150 hover:text-fg data-[state=open]:bg-neutral-150"
+                className="-mx-1.5 -my-0.5 inline-flex max-w-full items-center gap-1.5 rounded-[8px] px-1.5 py-0.5 text-left transition-colors hover:bg-current/10 data-[state=open]:bg-current/10"
                 aria-label={`${label}: ${current}`}
             >
                 <span className="min-w-0 truncate">{current}</span>
-                <span className="shrink-0 text-fg-muted">
+                <span className="shrink-0">
                     {t('course-page.placement.other-short', { count: paths.length - 1 })}
                 </span>
-                <ChevronsUpDown className="size-3.5 shrink-0 text-icon" aria-hidden="true" />
+                <ChevronsUpDown className="size-3.5 shrink-0" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-max max-w-[min(28rem,85vw)]">
                 <DropdownMenuLabel>{label}</DropdownMenuLabel>

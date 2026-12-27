@@ -8,11 +8,11 @@ import CurriculumPageHeader from '@/components/ui/DynamicBreadcrumb';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import PageHead from '@/components/ui/PageHead';
 import DownloadButton from '@/components/ui/DownloadButton';
-import { GraduationCap } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Program } from '@/types/entities';
 import { convertToProgram } from '@/utils/convertToEntity';
+import { programSymbol } from '@/utils/courseSymbol';
 import { programQualifier, shortProgramName } from '@/utils/curriculumLabels';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -69,7 +69,8 @@ export default function ProgramPage({ id }: { id: number }) {
                 {/* The bracketed qualifier moves under the title, where it does not turn a
                     programme name into three lines of heading. */}
                 <PageHead
-                    icon={GraduationCap}
+                    band
+                    icon={programSymbol(program.name)}
                     title={shortProgramName(program.name)}
                     actions={<DownloadButton programs={[program]} showText size={16} className={TITLE_DOWNLOAD} />}
                     subtitle={[

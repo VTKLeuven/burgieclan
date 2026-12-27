@@ -161,8 +161,6 @@
         "greeting_afternoon": "Goedemiddag, {{name}}",
         "greeting_evening": "Goedenavond, {{name}}",
         "greeting_night": "Hallo, {{name}}",
-        "summary_courses_one": "{{count}} vak vastgezet",
-        "summary_courses_other": "{{count}} vakken vastgezet",
         "all_courses": "Alle vakken",
         "no_courses_yet": "Zet de vakken die je dit jaar volgt vast met een ster, dan staan ze hier en in de zijbalk.",
         "find_courses": "Vakken zoeken",
@@ -577,6 +575,18 @@
         "showing": "Toont {{start}} tot {{end}} van {{total}} resultaten"
     },
     "search": {
+        "everything": "Alles",
+        "what": "Waarin zoeken",
+        "search_in": "Zoek in {{kind}}",
+        "search_everything": "Overal zoeken",
+        "show_all": "Toon alle {{shown}}",
+        "none_of_kind": "Geen {{kind}} gevonden voor “{{query}}”",
+        "keep_typing": "Typ nog even verder",
+        "keep_typing_sub": "Hierin zoeken kan vanaf {{count}} letters.",
+        "hint_move": "kiezen",
+        "hint_open": "openen",
+        "hint_kind": "andere soort",
+        "hint_close": "sluiten",
         "placeholder": "Zoeken...",
         "info": "Zoek naar vakken, modules, opleidingen, documenten, examenvragen...",
         "info_no_exams": "Zoek naar vakken, modules, opleidingen, documenten...",
@@ -1026,6 +1036,14 @@
             "excursie": "Excursies",
             "opdracht": "Opdrachten"
         },
+        "band": {
+            "no_timetable": "Koppel je lessenrooster of plan je examens.",
+            "sessions_zero": "Je hebt deze week geen lessen.",
+            "sessions_one": "Je hebt deze week 1 sessie.",
+            "sessions_other": "Je hebt deze week {{count}} sessies.",
+            "attended_one": "Je volgde er al 1.",
+            "attended_other": "Je volgde er al {{count}}."
+        },
         "tone": {
             "lecture": "Hoorcollege",
             "practice": "Practicum of oefenzitting",
@@ -1038,6 +1056,7 @@
         },
         "mark": {
             "mandatory": "verplicht",
+            "done_cap": "Gevolgd",
             "mandatory_cap": "Verplicht",
             "done": "gevolgd",
             "hidden": "verborgen"

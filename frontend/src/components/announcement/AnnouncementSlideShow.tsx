@@ -92,7 +92,7 @@ export default function AnnouncementSlideShow() {
 
     return (
         <div>
-            <div className="flex flex-col gap-3 rounded-card border border-info-border bg-info-bg px-4 py-3 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 rounded-card border border-border-raised bg-surface-raised px-4 py-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                     <Announcement {...announcements[currentIndex]} />
                 </div>
@@ -102,7 +102,7 @@ export default function AnnouncementSlideShow() {
                     <div className="flex shrink-0 items-center justify-end gap-1.5">
                         <button
                             onClick={handlePrevious}
-                            className="grid size-7 place-items-center rounded-[8px] text-icon transition-colors hover:bg-surface/70 hover:text-fg"
+                            className="grid size-7 place-items-center rounded-[8px] text-icon transition-colors hover:bg-surface-hover hover:text-fg"
                             aria-label="Previous announcement"
                         >
                             <ChevronLeft className="h-3.5 w-3.5" />
@@ -113,8 +113,8 @@ export default function AnnouncementSlideShow() {
                                 <button
                                     key={index}
                                     className={`h-1.5 w-1.5 rounded-full transition-colors duration-200 ${index === currentIndex
-                                        ? 'bg-sky-700'
-                                        : 'bg-sky-200 hover:bg-sky-300'
+                                        ? 'bg-primary'
+                                        : 'bg-border-strong hover:bg-icon'
                                         }`}
                                     onClick={() => handleDotClick(index)}
                                     aria-label={`Go to announcement ${index + 1}`}
@@ -124,7 +124,7 @@ export default function AnnouncementSlideShow() {
 
                         <button
                             onClick={handleNext}
-                            className="grid size-7 place-items-center rounded-[8px] text-icon transition-colors hover:bg-surface/70 hover:text-fg"
+                            className="grid size-7 place-items-center rounded-[8px] text-icon transition-colors hover:bg-surface-hover hover:text-fg"
                             aria-label="Next announcement"
                         >
                             <ChevronRight className="h-3.5 w-3.5" />

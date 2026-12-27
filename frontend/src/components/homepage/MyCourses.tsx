@@ -1,22 +1,30 @@
 'use client';
 
-import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
+import ColorTile, { tileTone } from '@/components/ui/ColorTile';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import SectionHeader from '@/components/ui/SectionHeader';
+import TileGrid from '@/components/ui/TileGrid';
 import { useUser } from '@/components/UserContext';
 import { courseTitle, sortCoursesByName } from '@/utils/courseName';
-import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
+import { courseSymbol } from '@/utils/courseSymbol';
+import { ArrowRight, BookOpen } from 'lucide-react';
 import Link from '@/components/ui/Link';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+/** Enough for two semesters; whoever starred more finds the rest behind a button. */
+const MAX_SHOWN = 12;
+
 /**
- * The reader's starred courses on Home, each one click from its page. With none starred yet it
+ * The reader's starred courses on Home as coloured tiles, each one click from its page. With none starred yet it
  * explains how to get them here instead of showing an empty box.
  */
 export default function MyCourses() {
     const { t, i18n } = useTranslation();
     const { user } = useUser();
     const courses = sortCoursesByName(user?.favoriteCourses ?? [], i18n.language);
+    const [showAll, setShowAll] = useState(false);
+    const shown = showAll ? courses : courses.slice(0, MAX_SHOWN);
 
     return (
         <section aria-labelledby="my-courses-heading">
@@ -40,26 +48,33 @@ export default function MyCourses() {
                     </Link>
                 </div>
             ) : (
-                <div className="vtk-list">
-                    {courses.map((course) => {
-                        const name = courseTitle(course) ?? course.code ?? '';
-                        return (
-                            <div key={course.id} className="group/row vtk-list-row vtk-list-row-hover py-0 pr-2">
-                                <ApiPrefetchLink
-                                    href={`/course/${course.id}`}
-                                    apiEndpoints={[`/api/courses/${course.id}`, `/api/document_categories?lang=${i18n.language}`]}
-                                    className="flex min-h-12 min-w-0 flex-1 items-center gap-3"
-                                >
-                                    <BookOpen className="size-4 shrink-0 text-icon" aria-hidden="true" />
-                                    <span className="min-w-0 flex-1 truncate text-body font-medium text-fg">{name}</span>
-                                    <span className="hidden shrink-0 text-small text-fg-muted tabular sm:inline">{course.code}</span>
-                                </ApiPrefetchLink>
-                                <FavoriteButton itemId={course.id} itemType="course" size={16} className="vtk-icon-button reveal-on-hover" />
-                                <ChevronRight className="size-4 shrink-0 text-fg-placeholder" aria-hidden="true" />
-                            </div>
-                        );
-                    })}
-                </div>
+                <>
+                    <TileGrid count={shown.length} compact>
+                        {shown.map((course, index) => (
+                            <ColorTile
+                                key={course.id}
+                                href={`/course/${course.id}`}
+                                apiEndpoints={[`/api/courses/${course.id}`, `/api/document_categories?lang=${i18n.language}`]}
+                                title={courseTitle(course) || course.code || ''}
+                                icon={courseSymbol(course)}
+                                tone={tileTone(index)}
+                                className="min-h-[92px]"
+                                mouseOnly
+                                actions={
+                                    // All of these are starred, so the star only shows for whoever reaches for it.
+                                    <span className="reveal-on-hover">
+                                        <FavoriteButton itemId={course.id} itemType="course" size={16} colorScheme="tile" />
+                                    </span>
+                                }
+                            />
+                        ))}
+                    </TileGrid>
+                    {shown.length < courses.length && (
+                        <button type="button" onClick={() => setShowAll(true)} className="vtk-button vtk-button-sm vtk-button-ghost mt-2">
+                            {t('shell.show_all', { count: courses.length })}
+                        </button>
+                    )}
+                </>
             )}
         </section>
     );

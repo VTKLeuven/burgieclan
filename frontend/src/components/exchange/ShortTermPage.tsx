@@ -27,10 +27,8 @@ export default function ShortTermPage() {
     const { t } = useTranslation();
 
     return (
-        <ExchangeShell tab="short">
-            <p className="m-0 max-w-[68ch] text-body text-fg-secondary">{t('exchange.short.intro')}</p>
-
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <ExchangeShell tab="short" intro={t('exchange.short.intro')}>
+            <div className="grid gap-4 md:grid-cols-2">
                 {OPTIONS.map(({ key, icon: Icon, links }) => {
                     const note = t(`exchange.short.${key}.note`);
                     return (

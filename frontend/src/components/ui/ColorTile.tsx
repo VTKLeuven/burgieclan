@@ -1,0 +1,64 @@
+import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
+import { cn } from '@/lib/utils';
+import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+export type ColorTileTone = 'soft' | 'yellow' | 'navy';
+
+const TONES: Record<ColorTileTone, { tile: string; muted: string; mark: string }> = {
+    soft: { tile: 'bg-tile-soft text-on-tile-soft', muted: 'text-tile-soft-muted', mark: 'text-tile-soft-mark' },
+    yellow: { tile: 'bg-tile-yellow text-on-tile-yellow', muted: 'text-tile-yellow-muted', mark: 'text-tile-yellow-mark' },
+    navy: { tile: 'bg-tile-navy text-on-tile-navy', muted: 'text-tile-navy-muted', mark: 'text-tile-navy-mark' },
+};
+
+/** Two rows of four that never put two strong colours side by side; it repeats for longer lists. */
+const RHYTHM: ColorTileTone[] = ['navy', 'soft', 'yellow', 'soft', 'soft', 'yellow', 'soft', 'navy'];
+export const tileTone = (index: number): ColorTileTone => RHYTHM[index % RHYTHM.length];
+
+/**
+ * A course or programme as a coloured tile, with its symbol cut off by the corner. The buttons sit
+ * beside the link rather than in it, as a button inside an anchor is invalid markup.
+ */
+export default function ColorTile({ href, apiEndpoints, title, kicker, icon: Icon, tone, actions, mouseOnly = false, className }: {
+    href: string;
+    apiEndpoints?: string | string[];
+    title: string;
+    /** A small line above the title. */
+    kicker?: string | null;
+    icon: LucideIcon;
+    tone: ColorTileTone;
+    actions?: ReactNode;
+    /** The actions only exist under a mouse; on a touch screen the title gets their room. */
+    mouseOnly?: boolean;
+    className?: string;
+}) {
+    const colors = TONES[tone];
+
+    return (
+        <div className={cn('group/row relative isolate overflow-hidden rounded-card', colors.tile, className)}>
+            <Icon
+                className={cn(
+                    'pointer-events-none absolute -right-2.5 -bottom-3.5 size-[68px] transition-transform duration-200 ease-out',
+                    'group-hover/row:-translate-x-1 group-hover/row:-translate-y-1 motion-reduce:transform-none',
+                    colors.mark,
+                )}
+                strokeWidth={1.5}
+                aria-hidden="true"
+            />
+            <ApiPrefetchLink
+                href={href}
+                apiEndpoints={apiEndpoints}
+                title={title}
+                className={cn(
+                    'relative flex h-full flex-col rounded-card py-3.5 pl-4 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-focus',
+                    actions ? 'pr-16' : 'pr-12',
+                    mouseOnly && '[@media(hover:none)]:pr-6',
+                )}
+            >
+                {kicker && <span className={cn('line-clamp-2 text-caption', colors.muted)}>{kicker}</span>}
+                <span className="line-clamp-3 text-body leading-[19px] font-semibold [overflow-wrap:anywhere] hyphens-auto [hyphenate-limit-chars:14_5_4]">{title}</span>
+            </ApiPrefetchLink>
+            {actions && <div className={cn('absolute top-2 right-2 flex items-center gap-0.5', mouseOnly && '[@media(hover:none)]:hidden')}>{actions}</div>}
+        </div>
+    );
+}

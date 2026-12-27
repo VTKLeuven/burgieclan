@@ -100,7 +100,7 @@ export default function TableFavoriteAllButton({
             {loading ? (
                 <LoaderCircle size={size} className="animate-spin text-icon" aria-hidden="true" />
             ) : isAllFavorited ? (
-                <ListChecks size={size} className="text-star" aria-hidden="true" />
+                <ListChecks size={size} className="text-star-edge" aria-hidden="true" />
             ) : (
                 <ListPlus size={size} aria-hidden="true" />
             )}

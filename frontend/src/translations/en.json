@@ -161,8 +161,6 @@
         "greeting_afternoon": "Good afternoon, {{name}}",
         "greeting_evening": "Good evening, {{name}}",
         "greeting_night": "Hello, {{name}}",
-        "summary_courses_one": "{{count}} course pinned",
-        "summary_courses_other": "{{count}} courses pinned",
         "all_courses": "All courses",
         "no_courses_yet": "Star the courses you are taking this year and they will show up here and in the sidebar.",
         "find_courses": "Find courses",
@@ -577,6 +575,18 @@
         "showing": "Showing {{start}} to {{end}} of {{total}} results"
     },
     "search": {
+        "everything": "Everything",
+        "what": "What to search",
+        "search_in": "Search {{kind}}",
+        "search_everything": "Search everything",
+        "show_all": "Show all {{shown}}",
+        "none_of_kind": "No {{kind}} found for “{{query}}”",
+        "keep_typing": "Keep typing",
+        "keep_typing_sub": "Searching these takes at least {{count}} letters.",
+        "hint_move": "choose",
+        "hint_open": "open",
+        "hint_kind": "other kind",
+        "hint_close": "close",
         "placeholder": "Search...",
         "info": "Search for courses, modules, programs, documents, exam questions...",
         "info_no_exams": "Search for courses, modules, programs, documents...",
@@ -1026,6 +1036,14 @@
             "excursie": "Excursions",
             "opdracht": "Assignments"
         },
+        "band": {
+            "no_timetable": "Connect your timetable or plan your exams.",
+            "sessions_zero": "You have no classes this week.",
+            "sessions_one": "You have 1 session this week.",
+            "sessions_other": "You have {{count}} sessions this week.",
+            "attended_one": "You have attended 1.",
+            "attended_other": "You have attended {{count}}."
+        },
         "tone": {
             "lecture": "Lecture",
             "practice": "Practical or exercises",
@@ -1038,6 +1056,7 @@
         },
         "mark": {
             "mandatory": "mandatory",
+            "done_cap": "Attended",
             "mandatory_cap": "Mandatory",
             "done": "done",
             "hidden": "hidden"

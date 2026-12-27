@@ -9,6 +9,7 @@ import MyCourses from '@/components/homepage/MyCourses';
 import { QuickLinks } from '@/components/homepage/QuickLinks';
 import { RecentActivities } from "@/components/homepage/recent/RecentActivities";
 import PageHeader from '@/components/layout/PageHeader';
+import PageBand from '@/components/scenery/PageBand';
 import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
 import { useUser } from '@/components/UserContext';
 import { DragDropZone } from '@/components/upload/DragDropZone';
@@ -41,10 +42,13 @@ function greetingKey(hour: number) {
     return 'home.greeting_evening';
 }
 
+/** From six in the evening until six in the morning it is dark over Leuven, all year round. */
+const isNight = (hour: number) => hour >= 18 || hour < 6;
+
 /**
- * Home, laid out like Dopl's: a greeting with one line of what is going on, a single bar to drop
- * a file on, then what you were doing (main column) next to where you can go (side column). Each
- * block is a heading over a plain list, with no card around the block itself.
+ * Home: a greeting over the skyline of Leuven, a single bar to drop
+ * a file on, the reader's courses as coloured tiles, then what you were doing (main column) next to where you can go (side
+ * column). Each block is a heading over a plain list, with no card around the block itself.
  */
 export default function HomePage() {
     const { t, i18n } = useTranslation();
@@ -64,7 +68,6 @@ export default function HomePage() {
         month: 'long',
         timeZone,
     });
-    const courseCount = user?.favoriteCourses?.length ?? 0;
 
     return (
         <>
@@ -74,15 +77,20 @@ export default function HomePage() {
             />
 
             <div className="vtk-shell @container">
-                {/* The server's clock and the browser's can straddle an hour or midnight. */}
-                <h1 className="vtk-page-title" suppressHydrationWarning>{user && firstName ? greeting : t('home.title')}</h1>
-                <p className="vtk-page-subtitle m-0 first-letter:uppercase" suppressHydrationWarning>
-                    {[date, user && courseCount > 0 ? t('home.summary_courses', { count: courseCount }) : null].filter(Boolean).join(' · ')}
-                </p>
+                <PageBand
+                    scene="leuven"
+                    night={isNight(hour)}
+                    title={user && firstName ? greeting : t('home.title')}
+                    subtitle={date.charAt(0).toUpperCase() + date.slice(1)}
+                />
 
-                <div className="mt-6 grid gap-3">
+                <div className="mt-5 grid gap-3">
                     {user && <DragDropZone onFileDrop={handleFileDrop} variant="bar" />}
                     <AnnouncementSlideShow />
+                </div>
+
+                <div className="mt-8">
+                    <MyCourses />
                 </div>
 
                 {/* Two columns once the page itself is wide enough, whatever the window: the sidebar
@@ -94,7 +102,6 @@ export default function HomePage() {
                         {user && <HomePolls />}
                         {examsEnabled && <ExamPrompt />}
                         <RecentActivities />
-                        <MyCourses />
                         <FavoriteCurriculum />
                     </div>
 

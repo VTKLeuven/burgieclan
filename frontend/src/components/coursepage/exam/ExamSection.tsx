@@ -13,6 +13,7 @@ import type { GeneratedExamPdf } from '@/components/exam/examPdf';
 import ExamPdfPreviewDialog from '@/components/exam/ExamPdfPreviewDialog';
 import Loading, { RowsSkeleton } from '@/components/loading/LoadingPage';
 import Collapse from '@/components/ui/Collapse';
+import IconTile from '@/components/ui/IconTile';
 import Link from '@/components/ui/Link';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useToast } from '@/components/ui/Toast';
@@ -484,6 +485,7 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
 
     const hasExams = activeExams !== null && activeExams.length > 0;
     const selectedCount = selectedIds.size;
+    const mostQuestions = Math.max(1, ...(activeExams ?? []).map((exam) => exam.questionCount));
     const previewLabel = selectedCount > 0
         ? t('exam.pdf.preview-selected', { count: selectedCount })
         : t('exam.pdf.preview-all');
@@ -585,7 +587,7 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
 
                 {viewMode === 'list' && (
                     <ul className="vtk-list m-0 list-none p-0">
-                        {activeExams.map((exam) => {
+                        {activeExams.map((exam, index) => {
                             const isSelected = selectedIds.has(exam.id);
                             const examTitle = formatExamTitle(exam, t, {
                                 courseSemesters: activeCourseSemesters,
@@ -602,16 +604,18 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
                                         isSelected ? 'bg-surface-selected' : 'hover:bg-surface-hover',
                                     )}
                                 >
-                                    <label className="relative flex size-4 shrink-0 cursor-pointer items-center justify-center">
-                                        <NotebookPen
-                                            className={cn(
-                                                'size-4 text-icon',
+                                    <label className="relative flex size-7 shrink-0 cursor-pointer items-center justify-center">
+                                        {/* The latest exam in yellow: the one that is asked about most. */}
+                                        <IconTile
+                                            tone={index === 0 ? 'yellow' : 'soft'}
+                                            className={
                                                 selectedCount > 0 || isSelected
                                                     ? 'opacity-0'
-                                                    : 'hide-on-hover [@media(hover:none)]:opacity-0',
-                                            )}
-                                            aria-hidden="true"
-                                        />
+                                                    : 'hide-on-hover [@media(hover:none)]:opacity-0'
+                                            }
+                                        >
+                                            <NotebookPen />
+                                        </IconTile>
                                         <input
                                             type="checkbox"
                                             checked={isSelected}
@@ -636,7 +640,14 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
                                                 {t('exam.section.questions', { count: exam.questionCount })}
                                             </span>
                                         </span>
-                                        <span className="hidden shrink-0 text-small text-fg-muted tabular sm:inline">
+                                        {/* How much is in it, next to the others; the number beside it says it in words. */}
+                                        <span className="hidden h-2 w-32 shrink-0 overflow-hidden rounded-full bg-tile-soft md:block" aria-hidden="true">
+                                            <span
+                                                className={cn('block h-full rounded-full', index === 0 ? 'bg-tile-yellow' : 'bg-tile-soft-mark')}
+                                                style={{ width: `${(exam.questionCount / mostQuestions) * 100}%` }}
+                                            />
+                                        </span>
+                                        <span className="hidden w-20 shrink-0 text-right text-small text-fg-muted tabular sm:inline">
                                             {t('exam.section.questions', { count: exam.questionCount })}
                                         </span>
                                         {exam.editable ? (
@@ -708,6 +719,7 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
             <SectionHeader
                 id="exams-heading"
                 icon={<NotebookPen />}
+                tile
                 title={
                     <button
                         type="button"

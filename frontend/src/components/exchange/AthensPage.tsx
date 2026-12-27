@@ -376,10 +376,8 @@ export default function AthensPage() {
     const edition = overview?.edition ? overview.edition.replace('-', ' – ') : '';
 
     return (
-        <ExchangeShell tab="athens">
-            <p className="m-0 max-w-[68ch] text-body text-fg-secondary">{t('exchange.athens.intro')}</p>
-
-            <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <ExchangeShell tab="athens" intro={t('exchange.athens.intro')}>
+            <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
                 <section aria-labelledby="athens-courses" className="min-w-0">
                     <SectionHeader
                         id="athens-courses"

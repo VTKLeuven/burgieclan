@@ -52,7 +52,7 @@ export default function RatingSummary({ rating, recentYearCount, compact = false
                 title={countText}
                 aria-label={`${headline} / 5, ${countText}`}
             >
-                <Star size={14} className="fill-vtk-yellow text-vtk-yellow" aria-hidden="true" />
+                <Star size={14} className="fill-star text-star-edge" aria-hidden="true" />
                 {headline}
             </span>
         );
@@ -86,7 +86,7 @@ export default function RatingSummary({ rating, recentYearCount, compact = false
                             ) : (
                                 <>
                                     <span className="font-semibold text-vtk-ink tabular-nums">{average}</span>
-                                    <Star size={13} className="fill-vtk-yellow text-vtk-yellow" aria-hidden="true" />
+                                    <Star size={13} className="fill-star text-star-edge" aria-hidden="true" />
                                 </>
                             )}
                             <span className="text-xs text-vtk-muted">({countLabel(score.count)})</span>

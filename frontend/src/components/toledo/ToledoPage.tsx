@@ -5,6 +5,7 @@ import { RowsSkeleton } from '@/components/loading/LoadingPage';
 import ToledoShareDialog from '@/components/toledo/ToledoShareDialog';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import Link from '@/components/ui/Link';
+import PageBand from '@/components/scenery/PageBand';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useUser } from '@/components/UserContext';
 import { useToledoOverview } from '@/hooks/useToledo';
@@ -89,9 +90,8 @@ export default function ToledoPage() {
             />
 
             <div className="vtk-shell vtk-shell-narrow">
-                <h1 className="vtk-page-title">{t('toledo.title')}</h1>
-                <p className="vtk-page-subtitle m-0">{t('toledo.intro')}</p>
-                <p className="m-0 mt-2 text-small text-fg-muted">{t('toledo.anonymous')}</p>
+                <PageBand scene="library" title={t('toledo.title')} subtitle={t('toledo.intro')} />
+                <p className="m-0 mt-3 text-small text-fg-muted">{t('toledo.anonymous')}</p>
 
                 {failed ? (
                     <p role="alert" className="vtk-panel vtk-empty m-0 mt-6">{t('toledo.load_failed')}</p>

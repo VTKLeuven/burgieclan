@@ -12,7 +12,7 @@ import { useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Module } from '@/types/entities';
 import { convertToModule } from '@/utils/convertToEntity';
-import { Folder } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiEndpoints } from '@/utils/apiEndpoints';
@@ -69,7 +69,8 @@ export default function ModulePage({ id }: { id: number }) {
             )}
             <div className="vtk-shell">
                 <PageHead
-                    icon={Folder}
+                    band
+                    icon={Layers}
                     title={module.name}
                     actions={<DownloadButton modules={[module]} showText size={16} className={TITLE_DOWNLOAD} />}
                     subtitle={[

@@ -4,6 +4,7 @@ import Collapse from '@/components/ui/Collapse';
 import DocumentList from '@/components/documentcategorypage/DocumentList';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import DownloadButton from '@/components/ui/DownloadButton';
+import IconTile from '@/components/ui/IconTile';
 import { cn } from '@/lib/utils';
 import type { Course, DocumentCategory as DocumentCategoryEntity } from '@/types/entities';
 import { categoryPageCourseEndpoint } from '@/utils/courseEndpoints';
@@ -63,10 +64,7 @@ function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyT
                         )}
                         aria-hidden="true"
                     />
-                    <FolderIcon
-                        className={cn('size-4 shrink-0 transition-colors duration-150', open ? 'text-icon-strong' : 'text-icon')}
-                        aria-hidden="true"
-                    />
+                    <IconTile tone={open ? 'navy' : 'soft'} className={isEmpty && !open ? 'opacity-60' : undefined}><FolderIcon /></IconTile>
                     <span className="min-w-0 flex-1 truncate text-body font-medium text-fg">{category.name}</span>
                     <span className={cn('shrink-0 text-small tabular', isEmpty ? 'text-fg-placeholder' : 'text-fg-muted')}>
                         {countLabel}

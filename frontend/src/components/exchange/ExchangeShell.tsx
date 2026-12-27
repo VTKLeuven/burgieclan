@@ -4,6 +4,7 @@ import AthensReviewDialog from '@/components/exchange/AthensReviewDialog';
 import ExchangeInfo from '@/components/exchange/ExchangeInfo';
 import ShareReportDialog from '@/components/exchange/ShareReportDialog';
 import PageHeader, { Breadcrumbs, type Crumb } from '@/components/layout/PageHeader';
+import PageBand from '@/components/scenery/PageBand';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { Earth, Plus } from 'lucide-react';
@@ -27,6 +28,7 @@ export const useShareExperience = () => useContext(ShareContext);
 export default function ExchangeShell({
     crumbs = [],
     tab,
+    intro,
     destinationId,
     courseId,
     children,
@@ -34,6 +36,8 @@ export default function ExchangeShell({
     /** Levels after "Uitwisselingen". */
     crumbs?: Crumb[];
     tab?: 'erasmus' | 'athens' | 'short';
+    /** What this tab is about, under the title in the band. */
+    intro?: string;
     /** The destination the page is about, chosen beforehand when sharing from its header. */
     destinationId?: number;
     /** On an ATHENS page: the header's button writes a review, of this course if given. */
@@ -68,6 +72,7 @@ export default function ExchangeShell({
             />
 
             <div className="vtk-shell">
+                {tab && <PageBand scene="journey" title={t('exchange.title')} subtitle={intro} className="mb-3" />}
                 {tab && (
                     <nav aria-label={t('exchange.title')} className="mb-6 flex items-center gap-5 border-b border-border">
                         {(['erasmus', 'athens', 'short'] as const).map((key) => (
@@ -76,8 +81,8 @@ export default function ExchangeShell({
                                 href={key === 'erasmus' ? '/exchange' : `/exchange/${key}`}
                                 aria-current={tab === key ? 'page' : undefined}
                                 className={cn(
-                                    'relative -mb-px inline-flex h-10 items-center border-b-2 text-body font-medium whitespace-nowrap transition-colors',
-                                    tab === key ? 'border-primary text-primary-text' : 'border-transparent text-fg-muted hover:text-fg',
+                                    'relative -mb-px inline-flex h-10 items-center border-b-[3px] text-body font-medium whitespace-nowrap transition-colors',
+                                    tab === key ? 'border-accent-line text-primary-text' : 'border-transparent text-fg-muted hover:text-fg',
                                 )}
                             >
                                 {t(`exchange.tabs.${key}`)}

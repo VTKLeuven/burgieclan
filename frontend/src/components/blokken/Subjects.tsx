@@ -138,7 +138,7 @@ export function SubjectPicker({
                         onClick={() => toggleFavorite(item)}
                         className="vtk-icon-button mr-2"
                     >
-                        <Star className={cn('size-4', favorite ? 'fill-star text-star' : 'text-fg-muted')} />
+                        <Star className={cn('size-4', favorite ? 'fill-star text-star-edge' : 'text-fg-muted')} />
                     </button>
                 ) : null}
             </div>

@@ -3,6 +3,8 @@
 import { useFeature } from '@/components/FeaturesContext';
 import PageHeader from '@/components/layout/PageHeader';
 import { RowsSkeleton } from '@/components/loading/LoadingPage';
+import PageBand from '@/components/scenery/PageBand';
+import IconTile, { type TileTone } from '@/components/ui/IconTile';
 import Link from '@/components/ui/Link';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useMarkNotificationsRead, useNotifications } from '@/hooks/useNotifications';
@@ -23,6 +25,13 @@ const ICONS = {
     exam: NotebookPen,
     exam_questions: ListPlus,
 } as const;
+
+const TONES: Record<keyof typeof ICONS, TileTone> = {
+    document: 'soft',
+    course_comment: 'outline',
+    exam: 'yellow',
+    exam_questions: 'navy',
+};
 
 function relativeTime(date: Date, locale: string, now: number): string {
     const seconds = Math.round((date.getTime() - now) / 1000);
@@ -79,10 +88,10 @@ function NotificationRow({ notification, locale, now }: { notification: AppNotif
 
     return (
         <li>
-            <Link href={href} className="vtk-list-row group">
-                <Icon className="size-4 shrink-0 text-icon" aria-hidden="true" />
+            <Link href={href} className={cn('vtk-list-row group min-h-[58px]! transition-colors duration-700', unread && 'bg-highlight')}>
+                <IconTile tone={TONES[notification.type]} size="md"><Icon /></IconTile>
                 <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-body font-medium text-fg">{title}</span>
+                    <span className={cn('truncate text-body text-fg', unread ? 'font-semibold' : 'font-medium')}>{title}</span>
                     <span className="truncate text-small text-fg-muted">{detail}</span>
                 </span>
                 {/* The server formats in its own timezone and clock; the browser's reading wins. */}
@@ -97,7 +106,7 @@ function NotificationRow({ notification, locale, now }: { notification: AppNotif
                 {/* Stays in the layout when read, so the row does not shift as the dot fades. */}
                 <span
                     className={cn(
-                        'size-2 shrink-0 rounded-full bg-vtk-yellow transition-opacity duration-700 motion-reduce:transition-none',
+                        'size-2 shrink-0 rounded-full bg-star ring-1 ring-star-edge transition-opacity duration-700 motion-reduce:transition-none',
                         unread ? 'opacity-100' : 'opacity-0',
                     )}
                     aria-label={unread ? t('notifications.unread_label') : undefined}
@@ -151,8 +160,7 @@ export default function NotificationsPage() {
             <PageHeader crumbs={[{ label: t('notifications.title'), icon: <Bell /> }]} />
 
             <div className="vtk-shell vtk-shell-narrow">
-                <h1 className="vtk-page-title">{t('notifications.title')}</h1>
-                <p className="vtk-page-subtitle m-0">{t('notifications.subtitle')}</p>
+                <PageBand scene="townHall" title={t('notifications.title')} subtitle={t('notifications.subtitle')} />
 
                 <div className="mt-6 grid gap-8">
                     {feed === null ? (

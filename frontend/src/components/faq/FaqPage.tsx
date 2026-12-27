@@ -4,7 +4,7 @@ import FaqAccordion from '@/components/faq/FaqAccordion';
 import FaqQuestionForm from '@/components/faq/FaqQuestionForm';
 import PageHeader from '@/components/layout/PageHeader';
 import { CircleHelp } from 'lucide-react';
-import PageHead from '@/components/ui/PageHead';
+import PageBand from '@/components/scenery/PageBand';
 import { HydraCollection, useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
 import { FaqItem } from '@/types/entities';
@@ -45,7 +45,7 @@ export default function FaqPage() {
         <>
             <PageHeader crumbs={[{ label: t('FAQ'), icon: <CircleHelp /> }]} />
             <div className="vtk-shell vtk-shell-narrow">
-                <PageHead title={t('faq.title')} subtitle={t('faq.description')} />
+                <PageBand scene="castle" title={t('faq.title')} subtitle={t('faq.description')} />
 
                 <div className="mt-6">
                     {loading ? (

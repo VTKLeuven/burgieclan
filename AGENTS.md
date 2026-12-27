@@ -204,7 +204,8 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
 - **Searching courses** happens in the browser, on every letter: `/api/course_index` (`CourseIndexController`) is every
   course with only its titles, code and parts, fetched once per tab (`useCourseSearch.ts`) and searched by
   `utils/courseSearch.ts`, which ranks like `SearchRank` and adds initials ("E&P") and typing mistakes. Change the two
-  together. The palette asks `/api/search` for everything else, from three letters.
+  together. The palette asks `/api/search` for everything else, from three letters. It shows a few of each
+  kind and lets you pick one kind (buttons or Tab, `SearchPopup.tsx`).
 - **Feedback** is Dopl's public form in an iframe (`FeedbackDialog`, opened with `openFeedback()`). Closing hides the
   iframe instead of removing it, because what was typed only exists in there.
 - **Toledo** (`/toledo`, temporary, while KU Leuven's Toledo is down): files and links students share per course,
@@ -254,6 +255,12 @@ Zenstruck Browser. DAMA rolls the database back between tests.
 - **Styling**: Tailwind v4 with CSS-first config — everything is in `app/globals.css`, there is no
   `tailwind.config.js`. A `vtk-*` component layer lives in that file; Tailwind utilities override those classes
   because `@layer utilities` comes after `@layer components`.
+- **House colours** (`#0f1a36`, `#ffd23f`, `#e6ecf5`) come in through a few shared pieces: `scenery/PageBand` (the band
+  with Leuven drawn as inline SVG, `scenery/leuven.ts`) on top of a main page, `ui/SymbolBand` on course, programme and
+  module pages, `ui/ColorTile` in a `ui/TileGrid` (which picks the number of columns that fills the last row) and
+  `ui/IconTile`. A course gets its symbol from its title, by the keyword rules in `utils/courseSymbol.ts`; nothing is
+  stored, and a title no rule knows gets an open book.
+- **The sidebar never scrolls**: `Sidebar.tsx` measures how many favourite courses fit and puts the rest behind one row.
 
 ## Conventions
 

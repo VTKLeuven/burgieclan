@@ -2,13 +2,15 @@
 import Loading, { RowsSkeleton } from '@/components/loading/LoadingPage';
 import CodeTabs, { codeTabs, defaultTabId, RelatedTabError, RelatedTabNote, tabIdFor, useCourseById } from '@/components/coursepage/CodeTabs';
 import DocumentCategoryRow from "@/components/coursepage/DocumentCategory";
+import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
+import IconTile from '@/components/ui/IconTile';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { HydraCollection, useApi } from "@/hooks/useApi";
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Course, DocumentCategory } from "@/types/entities";
 import { convertToDocumentCategory } from "@/utils/convertToEntity";
 import { useCourseUiState } from '@/utils/courseUiState';
-import { ChevronsDownUp, ChevronsUpDown, FolderOpen } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, FolderOpen, Upload } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiEndpoints } from '@/utils/apiEndpoints';
@@ -148,7 +150,13 @@ export default function DocumentSections({ course, documentCounts }: DocumentSec
     } else if (!listedCourse) {
         body = <RowsSkeleton rows={Math.min(Math.max(activeTab.count, 2), 5)} className="skeleton-in" />;
     } else if (visibleCategories.length === 0) {
-        body = <div className="vtk-panel vtk-empty">{t('course-page.no-documents-yet')}</div>;
+        body = (
+            <div className="flex flex-wrap items-center gap-3.5 rounded-card bg-surface-muted p-4">
+                <IconTile tone="yellow" className="size-10 rounded-control [&_svg]:size-5"><Upload /></IconTile>
+                <p className="m-0 min-w-[12rem] flex-1 text-body text-fg-muted">{t('course-page.no-documents-yet')}</p>
+                {!onRelatedTab && <CreateDocumentButton initialData={{ course }} size={16} />}
+            </div>
+        );
     } else {
         body = (
             <div className="vtk-list">
@@ -210,6 +218,7 @@ export default function DocumentSections({ course, documentCounts }: DocumentSec
             <SectionHeader
                 id="documents-heading"
                 icon={<FolderOpen />}
+                tile
                 title={t('course-page.files')}
                 count={documentCounts !== undefined ? ownTotal : undefined}
                 action={headerAction}

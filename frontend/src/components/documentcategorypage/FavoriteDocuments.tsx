@@ -92,7 +92,7 @@ const FavoriteDocuments: React.FC<FavoriteDocumentsProps> = ({ category, course 
         <section aria-labelledby="favorite-documents-heading">
             <SectionHeader
                 id="favorite-documents-heading"
-                icon={<Star className="fill-star text-star!" />}
+                icon={<Star className="fill-star text-star-edge!" />}
                 title={t('course-page.documents.header-favorites')}
                 count={favoriteDocumentCount}
                 action={favoriteDocumentCount > 4 && (

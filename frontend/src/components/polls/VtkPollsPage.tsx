@@ -1,5 +1,6 @@
 'use client';
 
+import PageBand from '@/components/scenery/PageBand';
 import PageHeader from '@/components/layout/PageHeader';
 import Loading from '@/components/loading/LoadingPage';
 import VtkPollForm from '@/components/polls/VtkPollForm';
@@ -21,8 +22,7 @@ export default function VtkPollsPage() {
             <PageHeader crumbs={[{ label: t('polls.title'), icon: <Vote /> }]} />
 
             <div className="vtk-shell vtk-shell-narrow">
-                <h1 className="vtk-page-title">{t('polls.title')}</h1>
-                <p className="vtk-page-subtitle m-0">{t('polls.subtitle')}</p>
+                <PageBand scene="townHall" title={t('polls.title')} subtitle={t('polls.subtitle')} />
 
                 <div className="mt-6 grid gap-4">
                     {result === null ? (

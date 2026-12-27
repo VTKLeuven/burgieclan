@@ -14,7 +14,7 @@ export function StarRow({ value, className }: { value: number; className?: strin
     return (
         <span className={cn('inline-flex items-center gap-px', className)} aria-hidden="true">
             {STARS.map((star) => (
-                <Star key={star} className={cn('size-3.5', star <= shown ? 'fill-star text-star' : 'fill-transparent text-border-strong')} />
+                <Star key={star} className={cn('size-3.5', star <= shown ? 'fill-star text-star-edge' : 'fill-transparent text-border-strong')} />
             ))}
         </span>
     );
@@ -62,7 +62,7 @@ export function StarInput({
                         className={cn(
                             'transition-colors',
                             size === 'sm' ? 'size-4' : 'size-5',
-                            star <= shown ? 'fill-star text-star' : 'fill-transparent text-border-strong',
+                            star <= shown ? 'fill-star text-star-edge' : 'fill-transparent text-border-strong',
                             hover !== null && star <= shown && 'opacity-80',
                         )}
                         aria-hidden="true"

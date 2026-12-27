@@ -12,7 +12,8 @@ interface FavoriteButtonProps {
     onToggle?: (isFavorite: boolean) => void;
     className?: string;
     size?: number;
-    colorScheme?: 'default' | 'gray';
+    /** `tile`: on a coloured tile, in the tile's own text colour. */
+    colorScheme?: 'default' | 'gray' | 'tile';
 }
 
 const FavoriteButton: React.FC<FavoriteButtonProps> = ({
@@ -86,12 +87,15 @@ const FavoriteButton: React.FC<FavoriteButtonProps> = ({
         baseClasses += " hover:bg-vtk-paper-2";
         favoriteClasses = "text-vtk-muted hover:text-vtk-body";
         fillColor = isFavorite ? "fill-vtk-muted" : "";
+    } else if (colorScheme === 'tile') {
+        baseClasses = "grid size-7 cursor-pointer place-items-center rounded-chip transition-colors hover:bg-current/10";
+        fillColor = isFavorite ? "fill-current" : "";
     } else {
         baseClasses += " hover:bg-vtk-paper-2";
         favoriteClasses = isFavorite
-            ? "text-vtk-yellow hover:text-vtk-yellow-dark"
-            : "text-vtk-muted hover:text-vtk-yellow";
-        fillColor = isFavorite ? "fill-vtk-yellow" : "";
+            ? "text-star-edge"
+            : "text-vtk-muted hover:text-star-edge";
+        fillColor = isFavorite ? "fill-star" : "";
     }
 
     const label = isFavorite

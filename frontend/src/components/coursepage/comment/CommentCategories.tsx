@@ -243,6 +243,7 @@ const CommentCategories = ({ comments, courseId, course, onCommentsUpdate }: Com
             <SectionHeader
                 id="evaluation-heading"
                 icon={<MessagesSquare />}
+                tile
                 title={t('course-page.comments.title')}
                 count={comments.length}
                 description={t('course-page.comments.description')}

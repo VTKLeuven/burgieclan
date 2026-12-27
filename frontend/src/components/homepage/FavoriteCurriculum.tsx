@@ -5,15 +5,29 @@ import { useUser } from '@/components/UserContext';
 import { curriculumHref } from '@/components/curriculum/curriculumLinks';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
+import ColorTile from '@/components/ui/ColorTile';
+import IconTile from '@/components/ui/IconTile';
+import TileGrid from '@/components/ui/TileGrid';
 import SectionHeader from '@/components/ui/SectionHeader';
-import { shortProgramName } from '@/utils/curriculumLabels';
-import { ArrowRight, GraduationCap, Layers, Star } from 'lucide-react';
+import { programTitle, shortProgramName } from '@/utils/curriculumLabels';
+import { programSymbol } from '@/utils/courseSymbol';
+import { ArrowRight, Layers, Star } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 /** Matches the recent-activity list next to it, so the two panels read as one column. */
 const MAX_PER_TYPE = 4;
+
+/** The heading over a group of tiles. */
+export function TileGroupHeading({ id, title, count }: { id?: string; title: string; count: number }) {
+    return (
+        <div className="mb-2.5 flex items-baseline gap-2">
+            <h2 id={id} className="m-0 text-title font-semibold text-page-title">{title}</h2>
+            <span className="text-body text-fg-muted tabular">{count}</span>
+        </div>
+    );
+}
 
 interface FavoriteRowProps {
     id: number;
@@ -32,7 +46,7 @@ const FavoriteRow = ({ id, name, typeLabel, type, icon: Icon }: FavoriteRowProps
             href={type === 'program' ? curriculumHref.program({ id }) : curriculumHref.module({ id })}
             apiEndpoints={type === 'program' ? apiEndpoints.programTree(id) : apiEndpoints.moduleTree(id)}
         >
-            <Icon aria-hidden="true" className="size-4 shrink-0 text-icon" />
+            <IconTile tone="yellow"><Icon /></IconTile>
             <span className="min-w-0 flex-1 truncate text-body font-medium text-fg">{name}</span>
             <span className="shrink-0 text-small text-fg-muted">{typeLabel}</span>
         </ApiPrefetchLink>
@@ -43,10 +57,10 @@ const FavoriteRow = ({ id, name, typeLabel, type, icon: Icon }: FavoriteRowProps
 );
 
 /**
- * Favourite programmes and modules, under the recent-activity panel. Neither has a detail page of
- * its own, so both rows deep-link into the curriculum navigator, which opens them in place.
+ * Favourite programmes and modules: rows under the recent activity on Home, yellow tiles at the top
+ * of the courses page (`tiles`), where the programmes below them are tiles as well.
  */
-export const FavoriteCurriculum = () => {
+export const FavoriteCurriculum = ({ tiles = false }: { tiles?: boolean }) => {
     const { t } = useTranslation();
     const { user } = useUser();
 
@@ -58,13 +72,52 @@ export const FavoriteCurriculum = () => {
         return null;
     }
 
+    if (tiles) {
+        return (
+            <section aria-labelledby="favorite-curriculum-heading">
+                <TileGroupHeading id="favorite-curriculum-heading" title={t('home.favorite_curriculum')} count={programs.length + modules.length} />
+                <TileGrid count={programs.length + modules.length}>
+                    {programs.map((program) => {
+                        const { kicker, title } = programTitle(program.name);
+                        return (
+                            <ColorTile
+                                key={`program-${program.id}`}
+                                href={curriculumHref.program(program)}
+                                apiEndpoints={apiEndpoints.programTree(program.id)}
+                                kicker={kicker}
+                                title={title}
+                                icon={programSymbol(program.name)}
+                                tone="yellow"
+                                className="min-h-[84px]"
+                                actions={<FavoriteButton itemId={program.id} itemType="program" size={16} colorScheme="tile" />}
+                            />
+                        );
+                    })}
+                    {modules.map((module) => (
+                        <ColorTile
+                            key={`module-${module.id}`}
+                            href={curriculumHref.module(module)}
+                            apiEndpoints={apiEndpoints.moduleTree(module.id)}
+                            kicker={t('home.favorite_module_label')}
+                            title={module.name ?? ''}
+                            icon={Layers}
+                            tone="yellow"
+                            className="min-h-[84px]"
+                            actions={<FavoriteButton itemId={module.id} itemType="module" size={16} colorScheme="tile" />}
+                        />
+                    ))}
+                </TileGrid>
+            </section>
+        );
+    }
+
     const truncated = programs.length > MAX_PER_TYPE || modules.length > MAX_PER_TYPE;
 
     return (
         <section aria-labelledby="favorite-curriculum-heading">
             <SectionHeader
                 id="favorite-curriculum-heading"
-                icon={<Star className="fill-star text-star!" />}
+                icon={<Star className="fill-star text-star-edge!" />}
                 title={t('home.favorite_curriculum')}
                 count={programs.length + modules.length}
                 action={truncated && (
@@ -82,7 +135,7 @@ export const FavoriteCurriculum = () => {
                         name={shortProgramName(program.name)}
                         typeLabel={t('home.favorite_program_label')}
                         type="program"
-                        icon={GraduationCap}
+                        icon={programSymbol(program.name)}
                     />
                 ))}
                 {modules.slice(0, MAX_PER_TYPE).map(module => (

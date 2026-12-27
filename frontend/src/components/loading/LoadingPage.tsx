@@ -90,6 +90,19 @@ function SectionSkeleton({ rows }: { rows: number }) {
     );
 }
 
+/** The band at the top of a main page (PageBand) or a course (SymbolBand), without its drawing. */
+function BandSkeleton({ withIcon = false }: { withIcon?: boolean }) {
+    return (
+        <div className={cn('scene flex items-start gap-4 rounded-card px-5 py-5 sm:px-6', withIcon ? 'min-h-[128px]' : 'min-h-[140px]')}>
+            {withIcon && <Bone className="hidden size-12 shrink-0 rounded-card bg-[var(--scene-far)]! sm:block" />}
+            <div className="min-w-0 flex-1">
+                <Bone className="h-7 w-[min(18rem,60%)] bg-[var(--scene-far)]!" />
+                <Bone className="mt-3 h-4 w-[min(24rem,75%)] bg-[var(--scene-far)]!" />
+            </div>
+        </div>
+    );
+}
+
 /** Title and the line of facts beneath it, as every item page opens. */
 function TitleSkeleton({ withIcon = false, actions = false }: { withIcon?: boolean; actions?: boolean }) {
     return (
@@ -110,7 +123,7 @@ function TitleSkeleton({ withIcon = false, actions = false }: { withIcon?: boole
     );
 }
 
-export type SkeletonVariant = 'page' | 'course' | 'document' | 'exam' | 'list' | 'planner';
+export type SkeletonVariant = 'page' | 'course' | 'tiles' | 'document' | 'exam' | 'list' | 'planner';
 
 /**
  * What a page shows while its data loads: grey shapes laid out like the page that is coming, so
@@ -145,8 +158,8 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
         return (
             <SkeletonFrame className="min-w-0 flex-1 px-4 pt-7 pb-16 md:px-8">
                 <div className="mx-auto max-w-[960px]">
-                    <TitleSkeleton withIcon />
-                    <div className="mt-10 grid gap-10">
+                    <BandSkeleton withIcon />
+                    <div className="mt-8 grid gap-10">
                         <SectionSkeleton rows={4} />
                         <SectionSkeleton rows={3} />
                     </div>
@@ -196,10 +209,27 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
         );
     }
 
+    if (variant === 'tiles') {
+        return (
+            <SkeletonFrame className="vtk-shell">
+                <BandSkeleton />
+                <Bone className="mt-4 h-9 w-full rounded-control" />
+                {[2, 9].map((tiles) => (
+                    <div key={tiles} className="mt-7">
+                        <Bone className="mb-3 h-5 w-28" />
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-3">
+                            {Array.from({ length: tiles }, (_, index) => <Bone key={index} className="h-[84px] rounded-card" />)}
+                        </div>
+                    </div>
+                ))}
+            </SkeletonFrame>
+        );
+    }
+
     if (variant === 'list') {
         return (
             <SkeletonFrame className="vtk-shell">
-                <TitleSkeleton />
+                <BandSkeleton withIcon />
                 <RowsSkeleton rows={8} className="mt-8" />
             </SkeletonFrame>
         );
@@ -208,7 +238,7 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
     if (variant === 'planner') {
         return (
             <SkeletonFrame className="vtk-shell">
-                <TitleSkeleton actions />
+                <BandSkeleton />
                 <div className="mt-6 flex gap-2">
                     {Array.from({ length: 4 }, (_, index) => <Bone key={index} className="h-8 w-24 rounded-control" />)}
                 </div>

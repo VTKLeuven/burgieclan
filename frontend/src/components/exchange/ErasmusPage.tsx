@@ -15,11 +15,12 @@ import {
 import ExchangeShell from '@/components/exchange/ExchangeShell';
 import { RowsSkeleton } from '@/components/loading/LoadingPage';
 import Link from '@/components/ui/Link';
+import IconTile from '@/components/ui/IconTile';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useExchangeOverview } from '@/hooks/useExchange';
 import { cn } from '@/lib/utils';
 import type { ExchangeDestination, ExchangeRecent } from '@/types/entities';
-import { ChevronRight, ExternalLink, MapPin, MessageSquareQuote, Search } from 'lucide-react';
+import { Check, ChevronRight, ExternalLink, MapPin, MessageSquareQuote, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -60,9 +61,7 @@ function DestinationRow({ destination, program }: { destination: ExchangeDestina
     return (
         <li>
             <Link href={`/exchange/${destination.id}`} className="vtk-list-row group min-h-14!">
-                <span className="grid h-[22px] w-8 shrink-0 place-items-center rounded-[6px] border border-border bg-surface-muted text-micro font-semibold tracking-wide text-fg-muted">
-                    {destination.country}
-                </span>
+                <IconTile size="md" className={destination.reportCount > 0 ? undefined : 'opacity-60'}><MapPin /></IconTile>
                 <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-body font-medium text-fg">{destination.name}</span>
                     <span className="truncate text-small text-fg-muted">
@@ -81,9 +80,11 @@ function DestinationRow({ destination, program }: { destination: ExchangeDestina
                 <span className="shrink-0 text-right text-small whitespace-nowrap tabular sm:w-32">
                     {destination.reportCount > 0 ? (
                         <>
-                            <span className="block font-medium text-fg">{t('exchange.overview.reports', { count: destination.reportCount })}</span>
+                            <span className="inline-block rounded-chip bg-tile-yellow px-2 py-0.5 text-caption font-medium text-on-tile-yellow">
+                                {t('exchange.overview.reports', { count: destination.reportCount })}
+                            </span>
                             {destination.lastYear && (
-                                <span className="hidden text-caption text-fg-muted sm:block">{t('exchange.overview.last', { year: shortYear(destination.lastYear) })}</span>
+                                <span className="mt-0.5 hidden text-caption text-fg-muted sm:block">{t('exchange.overview.last', { year: shortYear(destination.lastYear) })}</span>
                             )}
                         </>
                     ) : (
@@ -110,43 +111,44 @@ function ApplicationRound() {
     ];
 
     return (
-        <section className="rounded-card border border-border bg-surface-muted p-4" aria-labelledby="exchange-round">
-            <h2 id="exchange-round" className="m-0 text-title font-semibold text-fg">
+        <section className="rounded-card bg-tile-navy p-4 text-on-tile-navy" aria-labelledby="exchange-round">
+            <h2 id="exchange-round" className="m-0 text-title font-semibold text-inherit">
                 {t('exchange.round.title', { from: deadlineYear, to: deadlineYear + 1 })}
             </h2>
-            <p className="m-0 mt-1 text-small text-fg-muted">{t('exchange.round.intro')}</p>
+            <p className="m-0 mt-1 text-small text-tile-navy-muted">{t('exchange.round.intro')}</p>
 
             <ol className="m-0 mt-4 flex list-none flex-col p-0">
                 {steps.map(({ key, year, next }, index) => {
                     const now = index === step;
                     return (
                         <li key={key} className="relative grid grid-cols-[20px_minmax(0,1fr)] gap-x-2.5 pb-4 last:pb-0">
-                            {index < steps.length - 1 && <span className="absolute top-5 bottom-0 left-[9.5px] w-px bg-border-strong" aria-hidden="true" />}
+                            {index < steps.length - 1 && <span className={cn('absolute top-5 bottom-0 left-[9px] w-0.5', index < step ? 'bg-tile-navy-mark' : 'bg-white/20')} aria-hidden="true" />}
                             <span
                                 className={cn(
                                     'relative grid size-5 place-items-center rounded-full border text-micro font-semibold tabular',
-                                    now ? 'border-primary bg-primary text-on-primary' : 'border-border-strong bg-surface text-fg-muted',
+                                    now || index < step ? 'border-tile-navy-mark bg-tile-navy-mark text-on-tile-yellow' : 'border-white/40 text-tile-navy-muted',
+                                    now && 'ring-3 ring-tile-navy-mark/30',
                                 )}
                             >
-                                {index + 1}
+                                {index < step ? <Check className="size-3" strokeWidth={3.5} aria-hidden="true" /> : index + 1}
                             </span>
                             <div className="min-w-0">
                                 <div className="flex items-baseline justify-between gap-2">
-                                    <strong className="text-body font-medium text-fg">{t(`exchange.round.steps.${key}.title`)}</strong>
-                                    <span className="shrink-0 text-caption text-fg-muted tabular">
-                                        {now && <span className="mr-1.5 font-semibold text-primary-text">{t('exchange.round.now')}</span>}
+                                    <strong className="text-body font-medium text-inherit">{t(`exchange.round.steps.${key}.title`)}</strong>
+                                    <span className="shrink-0 text-caption text-tile-navy-muted tabular">
+                                        {now && <span className="mr-1.5 font-semibold text-tile-navy-mark">{t('exchange.round.now')}</span>}
                                         {t(`exchange.round.steps.${key}.when`, { year, next })}
                                     </span>
                                 </div>
-                                <p className="m-0 text-small text-fg-muted">{t(`exchange.round.steps.${key}.text`)}</p>
+                                <p className="m-0 text-small text-tile-navy-muted">{t(`exchange.round.steps.${key}.text`)}</p>
                             </div>
                         </li>
                     );
                 })}
             </ol>
 
-            <h3 className="m-0 mt-5 border-t border-border pt-4 text-small font-semibold text-fg">{t('exchange.round.requirements')}</h3>
-            <ul className="m-0 mt-2 flex list-disc flex-col gap-1 pl-4 text-small text-fg-secondary marker:text-fg-placeholder">
+            <h3 className="m-0 mt-5 border-t border-white/20 pt-4 text-small font-semibold text-inherit">{t('exchange.round.requirements')}</h3>
+            <ul className="m-0 mt-2 flex list-outside list-disc flex-col gap-1 pl-4 text-small text-tile-navy-muted">
                 {(['req_master', 'req_bachelor', 'req_grade', 'req_priority'] as const).map((key) => <li key={key}>{t(`exchange.round.${key}`)}</li>)}
             </ul>
         </section>
@@ -171,7 +173,7 @@ function UsefulLinks() {
 
     return (
         <section aria-labelledby="exchange-links">
-            <SectionHeader id="exchange-links" icon={<ExternalLink />} title={t('exchange.round.links')} />
+            <SectionHeader id="exchange-links" icon={<ExternalLink />} tile title={t('exchange.round.links')} />
             <ul className="m-0 flex list-none flex-col gap-2 p-0 text-small">
                 {links.map(([key, href]) => (
                     <li key={key}>
@@ -195,7 +197,7 @@ function RecentReports({ recent }: { recent: ExchangeRecent[] }) {
 
     return (
         <section className="mt-12" aria-labelledby="exchange-recent">
-            <SectionHeader id="exchange-recent" icon={<MessageSquareQuote />} title={t('exchange.overview.recent')} description={t('exchange.overview.recent_hint')} />
+            <SectionHeader id="exchange-recent" icon={<MessageSquareQuote />} tile title={t('exchange.overview.recent')} description={t('exchange.overview.recent_hint')} />
             <div className="grid gap-3 md:grid-cols-3">
                 {recent.map((item) => {
                     const Icon = TOPIC_ICONS[item.topic];
@@ -270,14 +272,13 @@ export default function ErasmusPage() {
     }, [overview, program, onlyReports, query, locale]);
 
     return (
-        <ExchangeShell tab="erasmus">
-            <p className="m-0 max-w-[68ch] text-body text-fg-secondary">{t('exchange.overview.intro')}</p>
-
-            <div className="mt-6 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <ExchangeShell tab="erasmus" intro={t('exchange.overview.intro')}>
+            <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
                 <section aria-labelledby="exchange-destinations" className="min-w-0">
                     <SectionHeader
                         id="exchange-destinations"
                         icon={<MapPin />}
+                        tile
                         title={t('exchange.overview.destinations')}
                         action={overview && <span className="text-small text-fg-muted tabular">{t('exchange.overview.count', { count: groups.count })}</span>}
                     />
@@ -349,6 +350,9 @@ export default function ErasmusPage() {
                                         {countries.map((country) => (
                                             <section key={country.code} aria-label={country.name} className="mt-3">
                                                 <div className="mb-2 flex items-center gap-2">
+                                                    <span className="grid h-[22px] w-8 shrink-0 place-items-center rounded-[6px] bg-tile-navy text-micro font-semibold tracking-wide text-on-tile-navy" aria-hidden="true">
+                                                        {country.code}
+                                                    </span>
                                                     <h4 className="m-0 text-body font-semibold text-fg">{country.name}</h4>
                                                     {region === 'europe' && <SchemeBadge scheme={country.list[0].scheme} />}
                                                     <span className="text-caption text-fg-muted tabular">{country.list.length}</span>

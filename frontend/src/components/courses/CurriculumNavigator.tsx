@@ -5,11 +5,12 @@ import CurriculumSearchBar, { SearchFilters } from '@/components/courses/Curricu
 import CurriculumSearchResults, { CourseHit } from '@/components/curriculum/CurriculumSearchResults';
 import { curriculumHref } from '@/components/curriculum/curriculumLinks';
 import DownloadButton from '@/components/ui/DownloadButton';
-import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
-import { FavoriteCurriculum } from '@/components/homepage/FavoriteCurriculum';
+import { FavoriteCurriculum, TileGroupHeading } from '@/components/homepage/FavoriteCurriculum';
+import TileGrid from '@/components/ui/TileGrid';
 import PageHeader from '@/components/layout/PageHeader';
 import FavoriteButton from '@/components/ui/FavoriteButton';
-import PageHead from '@/components/ui/PageHead';
+import ColorTile from '@/components/ui/ColorTile';
+import PageBand from '@/components/scenery/PageBand';
 import { useUser } from "@/components/UserContext";
 import { HydraCollection, useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
@@ -17,8 +18,9 @@ import type { Course, Module, Program } from '@/types/entities';
 import { convertToProgram } from "@/utils/convertToEntity";
 import { searchCourses } from '@/utils/courseSearch';
 import { filtersFromParams, isEmptySearch, paramsFromFilters } from '@/utils/courseSearchParams';
-import { programQualifier, shortProgramName } from '@/utils/curriculumLabels';
-import { ChevronRight, GraduationCap } from 'lucide-react';
+import { programSymbol } from '@/utils/courseSymbol';
+import { programQualifier, programTitle } from '@/utils/curriculumLabels';
+import { GraduationCap } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -186,7 +188,7 @@ export default function CurriculumNavigator() {
   const header = <PageHeader crumbs={[{ label: t('courses'), icon: <GraduationCap /> }]} />;
 
   if (initialLoading) {
-    return <>{header}<Loading variant="list" /></>;
+    return <>{header}<Loading variant="tiles" /></>;
   }
 
   const groups = groupPrograms(programs);
@@ -196,12 +198,13 @@ export default function CurriculumNavigator() {
     <>
       {header}
       <div className="vtk-shell">
-        <PageHead
+        <PageBand
+          scene="castle"
           title={t('courses')}
           subtitle={t('curriculum-navigator.subtitle', { count: programs.length })}
         />
 
-        <div className="mt-6">
+        <div className="mt-4">
           <CurriculumSearchBar
             key={barKey}
             initialFilters={initialFilters}
@@ -225,47 +228,43 @@ export default function CurriculumNavigator() {
           ? <CurriculumSearchResults key={activeQuery} hits={results} query={activeQuery} />
           // Opened on a search: its results are on their way, so not the programmes first.
           : searching && address !== '' ? <RowsSkeleton rows={6} className="mt-5" /> : (
-            // grid-cols-1 is minmax(0, 1fr): an implicit column grows to the longest programme name,
-            // which pushed the whole page sideways on a phone instead of truncating the names.
-            <div className="mt-5 grid grid-cols-1 gap-8">
-              {favoriteCount > 0 && <FavoriteCurriculum />}
+            <div className="mt-7 grid grid-cols-1 gap-7">
+              {favoriteCount > 0 && <FavoriteCurriculum tiles />}
 
-              <section aria-label={t('curriculum-navigator.programs')}>
-                <div className="vtk-list">
-                  {groups.map((group) => (
-                    <div key={group.key}>
-                      <div className="flex h-9 items-center gap-2 border-b border-border bg-surface-muted px-4">
-                        <span className="text-small font-medium text-fg">{t(`curriculum-navigator.group.${group.key}`)}</span>
-                        <span className="text-small text-fg-muted tabular">{group.programs.length}</span>
-                      </div>
-                      <div className="vtk-rows">
-                        {group.programs.map((program) => (
-                          <div key={program.id} className="group/row vtk-list-row vtk-list-row-hover py-0 pr-2">
-                            <ApiPrefetchLink
-                              href={curriculumHref.program(program)}
-                              apiEndpoints={apiEndpoints.programTree(program.id)}
-                              className="flex min-h-12 min-w-0 flex-1 items-center gap-3"
-                            >
-                              <GraduationCap className="size-4 shrink-0 text-icon" aria-hidden="true" />
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate text-body font-medium text-fg">{shortProgramName(program.name)}</span>
-                                {programQualifier(program.name) && (
-                                  <span className="block truncate text-caption text-fg-muted">{programQualifier(program.name)}</span>
-                                )}
+              {groups.map((group) => (
+                <section key={group.key} aria-labelledby={`programs-${group.key}`}>
+                  <TileGroupHeading
+                    id={`programs-${group.key}`}
+                    title={t(`curriculum-navigator.group.${group.key}`)}
+                    count={group.programs.length}
+                  />
+                  <TileGrid count={group.programs.length}>
+                    {group.programs.map((program) => {
+                      const { kicker, title } = programTitle(program.name);
+                      return (
+                        <ColorTile
+                          key={program.id}
+                          href={curriculumHref.program(program)}
+                          apiEndpoints={apiEndpoints.programTree(program.id)}
+                          kicker={[kicker, programQualifier(program.name)].filter(Boolean).join(' · ')}
+                          title={title}
+                          icon={programSymbol(program.name)}
+                          tone={group.key === 'bachelor' ? 'navy' : 'soft'}
+                          className="min-h-[84px]"
+                          actions={
+                            <>
+                              <span className="reveal-on-hover flex">
+                                <DownloadButton programs={[program]} className="size-7! text-current! hover:bg-current/10!" />
                               </span>
-                            </ApiPrefetchLink>
-                            <span className="reveal-on-hover flex items-center gap-0.5">
-                              <DownloadButton programs={[program]} />
-                            </span>
-                            <FavoriteButton itemId={program.id} itemType="program" size={16} className="vtk-icon-button" />
-                            <ChevronRight className="size-4 shrink-0 text-fg-placeholder" aria-hidden="true" />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
+                              <FavoriteButton itemId={program.id} itemType="program" size={16} colorScheme="tile" />
+                            </>
+                          }
+                        />
+                      );
+                    })}
+                  </TileGrid>
+                </section>
+              ))}
             </div>
           ))}
       </div>

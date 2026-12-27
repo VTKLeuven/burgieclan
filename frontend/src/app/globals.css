@@ -3,10 +3,11 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Burgieclan design tokens, in the design language of Dopl (VTK's IT workspace): a light grey
- * canvas, one white working panel, crisp 1px hairlines, almost no shadows, navy primary
- * buttons and a sky accent for links, focus and selection. Navy also marks where you are: the
- * active nav item, the chosen tab and table headers. Colour is information, not decoration.
+ * Burgieclan design tokens, in the design language of Dopl (VTK's IT workspace): a light blue
+ * canvas, one white working panel, crisp 1px hairlines, almost no shadows. The colours are
+ * Burgieclan's own: navy #0f1a36, yellow #ffd23f and light blue #e6ecf5, with text in #0a0f1f and
+ * #5c667f. Navy is where you are and what you press, yellow what is yours, new or now, and sky
+ * stays for focus and selection.
  *
  * Two layers live here:
  *  - the Dopl tokens (canvas, surface, border, fg, sky, tag palette, type scale, radii), which new
@@ -42,11 +43,11 @@
   --color-neutral-0: #ffffff;
   --color-neutral-25: #fcfcfd;
   --color-neutral-50: #fafafa;
-  --color-neutral-100: #f5f5f6;
-  --color-neutral-150: #e6e7ec;
-  --color-neutral-200: #ececee;
-  --color-neutral-250: #e2e2e5;
-  --color-neutral-300: #d4d4d8;
+  --color-neutral-100: #f3f6fb;
+  --color-neutral-150: #e6ecf5;
+  --color-neutral-200: #dde5f1;
+  --color-neutral-250: #d3dbea;
+  --color-neutral-300: #bcc8de;
   --color-neutral-400: #a1a1aa;
   --color-neutral-500: #8b8b93;
   --color-neutral-600: #6b6b73;
@@ -58,42 +59,42 @@
   /* Semantic surfaces and text */
   /* The canvas is a clear step darker than the white panel, so the panel reads as one object
      without a shadow. Text and lines are a step darker too; the placeholder meets WCAG AA. */
-  --color-canvas: #e6e7ec;
+  --color-canvas: #e6ecf5;
   --color-surface: #ffffff;
-  --color-surface-muted: #f4f5f8;
-  --color-surface-hover: #f1f2f5;
+  --color-surface-muted: #f3f6fb;
+  --color-surface-hover: #eef2f9;
   --color-surface-selected: #deefff;
   /* An object on the panel: a list, an empty state, the upload bar, a form card. Light mode draws
      it as the panel's own white inside a hairline; dark mode lifts it with a fill of its own and
      drops the line (:root.dark), because a 1px grey line barely shows on a dark ground. */
   --color-surface-raised: #ffffff;
-  --color-border-raised: #d9dae0;
+  --color-border-raised: #d3dbea;
   /* Also used inside the panel (CurriculumPanel, DocumentFolderList), so the active tint stays a
      grey; the sidebar marks its own active item with a navy fill instead. */
-  --color-sidebar-hover: #dcdde3;
-  --color-sidebar-active: #d4d5dc;
+  --color-sidebar-hover: #d8e1ef;
+  --color-sidebar-active: #cfd9ea;
   /* The sidebar's "you are here" row: the primary navy in light mode, a raised grey in dark. */
   --color-nav-active: #0f1a36;
   --color-on-nav-active: #ffffff;
   /* Page titles are set in the navy; in dark mode plain text, as lavender headings would compete
      with the one primary button beside them. */
   --color-page-title: #0f1a36;
-  --color-border: #d9dae0;
-  --color-border-strong: #c4c5cd;
+  --color-border: #d3dbea;
+  --color-border-strong: #b9c5dc;
   /* Edges of fields and outlined buttons: 3:1 on white (WCAG 1.4.11), where border-strong is
      only 1.7:1. Hairlines between rows stay light. */
-  --color-border-field: #8d8e98;
-  --color-fg: #18181b;
-  --color-fg-secondary: #3a3a42;
-  --color-fg-muted: #4a4a53;
-  --color-fg-placeholder: #63636c;
-  --color-fg-disabled: #8a8a93;
-  --color-fg-nav: #232329;
+  --color-border-field: #8490aa;
+  --color-fg: #0a0f1f;
+  --color-fg-secondary: #2b3550;
+  --color-fg-muted: #5c667f;
+  --color-fg-placeholder: #66708a;
+  --color-fg-disabled: #8a94aa;
+  --color-fg-nav: #0a0f1f;
   --color-link: #0a6cba;
   /* Links are underlined at rest, in a lighter sky, so they read as links without hovering. */
   --color-link-underline: #88c9fe;
-  --color-icon: #4a4a53;
-  --color-icon-strong: #232329;
+  --color-icon: #5c667f;
+  --color-icon-strong: #3b4766;
 
   --color-primary: #0f1a36;
   --color-primary-hover: #1d2b52;
@@ -121,8 +122,29 @@
   --color-info-bg: #f0f8ff;
   --color-info-border: #bee1ff;
 
-  /* Favourites: the one warm colour, so a starred item stands out where it matters. */
-  --color-star: #f5a524;
+  /* Favourites, in the house yellow. On white the yellow needs an edge to be seen at all. */
+  --color-star: #ffd23f;
+  --color-star-edge: #d9a400;
+
+  /* The house colours as fills (components/ui/ColorTile, IconTile). Yellow is what is yours, new
+     or now; navy what is done or on top; the light blue everything else. `mark` is the symbol cut
+     off by the corner, `muted` the small text on the fill. */
+  --color-tile-soft: #e6ecf5;
+  --color-on-tile-soft: #0f1a36;
+  --color-tile-soft-muted: #4d5770;
+  --color-tile-soft-mark: #a9b9d8;
+  --color-tile-navy: #0f1a36;
+  --color-on-tile-navy: #ffffff;
+  --color-tile-navy-muted: #c3cde2;
+  --color-tile-navy-mark: #ffd23f;
+  --color-tile-yellow: #ffd23f;
+  --color-on-tile-yellow: #0f1a36;
+  --color-tile-yellow-muted: #4a3f10;
+  --color-tile-yellow-mark: #c99700;
+  /* A row that is new, and the column of today: the yellow at a whisper. */
+  --color-highlight: #fff9e3;
+  /* Under a link in running text, and under the chosen tab. */
+  --color-accent-line: #ffd23f;
 
   /* Tag palette: bg-50 / border-200 / text-700 */
   --color-tag-purple-bg: #faf5ff;
@@ -150,21 +172,24 @@
   --color-tag-grey-border: #c4c5cd;
   --color-tag-grey-text: #52525b;
 
-  /* Study planner session kinds: lectures in the house sky blue, practicals and exercise sessions
-     in a clear teal, everything else in the lavender of the accent. Pale for a block, solid once
-     ticked off. */
-  --color-plan-lecture-bg: #e8f2fd;
-  --color-plan-lecture-border: #a9cdf3;
-  --color-plan-lecture-text: #0b4f8c;
-  --color-plan-lecture-fill: #2477c9;
-  --color-plan-practice-bg: #e2f5ef;
-  --color-plan-practice-border: #94d6c2;
-  --color-plan-practice-text: #0b5c4c;
-  --color-plan-practice-fill: #129278;
-  --color-plan-other-bg: #f0effc;
-  --color-plan-other-border: #c9c4f3;
-  --color-plan-other-text: #463c9f;
-  --color-plan-other-fill: #6b5fd6;
+  /* Study planner session kinds, in the house colours: lectures light blue, practicals and
+     exercise sessions yellow, everything else white. Pale for a block, solid (`fill`) once ticked
+     off in the overview; on the week view what you attended turns navy, whatever its kind. */
+  --color-plan-lecture-bg: #e6ecf5;
+  --color-plan-lecture-border: #b4c4e0;
+  --color-plan-lecture-text: #2b3550;
+  --color-plan-lecture-fill: #0f1a36;
+  --color-plan-lecture-on-fill: #ffffff;
+  --color-plan-practice-bg: #c8d6ee;
+  --color-plan-practice-border: #93abd6;
+  --color-plan-practice-text: #24345c;
+  --color-plan-practice-fill: #5b7bbf;
+  --color-plan-practice-on-fill: #ffffff;
+  --color-plan-other-bg: #ffffff;
+  --color-plan-other-border: #b4bdd0;
+  --color-plan-other-text: #4d5770;
+  --color-plan-other-fill: #b5c5e2;
+  --color-plan-other-on-fill: #0f1a36;
 
   /* What is past and not ticked off ("in te halen"): a raspberry that stands apart from the
      session colours without shouting like the danger red. */
@@ -175,24 +200,24 @@
 
 
   /* Legacy names, remapped onto the palette above. */
-  --color-vtk-ink: #18181b;
+  --color-vtk-ink: #0a0f1f;
   --color-vtk-navy: #0f1a36;
   --color-vtk-blue: #0f1a36;
   --color-vtk-blue-dark: #0a1226;
   --color-vtk-blue-light: #1d2b52;
-  --color-vtk-blue-soft: #f0f0f2;
-  --color-vtk-blue-muted: #f5f5f6;
-  --color-vtk-yellow: #f5a524;
-  --color-vtk-yellow-dark: #d9890b;
-  --color-vtk-paper: #e6e7ec;
-  --color-vtk-paper-2: #dcdde3;
+  --color-vtk-blue-soft: #eef2f9;
+  --color-vtk-blue-muted: #f3f6fb;
+  --color-vtk-yellow: #ffd23f;
+  --color-vtk-yellow-dark: #d9a400;
+  --color-vtk-paper: #e6ecf5;
+  --color-vtk-paper-2: #d8e1ef;
   --color-vtk-surface: #ffffff;
   --color-vtk-surface-elevated: #ffffff;
-  --color-vtk-muted: #4a4a53;
-  --color-vtk-body: #3a3a42;
+  --color-vtk-muted: #5c667f;
+  --color-vtk-body: #2b3550;
   --color-vtk-on-dark-muted: #a1a1aa;
-  --color-vtk-line: #d9dae0;
-  --color-vtk-line-2: #c4c5cd;
+  --color-vtk-line: #d3dbea;
+  --color-vtk-line-2: #b9c5dc;
 
   /* Typography */
   --text-display: 24px;
@@ -240,7 +265,7 @@
      needs eight lighter tones. Outside @theme on purpose: no utility uses them, and Tailwind
      leaves out the theme variables no utility uses. */
   /* The line between rows of a raised list (.vtk-list). Here, not in @theme: only CSS reads it. */
-  --color-divider-raised: #d9dae0;
+  --color-divider-raised: #d3dbea;
   --divider-raised-width: 1px;
 
   /* Twelve hues (a blok can have more than eight exams), in an order where neighbours never look
@@ -261,16 +286,16 @@
   --color-on-course: #ffffff;
 
   /* Kept for the few places that read them as plain custom properties. */
-  --ink: #18181b;
+  --ink: #0a0f1f;
   --navy: #0f1a36;
-  --paper: #e6e7ec;
-  --paper-2: #dcdde3;
+  --paper: #e6ecf5;
+  --paper-2: #d8e1ef;
   --surface: #ffffff;
-  --line: #d9dae0;
-  --line-2: #c4c5cd;
-  --yellow: #f5a524;
-  --muted: #4a4a53;
-  --body: #3a3a42;
+  --line: #d3dbea;
+  --line-2: #b9c5dc;
+  --yellow: #ffd23f;
+  --muted: #5c667f;
+  --body: #2b3550;
   --accent: #1f82d1;
   --danger: #b91c1c;
 
@@ -354,6 +379,22 @@
   --color-primary-text: #ffffff;
   --color-focus: #7dbdff;
 
+  --color-star-edge: #ffd23f;
+  --color-tile-soft: #252b3b;
+  --color-on-tile-soft: #e6ecf5;
+  --color-tile-soft-muted: #a9b4cc;
+  --color-tile-soft-mark: #4a5a86;
+  --color-tile-navy: #2a3a6b;
+  --color-on-tile-navy: #ffffff;
+  --color-tile-navy-muted: #c3cde2;
+  --color-tile-navy-mark: #ffd23f;
+  --color-tile-yellow: #f0c53a;
+  --color-on-tile-yellow: #0f1a36;
+  --color-tile-yellow-muted: #4a3f10;
+  --color-tile-yellow-mark: #b08300;
+  --color-highlight: #2a2820;
+  --color-accent-line: #f0c53a;
+
   --color-danger-text: #fca5a5;
   --color-danger-bg: rgb(239 68 68 / 0.14);
   --color-danger-border: rgb(248 113 113 / 0.35);
@@ -392,18 +433,20 @@
   --color-tag-grey-border: #36363c;
   --color-tag-grey-text: #d0d0d5;
 
-  --color-plan-lecture-bg: #16202e;
-  --color-plan-lecture-border: #2a3f5c;
-  --color-plan-lecture-text: #b5d6fa;
-  --color-plan-lecture-fill: #3a8ee0;
-  --color-plan-practice-bg: #142420;
-  --color-plan-practice-border: #24483f;
-  --color-plan-practice-text: #9fe2cf;
-  --color-plan-practice-fill: #1fa587;
-  --color-plan-other-bg: #1e1c33;
-  --color-plan-other-border: #383466;
-  --color-plan-other-text: #cbc6ff;
-  --color-plan-other-fill: #7f73ea;
+  --color-plan-lecture-bg: #1e2740;
+  --color-plan-lecture-border: #3a4a78;
+  --color-plan-lecture-text: #c3cde2;
+  --color-plan-lecture-fill: #4a63ad;
+  --color-plan-practice-bg: #2f4275;
+  --color-plan-practice-border: #5871b3;
+  --color-plan-practice-text: #d6e0f5;
+  --color-plan-practice-fill: #93aeea;
+  --color-plan-practice-on-fill: #0f1a36;
+  --color-plan-other-bg: #222327;
+  --color-plan-other-border: #6f6f78;
+  --color-plan-other-text: #c5c6cc;
+  --color-plan-other-fill: #5b6378;
+  --color-plan-other-on-fill: #ffffff;
 
   --color-plan-catchup-bg: rgb(214 64 122 / 0.16);
   --color-plan-catchup-border: rgb(245 130 180 / 0.38);
@@ -666,6 +709,96 @@
     font-size: 12px;
     line-height: 16px;
     font-weight: 500;
+  }
+
+  /* ---------------------------------------------------------------------
+     The band at the top of a page, with Leuven drawn in it (components/scenery).
+     The drawings paint with these variables only, so one drawing serves day and
+     night: night in dark mode, and on Home once it is evening (.scene-night).
+     --------------------------------------------------------------------- */
+  .scene {
+    --scene-sky: #e6ecf5;
+    --scene-fg: #0f1a36;
+    --scene-muted: #4d5770;
+    --scene-far: #d3deef;
+    --scene-mid: #bccae3;
+    --scene-tree: #a9bad9;
+    --scene-tree-2: #94a8cd;
+    --scene-ground: #c6d3e8;
+    --scene-stone: #ffffff;
+    --scene-stone-shade: #dbe4f2;
+    --scene-line: #a9b9d8;
+    --scene-brick: #7f93bf;
+    --scene-brick-shade: #6c81b0;
+    --scene-wall: #93a5cb;
+    --scene-wall-shade: #7d91bd;
+    --scene-roof: #1f2d54;
+    --scene-roof-light: #33447a;
+    --scene-window: #0f1a36;
+    --scene-window-2: #24345f;
+    --scene-arcade: #24345f;
+    --scene-clock: #1f2d54;
+    --scene-clock-hand: #ffd23f;
+    --scene-gold: #ffd23f;
+    --scene-trim: #ffffff;
+    --scene-mark: #c3d0e6;
+    --scene-pill: #ffffff;
+    background: var(--scene-sky);
+    color: var(--scene-fg);
+  }
+
+  .scene-moon {
+    display: none;
+  }
+
+  .scene-night,
+  :root.dark .scene {
+    --scene-sky: #0f1a36;
+    --scene-fg: #ffffff;
+    --scene-muted: #c3cde2;
+    --scene-far: #18254a;
+    --scene-mid: #1f2d58;
+    --scene-tree: #1b2950;
+    --scene-tree-2: #223262;
+    --scene-ground: #1a2748;
+    --scene-stone: #b9c7e2;
+    --scene-stone-shade: #93a5cb;
+    --scene-line: #6c81b0;
+    --scene-brick: #4a5d92;
+    --scene-brick-shade: #3d4f82;
+    --scene-wall: #54689e;
+    --scene-wall-shade: #465a8f;
+    --scene-roof: #26376b;
+    --scene-roof-light: #3d4f86;
+    --scene-window: #ffd23f;
+    --scene-window-2: #ffd23f;
+    --scene-arcade: #26376b;
+    --scene-clock: #ffd23f;
+    --scene-clock-hand: #26376b;
+    --scene-trim: #c9d5ea;
+    --scene-mark: #33447a;
+    --scene-pill: #1f2d54;
+  }
+
+  .scene-night .scene-sun,
+  :root.dark .scene .scene-sun {
+    display: none;
+  }
+
+  .scene-night .scene-moon,
+  :root.dark .scene .scene-moon {
+    display: inline;
+  }
+
+  /* On paper the band is just its title. */
+  @media print {
+    .scene,
+    .scene-night,
+    :root.dark .scene {
+      --scene-muted: #4d5770;
+      background: none;
+      color: #0a0f1f;
+    }
   }
 
   /* ---------------------------------------------------------------------
@@ -1165,11 +1298,11 @@
      Misc
      --------------------------------------------------------------------- */
   .vtk-link {
-    color: var(--color-link);
+    color: var(--color-page-title);
     font-weight: 500;
     text-decoration: underline;
-    text-decoration-color: var(--color-link-underline);
-    text-decoration-thickness: 1.5px;
+    text-decoration-color: var(--color-accent-line);
+    text-decoration-thickness: 2px;
     text-underline-offset: 3px;
     transition: text-decoration-color var(--dur-fast) var(--ease-out);
   }
@@ -1229,11 +1362,11 @@
   }
 
   .vtk-prose a {
-    color: var(--color-link);
+    color: var(--color-page-title);
     font-weight: 500;
     text-decoration: underline;
-    text-decoration-color: var(--color-link-underline);
-    text-decoration-thickness: 1.5px;
+    text-decoration-color: var(--color-accent-line);
+    text-decoration-thickness: 2px;
     text-underline-offset: 3px;
   }
 

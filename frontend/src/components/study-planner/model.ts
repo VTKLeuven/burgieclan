@@ -29,9 +29,9 @@ export const TONE_BLOCK: Record<SessionTone, string> = {
 
 /** Solid fill (ticked off). */
 export const TONE_FILL: Record<SessionTone, string> = {
-    lecture: 'bg-plan-lecture-fill text-white',
-    practice: 'bg-plan-practice-fill text-white',
-    other: 'bg-plan-other-fill text-white',
+    lecture: 'bg-plan-lecture-fill text-plan-lecture-on-fill',
+    practice: 'bg-plan-practice-fill text-plan-practice-on-fill',
+    other: 'bg-plan-other-fill text-plan-other-on-fill',
 };
 
 /**

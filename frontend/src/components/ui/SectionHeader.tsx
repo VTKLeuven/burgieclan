@@ -1,3 +1,4 @@
+import IconTile from '@/components/ui/IconTile';
 import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 
@@ -7,6 +8,7 @@ import type { ReactNode } from 'react';
  */
 export default function SectionHeader({
     icon,
+    tile = false,
     title,
     count,
     description,
@@ -16,6 +18,8 @@ export default function SectionHeader({
     as: Heading = 'h2',
 }: {
     icon?: ReactNode;
+    /** Sets the icon in a light blue square, on the pages where a heading opens a whole block. */
+    tile?: boolean;
     title: ReactNode;
     count?: number;
     description?: ReactNode;
@@ -29,7 +33,7 @@ export default function SectionHeader({
             {/* On a phone the actions move below a title they would otherwise squeeze to nothing. */}
             <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <div className="flex min-w-0 items-center gap-2 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon">
-                    {icon}
+                    {tile ? <IconTile>{icon}</IconTile> : icon}
                     <Heading id={id} className="m-0 truncate text-body font-semibold text-fg">
                         {title}
                     </Heading>

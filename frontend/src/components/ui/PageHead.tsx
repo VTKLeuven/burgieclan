@@ -1,3 +1,4 @@
+import SymbolBand from '@/components/ui/SymbolBand';
 import { cn } from '@/lib/utils';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -6,8 +7,10 @@ interface PageHeadProps {
     /** A small muted line above the title. The breadcrumb lives in the page header now. */
     kicker?: ReactNode;
     title: ReactNode;
-    /** Drawn as a 40px tile to the left of the title. */
+    /** Drawn as a tile to the left of the title. */
     icon?: LucideIcon;
+    /** On the light blue band, with the icon large in its corner: the programme and module pages. */
+    band?: boolean;
     /** Inline controls right after the title, such as the favourite star. */
     actions?: ReactNode;
     subtitle?: ReactNode;
@@ -28,6 +31,7 @@ export default function PageHead({
     kicker,
     title,
     icon: Icon,
+    band = false,
     actions,
     subtitle,
     meta,
@@ -35,6 +39,19 @@ export default function PageHead({
     children,
     className,
 }: PageHeadProps) {
+    if (band && Icon) {
+        return (
+            <SymbolBand icon={Icon} className={className}>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <h1 className="vtk-page-title min-w-0 text-inherit!">{title}</h1>
+                    {actions}
+                </div>
+                {subtitle && <p className="m-0 mt-1 text-body text-[var(--scene-muted)]">{subtitle}</p>}
+                {children}
+            </SymbolBand>
+        );
+    }
+
     return (
         <div className={cn('flex items-start gap-4', className)}>
             {Icon && (
