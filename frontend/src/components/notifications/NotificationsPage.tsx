@@ -12,6 +12,7 @@ import { formatExamTitle } from '@/utils/examPeriods';
 import { Bell, ChevronRight, FileText, History, ListPlus, MessageSquareText, NotebookPen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { dateLocale } from '@/utils/dateLocale';
 
 /** Long enough to see which rows are new before their dots fade. */
 const MARK_READ_AFTER_MS = 1500;
@@ -88,7 +89,7 @@ function NotificationRow({ notification, locale, now }: { notification: AppNotif
                 <time
                     suppressHydrationWarning
                     dateTime={notification.updatedAt.toISOString()}
-                    title={notification.updatedAt.toLocaleString(locale)}
+                    title={notification.updatedAt.toLocaleString(dateLocale(locale))}
                     className="hidden shrink-0 text-small text-fg-muted tabular sm:inline"
                 >
                     {relativeTime(notification.updatedAt, locale, now)}

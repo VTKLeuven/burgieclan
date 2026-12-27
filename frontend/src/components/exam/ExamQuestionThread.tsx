@@ -10,6 +10,7 @@ import { convertToExamQuestionComment } from '@/utils/convertToEntity';
 import katex from 'katex';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { dateLocale } from '@/utils/dateLocale';
 
 /** ExamQuestionComment::MAX_LENGTH in the backend. */
 const MAX_LENGTH = 2000;
@@ -116,7 +117,7 @@ export default function ExamQuestionThread({ examId, uid, reloadKey, onChange }:
     };
 
     const currentYear = new Date().getFullYear();
-    const formatDate = (date?: Date) => date?.toLocaleString(i18n.language, {
+    const formatDate = (date?: Date) => date?.toLocaleString(dateLocale(i18n.language), {
         day: 'numeric',
         month: 'short',
         ...(date.getFullYear() !== currentYear ? { year: 'numeric' } : {}),

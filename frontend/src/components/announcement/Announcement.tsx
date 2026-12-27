@@ -1,7 +1,10 @@
 import type { Announcement } from '@/types/entities';
 import { AlertTriangle, Bell } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { dateLocale } from '@/utils/dateLocale';
 
 export default function Announcement(props: Announcement) {
+    const { i18n } = useTranslation();
     const { priority, title, content, createdAt } = props;
 
     return (
@@ -21,7 +24,7 @@ export default function Announcement(props: Announcement) {
                 />
             </div>
             <span className="hidden shrink-0 text-small text-fg-muted tabular sm:block">
-                {createdAt?.toLocaleDateString()}
+                {createdAt?.toLocaleDateString(dateLocale(i18n.language))}
             </span>
         </div>
     );

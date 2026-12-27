@@ -22,6 +22,7 @@ import Link from '@/components/ui/Link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { dateLocale } from '@/utils/dateLocale';
 
 /**
  * One exam reconstruction: course/{id}/exams/{examId}.
@@ -269,7 +270,7 @@ export default function ExamPage() {
         );
     }
 
-    const editableUntil = activeExam.editableUntil?.toLocaleDateString(i18n.language, {
+    const editableUntil = activeExam.editableUntil?.toLocaleDateString(dateLocale(i18n.language), {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
