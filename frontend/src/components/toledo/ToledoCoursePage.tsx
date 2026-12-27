@@ -7,7 +7,7 @@ import FavoriteButton from '@/components/ui/FavoriteButton';
 import Link from '@/components/ui/Link';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useToast } from '@/components/ui/Toast';
-import { toledoFileUrl, useToledoCourse } from '@/hooks/useToledo';
+import { recordToledoLinkOpened, toledoFileUrl, useToledoCourse } from '@/hooks/useToledo';
 import type { ToledoItem } from '@/types/entities';
 import { numericId } from '@/utils/apiEndpoints';
 import { courseTitle } from '@/utils/courseName';
@@ -75,7 +75,15 @@ function LinkRow({ item }: { item: ToledoItem & { url: string } }) {
     const addedOn = useAddedOn();
     return (
         <li>
-            <a href={item.url} target="_blank" rel="noopener noreferrer nofollow" className={rowClass}>
+            <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className={rowClass}
+                onClick={() => recordToledoLinkOpened(item.id)}
+                // The middle button opens it too, but is not a click.
+                onAuxClick={(event) => { if (event.button === 1) recordToledoLinkOpened(item.id); }}
+            >
                 <Link2 className="size-4 shrink-0 text-icon" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                     <span className="block break-words text-body font-medium text-fg">{item.title}</span>

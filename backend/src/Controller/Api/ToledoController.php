@@ -5,7 +5,9 @@ namespace App\Controller\Api;
 use App\Constants\Feature;
 use App\Entity\Course;
 use App\Entity\ToledoItem;
+use App\Entity\ToledoUsage;
 use App\Repository\ToledoItemRepository;
+use App\Repository\ToledoUsageRepository;
 use App\Service\Feature\FeatureFlags;
 use App\Service\RateLimit\UserRateLimiter;
 use App\Service\Toledo\ToledoFileStore;
@@ -32,11 +34,12 @@ use Throwable;
  * - GET /api/toledo/courses/{id}: one course and everything on it.
  * - POST /api/toledo/files: one file, multipart with "course" (id) and "file".
  * - POST /api/toledo/links: {"course", "url", "title"?}.
- * - GET /api/toledo/items/{id}/file-url: a short-lived link to a file.
+ * - GET /api/toledo/items/{id}/file-url: a short-lived link to a file, asked for when it is opened.
+ * - POST /api/toledo/items/{id}/opened: someone opened a link, which the browser does by itself.
  *
  * Everything shows at once; moderators review it afterwards and delete what does not belong
  * (App\Service\Toledo\ToledoReview).
- * Who added something is never stored. Sharing what a course already has answers 200 with
+ * Who added or opened something is never stored, only how often per day (ToledoUsage). Sharing what a course already has answers 200 with
  * "duplicate" instead of 201 and adds nothing. A file with the name and size of one that is there
  * adds nothing either, but gets the answer of any other upload: the student is not told.
  */
@@ -45,6 +48,7 @@ class ToledoController extends AbstractController
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly ToledoItemRepository $items,
+        private readonly ToledoUsageRepository $usage,
         private readonly ToledoFileStore $store,
         private readonly UserRateLimiter $rateLimiter,
         #[Target('toledo_share.limiter')]
@@ -180,13 +184,30 @@ class ToledoController extends AbstractController
             return self::private(['detail' => 'File not found.'], Response::HTTP_NOT_FOUND);
         }
 
-        return self::private(['url' => $this->store->url($item)]);
+        $url = $this->store->url($item);
+        $this->usage->record($item, ToledoUsage::OPENED);
+
+        return self::private(['url' => $url]);
+    }
+
+    #[Route('/api/toledo/items/{id}/opened', name: 'api_toledo_link_opened', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function linkOpened(int $id): Response
+    {
+        $item = $this->items->find($id);
+        // Files are counted when their address is asked for.
+        if (null === $item || !$item->isLink()) {
+            return self::private(['detail' => 'Link not found.'], Response::HTTP_NOT_FOUND);
+        }
+        $this->usage->record($item, ToledoUsage::OPENED);
+
+        return new Response(status: Response::HTTP_NO_CONTENT);
     }
 
     private function save(ToledoItem $item): JsonResponse
     {
         $this->entityManager->persist($item);
         $this->entityManager->flush();
+        $this->usage->record($item, ToledoUsage::SHARED);
 
         return self::shared($item);
     }

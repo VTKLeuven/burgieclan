@@ -166,6 +166,8 @@ class DashboardController extends AbstractDashboardController
                             ]
                         )
                         ->setQueryParameter('sort', ['createdAt' => 'DESC']),
+                    MenuItem::linkToRoute('Statistics', 'fa-solid fa-chart-column', 'admin_toledo_statistics')
+                        ->setPermission(User::ROLE_ADMIN),
                 ]
             );
         $toledoUnreviewed = $this->toledoItemRepository->countUnreviewed();

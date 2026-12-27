@@ -1,0 +1,164 @@
+{# Statistics of the Toledo tab. No inline style="" attributes here: see usage_analytics.html.twig. #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% block content_title %}Toledo statistics{% endblock %}
+
+{% block page_actions %}
+    <div class="btn-group" role="group" aria-label="Time window">
+        {% for key, cfg in stats.windows %}
+            <a href="{{ path('admin_toledo_statistics', { window: key }) }}"
+               class="btn {{ stats.window.key == key ? 'btn-primary' : 'btn-secondary' }}">
+                {{ cfg.label }}
+            </a>
+        {% endfor %}
+    </div>
+{% endblock %}
+
+{% block main %}
+    {% set t = stats.totals %}
+    {% set here = stats.now %}
+
+    <section class="bc-stats-section">
+        <div class="bc-kpi-grid">
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Uploads ({{ stats.window.label|lower }})</div>
+                <div class="bc-kpi-value">{{ (t.filesShared + t.linksShared)|number_format }}</div>
+                <div class="bc-kpi-meta">{{ t.filesShared|number_format }} files · {{ t.linksShared|number_format }} links</div>
+            </div>
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Times opened ({{ stats.window.label|lower }})</div>
+                <div class="bc-kpi-value">{{ (t.filesOpened + t.linksOpened)|number_format }}</div>
+                <div class="bc-kpi-meta">{{ t.filesOpened|number_format }} files · {{ t.linksOpened|number_format }} links</div>
+            </div>
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">On the tab now</div>
+                <div class="bc-kpi-value">{{ (here.files + here.links)|number_format }}</div>
+                <div class="bc-kpi-meta">{{ here.courses|number_format }} courses · {{ here.unreviewed|number_format }} not reviewed yet</div>
+            </div>
+            <div class="bc-kpi-card">
+                <div class="bc-kpi-label">Of those, ever opened</div>
+                <div class="bc-kpi-value">{{ here.opened|number_format }}</div>
+                <div class="bc-kpi-meta">
+                    {% if here.files + here.links > 0 %}{{ (here.opened / (here.files + here.links) * 100)|round }}% of what is on the tab{% else %}Nothing on the tab{% endif %}
+                </div>
+            </div>
+        </div>
+        <p class="text-muted small mt-3 mb-0">
+            Uploads include what a moderator deleted later, not documents that were moved to Toledo.
+            {% if stats.openedSince is not null %}
+                Opening is counted since {{ stats.openedSince|date('j M Y') }}, every time again and without moderators' reviews.
+            {% else %}
+                Nothing was opened yet since counting started.
+            {% endif %}
+            Toledo is anonymous, so there is no number of students.
+        </p>
+    </section>
+
+    <section class="bc-stats-section">
+        <div class="bc-merge-card mb-0">
+            <div class="bc-merge-card-header"><span>Per day (last {{ stats.days|length }} days)</span></div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 bc-stats-table">
+                    <thead>
+                        <tr>
+                            <th>Day</th>
+                            <th class="text-end">Files uploaded</th>
+                            <th class="text-end">Links shared</th>
+                            <th class="bc-trend-bar-col">Uploads</th>
+                            <th class="text-end">Files opened</th>
+                            <th class="text-end">Links opened</th>
+                            <th class="bc-trend-bar-col">Opened</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in stats.days %}
+                            <tr>
+                                <td>{{ row.day|date('D j M', false) }}</td>
+                                <td class="text-end">{{ row.filesShared|number_format }}</td>
+                                <td class="text-end">{{ row.linksShared|number_format }}</td>
+                                <td class="bc-trend-bar-col">
+                                    <progress class="bc-stat-bar bc-stat-bar-legacy" value="{{ row.filesShared + row.linksShared }}" max="{{ stats.maxShared }}"></progress>
+                                </td>
+                                <td class="text-end">{{ row.filesOpened|number_format }}</td>
+                                <td class="text-end">{{ row.linksOpened|number_format }}</td>
+                                <td class="bc-trend-bar-col">
+                                    <progress class="bc-stat-bar bc-stat-bar-new" value="{{ row.filesOpened + row.linksOpened }}" max="{{ stats.maxOpened }}"></progress>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="bc-stats-section">
+        <div class="bc-stats-grid-2">
+            <div class="bc-merge-card mb-0">
+                <div class="bc-merge-card-header">
+                    <span>Courses ({{ stats.window.label|lower }})</span>
+                    <span class="ms-auto text-muted small fw-normal">Top 20</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 bc-stats-table">
+                        <thead>
+                            <tr>
+                                <th>Course</th>
+                                <th class="text-end">Uploads</th>
+                                <th class="text-end">Opened</th>
+                                <th class="text-end">On the tab now</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in stats.courses %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-medium">{{ row.name }}</div>
+                                        <div class="text-muted small">{{ row.code }}</div>
+                                    </td>
+                                    <td class="text-end">{{ (row.filesShared + row.linksShared)|number_format }}</td>
+                                    <td class="text-end">{{ (row.filesOpened + row.linksOpened)|number_format }}</td>
+                                    <td class="text-end">{{ row.items|number_format }}</td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="4" class="text-muted text-center py-3">Nothing in this period.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bc-merge-card mb-0">
+                <div class="bc-merge-card-header">
+                    <span>Most opened ({{ stats.window.label|lower }})</span>
+                    <span class="ms-auto text-muted small fw-normal">Top 20</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 bc-stats-table">
+                        <thead>
+                            <tr>
+                                <th>File or link</th>
+                                <th>Type</th>
+                                <th class="text-end">Opened</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in stats.items %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-medium text-break">{{ row.title }}</div>
+                                        <div class="text-muted small">{{ row.course }}</div>
+                                    </td>
+                                    <td>{{ row.isLink ? 'Link' : (row.extension ?? 'File')|upper }}</td>
+                                    <td class="text-end">{{ row.opened|number_format }}</td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="3" class="text-muted text-center py-3">Nothing opened in this period.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+{% endblock %}

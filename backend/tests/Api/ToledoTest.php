@@ -233,4 +233,41 @@ class ToledoTest extends ApiTestCase
 
         $this->assertFileDoesNotExist($path);
     }
+
+    public function testCountsWhatIsSharedAndOpenedPerDayWithoutSayingWho(): void
+    {
+        $course = CourseFactory::createOne();
+        $this->upload($course, 'Slides.pdf', "%PDF-1.4\nstatistics")->assertStatus(201);
+        // The same file again adds nothing, so it is not an upload either.
+        $this->upload($course, 'Slides.pdf', "%PDF-1.4\nstatistics")->assertStatus(201);
+        $this->link($course, 'https://example.com/map')->assertStatus(201);
+        $items = self::getContainer()->get(ToledoItemRepository::class);
+        $file = $items->findOneBy(['url' => null]);
+        $link = $items->findOneBy(['url' => 'https://example.com/map']);
+        self::assertNotNull($file);
+        self::assertNotNull($link);
+
+        $this->browser()->get('/api/toledo/items/' . $file->getId() . '/file-url', $this->auth())->assertStatus(200);
+        $this->browser()->get('/api/toledo/items/' . $file->getId() . '/file-url', $this->auth())->assertStatus(200);
+        $this->browser()->post('/api/toledo/items/' . $link->getId() . '/opened', $this->auth())->assertStatus(204);
+        // A file is counted by asking for its address, and only there.
+        $this->browser()->post('/api/toledo/items/' . $file->getId() . '/opened', $this->auth())->assertStatus(404);
+        $this->browser()->post('/api/toledo/items/' . $link->getId() . '/opened')->assertStatus(401);
+
+        $connection = self::getContainer()->get(EntityManagerInterface::class)->getConnection();
+        self::assertEquals(
+            [
+                ['item_id' => $file->getId(), 'action' => 'opened', 'is_link' => false, 'amount' => 2],
+                ['item_id' => $file->getId(), 'action' => 'shared', 'is_link' => false, 'amount' => 1],
+                ['item_id' => $link->getId(), 'action' => 'opened', 'is_link' => true, 'amount' => 1],
+                ['item_id' => $link->getId(), 'action' => 'shared', 'is_link' => true, 'amount' => 1],
+            ],
+            $connection->fetchAllAssociative('SELECT item_id, action, is_link, amount FROM toledo_usage ORDER BY item_id, action')
+        );
+        // The tab promises to be anonymous: no column may ever point at a user or a time of day.
+        self::assertEqualsCanonicalizing(
+            ['id', 'item_id', 'course_id', 'is_link', 'action', 'day', 'amount'],
+            $connection->fetchFirstColumn("SELECT column_name FROM information_schema.columns WHERE table_name = 'toledo_usage'")
+        );
+    }
 }

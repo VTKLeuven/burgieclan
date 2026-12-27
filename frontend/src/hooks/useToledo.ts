@@ -87,6 +87,11 @@ export const shareToledoLink = (courseId: number, url: string, title: string): P
     share('/api/toledo/links', { course: courseId, url, title })
 );
 
+/** Counts that a shared link was opened, without holding up the tab it opens in. Files are counted by `toledoFileUrl`. */
+export const recordToledoLinkOpened = (itemId: number): void => {
+    void ApiClient('POST', `/api/toledo/items/${itemId}/opened`, {}).catch(() => { });
+};
+
 /** A short-lived link to a shared file, asked for right before it is opened; null when that fails. */
 export async function toledoFileUrl(itemId: number): Promise<string | null> {
     try {
