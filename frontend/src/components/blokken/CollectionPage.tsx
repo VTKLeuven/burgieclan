@@ -58,7 +58,9 @@ export default function CollectionPage() {
     );
 }
 
-const grid = 'grid grid-cols-2 gap-3 sm:grid-cols-3';
+const grid = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
+/** Six of them, so rows of three, or all in one. */
+const landmarkGrid = 'grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6';
 const tile = 'vtk-panel flex flex-col items-center gap-1 p-3 text-center';
 
 function Buildings({ data }: { data: AppStudyCollection }) {
@@ -70,7 +72,7 @@ function Buildings({ data }: { data: AppStudyCollection }) {
             {data.landmarks?.length ? (
                 <>
                     <SectionHeading>{t('Grote bouwwerken', 'Landmarks')}</SectionHeading>
-                    <div className={grid}>
+                    <div className={landmarkGrid}>
                         {data.landmarks.map((landmark) => (
                             <div key={landmark.key} className={tile}>
                                 <div className={cn('flex h-36 items-end', !landmark.completed && 'opacity-30 grayscale')}>
@@ -190,46 +192,48 @@ function Achievements({ data }: { data: AppStudyCollection }) {
     return (
         <>
             <p className="m-0 text-title font-semibold text-page-title">{t(`${done} van de ${total} gehaald`, `${done} of ${total} unlocked`)}</p>
-            {known.map((entry) => {
-                const text = texts[entry.key];
-                const tiers = tiersOf(entry);
-                const next = tiers.find((tier) => !tier.achievedAt) ?? null;
-                const last = [...tiers].reverse().find((tier) => tier.achievedAt) ?? null;
-                const shown = next ?? tiers[tiers.length - 1];
-                const time = ACHIEVEMENT_IN_TIME.has(entry.key);
-                const amount = (value: number) => (time ? formatSpan(value) : String(value));
-                return (
-                    <Card key={entry.key} className="flex items-center gap-4">
-                        <BuildingImage building={text.building} width={72} />
-                        <div className="grid min-w-0 flex-1 gap-1.5">
-                            <CardTitle>{text.named(time ? Math.round(shown.target / 3600) : shown.target, shown.tier)}</CardTitle>
-                            <div className="flex gap-1.5" role="img" aria-label={tiers.map((tier) => `${tierNames[tier.tier]}${tier.achievedAt ? t(', gehaald', ', unlocked') : ''}`).join('. ')}>
-                                {tiers.map((tier) => (
-                                    <span
-                                        key={tier.tier}
-                                        className={cn('rounded-full px-2 py-0.5 text-small font-semibold', tier.achievedAt ? '' : 'border border-border text-fg-muted')}
-                                        style={tier.achievedAt ? { background: MEDAL[tier.tier], color: PIXEL.navy } : undefined}
-                                    >
-                                        {tierNames[tier.tier]}
-                                    </span>
-                                ))}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {known.map((entry) => {
+                    const text = texts[entry.key];
+                    const tiers = tiersOf(entry);
+                    const next = tiers.find((tier) => !tier.achievedAt) ?? null;
+                    const last = [...tiers].reverse().find((tier) => tier.achievedAt) ?? null;
+                    const shown = next ?? tiers[tiers.length - 1];
+                    const time = ACHIEVEMENT_IN_TIME.has(entry.key);
+                    const amount = (value: number) => (time ? formatSpan(value) : String(value));
+                    return (
+                        <Card key={entry.key} className="flex items-center gap-4">
+                            <BuildingImage building={text.building} width={72} />
+                            <div className="grid min-w-0 flex-1 gap-1.5">
+                                <CardTitle>{text.named(time ? Math.round(shown.target / 3600) : shown.target, shown.tier)}</CardTitle>
+                                <div className="flex gap-1.5" role="img" aria-label={tiers.map((tier) => `${tierNames[tier.tier]}${tier.achievedAt ? t(', gehaald', ', unlocked') : ''}`).join('. ')}>
+                                    {tiers.map((tier) => (
+                                        <span
+                                            key={tier.tier}
+                                            className={cn('rounded-full px-2 py-0.5 text-small font-semibold', tier.achievedAt ? '' : 'border border-border text-fg-muted')}
+                                            style={tier.achievedAt ? { background: MEDAL[tier.tier], color: PIXEL.navy } : undefined}
+                                        >
+                                            {tierNames[tier.tier]}
+                                        </span>
+                                    ))}
+                                </div>
+                                <Hint>{last ? t(`${tierNames[last.tier]} op ${formatDate(last.achievedAt as string)}`, `${tierNames[last.tier]} on ${formatDate(last.achievedAt as string)}`) : text.hint}</Hint>
+                                {next ? (
+                                    <>
+                                        <ProgressBar share={Math.min(1, next.progress / next.target)} />
+                                        <Hint>
+                                            {t(
+                                                `${amount(Math.min(next.progress, next.target))} van ${amount(next.target)} voor ${tierNames[next.tier].toLowerCase()}`,
+                                                `${amount(Math.min(next.progress, next.target))} of ${amount(next.target)} for ${tierNames[next.tier].toLowerCase()}`,
+                                            )}
+                                        </Hint>
+                                    </>
+                                ) : null}
                             </div>
-                            <Hint>{last ? t(`${tierNames[last.tier]} op ${formatDate(last.achievedAt as string)}`, `${tierNames[last.tier]} on ${formatDate(last.achievedAt as string)}`) : text.hint}</Hint>
-                            {next ? (
-                                <>
-                                    <ProgressBar share={Math.min(1, next.progress / next.target)} />
-                                    <Hint>
-                                        {t(
-                                            `${amount(Math.min(next.progress, next.target))} van ${amount(next.target)} voor ${tierNames[next.tier].toLowerCase()}`,
-                                            `${amount(Math.min(next.progress, next.target))} of ${amount(next.target)} for ${tierNames[next.tier].toLowerCase()}`,
-                                        )}
-                                    </Hint>
-                                </>
-                            ) : null}
-                        </div>
-                    </Card>
-                );
-            })}
+                        </Card>
+                    );
+                })}
+            </div>
         </>
     );
 }

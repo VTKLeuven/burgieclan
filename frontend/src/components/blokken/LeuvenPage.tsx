@@ -15,6 +15,7 @@ import { Island, useWidth, type IslandFigure, type IslandPerson } from './Island
 import { IslandViewer } from './IslandViewer';
 import { useGo } from './nav';
 import { NoteRow, noteFigures, sharedGroupId } from './Visit';
+import { Columns } from './Layout';
 import { LandmarkCard } from './Landmark';
 import { PeriodStepper, periods, rangeText } from './Period';
 import { ShowcaseTiles } from './Tiles';
@@ -150,124 +151,134 @@ export default function LeuvenPage() {
     const pickedLandmark = city?.landmarks?.find((landmark) => landmark.key === picked) ?? null;
 
     return (
-        <div className="grid gap-4">
-            <Segments
-                label={t('Periode', 'Period')}
-                value={period}
-                options={periods()}
-                onChange={(next) => {
-                    setPeriod(next);
-                    setBack(0);
-                    setAllBuilds(false);
-                }}
-            />
+        <>
+            <Columns
+                side={
+                    <>
+                        <LandmarkCard
+                            overview={overview}
+                            look={look}
+                            onChange={(next) => {
+                                apply(next);
+                                // A running session now counts towards another landmark.
+                                void resource.reload();
+                            }}
+                        />
+                        <ShowcaseTiles overview={overview} collection={collection.data} large />
+                        <YourWeek overview={overview} onChange={apply} />
+                    </>
+                }
+                below={
+                    <>
+                        {city ? <Subjects city={city} /> : null}
+                        {city && city.builds.length > 0 ? (
+                            <>
+                                <SectionHeading>{t('Wat je bouwde', 'What you built')}</SectionHeading>
+                                <Builds city={city} theme={look.theme} all={allBuilds} onToggle={() => setAllBuilds((current) => !current)} />
+                            </>
+                        ) : null}
+                    </>
+                }
+            >
+                <Segments
+                    label={t('Periode', 'Period')}
+                    value={period}
+                    options={periods()}
+                    onChange={(next) => {
+                        setPeriod(next);
+                        setBack(0);
+                        setAllBuilds(false);
+                    }}
+                />
 
-            {!city ? (
-                <Card>
-                    {resource.error ? (
-                        <div className="grid justify-items-center gap-3 py-4">
-                            <p className="m-0 text-body text-fg-muted">{messageFor(resource.error)}</p>
-                            <button type="button" className="vtk-button" onClick={() => void resource.reload()}>
-                                {t('Opnieuw proberen', 'Try again')}
+                {!city ? (
+                    <Card>
+                        {resource.error ? (
+                            <div className="grid justify-items-center gap-3 py-4">
+                                <p className="m-0 text-body text-fg-muted">{messageFor(resource.error)}</p>
+                                <button type="button" className="vtk-button" onClick={() => void resource.reload()}>
+                                    {t('Opnieuw proberen', 'Try again')}
+                                </button>
+                            </div>
+                        ) : (
+                            <p className="m-0 py-4 text-center text-body text-fg-muted">{t('Je eiland ophalen...', 'Loading your island...')}</p>
+                        )}
+                    </Card>
+                ) : (
+                    <>
+                        <PeriodStepper
+                            title={formatSpan(city.seconds)}
+                            line={`${rangeText(city)}, ${city.builds.length} ${city.builds.length === 1 ? t('gebouw', 'building') : t('gebouwen', 'buildings')}`}
+                            hasOlder={city.hasOlder}
+                            back={back}
+                            onBack={setBack}
+                        />
+                        <div
+                            className="relative flex justify-center rounded-panel p-3"
+                            style={{ background: islandSky(dusk) }}
+                        >
+                            <div ref={frame} className="w-full max-w-[760px]">
+                                {renderIsland(width)}
+                            </div>
+                            {/* Over the whole window, to zoom in and click the buildings. */}
+                            <button
+                                type="button"
+                                aria-label={t('Je eiland over het hele scherm', 'Your island full screen')}
+                                title={t('Over het hele scherm', 'Full screen')}
+                                onClick={() => setZoomed(true)}
+                                className="absolute top-2 right-2 z-[100002] flex size-8 items-center justify-center rounded-full bg-surface hover:bg-surface-hover"
+                            >
+                                <Maximize2 className="size-4 text-page-title" aria-hidden="true" />
                             </button>
                         </div>
-                    ) : (
-                        <p className="m-0 py-4 text-center text-body text-fg-muted">{t('Je eiland ophalen...', 'Loading your island...')}</p>
-                    )}
-                </Card>
-            ) : (
-                <>
-                    <PeriodStepper
-                        title={formatSpan(city.seconds)}
-                        line={`${rangeText(city)}, ${city.builds.length} ${city.builds.length === 1 ? t('gebouw', 'building') : t('gebouwen', 'buildings')}`}
-                        hasOlder={city.hasOlder}
-                        back={back}
-                        onBack={setBack}
-                    />
-                    <div
-                        className="relative flex justify-center rounded-panel p-3"
-                        style={{ background: islandSky(dusk) }}
-                    >
-                        <div ref={frame} className="w-full max-w-[560px]">
-                            {renderIsland(width)}
-                        </div>
-                        {/* Over the whole window, to zoom in and click the buildings. */}
-                        <button
-                            type="button"
-                            aria-label={t('Je eiland over het hele scherm', 'Your island full screen')}
-                            title={t('Over het hele scherm', 'Full screen')}
-                            onClick={() => setZoomed(true)}
-                            className="absolute top-2 right-2 z-[100002] flex size-8 items-center justify-center rounded-full bg-surface hover:bg-surface-hover"
-                        >
-                            <Maximize2 className="size-4 text-page-title" aria-hidden="true" />
-                        </button>
-                    </div>
-                    {city.builds.length === 0 && !city.landmarks?.length ? (
-                        <Hint>{t('Hier staat nog niets. Werk in Blokken een gebouw af.', 'Nothing here yet. Finish a building under Blokken.')}</Hint>
-                    ) : city.builds.length > MAX_PLOTS ? (
-                        <Hint>{t(`Je laatste ${MAX_PLOTS} gebouwen staan erop.`, `Your last ${MAX_PLOTS} buildings are shown.`)}</Hint>
-                    ) : (city.visitors?.length ?? 0) > 0 && back === 0 ? (
-                        <Hint>{t('Er wandelt vandaag iemand bijzonders rond. Klik erop.', 'Someone special is walking around today. Click them.')}</Hint>
-                    ) : null}
-                    {ruins > 0 ? (
-                        <Hint>
-                            {ruins === 1
-                                ? t(
-                                      'Een werf die niet af raakte, is ingestort. Klik op je eiland en dan op de ruïne om ze te ruimen.',
-                                      'A site that was never finished has collapsed. Click your island, then the ruin, to clear it.',
-                                  )
-                                : t(
-                                      `${ruins} werven die niet af raakten, zijn ingestort. Klik op je eiland en dan op een ruïne om ze te ruimen.`,
-                                      `${ruins} sites that were never finished have collapsed. Click your island, then a ruin, to clear it.`,
-                                  )}
-                        </Hint>
-                    ) : null}
-                    {back === 0 ? <MyBirdsCard overview={overview} /> : null}
-                    {city.notes && city.notes.length > 0 ? (
-                        <>
-                            <SectionHeading>{t('Op bezoek geweest', 'Visitors')}</SectionHeading>
-                            <ul className="vtk-list">
-                                {city.notes.map((note) => {
-                                    const groupId = sharedGroupId(overview, note.from.userId);
-                                    const built = city.builds.find((build) => build.id === note.buildId);
-                                    return (
-                                        <NoteRow
-                                            key={note.id}
-                                            note={note}
-                                            building={built ? buildingName(built.building) : null}
-                                            onVisit={
-                                                groupId
-                                                    ? () => go(`/blokken/groep/${encodeURIComponent(groupId)}/lid/${encodeURIComponent(note.from.userId)}/bezoek`)
-                                                    : undefined
-                                            }
-                                            onRemove={note.removable ? () => setRemoving(note) : undefined}
-                                        />
-                                    );
-                                })}
-                            </ul>
-                        </>
-                    ) : null}
-                </>
-            )}
-
-            <LandmarkCard
-                overview={overview}
-                look={look}
-                onChange={(next) => {
-                    apply(next);
-                    // A running session now counts towards another landmark.
-                    void resource.reload();
-                }}
-            />
-            <ShowcaseTiles overview={overview} collection={collection.data} large />
-            <YourWeek overview={overview} onChange={apply} />
-            {city ? <Subjects city={city} /> : null}
-            {city && city.builds.length > 0 ? (
-                <>
-                    <SectionHeading>{t('Wat je bouwde', 'What you built')}</SectionHeading>
-                    <Builds city={city} theme={look.theme} all={allBuilds} onToggle={() => setAllBuilds((current) => !current)} />
-                </>
-            ) : null}
+                        {city.builds.length === 0 && !city.landmarks?.length ? (
+                            <Hint>{t('Hier staat nog niets. Werk in Blokken een gebouw af.', 'Nothing here yet. Finish a building under Blokken.')}</Hint>
+                        ) : city.builds.length > MAX_PLOTS ? (
+                            <Hint>{t(`Je laatste ${MAX_PLOTS} gebouwen staan erop.`, `Your last ${MAX_PLOTS} buildings are shown.`)}</Hint>
+                        ) : (city.visitors?.length ?? 0) > 0 && back === 0 ? (
+                            <Hint>{t('Er wandelt vandaag iemand bijzonders rond. Klik erop.', 'Someone special is walking around today. Click them.')}</Hint>
+                        ) : null}
+                        {ruins > 0 ? (
+                            <Hint>
+                                {ruins === 1
+                                    ? t(
+                                          'Een werf die niet af raakte, is ingestort. Klik op je eiland en dan op de ruïne om ze te ruimen.',
+                                          'A site that was never finished has collapsed. Click your island, then the ruin, to clear it.',
+                                      )
+                                    : t(
+                                          `${ruins} werven die niet af raakten, zijn ingestort. Klik op je eiland en dan op een ruïne om ze te ruimen.`,
+                                          `${ruins} sites that were never finished have collapsed. Click your island, then a ruin, to clear it.`,
+                                      )}
+                            </Hint>
+                        ) : null}
+                        {back === 0 ? <MyBirdsCard overview={overview} /> : null}
+                        {city.notes && city.notes.length > 0 ? (
+                            <>
+                                <SectionHeading>{t('Op bezoek geweest', 'Visitors')}</SectionHeading>
+                                <ul className="vtk-list">
+                                    {city.notes.map((note) => {
+                                        const groupId = sharedGroupId(overview, note.from.userId);
+                                        const built = city.builds.find((build) => build.id === note.buildId);
+                                        return (
+                                            <NoteRow
+                                                key={note.id}
+                                                note={note}
+                                                building={built ? buildingName(built.building) : null}
+                                                onVisit={
+                                                    groupId
+                                                        ? () => go(`/blokken/groep/${encodeURIComponent(groupId)}/lid/${encodeURIComponent(note.from.userId)}/bezoek`)
+                                                        : undefined
+                                                }
+                                                onRemove={note.removable ? () => setRemoving(note) : undefined}
+                                            />
+                                        );
+                                    })}
+                                </ul>
+                            </>
+                        ) : null}
+                    </>
+                )}
+            </Columns>
 
             {find ? <VisitorSheet find={find} onClose={() => setFind(null)} /> : null}
             <Confirm
@@ -385,7 +396,7 @@ export default function LeuvenPage() {
                     }}
                 />
             ) : null}
-        </div>
+        </>
     );
 }
 

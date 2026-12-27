@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { BlokError, fetchStudyBreak, messageFor, replyToStudyBreak, useBlokResource } from './api';
 import { Card, Hint, MemberAvatar, SectionHeading } from './Art';
 import { useBlokken } from './BlokkenShell';
+import { Halves } from './Layout';
 import { formatTime, t } from './lib/lang';
 import type { AppStudyBreakErrorCode, AppStudyBreakRequest, AppStudyGroup, AppStudyMemberState } from './lib/vtkContract';
 
@@ -202,38 +203,45 @@ export function PausePage({ groupId, id }: { groupId: string; id: string }) {
                 )
             ) : null}
 
-            <SectionHeading>{t(`Komen eraan (${request.coming.length})`, `Coming (${request.coming.length})`)}</SectionHeading>
-            {request.coming.length === 0 ? (
-                <Hint>{t('Nog niemand.', 'Nobody yet.')}</Hint>
-            ) : (
-                <ul className="vtk-list">
-                    {request.coming.map((entry) => (
-                        <PersonRow
-                            key={entry.userId}
-                            member={memberOf.get(entry.userId)}
-                            name={entry.userId === viewerId ? t('Jij', 'You') : entry.name}
-                            detail={t(`om ${formatTime(entry.at)}`, `at ${formatTime(entry.at)}`)}
-                            done
-                        />
-                    ))}
-                </ul>
-            )}
-
-            {waiting.length > 0 ? (
-                <>
-                    <SectionHeading>{t('Nog niet geantwoord', 'No reply yet')}</SectionHeading>
-                    <ul className="vtk-list">
-                        {waiting.map((member) => (
-                            <PersonRow
-                                key={member.userId}
-                                member={member}
-                                name={member.isYou ? t('Jij', 'You') : member.name}
-                                detail={member.studying ? t('nu bezig', 'studying now') : member.paused ? t('pauze', 'on a break') : null}
-                            />
-                        ))}
-                    </ul>
-                </>
-            ) : null}
+            <Halves
+                left={
+                    <>
+                        <SectionHeading>{t(`Komen eraan (${request.coming.length})`, `Coming (${request.coming.length})`)}</SectionHeading>
+                        {request.coming.length === 0 ? (
+                            <Hint>{t('Nog niemand.', 'Nobody yet.')}</Hint>
+                        ) : (
+                            <ul className="vtk-list">
+                                {request.coming.map((entry) => (
+                                    <PersonRow
+                                        key={entry.userId}
+                                        member={memberOf.get(entry.userId)}
+                                        name={entry.userId === viewerId ? t('Jij', 'You') : entry.name}
+                                        detail={t(`om ${formatTime(entry.at)}`, `at ${formatTime(entry.at)}`)}
+                                        done
+                                    />
+                                ))}
+                            </ul>
+                        )}
+                    </>
+                }
+                right={
+                    waiting.length > 0 ? (
+                        <>
+                            <SectionHeading>{t('Nog niet geantwoord', 'No reply yet')}</SectionHeading>
+                            <ul className="vtk-list">
+                                {waiting.map((member) => (
+                                    <PersonRow
+                                        key={member.userId}
+                                        member={member}
+                                        name={member.isYou ? t('Jij', 'You') : member.name}
+                                        detail={member.studying ? t('nu bezig', 'studying now') : member.paused ? t('pauze', 'on a break') : null}
+                                    />
+                                ))}
+                            </ul>
+                        </>
+                    ) : null
+                }
+            />
         </div>
     );
 }

@@ -286,8 +286,7 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
                         })}
                     </nav>
                 )}
-                {/* The pages themselves are made for one reading column, as in the app. */}
-                <div className="mx-auto max-w-[816px]">{children}</div>
+                {children}
             </div>
         </>
     );

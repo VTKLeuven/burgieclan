@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { fetchStudyStats, messageFor, useBlokResource } from './api';
 import { Card, CardTitle, Fact, Hint, Segments } from './Art';
 import { BarCard, RowsCard, YearCard, type Bar } from './Charts';
+import { Halves } from './Layout';
 import { PeriodStepper, periods, rangeText } from './Period';
 import { SittingList, Timeline } from './Sittings';
 import { clockText, count, formatSpan, intlLocale, isEnglish, shortDay, t, todayInLeuven } from './lib/lang';
@@ -105,7 +106,7 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
     return (
         <>
             <Card>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
                     <Fact label={previous(stats.period)} value={formatSpan(stats.previousSeconds)} />
                     {oneDay ? (
                         <Fact label={t('Dagdoel', 'Daily goal')} value={goals > 0 ? t('Gehaald', 'Reached') : t('Niet gehaald', 'Not reached')} />
@@ -144,74 +145,80 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
                 <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
             ) : null}
 
-            {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} pieces={oneDay} /> : null}
-
-            {stats.rhythm ? (
-                <Card>
-                    <CardTitle className="mb-3">{t('Je ritme', 'Your rhythm')}</CardTitle>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4">
-                        {oneDay ? (
-                            <>
-                                <Fact label={t('Begonnen om', 'Started at')} value={clockText(stats.rhythm.earliestStart)} />
-                                <Fact label={t('Gestopt om', 'Stopped at')} value={clockText(stats.rhythm.latestEnd)} />
-                            </>
-                        ) : (
-                            <>
-                                <Fact label={t('Gemiddeld begonnen om', 'Average start')} value={clockText(stats.rhythm.averageStart)} />
-                                <Fact label={t('Gemiddeld gestopt om', 'Average finish')} value={clockText(stats.rhythm.averageEnd)} />
-                                <Fact label={t('Vroegste begin', 'Earliest start')} value={clockText(stats.rhythm.earliestStart)} />
-                                <Fact label={t('Laatste einde', 'Latest finish')} value={clockText(stats.rhythm.latestEnd)} />
-                            </>
+            <Halves
+                left={
+                    <>
+                        {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} pieces={oneDay} /> : null}
+                        {stats.rhythm ? (
+                            <Card>
+                                <CardTitle className="mb-3">{t('Je ritme', 'Your rhythm')}</CardTitle>
+                                <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4">
+                                    {oneDay ? (
+                                        <>
+                                            <Fact label={t('Begonnen om', 'Started at')} value={clockText(stats.rhythm.earliestStart)} />
+                                            <Fact label={t('Gestopt om', 'Stopped at')} value={clockText(stats.rhythm.latestEnd)} />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Fact label={t('Gemiddeld begonnen om', 'Average start')} value={clockText(stats.rhythm.averageStart)} />
+                                            <Fact label={t('Gemiddeld gestopt om', 'Average finish')} value={clockText(stats.rhythm.averageEnd)} />
+                                            <Fact label={t('Vroegste begin', 'Earliest start')} value={clockText(stats.rhythm.earliestStart)} />
+                                            <Fact label={t('Laatste einde', 'Latest finish')} value={clockText(stats.rhythm.latestEnd)} />
+                                        </>
+                                    )}
+                                </div>
+                            </Card>
+                        ) : null}
+                        <RowsCard title={t('Per vak', 'Per course')} rows={stats.subjects.map((subject) => ({ label: subject.name ?? t('Zonder vak', 'No course'), seconds: subject.seconds }))} />
+                        {stats.modes && stats.modes.length > 1 ? (
+                            <RowsCard title={t('Per manier', 'Per mode')} rows={stats.modes.map((entry) => ({ label: modeName(entry.mode), seconds: entry.seconds }))} />
+                        ) : null}
+                    </>
+                }
+                right={
+                    <>
+                        {stats.period === 'jaar' ? (
+                            <BarCard title={t('Per maand', 'Per month')} bars={monthBars(stats)} />
+                        ) : oneDay ? null : (
+                            <BarCard title={t('Per dag', 'Per day')} bars={dayBars(stats, names)} />
                         )}
-                    </div>
-                </Card>
-            ) : null}
-
-            {stats.period === 'jaar' ? (
-                <>
-                    <BarCard title={t('Per maand', 'Per month')} bars={monthBars(stats)} />
-                    <YearCard days={stats.days} monthName={(month) => monthName(month)} today={todayInLeuven()} />
-                </>
-            ) : oneDay ? null : (
-                <BarCard title={t('Per dag', 'Per day')} bars={dayBars(stats, names)} />
-            )}
-            <BarCard
-                title={t('Per uur', 'Per hour')}
-                bars={stats.hours.map((seconds, hour) => ({
-                    key: String(hour),
-                    title: t(`${hour} tot ${hour + 1} uur`, `${hour}:00 to ${hour + 1}:00`),
-                    label: hour % 6 === 0 ? t(`${hour}u`, `${hour}h`) : undefined,
-                    seconds,
-                }))}
+                        <BarCard
+                            title={t('Per uur', 'Per hour')}
+                            bars={stats.hours.map((seconds, hour) => ({
+                                key: String(hour),
+                                title: t(`${hour} tot ${hour + 1} uur`, `${hour}:00 to ${hour + 1}:00`),
+                                label: hour % 6 === 0 ? t(`${hour}u`, `${hour}h`) : undefined,
+                                seconds,
+                            }))}
+                        />
+                        {stats.period === 'maand' || stats.period === 'jaar' ? (
+                            <BarCard
+                                title={t('Per weekdag', 'Per weekday')}
+                                bars={names.map((name, index) => ({
+                                    key: name,
+                                    title: name,
+                                    label: name.slice(0, isEnglish() ? 3 : 2),
+                                    seconds: stats.days.filter((day) => weekday(day.date) === index).reduce((sum, day) => sum + day.seconds, 0),
+                                }))}
+                            />
+                        ) : null}
+                        <RowsCard
+                            title={t('Per dagdeel', 'Per part of the day')}
+                            rows={dayparts()
+                                .map((part) => ({ label: part.label, seconds: stats.hours.slice(part.from, part.to).reduce((sum, value) => sum + value, 0) }))
+                                .filter((row) => row.seconds > 0)}
+                        />
+                        {stats.lengths ? (
+                            <BarCard
+                                title={t('Hoelang je zat', 'How long you sat')}
+                                format={times}
+                                bars={stats.lengths.map((value, index) => ({ key: String(index), title: lengthLabel(index), label: lengthLabel(index), seconds: value }))}
+                            />
+                        ) : null}
+                        {stats.period === 'jaar' ? <YearCard days={stats.days} monthName={(month) => monthName(month)} today={todayInLeuven()} /> : null}
+                    </>
+                }
             />
-            {stats.period === 'maand' || stats.period === 'jaar' ? (
-                <BarCard
-                    title={t('Per weekdag', 'Per weekday')}
-                    bars={names.map((name, index) => ({
-                        key: name,
-                        title: name,
-                        label: name.slice(0, isEnglish() ? 3 : 2),
-                        seconds: stats.days.filter((day) => weekday(day.date) === index).reduce((sum, day) => sum + day.seconds, 0),
-                    }))}
-                />
-            ) : null}
-            <RowsCard
-                title={t('Per dagdeel', 'Per part of the day')}
-                rows={dayparts()
-                    .map((part) => ({ label: part.label, seconds: stats.hours.slice(part.from, part.to).reduce((sum, value) => sum + value, 0) }))
-                    .filter((row) => row.seconds > 0)}
-            />
-            {stats.lengths ? (
-                <BarCard
-                    title={t('Hoelang je zat', 'How long you sat')}
-                    format={times}
-                    bars={stats.lengths.map((value, index) => ({ key: String(index), title: lengthLabel(index), label: lengthLabel(index), seconds: value }))}
-                />
-            ) : null}
-            <RowsCard title={t('Per vak', 'Per course')} rows={stats.subjects.map((subject) => ({ label: subject.name ?? t('Zonder vak', 'No course'), seconds: subject.seconds }))} />
-            {stats.modes && stats.modes.length > 1 ? (
-                <RowsCard title={t('Per manier', 'Per mode')} rows={stats.modes.map((entry) => ({ label: modeName(entry.mode), seconds: entry.seconds }))} />
-            ) : null}
         </>
     );
 }
@@ -244,7 +251,7 @@ function AllTime({ stats }: { stats: AppStudyStats }) {
     return (
         <Card>
             <CardTitle className="mb-3">{t('Sinds je begon', 'Since you started')}</CardTitle>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
                 <Fact label={t('Samen', 'Total')} value={formatSpan(allTime.seconds)} />
                 <Fact label={t('Gestudeerd op', 'Studied on')} value={days(allTime.days)} />
                 <Fact label={t('Dagdoel op rij, nu', 'Goal streak, now')} value={days(allTime.streak)} />

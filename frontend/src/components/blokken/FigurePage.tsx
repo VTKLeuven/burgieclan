@@ -421,7 +421,7 @@ function Tiles({
     const worn = current === null ? null : studyLookBase(part, current);
     const versions = worn === null ? [] : studyLookVariants(part, worn);
     return (
-        <div className="grid grid-flow-row-dense grid-cols-3 gap-2 sm:grid-cols-4">
+        <div className="grid grid-flow-row-dense grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
             {none ? <Tile part={part} look={look} name={null} label={none} on={current === null} preview={preview} onClick={() => onPick(null)} /> : null}
             {names.map((name) => {
                 const on = selected ? selected.includes(name) : worn === name;

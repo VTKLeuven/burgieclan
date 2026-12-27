@@ -27,6 +27,7 @@ import { Collapse } from './Collapse';
 import { useBlokken } from './BlokkenShell';
 import { currentGroup, getPref, liveLine, presentMembers, setPref, shopErrorText } from './groups';
 import { Island } from './Island';
+import { Columns } from './Layout';
 import { canChooseLandmark, currentLandmark, LandmarkPicker, landmarkTitle } from './Landmark';
 import { AvatarStack } from './Members';
 import { SubjectPicker, SubjectsEditor, TaskList, useTimetable } from './Subjects';
@@ -135,74 +136,80 @@ export default function StartPage() {
     const look = { theme: themeToday(overview.theme), night: false };
 
     return (
-        <div className="grid gap-4">
-            {session ? (
-                <Busy
-                    overview={overview}
-                    session={session}
-                    elapsed={elapsed}
-                    busy={busy}
-                    onPause={() => void call(() => updateStudySession({ action: session.paused ? 'resume' : 'pause' }))}
-                    onSkipBreak={() => void call(() => updateStudySession({ action: 'skipBreak' }))}
-                    onStop={() => void stop()}
-                    onTasks={saveTasks}
-                    timetable={timetable}
-                    onSubject={(subject) => void call(() => updateStudySession({ action: 'heartbeat', subject }))}
-                    away={
-                        session.awaySince ? (
-                            <Forgotten
-                                session={session}
-                                busy={busy}
-                                onKeep={() => void call(() => updateStudySession({ action: 'countAway' }))}
-                                onStopAt={(at) => void stop(at)}
+        <>
+            <Columns
+                side={
+                    <>
+                        <div className="flex gap-3">
+                            <Door
+                                href={group ? `/blokken/groep/${encodeURIComponent(group.id)}` : '/blokken/groep/nieuw'}
+                                picture={group && present.length > 0 ? <AvatarStack members={present} /> : <Users className="size-7 text-page-title" aria-hidden="true" />}
+                                title={group?.name ?? t('Blok samen', 'Study together')}
+                                line={group ? liveLine(group) : t('Maak een groep', 'Create a group')}
                             />
-                        ) : undefined
-                    }
-                />
-            ) : (
-                <Start
-                    overview={overview}
-                    timetable={timetable}
-                    busy={busy}
-                    onStart={(input) => void call(() => startStudySession(input))}
-                    onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
-                    onOverview={apply}
-                    collection={collection.data}
-                />
-            )}
-
-            <div className="flex gap-3">
-                <Door
-                    href={group ? `/blokken/groep/${encodeURIComponent(group.id)}` : '/blokken/groep/nieuw'}
-                    picture={group && present.length > 0 ? <AvatarStack members={present} /> : <Users className="size-7 text-page-title" aria-hidden="true" />}
-                    title={group?.name ?? t('Blok samen', 'Study together')}
-                    line={group ? liveLine(group) : t('Maak een groep', 'Create a group')}
-                />
-                <Door
-                    href="/blokken/leuven"
-                    picture={
-                        landmark ? (
-                            <LandmarkImage landmark={landmark} look={look} width={40} />
-                        ) : (
-                            <Island plots={plotsOf((city.data?.builds ?? []).slice(-12))} look={look} width={56} label="" />
-                        )
-                    }
-                    title={t('Mijn Leuven', 'My Leuven')}
-                    line={
-                        landmark
-                            ? `${buildingName(landmark.key)}, ${landmarkLine(landmark)}`
-                            : canChooseLandmark(overview)
-                              ? t('Kies een groot bouwwerk', 'Choose a landmark')
-                              : t(`${formatSpan(overview.weekSeconds)} deze week`, `${formatSpan(overview.weekSeconds)} this week`)
-                    }
-                />
-            </div>
-            <FriendsRow overview={overview} />
-            <ShowcaseTiles overview={overview} collection={collection.data} />
-            {/* Your next exam, or the question to fill them in (December 2026): under the tiles, above your landmark. */}
-            {!session && exams ? <NextExamCard exams={exams} /> : null}
-            {/* Whoever builds a landmark sees it here, under the tiles; without one the question is above, in `Start`. */}
-            {!session && landmark ? <LandmarkPill landmark={landmark} onClick={() => setLandmarkOpen(true)} /> : null}
+                            <Door
+                                href="/blokken/leuven"
+                                picture={
+                                    landmark ? (
+                                        <LandmarkImage landmark={landmark} look={look} width={40} />
+                                    ) : (
+                                        <Island plots={plotsOf((city.data?.builds ?? []).slice(-12))} look={look} width={56} label="" />
+                                    )
+                                }
+                                title={t('Mijn Leuven', 'My Leuven')}
+                                line={
+                                    landmark
+                                        ? `${buildingName(landmark.key)}, ${landmarkLine(landmark)}`
+                                        : canChooseLandmark(overview)
+                                          ? t('Kies een groot bouwwerk', 'Choose a landmark')
+                                          : t(`${formatSpan(overview.weekSeconds)} deze week`, `${formatSpan(overview.weekSeconds)} this week`)
+                                }
+                            />
+                        </div>
+                        <FriendsRow overview={overview} />
+                        <ShowcaseTiles overview={overview} collection={collection.data} />
+                        {/* Your next exam, or the question to fill them in (December 2026): under the tiles, above your landmark. */}
+                        {!session && exams ? <NextExamCard exams={exams} /> : null}
+                        {/* Whoever builds a landmark sees it here, under the tiles; without one the question is above, in `Start`. */}
+                        {!session && landmark ? <LandmarkPill landmark={landmark} onClick={() => setLandmarkOpen(true)} /> : null}
+                    </>
+                }
+            >
+                {session ? (
+                    <Busy
+                        overview={overview}
+                        session={session}
+                        elapsed={elapsed}
+                        busy={busy}
+                        onPause={() => void call(() => updateStudySession({ action: session.paused ? 'resume' : 'pause' }))}
+                        onSkipBreak={() => void call(() => updateStudySession({ action: 'skipBreak' }))}
+                        onStop={() => void stop()}
+                        onTasks={saveTasks}
+                        timetable={timetable}
+                        onSubject={(subject) => void call(() => updateStudySession({ action: 'heartbeat', subject }))}
+                        away={
+                            session.awaySince ? (
+                                <Forgotten
+                                    session={session}
+                                    busy={busy}
+                                    onKeep={() => void call(() => updateStudySession({ action: 'countAway' }))}
+                                    onStopAt={(at) => void stop(at)}
+                                />
+                            ) : undefined
+                        }
+                    />
+                ) : (
+                    <Start
+                        overview={overview}
+                        timetable={timetable}
+                        busy={busy}
+                        onStart={(input) => void call(() => startStudySession(input))}
+                        onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
+                        onOverview={apply}
+                        collection={collection.data}
+                    />
+                )}
+            </Columns>
             <Sheet open={landmarkOpen} title={landmarkTitle()} onClose={() => setLandmarkOpen(false)} size="xl">
                 <LandmarkPicker overview={overview} onChange={apply} onDone={() => setLandmarkOpen(false)} />
             </Sheet>
@@ -220,7 +227,7 @@ export default function StartPage() {
                     onClose={() => setFinished(null)}
                 />
             ) : null}
-        </div>
+        </>
     );
 }
 

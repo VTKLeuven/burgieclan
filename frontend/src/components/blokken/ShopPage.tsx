@@ -131,219 +131,226 @@ export default function ShopPage() {
                     )}
                 </Hint>
             </div>
-            <Link href="/blokken/figuur" className="vtk-list-row vtk-list-row-hover vtk-panel">
-                {shop.look ? (
-                    <FigurePortrait look={shop.look} size={56} />
-                ) : (
-                    <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-surface-muted">
-                        <UserRound className="size-6 text-page-title" aria-hidden="true" />
-                    </span>
-                )}
-                <span className="grid min-w-0 flex-1">
-                    <span className="text-body font-semibold text-fg">{t('Je figuur', 'Your figure')}</span>
-                    <span className="text-small text-fg-muted">
-                        {shop.look
-                            ? t('Kapsel, kleren en wat bij je richting hoort.', 'Hair, clothes and what fits your programme.')
-                            : t('Maak jezelf als blokjesfiguur, voor je groep en de groepsfoto.', 'Make yourself as a block figure, for your group and the group photo.')}
-                    </span>
-                </span>
-                <ChevronRight className="size-5 text-fg-muted" aria-hidden="true" />
-            </Link>
-            {/* Whoever wears an avatar, figure or drawing puts their photo of vtk.be back here. Before, that was only
-                possible by clicking the avatar you wear once more, and nobody found that. */}
-            {shop.avatar !== null ? (
-                <Card className="flex items-start gap-3">
-                    {photo ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={photo} alt="" className="size-14 shrink-0 rounded-2xl bg-surface-muted object-cover" />
-                    ) : (
-                        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-surface-muted">
-                            <UserRound className="size-6 text-page-title" aria-hidden="true" />
-                        </span>
-                    )}
-                    <div className="grid min-w-0 flex-1 justify-items-start gap-1">
-                        <CardTitle>{t('Je foto', 'Your photo')}</CardTitle>
-                        <Hint>
-                            {t(
-                                'In je groep staat nu je avatar. Je kan altijd terug naar je foto van vtk.be.',
-                                'Your group now shows your avatar. You can always go back to your vtk.be photo.',
+            {/* On a wide screen what you picked stands beside the shelves and stays in view; elsewhere above them. */}
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_380px]">
+                <div className="grid grid-cols-1 gap-4 xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1">
+                        <Link href="/blokken/figuur" className="vtk-list-row vtk-list-row-hover vtk-panel">
+                            {shop.look ? (
+                                <FigurePortrait look={shop.look} size={56} />
+                            ) : (
+                                <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-surface-muted">
+                                    <UserRound className="size-6 text-page-title" aria-hidden="true" />
+                                </span>
                             )}
-                        </Hint>
-                        <button type="button" className="vtk-button mt-1" disabled={busy} onClick={() => void run([{ avatar: null }])}>
-                            {t('Mijn foto terugzetten', 'Use my photo again')}
-                        </button>
-                    </div>
-                </Card>
-            ) : null}
-            <Segments
-                label={t('Winkel', 'Shop')}
-                value={tab}
-                options={[
-                    { value: 'burgie', label: 'Burgie' },
-                    { value: 'dieren', label: t('Dieren', 'Animals') },
-                    { value: 'verdiend', label: t('Verdiend', 'Earned') },
-                    { value: 'themas', label: t('Eiland', 'Island') },
-                ]}
-                onChange={setTab}
-            />
-
-            {tab === 'themas' ? (
-                <>
-                    {(shop.buildings ?? []).length > 0 ? (
-                        <>
-                            <SectionHeading>{t('Gebouwen', 'Buildings')}</SectionHeading>
-                            <Hint>{t('Deze gebouwen ontgrendel je eerst; daarna bouw je ze zo vaak je wil.', 'Unlock these buildings first; after that, build them as often as you like.')}</Hint>
-                            {byPrice(shop.buildings ?? []).map((building) => {
-                                const has = shop.owned.includes(`building:${building.key}`);
-                                return (
-                                    <Card key={building.key} className="flex items-center gap-4">
-                                        <BuildingImage building={building.key} width={96} />
-                                        <div className="grid flex-1 justify-items-start gap-1">
-                                            <CardTitle>{buildingName(building.key)}</CardTitle>
-                                            <Hint>{formatSpan(minutesOf(building.key) * 60)}</Hint>
-                                            <button
-                                                type="button"
-                                                className={cn('vtk-button mt-1', !has && 'vtk-button-primary')}
-                                                disabled={busy || has || shop.coins < building.price}
-                                                onClick={() => void run([{ buy: `building:${building.key}` }])}
-                                            >
-                                                {has
-                                                    ? t('Ontgrendeld', 'Unlocked')
-                                                    : shop.coins < building.price
-                                                      ? t(`Nog ${building.price - shop.coins} bakstenen te gaan`, `${building.price - shop.coins} bricks to go`)
-                                                      : t(`Ontgrendelen voor ${building.price} bakstenen`, `Unlock for ${building.price} bricks`)}
-                                            </button>
-                                        </div>
-                                    </Card>
-                                );
-                            })}
-                            <SectionHeading>{t("Thema's", 'Themes')}</SectionHeading>
-                        </>
-                    ) : null}
-                    {byPrice(STUDY_THEMES).map((theme) => {
-                        const has = shop.owned.includes(`theme:${theme.key}`);
-                        const active = shop.theme === theme.key;
-                        return (
-                            <Card key={theme.key} className="flex items-center gap-4">
-                                <Island plots={PREVIEW} look={{ theme: theme.key, night: false }} width={132} label={t(`Voorbeeld van ${themes[theme.key]}`, `Preview of ${themes[theme.key]}`)} />
-                                <div className="grid flex-1 justify-items-start gap-2">
-                                    <CardTitle>{themes[theme.key]}</CardTitle>
-                                    <button
-                                        type="button"
-                                        className={cn('vtk-button', !has && 'vtk-button-primary')}
-                                        disabled={busy || active || (!has && shop.coins < theme.price)}
-                                        onClick={() => void run(has ? [{ theme: theme.key }] : [{ buy: `theme:${theme.key}` }, { theme: theme.key }])}
-                                    >
-                                        {buyLabel(shop.coins, theme.price, has, active, t('Kiezen', 'Choose'), t('Gekozen', 'Chosen'))}
+                            <span className="grid min-w-0 flex-1">
+                                <span className="text-body font-semibold text-fg">{t('Je figuur', 'Your figure')}</span>
+                                <span className="text-small text-fg-muted">
+                                    {shop.look
+                                        ? t('Kapsel, kleren en wat bij je richting hoort.', 'Hair, clothes and what fits your programme.')
+                                        : t('Maak jezelf als blokjesfiguur, voor je groep en de groepsfoto.', 'Make yourself as a block figure, for your group and the group photo.')}
+                                </span>
+                            </span>
+                            <ChevronRight className="size-5 text-fg-muted" aria-hidden="true" />
+                        </Link>
+                        {/* Whoever wears an avatar, figure or drawing puts their photo of vtk.be back here. Before, that was only
+                            possible by clicking the avatar you wear once more, and nobody found that. */}
+                        {shop.avatar !== null ? (
+                            <Card className="flex items-start gap-3">
+                                {photo ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={photo} alt="" className="size-14 shrink-0 rounded-2xl bg-surface-muted object-cover" />
+                                ) : (
+                                    <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-surface-muted">
+                                        <UserRound className="size-6 text-page-title" aria-hidden="true" />
+                                    </span>
+                                )}
+                                <div className="grid min-w-0 flex-1 justify-items-start gap-1">
+                                    <CardTitle>{t('Je foto', 'Your photo')}</CardTitle>
+                                    <Hint>
+                                        {t(
+                                            'In je groep staat nu je avatar. Je kan altijd terug naar je foto van vtk.be.',
+                                            'Your group now shows your avatar. You can always go back to your vtk.be photo.',
+                                        )}
+                                    </Hint>
+                                    <button type="button" className="vtk-button mt-1" disabled={busy} onClick={() => void run([{ avatar: null }])}>
+                                        {t('Mijn foto terugzetten', 'Use my photo again')}
                                     </button>
                                 </div>
                             </Card>
-                        );
-                    })}
-                </>
-            ) : (
-                <>
-                    <Card className="grid gap-3">
-                        <div className="flex items-center gap-4">
-                            <AvatarImage avatar={shown} size={72} />
-                            <div className="min-w-0 flex-1">
-                                <CardTitle>{names[shown]?.name ?? shown}</CardTitle>
-                                <Hint>
-                                    {variants.length > 1
-                                        ? t(`${variants.length} tekeningen in één: je kiest zelf welke je draagt.`, `${variants.length} drawings in one: you choose which one you wear.`)
-                                        : t('Komt in je groep in de plaats van je profielfoto.', 'Replaces your profile photo in your group.')}
-                                </Hint>
-                            </div>
-                        </div>
-                        {variants.length > 1 ? (
-                            <div role="radiogroup" className="grid grid-cols-3 gap-2.5">
-                                {variants.map((variant) => (
-                                    <button
-                                        key={variant}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={variant === shown}
-                                        aria-label={names[variant]?.name ?? variant}
-                                        title={names[variant]?.name}
-                                        onClick={() => setPickedVariant(variant)}
-                                        className={cn(
-                                            'flex flex-col items-center gap-1 rounded-card border-2 bg-surface p-2 transition-colors',
-                                            variant === shown ? 'border-vtk-yellow' : 'border-border hover:border-border-strong',
-                                        )}
-                                    >
-                                        <AvatarImage avatar={variant} size={52} />
-                                        {shop.avatar === variant ? <span className="text-caption font-semibold text-fg-secondary">{t('Aan', 'In use')}</span> : null}
-                                    </button>
-                                ))}
-                            </div>
                         ) : null}
-                        <button
-                            type="button"
-                            className={cn('vtk-button', !wearing && (owned || !item.earned) && 'vtk-button-primary')}
-                            disabled={busy || (item.earned ? !owned : !owned && shop.coins < item.price)}
-                            onClick={() => void run(wearing ? [{ avatar: null }] : owned ? [{ avatar: shown }] : [{ buy: `avatar:${item.key}` }, { avatar: shown }])}
-                        >
-                            {item.earned && !owned
-                                ? (earnedHow[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
-                                : buyLabel(shop.coins, item.price, owned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))}
-                        </button>
-                    </Card>
-                    <div role="radiogroup" className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
-                        {byPrice(all.filter((entry) => entry.shelf === tab)).map((entry) => {
-                            const has = shop.owned.includes(`avatar:${entry.key}`);
-                            const active = entry.key === item.key;
-                            return (
+                        {tab === 'themas' ? null : (
+                            <Card className="grid gap-3">
+                                <div className="flex items-center gap-4">
+                                    <AvatarImage avatar={shown} size={72} />
+                                    <div className="min-w-0 flex-1">
+                                        <CardTitle>{names[shown]?.name ?? shown}</CardTitle>
+                                        <Hint>
+                                            {variants.length > 1
+                                                ? t(`${variants.length} tekeningen in één: je kiest zelf welke je draagt.`, `${variants.length} drawings in one: you choose which one you wear.`)
+                                                : t('Komt in je groep in de plaats van je profielfoto.', 'Replaces your profile photo in your group.')}
+                                        </Hint>
+                                    </div>
+                                </div>
+                                {variants.length > 1 ? (
+                                    <div role="radiogroup" className="grid grid-cols-3 gap-2.5">
+                                        {variants.map((variant) => (
+                                            <button
+                                                key={variant}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={variant === shown}
+                                                aria-label={names[variant]?.name ?? variant}
+                                                title={names[variant]?.name}
+                                                onClick={() => setPickedVariant(variant)}
+                                                className={cn(
+                                                    'flex flex-col items-center gap-1 rounded-card border-2 bg-surface p-2 transition-colors',
+                                                    variant === shown ? 'border-vtk-yellow' : 'border-border hover:border-border-strong',
+                                                )}
+                                            >
+                                                <AvatarImage avatar={variant} size={52} />
+                                                {shop.avatar === variant ? <span className="text-caption font-semibold text-fg-secondary">{t('Aan', 'In use')}</span> : null}
+                                            </button>
+                                        ))}
+                                    </div>
+                                ) : null}
                                 <button
-                                    key={entry.key}
                                     type="button"
-                                    role="radio"
-                                    aria-checked={active}
-                                    aria-label={`${names[entry.key]?.name ?? entry.key}, ${
-                                        has ? t('van jou', 'yours') : entry.earned ? t('nog niet verdiend', 'not earned yet') : t(`${entry.price} bakstenen`, `${entry.price} bricks`)
-                                    }`}
-                                    title={names[entry.key]?.name}
-                                    onClick={() => setPicked(entry.key)}
-                                    className={cn(
-                                        'flex flex-col items-center gap-1.5 rounded-card border-2 bg-surface p-2 transition-colors',
-                                        active ? 'border-vtk-yellow' : 'border-border hover:border-border-strong',
-                                    )}
+                                    className={cn('vtk-button', !wearing && (owned || !item.earned) && 'vtk-button-primary')}
+                                    disabled={busy || (item.earned ? !owned : !owned && shop.coins < item.price)}
+                                    onClick={() => void run(wearing ? [{ avatar: null }] : owned ? [{ avatar: shown }] : [{ buy: `avatar:${item.key}` }, { avatar: shown }])}
                                 >
-                                    <span className={cn('block', entry.earned && !has && 'opacity-35 grayscale')}>
-                                        <AvatarImage avatar={wornBase === entry.key && shop.avatar ? shop.avatar : entry.key} size={56} />
-                                    </span>
-                                    {has ? (
-                                        <span className="text-caption font-semibold text-fg-secondary">{wornBase === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</span>
-                                    ) : entry.earned ? (
-                                        <span className="text-caption font-semibold text-fg-secondary">{t('Verdienen', 'Earn it')}</span>
-                                    ) : (
-                                        <Coins amount={entry.price} size={20} />
-                                    )}
+                                    {item.earned && !owned
+                                        ? (earnedHow[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
+                                        : buyLabel(shop.coins, item.price, owned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))}
                                 </button>
+                            </Card>
+                        )}
+                </div>
+                <div className="grid grid-cols-1 gap-4 xl:col-start-1 xl:row-start-1">
+                <Segments
+                    label={t('Winkel', 'Shop')}
+                    value={tab}
+                    options={[
+                        { value: 'burgie', label: 'Burgie' },
+                        { value: 'dieren', label: t('Dieren', 'Animals') },
+                        { value: 'verdiend', label: t('Verdiend', 'Earned') },
+                        { value: 'themas', label: t('Eiland', 'Island') },
+                    ]}
+                    onChange={setTab}
+                />
+
+                {tab === 'themas' ? (
+                    <>
+                        {(shop.buildings ?? []).length > 0 ? (
+                            <>
+                                <SectionHeading>{t('Gebouwen', 'Buildings')}</SectionHeading>
+                                <Hint>{t('Deze gebouwen ontgrendel je eerst; daarna bouw je ze zo vaak je wil.', 'Unlock these buildings first; after that, build them as often as you like.')}</Hint>
+                                {byPrice(shop.buildings ?? []).map((building) => {
+                                    const has = shop.owned.includes(`building:${building.key}`);
+                                    return (
+                                        <Card key={building.key} className="flex items-center gap-4">
+                                            <BuildingImage building={building.key} width={96} />
+                                            <div className="grid flex-1 justify-items-start gap-1">
+                                                <CardTitle>{buildingName(building.key)}</CardTitle>
+                                                <Hint>{formatSpan(minutesOf(building.key) * 60)}</Hint>
+                                                <button
+                                                    type="button"
+                                                    className={cn('vtk-button mt-1', !has && 'vtk-button-primary')}
+                                                    disabled={busy || has || shop.coins < building.price}
+                                                    onClick={() => void run([{ buy: `building:${building.key}` }])}
+                                                >
+                                                    {has
+                                                        ? t('Ontgrendeld', 'Unlocked')
+                                                        : shop.coins < building.price
+                                                          ? t(`Nog ${building.price - shop.coins} bakstenen te gaan`, `${building.price - shop.coins} bricks to go`)
+                                                          : t(`Ontgrendelen voor ${building.price} bakstenen`, `Unlock for ${building.price} bricks`)}
+                                                </button>
+                                            </div>
+                                        </Card>
+                                    );
+                                })}
+                                <SectionHeading>{t("Thema's", 'Themes')}</SectionHeading>
+                            </>
+                        ) : null}
+                        {byPrice(STUDY_THEMES).map((theme) => {
+                            const has = shop.owned.includes(`theme:${theme.key}`);
+                            const active = shop.theme === theme.key;
+                            return (
+                                <Card key={theme.key} className="flex items-center gap-4">
+                                    <Island plots={PREVIEW} look={{ theme: theme.key, night: false }} width={132} label={t(`Voorbeeld van ${themes[theme.key]}`, `Preview of ${themes[theme.key]}`)} />
+                                    <div className="grid flex-1 justify-items-start gap-2">
+                                        <CardTitle>{themes[theme.key]}</CardTitle>
+                                        <button
+                                            type="button"
+                                            className={cn('vtk-button', !has && 'vtk-button-primary')}
+                                            disabled={busy || active || (!has && shop.coins < theme.price)}
+                                            onClick={() => void run(has ? [{ theme: theme.key }] : [{ buy: `theme:${theme.key}` }, { theme: theme.key }])}
+                                        >
+                                            {buyLabel(shop.coins, theme.price, has, active, t('Kiezen', 'Choose'), t('Gekozen', 'Chosen'))}
+                                        </button>
+                                    </div>
+                                </Card>
                             );
                         })}
-                        {tab === 'burgie' ? (
-                            // Your own drawing, as the most expensive of the row; drawing opens the board at once.
-                            <Link
-                                href="/blokken/tekenen"
-                                aria-label={`${t('Teken je avatar', 'Draw your avatar')}, ${drawnOwned ? t('van jou', 'yours') : t(`${STUDY_DRAWING_PRICE} bakstenen`, `${STUDY_DRAWING_PRICE} bricks`)}`}
-                                className="flex flex-col items-center gap-1.5 rounded-card border-2 border-border bg-surface p-2 transition-colors hover:border-border-strong"
-                            >
-                                <span className="relative block">
-                                    <DrawingImage drawing={shownDrawing(shop)} size={56} label={t('Zelf tekenen', 'Draw it yourself')} />
-                                    <span className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-on-primary">
-                                        <Pencil className="size-3" strokeWidth={2.5} aria-hidden="true" />
+                    </>
+                ) : (
+                        <div role="radiogroup" className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 lg:grid-cols-8 xl:grid-cols-6 2xl:grid-cols-8">
+                            {byPrice(all.filter((entry) => entry.shelf === tab)).map((entry) => {
+                                const has = shop.owned.includes(`avatar:${entry.key}`);
+                                const active = entry.key === item.key;
+                                return (
+                                    <button
+                                        key={entry.key}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={active}
+                                        aria-label={`${names[entry.key]?.name ?? entry.key}, ${
+                                            has ? t('van jou', 'yours') : entry.earned ? t('nog niet verdiend', 'not earned yet') : t(`${entry.price} bakstenen`, `${entry.price} bricks`)
+                                        }`}
+                                        title={names[entry.key]?.name}
+                                        onClick={() => setPicked(entry.key)}
+                                        className={cn(
+                                            'flex flex-col items-center gap-1.5 rounded-card border-2 bg-surface p-2 transition-colors',
+                                            active ? 'border-vtk-yellow' : 'border-border hover:border-border-strong',
+                                        )}
+                                    >
+                                        <span className={cn('block', entry.earned && !has && 'opacity-35 grayscale')}>
+                                            <AvatarImage avatar={wornBase === entry.key && shop.avatar ? shop.avatar : entry.key} size={56} />
+                                        </span>
+                                        {has ? (
+                                            <span className="text-caption font-semibold text-fg-secondary">{wornBase === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</span>
+                                        ) : entry.earned ? (
+                                            <span className="text-caption font-semibold text-fg-secondary">{t('Verdienen', 'Earn it')}</span>
+                                        ) : (
+                                            <Coins amount={entry.price} size={20} />
+                                        )}
+                                    </button>
+                                );
+                            })}
+                            {tab === 'burgie' ? (
+                                // Your own drawing, as the most expensive of the row; drawing opens the board at once.
+                                <Link
+                                    href="/blokken/tekenen"
+                                    aria-label={`${t('Teken je avatar', 'Draw your avatar')}, ${drawnOwned ? t('van jou', 'yours') : t(`${STUDY_DRAWING_PRICE} bakstenen`, `${STUDY_DRAWING_PRICE} bricks`)}`}
+                                    className="flex flex-col items-center gap-1.5 rounded-card border-2 border-border bg-surface p-2 transition-colors hover:border-border-strong"
+                                >
+                                    <span className="relative block">
+                                        <DrawingImage drawing={shownDrawing(shop)} size={56} label={t('Zelf tekenen', 'Draw it yourself')} />
+                                        <span className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-on-primary">
+                                            <Pencil className="size-3" strokeWidth={2.5} aria-hidden="true" />
+                                        </span>
                                     </span>
-                                </span>
-                                {drawnOwned ? (
-                                    <span className="text-caption font-semibold text-fg-secondary">{shop.avatar === STUDY_AVATAR_DRAWN ? t('Aan', 'In use') : t('Van jou', 'Yours')}</span>
-                                ) : (
-                                    <Coins amount={STUDY_DRAWING_PRICE} size={20} />
-                                )}
-                            </Link>
-                        ) : null}
-                    </div>
-                </>
-            )}
+                                    {drawnOwned ? (
+                                        <span className="text-caption font-semibold text-fg-secondary">{shop.avatar === STUDY_AVATAR_DRAWN ? t('Aan', 'In use') : t('Van jou', 'Yours')}</span>
+                                    ) : (
+                                        <Coins amount={STUDY_DRAWING_PRICE} size={20} />
+                                    )}
+                                </Link>
+                            ) : null}
+                        </div>
+                )}
+                </div>
+            </div>
         </div>
     );
 }

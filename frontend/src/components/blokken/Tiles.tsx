@@ -43,7 +43,7 @@ export function ShowcaseTiles({ overview, collection, large = false }: { overvie
 
     return (
         <div className="flex gap-3">
-            <Link href="/blokken/verzameling" className={cn(tile, large ? 'flex-col gap-2' : 'items-center gap-3')}>
+            <Link href="/blokken/verzameling" className={cn(tile, large ? 'flex-col gap-2' : 'items-center gap-3 xl:gap-2 xl:px-3')}>
                 {large ? (
                     <div className="flex h-28 items-center justify-center overflow-hidden">
                         <BuildingImage building={buildings[0]} width={104} />
@@ -64,7 +64,7 @@ export function ShowcaseTiles({ overview, collection, large = false }: { overvie
                     ) : null}
                 </div>
             </Link>
-            <Link href="/blokken/winkel" className={cn(tile, large ? 'flex-col gap-2' : 'items-center gap-3')}>
+            <Link href="/blokken/winkel" className={cn(tile, large ? 'flex-col gap-2' : 'items-center gap-3 xl:gap-2 xl:px-3')}>
                 {large ? (
                     <div className="flex h-28 flex-wrap items-center justify-center gap-2">
                         {avatars.map((key) => (

@@ -17,6 +17,7 @@ import { BarCard, RowsCard } from './Charts';
 import { groupErrorText, rememberGroup } from './groups';
 import { Island, useWidth, type IslandFigure, type IslandPerson } from './Island';
 import { IslandViewer } from './IslandViewer';
+import { Columns, Halves } from './Layout';
 import { askForBreak, GroupBoard, GroupPicker, isAutomaticGroup, type Scope } from './Members';
 import { BreakCard } from './Pause';
 import { useGo } from './nav';
@@ -210,128 +211,134 @@ export function GroupPage({ id }: { id: string }) {
 
             <BreakCard group={group} onChanged={() => void reload()} />
 
-            <GroupBoard
-                key={group.id}
-                group={group}
-                period={overview.period ?? null}
-                onRemove={group.isOwner && !automatic ? setRemoving : undefined}
-                onOpen={openMember}
-                onPeriod={onPeriod}
-            />
-            {lockRequired(overview) ? (
-                <Hint>
-                    {t(
-                        'In de ranglijst telt enkel tijd met je andere apps op slot, en dat kan enkel in de VTK-app.',
-                        'Only time with your other apps locked counts on the leaderboard, and only the VTK app can do that.',
-                    )}
-                </Hint>
-            ) : null}
+            <Columns
+                side={
+                    <>
+                        <SectionHeading>{t('Wat jullie bouwden', 'What you built')}</SectionHeading>
+                        <div
+                            className={cn('relative flex justify-center rounded-panel p-3', cityStale && 'opacity-55')}
+                            style={{ background: islandSky(dusk) }}
+                        >
+                            <div ref={frame} className="w-full max-w-[360px]">
+                                {renderIsland(width)}
+                            </div>
+                            {/* Over the whole window, to zoom in and click who builds what. */}
+                            <button
+                                type="button"
+                                aria-label={t('Het eiland over het hele scherm', 'The island full screen')}
+                                title={t('Over het hele scherm', 'Full screen')}
+                                onClick={() => setZoomed(true)}
+                                className="absolute top-2 right-2 z-[100002] flex size-8 items-center justify-center rounded-full bg-surface hover:bg-surface-hover"
+                            >
+                                <Maximize2 className="size-4 text-page-title" aria-hidden="true" />
+                            </button>
+                        </div>
+                        {islands.length > 1 ? (
+                            <div className="flex items-center justify-center gap-4">
+                                <button
+                                    type="button"
+                                    aria-label={t('Vorig eiland', 'Previous island')}
+                                    disabled={islandIndex === 0}
+                                    onClick={() => setIslandPick(islandIndex - 1)}
+                                    className="flex size-10 items-center justify-center rounded-full bg-surface shadow-sm hover:bg-surface-hover disabled:opacity-35"
+                                >
+                                    <ChevronLeft className="size-5 text-page-title" aria-hidden="true" />
+                                </button>
+                                <span className="text-body font-semibold tabular-nums text-page-title">
+                                    {t(`Eiland ${islandIndex + 1} van ${islands.length}`, `Island ${islandIndex + 1} of ${islands.length}`)}
+                                </span>
+                                <button
+                                    type="button"
+                                    aria-label={t('Volgend eiland', 'Next island')}
+                                    disabled={islandIndex === islands.length - 1}
+                                    onClick={() => setIslandPick(islandIndex + 1)}
+                                    className="flex size-10 items-center justify-center rounded-full bg-surface shadow-sm hover:bg-surface-hover disabled:opacity-35"
+                                >
+                                    <ChevronRight className="size-5 text-page-title" aria-hidden="true" />
+                                </button>
+                            </div>
+                        ) : null}
+                        <Hint>{islandLine}</Hint>
 
-            {/* Asking sixty people who did not sign up for a break is not possible in the praesidium group,
-                and the group with your friends is different for each of them. Elsewhere,
-                since 16 December 2026, also when you are not studying or on a pause yourself, as in vtk-app. */}
-            {!automatic && group.memberCount > 1 ? (
-                <button
-                    type="button"
-                    className="vtk-button h-11! rounded-full!"
-                    disabled={asking}
-                    onClick={() => {
-                        setAsking(true);
-                        void askForBreak(group)
-                            .then(({ ok, text }) => {
-                                showToast(text, ok ? 'success' : 'error');
-                                // The card with who is coming, on top of the group.
-                                return reload();
-                            })
-                            .finally(() => setAsking(false));
-                    }}
-                >
-                    <Coffee aria-hidden="true" />
-                    {t('Vraag pauze', 'Suggest a break')}
-                </button>
-            ) : null}
+                        <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
+                        <div ref={photoFrame}>
+                            <GroupPhotoCard
+                                title={group.name}
+                                members={group.members}
+                                total={group.members.length}
+                                width={Math.max(0, photoWidth - 32)}
+                                onMake={group.members.some((member) => member.isYou && !member.look) ? () => go('/blokken/figuur') : undefined}
+                            />
+                        </div>
 
-            {/* The odd birds under the break button (14 December 2026), so it stays near the leaderboard. */}
-            <BirdsCard group={group} birds={birds} past={pastDay} />
-
-            {/* Who has an exam when, and wishing luck (December 2026). */}
-            <GroupExams group={group} />
-
-            <SectionHeading>{t('Wat jullie bouwden', 'What you built')}</SectionHeading>
-            <div
-                className={cn('relative flex justify-center rounded-panel p-3', cityStale && 'opacity-55')}
-                style={{ background: islandSky(dusk) }}
+                        {automatic && !group.isOwner ? null : (
+                            <div className="vtk-list">
+                                {automatic ? null : (
+                                    <button type="button" onClick={() => void shareCode(group, showToast)} className="vtk-list-row vtk-list-row-hover w-full text-left">
+                                        <span className="flex-1 text-body font-semibold text-fg">{t('Code delen', 'Share code')}</span>
+                                        <span className="font-mono text-body font-semibold tracking-wider text-fg-secondary">{group.code}</span>
+                                        <Copy className="size-4 text-fg-muted" aria-hidden="true" />
+                                    </button>
+                                )}
+                                {group.isOwner ? (
+                                    <Link href={`/blokken/groep/${encodeURIComponent(group.id)}/instellingen`} className="vtk-list-row vtk-list-row-hover">
+                                        <span className="flex-1 text-body font-semibold text-fg">{t('Groepsdoel', 'Group goal')}</span>
+                                        <span className="text-body text-fg-secondary">{goal > 0 ? formatSpan(goal) : t('Geen', 'None')}</span>
+                                        <ChevronRight className="size-4 text-fg-muted" aria-hidden="true" />
+                                    </Link>
+                                ) : null}
+                            </div>
+                        )}
+                    </>
+                }
             >
-                <div ref={frame} className="w-full max-w-[360px]">
-                    {renderIsland(width)}
-                </div>
-                {/* Over the whole window, to zoom in and click who builds what. */}
-                <button
-                    type="button"
-                    aria-label={t('Het eiland over het hele scherm', 'The island full screen')}
-                    title={t('Over het hele scherm', 'Full screen')}
-                    onClick={() => setZoomed(true)}
-                    className="absolute top-2 right-2 z-[100002] flex size-8 items-center justify-center rounded-full bg-surface hover:bg-surface-hover"
-                >
-                    <Maximize2 className="size-4 text-page-title" aria-hidden="true" />
-                </button>
-            </div>
-            {islands.length > 1 ? (
-                <div className="flex items-center justify-center gap-4">
-                    <button
-                        type="button"
-                        aria-label={t('Vorig eiland', 'Previous island')}
-                        disabled={islandIndex === 0}
-                        onClick={() => setIslandPick(islandIndex - 1)}
-                        className="flex size-10 items-center justify-center rounded-full bg-surface shadow-sm hover:bg-surface-hover disabled:opacity-35"
-                    >
-                        <ChevronLeft className="size-5 text-page-title" aria-hidden="true" />
-                    </button>
-                    <span className="text-body font-semibold tabular-nums text-page-title">
-                        {t(`Eiland ${islandIndex + 1} van ${islands.length}`, `Island ${islandIndex + 1} of ${islands.length}`)}
-                    </span>
-                    <button
-                        type="button"
-                        aria-label={t('Volgend eiland', 'Next island')}
-                        disabled={islandIndex === islands.length - 1}
-                        onClick={() => setIslandPick(islandIndex + 1)}
-                        className="flex size-10 items-center justify-center rounded-full bg-surface shadow-sm hover:bg-surface-hover disabled:opacity-35"
-                    >
-                        <ChevronRight className="size-5 text-page-title" aria-hidden="true" />
-                    </button>
-                </div>
-            ) : null}
-            <Hint>{islandLine}</Hint>
-
-            <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
-            <div ref={photoFrame}>
-                <GroupPhotoCard
-                    title={group.name}
-                    members={group.members}
-                    total={group.members.length}
-                    width={Math.max(0, photoWidth - 32)}
-                    onMake={group.members.some((member) => member.isYou && !member.look) ? () => go('/blokken/figuur') : undefined}
+                <GroupBoard
+                    key={group.id}
+                    group={group}
+                    period={overview.period ?? null}
+                    onRemove={group.isOwner && !automatic ? setRemoving : undefined}
+                    onOpen={openMember}
+                    onPeriod={onPeriod}
                 />
-            </div>
+                {lockRequired(overview) ? (
+                    <Hint>
+                        {t(
+                            'In de ranglijst telt enkel tijd met je andere apps op slot, en dat kan enkel in de VTK-app.',
+                            'Only time with your other apps locked counts on the leaderboard, and only the VTK app can do that.',
+                        )}
+                    </Hint>
+                ) : null}
 
-            {automatic && !group.isOwner ? null : (
-                <div className="vtk-list">
-                    {automatic ? null : (
-                        <button type="button" onClick={() => void shareCode(group, showToast)} className="vtk-list-row vtk-list-row-hover w-full text-left">
-                            <span className="flex-1 text-body font-semibold text-fg">{t('Code delen', 'Share code')}</span>
-                            <span className="font-mono text-body font-semibold tracking-wider text-fg-secondary">{group.code}</span>
-                            <Copy className="size-4 text-fg-muted" aria-hidden="true" />
-                        </button>
-                    )}
-                    {group.isOwner ? (
-                        <Link href={`/blokken/groep/${encodeURIComponent(group.id)}/instellingen`} className="vtk-list-row vtk-list-row-hover">
-                            <span className="flex-1 text-body font-semibold text-fg">{t('Groepsdoel', 'Group goal')}</span>
-                            <span className="text-body text-fg-secondary">{goal > 0 ? formatSpan(goal) : t('Geen', 'None')}</span>
-                            <ChevronRight className="size-4 text-fg-muted" aria-hidden="true" />
-                        </Link>
-                    ) : null}
-                </div>
-            )}
+                {/* Asking sixty people who did not sign up for a break is not possible in the praesidium group,
+                    and the group with your friends is different for each of them. Elsewhere,
+                    since 16 December 2026, also when you are not studying or on a pause yourself, as in vtk-app. */}
+                {!automatic && group.memberCount > 1 ? (
+                    <button
+                        type="button"
+                        className="vtk-button h-11! rounded-full!"
+                        disabled={asking}
+                        onClick={() => {
+                            setAsking(true);
+                            void askForBreak(group)
+                                .then(({ ok, text }) => {
+                                    showToast(text, ok ? 'success' : 'error');
+                                    // The card with who is coming, on top of the group.
+                                    return reload();
+                                })
+                                .finally(() => setAsking(false));
+                        }}
+                    >
+                        <Coffee aria-hidden="true" />
+                        {t('Vraag pauze', 'Suggest a break')}
+                    </button>
+                ) : null}
+
+                {/* The odd birds under the break button (14 December 2026), so it stays near the leaderboard. */}
+                <BirdsCard group={group} birds={birds} past={pastDay} />
+
+                {/* Who has an exam when, and wishing luck (December 2026). */}
+                <GroupExams group={group} />
+            </Columns>
 
             <GroupPicker
                 open={picking}
@@ -502,57 +509,59 @@ export function NewGroupPage() {
 
     return (
         <div className="grid gap-4">
-            <Card className="grid gap-3">
-                <CardTitle>{t('Ik heb een code', 'I have a code')}</CardTitle>
-                <p className="m-0 text-body text-fg-secondary">{t('Zes tekens, van iemand die de groep al heeft.', 'Six characters, from someone who already has the group.')}</p>
-                <form
-                    className="flex flex-wrap gap-2"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        if (code.trim().length >= 4) void run(() => joinStudyGroup(code.trim()));
-                    }}
-                >
-                    <input
-                        className="vtk-input min-w-40 flex-1 font-mono tracking-widest uppercase"
-                        value={code}
-                        onChange={(event) => setCode(event.target.value.toUpperCase())}
-                        placeholder="ABC123"
-                        aria-label={t('Code', 'Code')}
-                        autoCapitalize="characters"
-                        autoComplete="off"
-                        maxLength={8}
-                    />
-                    <button type="submit" className={cn('vtk-button', code.trim().length >= 4 && 'vtk-button-primary')} disabled={busy || code.trim().length < 4}>
-                        {t('Deelnemen', 'Join')}
-                    </button>
-                </form>
-            </Card>
+            <div className="grid gap-4 md:grid-cols-2">
+                <Card className="grid gap-3">
+                    <CardTitle>{t('Ik heb een code', 'I have a code')}</CardTitle>
+                    <p className="m-0 text-body text-fg-secondary">{t('Zes tekens, van iemand die de groep al heeft.', 'Six characters, from someone who already has the group.')}</p>
+                    <form
+                        className="flex flex-wrap gap-2"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            if (code.trim().length >= 4) void run(() => joinStudyGroup(code.trim()));
+                        }}
+                    >
+                        <input
+                            className="vtk-input min-w-40 flex-1 font-mono tracking-widest uppercase"
+                            value={code}
+                            onChange={(event) => setCode(event.target.value.toUpperCase())}
+                            placeholder="ABC123"
+                            aria-label={t('Code', 'Code')}
+                            autoCapitalize="characters"
+                            autoComplete="off"
+                            maxLength={8}
+                        />
+                        <button type="submit" className={cn('vtk-button', code.trim().length >= 4 && 'vtk-button-primary')} disabled={busy || code.trim().length < 4}>
+                            {t('Deelnemen', 'Join')}
+                        </button>
+                    </form>
+                </Card>
 
-            <Card className="grid gap-3">
-                <CardTitle>{t('Nieuwe groep', 'New group')}</CardTitle>
-                <p className="m-0 text-body text-fg-secondary">
-                    {t('Je krijgt meteen een code om door te sturen. Alleen wie in de groep zit, ziet jullie tijden.', 'You immediately get a code to share. Only group members see your times.')}
-                </p>
-                <form
-                    className="flex flex-wrap gap-2"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        if (name.trim().length >= 2) void run(() => createStudyGroup(name.trim()));
-                    }}
-                >
-                    <input
-                        className="vtk-input min-w-40 flex-1"
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                        placeholder={t('Blokgroep Arenberg', 'Study group Arenberg')}
-                        aria-label={t('Naam', 'Name')}
-                        maxLength={40}
-                    />
-                    <button type="submit" className={cn('vtk-button', name.trim().length >= 2 && 'vtk-button-primary')} disabled={busy || name.trim().length < 2}>
-                        {t('Groep maken', 'Create group')}
-                    </button>
-                </form>
-            </Card>
+                <Card className="grid gap-3">
+                    <CardTitle>{t('Nieuwe groep', 'New group')}</CardTitle>
+                    <p className="m-0 text-body text-fg-secondary">
+                        {t('Je krijgt meteen een code om door te sturen. Alleen wie in de groep zit, ziet jullie tijden.', 'You immediately get a code to share. Only group members see your times.')}
+                    </p>
+                    <form
+                        className="flex flex-wrap gap-2"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            if (name.trim().length >= 2) void run(() => createStudyGroup(name.trim()));
+                        }}
+                    >
+                        <input
+                            className="vtk-input min-w-40 flex-1"
+                            value={name}
+                            onChange={(event) => setName(event.target.value)}
+                            placeholder={t('Blokgroep Arenberg', 'Study group Arenberg')}
+                            aria-label={t('Naam', 'Name')}
+                            maxLength={40}
+                        />
+                        <button type="submit" className={cn('vtk-button', name.trim().length >= 2 && 'vtk-button-primary')} disabled={busy || name.trim().length < 2}>
+                            {t('Groep maken', 'Create group')}
+                        </button>
+                    </form>
+                </Card>
+            </div>
 
             {overview.friendsGroup === 'left' ? (
                 <button type="button" className="vtk-button justify-self-start" disabled={busy} onClick={() => rejoinFriendsGroup().then(apply, (error: unknown) => showToast(messageFor(error), 'error')).then(() => reload())}>
@@ -632,81 +641,88 @@ export function GroupSettingsPage({ id }: { id: string }) {
                 <Hint>{`${group.memberCount} ${group.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`}</Hint>
             </div>
 
-            {praesidium ? (
-                <>
-                    <SectionHeading>{t('Het praesidium', 'The praesidium')}</SectionHeading>
-                    <Card>
-                        <Hint>
-                            {t(
-                                'Iedereen op een post van dit werkingsjaar zit hier vanzelf in, zonder code. In de groep zie je de competitie per persoon en per post, per week en per maand.',
-                                'Everyone on a post this year is in here automatically, without a code. In the group you see the competition per person and per post, by week and by month.',
-                            )}
-                        </Hint>
-                    </Card>
-                </>
-            ) : allFriends ? (
-                <>
-                    <SectionHeading>{t('Al je vrienden', 'All your friends')}</SectionHeading>
-                    <Card>
-                        <Hint>
-                            {t(
-                                'Wie je in de VTK-app als vriend toevoegt, staat hier vanzelf in, zonder code. Je vrienden zien in hun groep hun eigen vrienden, dus deze groep is voor iedereen anders. Daarom kan je hier geen pauze vragen of een doel zetten; maak daarvoor een gewone groep.',
-                                'Everyone you add as a friend in the VTK app is in here automatically, without a code. Your friends see their own friends in their group, so this group is different for everyone. That is why you cannot suggest a break or set a goal here; create a regular group for that.',
-                            )}
-                        </Hint>
-                    </Card>
-                </>
-            ) : (
-                <>
-                    <SectionHeading>{t('Code om te delen', 'Code to share')}</SectionHeading>
-                    <Card className="grid gap-2">
-                        <p className="m-0 font-mono text-title-lg font-bold tracking-[0.2em] text-page-title">{group.code}</p>
-                        <Hint>{t('Wie deze code heeft, kan erbij. Deel ze dus alleen met wie je erbij wil.', 'Anyone with this code can join. So only share it with people you want in the group.')}</Hint>
-                        <div>
-                            <button type="button" className="vtk-button" onClick={() => void shareCode(group, showToast)}>
-                                <Copy aria-hidden="true" />
-                                {t('Code doorsturen', 'Send code')}
-                            </button>
-                        </div>
-                    </Card>
-                </>
-            )}
-
-            <SectionHeading>{t('Samen deze week', 'Together this week')}</SectionHeading>
-            <Card className="grid gap-3">
-                <p className="m-0 text-title font-semibold tabular-nums text-page-title">
-                    {formatSpan(group.weekSeconds)}
-                    {group.weeklyGoalMinutes ? t(` van de ${formatSpan(group.weeklyGoalMinutes * 60)}`, ` of ${formatSpan(group.weeklyGoalMinutes * 60)}`) : ''}
-                </p>
-                {group.isOwner ? (
-                    <>
-                        <Hint>{t('Een doel voor de hele groep samen. Ook wie onderaan staat, telt mee.', 'A goal for the whole group together. Everyone counts, also at the bottom.')}</Hint>
-                        <div role="radiogroup" className="flex flex-wrap gap-2">
-                            {goals().map((goal) => {
-                                const active = (group.weeklyGoalMinutes ?? null) === goal.minutes;
-                                return (
-                                    <button
-                                        key={goal.label}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={active}
-                                        disabled={busy}
-                                        onClick={() => void setGoal(goal.minutes)}
-                                        className={cn(
-                                            'h-9 rounded-full px-3.5 text-small font-semibold transition-colors disabled:opacity-50',
-                                            active ? 'bg-primary text-on-primary' : 'bg-surface-muted text-fg-secondary hover:bg-surface-hover',
-                                        )}
-                                    >
-                                        {goal.label}
+            <Halves
+                left={
+                    praesidium ? (
+                        <>
+                            <SectionHeading>{t('Het praesidium', 'The praesidium')}</SectionHeading>
+                            <Card>
+                                <Hint>
+                                    {t(
+                                        'Iedereen op een post van dit werkingsjaar zit hier vanzelf in, zonder code. In de groep zie je de competitie per persoon en per post, per week en per maand.',
+                                        'Everyone on a post this year is in here automatically, without a code. In the group you see the competition per person and per post, by week and by month.',
+                                    )}
+                                </Hint>
+                            </Card>
+                        </>
+                    ) : allFriends ? (
+                        <>
+                            <SectionHeading>{t('Al je vrienden', 'All your friends')}</SectionHeading>
+                            <Card>
+                                <Hint>
+                                    {t(
+                                        'Wie je in de VTK-app als vriend toevoegt, staat hier vanzelf in, zonder code. Je vrienden zien in hun groep hun eigen vrienden, dus deze groep is voor iedereen anders. Daarom kan je hier geen pauze vragen of een doel zetten; maak daarvoor een gewone groep.',
+                                        'Everyone you add as a friend in the VTK app is in here automatically, without a code. Your friends see their own friends in their group, so this group is different for everyone. That is why you cannot suggest a break or set a goal here; create a regular group for that.',
+                                    )}
+                                </Hint>
+                            </Card>
+                        </>
+                    ) : (
+                        <>
+                            <SectionHeading>{t('Code om te delen', 'Code to share')}</SectionHeading>
+                            <Card className="grid gap-2">
+                                <p className="m-0 font-mono text-title-lg font-bold tracking-[0.2em] text-page-title">{group.code}</p>
+                                <Hint>{t('Wie deze code heeft, kan erbij. Deel ze dus alleen met wie je erbij wil.', 'Anyone with this code can join. So only share it with people you want in the group.')}</Hint>
+                                <div>
+                                    <button type="button" className="vtk-button" onClick={() => void shareCode(group, showToast)}>
+                                        <Copy aria-hidden="true" />
+                                        {t('Code doorsturen', 'Send code')}
                                     </button>
-                                );
-                            })}
-                        </div>
+                                </div>
+                            </Card>
+                        </>
+                    )
+                }
+                right={
+                    <>
+                        <SectionHeading>{t('Samen deze week', 'Together this week')}</SectionHeading>
+                        <Card className="grid gap-3">
+                            <p className="m-0 text-title font-semibold tabular-nums text-page-title">
+                                {formatSpan(group.weekSeconds)}
+                                {group.weeklyGoalMinutes ? t(` van de ${formatSpan(group.weeklyGoalMinutes * 60)}`, ` of ${formatSpan(group.weeklyGoalMinutes * 60)}`) : ''}
+                            </p>
+                            {group.isOwner ? (
+                                <>
+                                    <Hint>{t('Een doel voor de hele groep samen. Ook wie onderaan staat, telt mee.', 'A goal for the whole group together. Everyone counts, also at the bottom.')}</Hint>
+                                    <div role="radiogroup" className="flex flex-wrap gap-2">
+                                        {goals().map((goal) => {
+                                            const active = (group.weeklyGoalMinutes ?? null) === goal.minutes;
+                                            return (
+                                                <button
+                                                    key={goal.label}
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={active}
+                                                    disabled={busy}
+                                                    onClick={() => void setGoal(goal.minutes)}
+                                                    className={cn(
+                                                        'h-9 rounded-full px-3.5 text-small font-semibold transition-colors disabled:opacity-50',
+                                                        active ? 'bg-primary text-on-primary' : 'bg-surface-muted text-fg-secondary hover:bg-surface-hover',
+                                                    )}
+                                                >
+                                                    {goal.label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </>
+                            ) : automatic ? null : (
+                                <Hint>{t('Alleen wie de groep maakte, kan het doel wijzigen.', 'Only the person who created the group can change the goal.')}</Hint>
+                            )}
+                        </Card>
                     </>
-                ) : automatic ? null : (
-                    <Hint>{t('Alleen wie de groep maakte, kan het doel wijzigen.', 'Only the person who created the group can change the goal.')}</Hint>
-                )}
-            </Card>
+                }
+            />
 
             {group.isOwner && !automatic && group.memberCount > 1 ? (
                 <Hint>
@@ -901,54 +917,64 @@ function MemberDetails({ stats }: { stats: AppStudyMemberStats }) {
             </Card>
 
             {oneDay || stats.period === 'week' ? <Timeline title={t('Wanneer', 'When')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} /> : null}
-            {oneDay ? null : (
-                <BarCard
-                    title={t('Per dag', 'Per day')}
-                    bars={stats.days.map((day) => {
-                        const number = Number(day.date.slice(8));
-                        return {
-                            key: day.date,
-                            title: shortDay(day.date),
-                            label:
-                                stats.period === 'week'
-                                    ? weekday.format(new Date(`${day.date}T12:00:00Z`)).replace('.', '').slice(0, isEnglish() ? 3 : 2)
-                                    : number === 1 || number % 7 === 1
-                                      ? String(number)
-                                      : undefined,
-                            seconds: day.seconds,
-                        };
-                    })}
-                />
-            )}
-            <BarCard
-                title={t('Per uur', 'Per hour')}
-                bars={stats.hours.map((seconds, hour) => ({
-                    key: String(hour),
-                    title: t(`${hour} tot ${hour + 1} uur`, `${hour}:00 to ${hour + 1}:00`),
-                    label: hour % 6 === 0 ? t(`${hour}u`, `${hour}h`) : undefined,
-                    seconds,
-                }))}
+            <Halves
+                left={
+                    <>
+                        {oneDay ? null : (
+                            <BarCard
+                                title={t('Per dag', 'Per day')}
+                                bars={stats.days.map((day) => {
+                                    const number = Number(day.date.slice(8));
+                                    return {
+                                        key: day.date,
+                                        title: shortDay(day.date),
+                                        label:
+                                            stats.period === 'week'
+                                                ? weekday.format(new Date(`${day.date}T12:00:00Z`)).replace('.', '').slice(0, isEnglish() ? 3 : 2)
+                                                : number === 1 || number % 7 === 1
+                                                  ? String(number)
+                                                  : undefined,
+                                        seconds: day.seconds,
+                                    };
+                                })}
+                            />
+                        )}
+                        <BarCard
+                            title={t('Per uur', 'Per hour')}
+                            bars={stats.hours.map((seconds, hour) => ({
+                                key: String(hour),
+                                title: t(`${hour} tot ${hour + 1} uur`, `${hour}:00 to ${hour + 1}:00`),
+                                label: hour % 6 === 0 ? t(`${hour}u`, `${hour}h`) : undefined,
+                                seconds,
+                            }))}
+                        />
+                    </>
+                }
+                right={
+                    <>
+                        <RowsCard title={t('Per vak', 'Per course')} rows={stats.subjects.map((subject) => ({ label: subject.name ?? t('Zonder of verborgen vak', 'No or hidden course'), seconds: subject.seconds }))} />
+                        {oneDay ? (
+                            <div className="vtk-list empty:hidden">
+                                {[...stats.sittings].reverse().map((sitting) => (
+                                    <div key={sitting.startedAt} className="vtk-list-row flex-wrap">
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block text-body font-semibold text-fg">
+                                                {sitting.endedAt
+                                                    ? `${formatTime(sitting.startedAt)} - ${formatTime(sitting.endedAt)}`
+                                                    : t(`Sinds ${formatTime(sitting.startedAt)}`, `Since ${formatTime(sitting.startedAt)}`)}
+                                            </span>
+                                            {sitting.subject ? <span className="block truncate text-small text-fg-muted">{sitting.subject}</span> : null}
+                                        </span>
+                                        {sitting.locked ? <LockKeyhole className="size-3.5 text-success-text" aria-label={t('Met slot', 'Locked')} /> : null}
+                                        <span className="text-small font-semibold tabular-nums text-fg-secondary">{formatSpan(sitting.seconds)}</span>
+                                        <SittingPieces sitting={sitting} />
+                                    </div>
+                                ))}
+                            </div>
+                        ) : null}
+                    </>
+                }
             />
-            <RowsCard title={t('Per vak', 'Per course')} rows={stats.subjects.map((subject) => ({ label: subject.name ?? t('Zonder of verborgen vak', 'No or hidden course'), seconds: subject.seconds }))} />
-            {oneDay ? (
-                <div className="vtk-list">
-                    {[...stats.sittings].reverse().map((sitting) => (
-                        <div key={sitting.startedAt} className="vtk-list-row flex-wrap">
-                            <span className="min-w-0 flex-1">
-                                <span className="block text-body font-semibold text-fg">
-                                    {sitting.endedAt
-                                        ? `${formatTime(sitting.startedAt)} - ${formatTime(sitting.endedAt)}`
-                                        : t(`Sinds ${formatTime(sitting.startedAt)}`, `Since ${formatTime(sitting.startedAt)}`)}
-                                </span>
-                                {sitting.subject ? <span className="block truncate text-small text-fg-muted">{sitting.subject}</span> : null}
-                            </span>
-                            {sitting.locked ? <LockKeyhole className="size-3.5 text-success-text" aria-label={t('Met slot', 'Locked')} /> : null}
-                            <span className="text-small font-semibold tabular-nums text-fg-secondary">{formatSpan(sitting.seconds)}</span>
-                            <SittingPieces sitting={sitting} />
-                        </div>
-                    ))}
-                </div>
-            ) : null}
         </>
     );
 }
