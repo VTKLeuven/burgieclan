@@ -34,6 +34,7 @@ class ToledoReview
         private readonly EntityManagerInterface $entityManager,
         private readonly ToledoItemRepository $items,
         private readonly ToledoFileStore $store,
+        private readonly ToledoDuplicates $duplicates,
         private readonly MessageBusInterface $bus,
     ) {}
 
@@ -46,6 +47,9 @@ class ToledoReview
      */
     public function claim(User $moderator, array $skip = []): array
     {
+        // So a file is never reviewed twice.
+        $this->duplicates->drop();
+
         $now = new DateTimeImmutable();
         $stale = $now->modify(sprintf('-%d minutes', self::PREVIEW_STALE_MINUTES));
         foreach ($this->items->takeForPreview(self::PREVIEWS_AHEAD, $now, $stale) as $id) {

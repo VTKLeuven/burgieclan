@@ -220,7 +220,9 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   in the documents storage (`ToledoFileStore`), deleted with their item (`ToledoFileCleanup`). `ToledoDocumentMover`
   moves approved documents there ("Move to Toledo", per row under Pending Documents or as a batch action); approved
   ones count as reviewed. Three `Feature` switches: `toledo` (the whole tab and its API), `toledo_block_videos`
-  (refuses video uploads) and `toledo_block_links` (refuses links).
+  (refuses video uploads) and `toledo_block_links` (refuses links). A course keeps one file per name and size: another
+  upload of it adds nothing and answers like any other (the student is not told), and `ToledoDuplicates` drops the ones
+  that got in another way, at every claim, move and deploy (`app:toledo:drop-duplicates`).
 - **Programme and module pages** show everything below them on one page (`CurriculumTree.tsx`, `utils/curriculumTree.ts`):
   groups open in place, from one request each (`/api/programs/{id}/tree`, `/api/modules/{id}/tree`; their `@id` ends in
   `/tree`, which `parseId` strips). What was open is remembered per page for as long as the tab lives.

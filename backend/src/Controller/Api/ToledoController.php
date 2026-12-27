@@ -37,7 +37,8 @@ use Throwable;
  * Everything shows at once; moderators review it afterwards and delete what does not belong
  * (App\Service\Toledo\ToledoReview).
  * Who added something is never stored. Sharing what a course already has answers 200 with
- * "duplicate" instead of 201 and adds nothing.
+ * "duplicate" instead of 201 and adds nothing. A file with the name and size of one that is there
+ * adds nothing either, but gets the answer of any other upload: the student is not told.
  */
 class ToledoController extends AbstractController
 {
@@ -101,11 +102,6 @@ class ToledoController extends AbstractController
         }
 
         $hash = (string) hash_file('sha256', $upload->getPathname());
-        $existing = $this->items->findDuplicate($course, $hash);
-        if (null !== $existing) {
-            return self::duplicate($existing);
-        }
-
         $name = DownloadFilename::forUpload($upload->getClientOriginalName(), 'bestand');
         $item = ToledoItem::file(
             $course,
@@ -114,6 +110,14 @@ class ToledoController extends AbstractController
             (int) $upload->getSize(),
             $hash,
         );
+        $same = $this->items->findSameFile($item);
+        if (null !== $same) {
+            return self::shared($same);
+        }
+        $existing = $this->items->findDuplicate($course, $hash);
+        if (null !== $existing) {
+            return self::duplicate($existing);
+        }
         $this->store->store($item, $upload);
 
         try {
@@ -121,7 +125,10 @@ class ToledoController extends AbstractController
         } catch (Throwable $exception) {
             $this->store->delete((string) $item->getFileName());
             if ($exception instanceof UniqueConstraintViolationException) {
-                return self::private(['duplicate' => true]);
+                // Someone shared the same file a moment earlier.
+                $same = $this->items->findSameFile($item);
+
+                return null !== $same ? self::shared($same) : self::private(['duplicate' => true]);
             }
             throw $exception;
         }
@@ -181,7 +188,7 @@ class ToledoController extends AbstractController
         $this->entityManager->persist($item);
         $this->entityManager->flush();
 
-        return self::private(['duplicate' => false, 'item' => self::serialize($item)], Response::HTTP_CREATED);
+        return self::shared($item);
     }
 
     private function findCourse(mixed $id): ?Course
@@ -231,6 +238,11 @@ class ToledoController extends AbstractController
             // The day only: a time to the second says more about who shared it than needed.
             'addedOn' => $item->getCreatedAt()->format('Y-m-d'),
         ];
+    }
+
+    private static function shared(ToledoItem $item): JsonResponse
+    {
+        return self::private(['duplicate' => false, 'item' => self::serialize($item)], Response::HTTP_CREATED);
     }
 
     private static function duplicate(ToledoItem $item): JsonResponse

@@ -61,6 +61,9 @@ backend_tasks() {
     # courses that left the catalogue are hidden, their reviews stay.
     echo "Importing the ATHENS catalogue..."
     console "$container" app:exchange:import-athens
+    # Students share the same files: keep one per course, name and size.
+    echo "Dropping duplicate Toledo files..."
+    console "$container" app:toledo:drop-duplicates
     # Let this environment's frontend read the bucket: the PDF viewer loads files straight from it,
     # so previews fail without the CORS rule. Only adds origins.
     echo "Preparing the document bucket..."

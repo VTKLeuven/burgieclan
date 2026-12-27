@@ -138,6 +138,32 @@ class ToledoTest extends ApiTestCase
         $this->assertCount(2, self::getContainer()->get(ToledoItemRepository::class)->findAll());
     }
 
+    public function testAFileWithTheSameNameAndSizeIsDroppedWithoutSayingSo(): void
+    {
+        [$course, $other] = CourseFactory::createMany(2);
+        $first = $this->upload($course, 'slides.txt', 'Les 1')->assertStatus(201)->json()->decoded();
+        $second = $this->upload($course, 'slides.txt', 'Les 2')->assertStatus(201)->json()->decoded();
+        $this->assertSame($first, $second);
+        // Also when the contents are the same.
+        $this->upload($course, 'slides.txt', 'Les 1')->assertStatus(201)->assertJsonMatches('duplicate', false);
+        $items = self::getContainer()->get(ToledoItemRepository::class);
+        $this->assertCount(1, $items->findAll());
+        $this->assertCount(
+            1,
+            array_filter(
+                $items->findAll(),
+                static fn (ToledoItem $item): bool => is_file(self::FOLDER . $item->getFileName())
+            )
+        );
+
+        // Another size, name, extension or course is another file.
+        $this->upload($course, 'slides.txt', 'Les 10')->assertStatus(201);
+        $this->upload($course, 'Slides.txt', 'Les 3')->assertStatus(201);
+        $this->upload($course, 'slides.md', 'Les 4')->assertStatus(201);
+        $this->upload($other, 'slides.txt', 'Les 5')->assertStatus(201);
+        $this->assertCount(5, $items->findAll());
+    }
+
     public function testVideosAreOnlyRefusedWhileBlocked(): void
     {
         $course = CourseFactory::createOne();

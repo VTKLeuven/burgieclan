@@ -175,6 +175,27 @@ class ToledoReviewTest extends WebTestCase
         self::assertSame(array_slice($ids, 2), $this->claim());
     }
 
+    public function testOfFilesWithTheSameNameAndSizeOneIsReviewed(): void
+    {
+        $storage = static::getContainer()->get('default.storage');
+        $exists = static fn (ToledoItem $item): bool => $storage->fileExists('toledo/' . $item->getFileName());
+        [$first, $second, $larger, $otherType] = [
+            $this->file('pdf', 'aaaa'), $this->file('pdf', 'bbbb'), $this->file('pdf', 'ccccc'), $this->file('png', 'dddd'),
+        ];
+        $kept = [$first->getId(), $larger->getId(), $otherType->getId()];
+
+        self::assertSame($kept, $this->claim());
+        self::assertNull($this->item((int) $second->getId()));
+        self::assertSame([true, false], [$exists($first), $exists($second)]);
+
+        // Once one is reviewed, that one stays, also when an older copy turns up.
+        $this->post('/items/' . $larger->getId() . '/approve', status: 204);
+        $late = $this->file('pdf', 'eeeee');
+        self::assertNotContains($late->getId(), $this->claim());
+        self::assertNull($this->item((int) $late->getId()));
+        self::assertNotNull($this->item((int) $larger->getId()));
+    }
+
     public function testAnotherModeratorsItemCannotBeDecidedOn(): void
     {
         [$id] = $this->links(1);

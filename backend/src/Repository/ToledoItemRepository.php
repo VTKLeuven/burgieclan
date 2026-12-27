@@ -10,6 +10,7 @@ use App\Entity\User;
 use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -64,6 +65,56 @@ class ToledoItemRepository extends ServiceEntityRepository
     public function findDuplicate(Course $course, string $contentHash): ?ToledoItem
     {
         return $this->findOneBy(['course' => $course, 'contentHash' => $contentHash]);
+    }
+
+    /** What the course already has under exactly this name and size, if it is a file. */
+    public function findSameFile(ToledoItem $item): ?ToledoItem
+    {
+        if ($item->isLink() || null === $item->getFileSize()) {
+            return null;
+        }
+        $candidates = $this->findBy(
+            ['course' => $item->getCourse(), 'title' => $item->getTitle(), 'fileSize' => $item->getFileSize()],
+            ['id' => 'ASC']
+        );
+
+        return array_find(
+            $candidates,
+            static fn (ToledoItem $candidate): bool => $candidate->getExtension() === $item->getExtension()
+        );
+    }
+
+    /**
+     * Leaves one of the files with the same course, name, extension and size: a reviewed one, else
+     * one a moderator is looking at, else the oldest.
+     *
+     * @return list<string> the stored files whose rows are gone
+     */
+    public function deleteDuplicateFiles(DateTimeImmutable $now): array
+    {
+        return $this->getEntityManager()->getConnection()->transactional(
+            static function (Connection $connection) use ($now): array {
+                // One at a time: two that each keep another copy would leave none.
+                $connection->executeStatement("SELECT pg_advisory_xact_lock(hashtext('toledo_duplicates'))");
+
+                return $connection->executeQuery(
+                    'DELETE FROM toledo_item WHERE id IN (
+                         SELECT id FROM (
+                             SELECT id, row_number() OVER (
+                                 PARTITION BY course_id, title, file_size, substring(file_name from \'[.][^.]+$\')
+                                 ORDER BY reviewed_at IS NULL, claimed_until IS NULL OR claimed_until < :now, id
+                             ) AS place
+                             FROM toledo_item
+                             WHERE file_name IS NOT NULL AND file_size IS NOT NULL
+                         ) ranked
+                         WHERE place > 1
+                     )
+                     RETURNING file_name',
+                    ['now' => $now],
+                    ['now' => Types::DATETIME_IMMUTABLE],
+                )->fetchFirstColumn();
+            }
+        );
     }
 
     /**

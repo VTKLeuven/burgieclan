@@ -22,6 +22,7 @@ class ToledoDocumentMover
         private readonly EntityManagerInterface $entityManager,
         private readonly DocumentRepository $documents,
         private readonly ToledoFileStore $store,
+        private readonly ToledoDuplicates $duplicates,
         private readonly LoggerInterface $logger,
     ) {}
 
@@ -85,6 +86,9 @@ class ToledoDocumentMover
                 ['message' => $exception->getMessage(), 'exception' => $exception]
             );
         }
+
+        // The tab may have had some of them already.
+        $this->duplicates->drop();
 
         return ['moved' => count($copied), 'failed' => $failed];
     }
