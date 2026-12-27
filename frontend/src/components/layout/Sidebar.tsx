@@ -358,15 +358,6 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                         ) : undefined}
                     />
                 )}
-                {user && (
-                    <NavItem
-                        href="/account"
-                        icon={<UserRound />}
-                        label={t('shell.my_account')}
-                        active={shownActive('/account', isActive('/account'))}
-                        onNavigate={follow('/account')}
-                    />
-                )}
                 <NavItem href="/faq" icon={<CircleHelp />} label={t('FAQ')} active={shownActive('/faq', isActive('/faq'))} onNavigate={follow('/faq')} />
             </div>
 
