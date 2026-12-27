@@ -258,6 +258,13 @@
                 "title": "Delete comment?",
                 "description": "Your comment will be permanently deleted. This cannot be undone.",
                 "submit": "Delete"
+            },
+            "export": {
+                "title": "Download all comments as a text file",
+                "file-name": "course-evaluation",
+                "intro": "Comments by students on Burgieclan (VTK Leuven), downloaded on {{date}}. Every comment is one student's opinion.",
+                "rating": "Rating over all years: {{average}} out of 5 (number of ratings: {{count}})",
+                "error": "Not all comments could be loaded. Please try again."
             }
         },
         "documents": {

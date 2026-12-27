@@ -26,7 +26,9 @@ export default async function initTranslations(
         resources,
         fallbackLng: i18nConfig.defaultLocale,
         supportedLngs: i18nConfig.locales,
-        preload: resources ? [] : i18nConfig.locales
+        preload: resources ? [] : i18nConfig.locales,
+        // React escapes what it renders; doing it here as well showed "A & B" as "A &amp; B".
+        interpolation: { escapeValue: false },
     });
 
     return {

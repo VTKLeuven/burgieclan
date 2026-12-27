@@ -258,6 +258,13 @@
                 "title": "Opmerking verwijderen?",
                 "description": "Je opmerking wordt definitief verwijderd. Dit kan je niet ongedaan maken.",
                 "submit": "Verwijderen"
+            },
+            "export": {
+                "title": "Download alle opmerkingen als tekstbestand",
+                "file-name": "vakevaluatie",
+                "intro": "Opmerkingen van studenten op Burgieclan (VTK Leuven), gedownload op {{date}}. Elke opmerking is de mening van één student.",
+                "rating": "Beoordeling over alle jaren: {{average}} op 5 (aantal beoordelingen: {{count}})",
+                "error": "De opmerkingen konden niet allemaal geladen worden. Probeer het opnieuw."
             }
         },
         "documents": {
