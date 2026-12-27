@@ -92,7 +92,7 @@ export default function AnnouncementSlideShow() {
 
     return (
         <div>
-            <div className="flex flex-col gap-3 rounded-card border border-border-raised bg-surface-raised px-4 py-3 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 rounded-card bg-tile-soft px-4 py-3.5 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                     <Announcement {...announcements[currentIndex]} />
                 </div>
@@ -114,7 +114,7 @@ export default function AnnouncementSlideShow() {
                                     key={index}
                                     className={`h-1.5 w-1.5 rounded-full transition-colors duration-200 ${index === currentIndex
                                         ? 'bg-primary'
-                                        : 'bg-border-strong hover:bg-icon'
+                                        : 'bg-tile-soft-mark hover:bg-icon'
                                         }`}
                                     onClick={() => handleDotClick(index)}
                                     aria-label={`Go to announcement ${index + 1}`}
