@@ -44,6 +44,8 @@ export const apiEndpoints = {
     page: (urlKey: string, lang: string) => `/api/pages/${urlKey}?lang=${lang}`,
     studyPlanner: () => '/api/study_planner',
     /** The VTK POC polls for the signed-in member, worded in this language by vtk.be. */
+    /** Whether this account can use Blokken; the root layout asks it for the sidebar. */
+    blokkenAvailable: () => '/api/vtk_blokken/available',
     vtkPolls: (lang: string) => `/api/vtk_polls?locale=${lang}`,
     /** The signed-in user's notifications about the courses they follow. Never cached. */
     notifications: () => '/api/notifications',

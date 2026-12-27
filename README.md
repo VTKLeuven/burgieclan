@@ -1,280 +1,184 @@
-# burgieclan
+<div align="center">
 
-## Getting Started
+<img src="frontend/public/icon.png" alt="Burgieclan logo" width="96">
 
-### Install Git Hooks
+# Burgieclan
 
-After cloning the repository, install the git hooks to ensure code quality and commit message standards:
+**The study platform for engineering students at KU Leuven.**
+
+Summaries, old exams, course evaluations, a study planner and exchange reports.<br>
+Made by and for the students of [VTK Leuven](https://vtk.be).
+
+[![CI](https://github.com/VTKLeuven/burgieclan/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/VTKLeuven/burgieclan/actions/workflows/ci.yaml)
+[![Release](https://img.shields.io/github/v/release/VTKLeuven/burgieclan?color=0f1a36)](https://github.com/VTKLeuven/burgieclan/releases)
+[![Symfony 8](https://img.shields.io/badge/Symfony-8-000000?logo=symfony&logoColor=white)](https://symfony.com)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-ffd23f)](LICENSE)
+
+[burgieclan.vtk.be](https://burgieclan.vtk.be) · [Features](#features) · [Run it locally](#run-it-locally) · [How it works](#how-it-works) · [Deploying](#deploying) · [Documentation](#documentation)
+
+<br>
+
+<img src="docs/readme/home.png" alt="The home page of Burgieclan, with your courses as coloured tiles under a drawing of Leuven" width="100%">
+
+</div>
+
+## Features
+
+### Courses and documents
+
+Every programme of the faculty, down to the course. A course page holds its documents per category, evaluations by students who took it, and the exams they reconstructed. PDFs, images and Office files open in the browser, and a course, folder or whole programme downloads as one zip. Star a course and you hear about everything new in it.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/courses.png" alt="All programmes, bachelors and masters, as tiles"><br><sub>Browse by programme</sub></td>
+    <td width="50%"><img src="docs/readme/course.png" alt="A course page with its document folders and evaluations"><br><sub>A course: documents, evaluations and exams</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/search.png" alt="The search window with courses, programmes and modules"><br><sub><kbd>⌘</kbd> <kbd>K</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> searches everything</sub></td>
+    <td><img src="docs/readme/dark.png" alt="The home page in dark mode, with Leuven at night"><br><sub>Dark mode, with Leuven at night</sub></td>
+  </tr>
+</table>
+
+### Exam reconstructions
+
+Right after an exam, students rebuild it together in a live shared editor, with formulas and images. Others confirm a question with "Ik had deze ook", comment on it, or find it back through the search. Moderators can roll back and lock an exam.
+
+### Planner and Blokken
+
+Link your KU Leuven timetable to see your week, what you still have to catch up on and what VTK organises. The Blok tab plans the exam period day by day, and exports to PDF or JSON. **Blokken** is "Samen blokken" of the VTK app in the browser: a study timer that builds up Leuven, alone or in a group.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/planner.png" alt="The Blok calendar with exams and tasks in January"><br><sub>Plan the exam period</sub></td>
+    <td width="50%"><img src="docs/readme/blokken.png" alt="An island with buildings of Leuven, built by studying"><br><sub>Every hour of studying builds up Leuven</sub></td>
+  </tr>
+</table>
+
+### Going abroad
+
+The faculty's Erasmus destinations with reports from students who went, how to apply step by step, and the full ATHENS catalogue with reviews.
+
+<img src="docs/readme/exchange.png" alt="The ATHENS catalogue, grouped by university" width="100%">
+
+### And behind the scenes
+
+- **Moderation.** New documents wait for a moderator, who works through them in an admin panel at `/admin`.
+- **KU Leuven import.** Programmes, modules and courses come from the Onderwijsaanbod.
+- **Dutch and English**, light and dark, on a phone as well as on a desktop.
+
+<sub>The names, courses and documents in these screenshots are demo data.</sub>
+
+## Run it locally
+
+You need Docker with the compose plugin, and `make`.
 
 ```bash
-./.githooks/install-hooks.sh
+git clone https://github.com/VTKLeuven/burgieclan.git && cd burgieclan
+./.githooks/install-hooks.sh   # code style and commit message checks
+cp .env.dist .env              # the placeholders are fine to start with
+make up                        # build and start everything
+make db                        # migrations, demo data and login keys
 ```
 
-This will install two hooks:
-- **pre-commit**: Runs PHP CodeSniffer on staged PHP files to enforce code style standards
-- **commit-msg**: Enforces [Conventional Commits](https://www.conventionalcommits.org/), e.g.
-  `feat: add MATLAB file uploads` or `fix(frontend): resolve favorites toggle`
+Open <http://localhost:3002> and sign in as `john_user`, or as `jane_admin` to see the admin panel. The password is `kitten`.
 
-See [.githooks/README.md](.githooks/README.md) for more details.
+| Service           | Address                       |
+| ----------------- | ----------------------------- |
+| Website           | <http://localhost:3002>       |
+| API and admin     | <http://localhost:8000/admin> |
+| Live editing      | `ws://localhost:1234`         |
+| PostgreSQL        | `localhost:5432`              |
 
-### Local Development
+> [!NOTE]
+> The website runs on 3002 because port 3000 belongs to the [VTK website](https://vtk.be) in local development, and the VTK login needs it there. To sign in with a VTK account, create a client at `/admin/sso/nieuw` on the VTK website and put its id and secret in `.env`.
 
-This project uses Docker and Dev Containers for local development.
+### Everyday commands
 
-#### First Time Setup
+| Command                                      | What it does                                                  |
+| -------------------------------------------- | ------------------------------------------------------------- |
+| `make up` / `make down`                      | Start or stop everything (`make clean` also drops the data)   |
+| `make logs` / `make ps`                      | Follow the logs, or see what is running                       |
+| `make backend-shell` / `make frontend-shell` | A shell inside a container                                    |
+| `make admin` / `make reset-password`         | Create an admin, or reset someone's password                  |
+| `make cache-clear`                           | Needed after changing a `*Api.php` file                       |
+| `make phpunit`                               | Backend tests                                                 |
+| `make phpstan` / `make phpcs`                | Static analysis and code style (`make phpcbf` fixes the style) |
+| `make collab-test`                           | Tests of the live-editing server                              |
+| `npm run lint` / `npm run build`             | Frontend checks, from `frontend/`                             |
 
-1. **Create your environment file**:
-   ```bash
-   cp .env.dist .env
-   ```
-   Replace `FLUXUS_SSO_CLIENT_ID` and `FLUXUS_SSO_CLIENT_SECRET` with the credentials of
-   the Burgieclan client on the VTK authorization server, to enable login with a VTK
-   account. Create the client at `/admin/sso/nieuw` on the VTK website; the secret is
-   shown only once.
+Do you use VS Code? Pick **Dev Containers: Reopen in Container** and choose the backend or the frontend. Inside a container, run the command itself instead of its `make` target.
 
-   The frontend runs on http://localhost:3002 in development, because port 3000
-   belongs to the VTK website locally and the SSO flow needs it to stay there.
+<details>
+<summary><b>Try S3 storage locally</b></summary>
 
-2. **Start the development environment**:
-   ```bash
-   make up
-   ```
-
-3. **Set up the database**:
-   ```bash
-   make db
-   ```
-
-4. **Connect to the development container**:
-   - Press `Ctrl+Shift+P` (or `Cmd+Shift+P` on Mac)
-   - Select "Dev Containers: Reopen in Container"
-   - Choose either "Burgieclan Backend" or "Burgieclan Frontend"
-
-That's it! You can now work on the frontend or backend code within the containerized environment.
- - Frontend: http://localhost:3002
- - Backend: http://localhost:8000
-
-#### Stopping the Environment
-
-To stop all services:
-```bash
-make down
-```
-
-#### Subsequent Runs
-
-For future development sessions, simply run:
-```bash
-make up
-```
-
-Then reopen in your chosen development container (Backend or Frontend).
-
-#### Testing with S3 Storage Locally
-
-By default, uploaded documents are stored in `backend/data/documents`. Production stores them in an S3 bucket and serves downloads through pre-signed URLs. To run that same code path locally against the bundled SeaweedFS container (the `s3` compose profile, which a plain `make up` leaves off):
+Documents are stored in `backend/data/documents` by default. Production keeps them in an S3 bucket and serves them through signed links. To run that same code against a local SeaweedFS:
 
 ```bash
 COMPOSE_PROFILES=s3 DOCUMENT_STORAGE=s3 docker compose up -d
-docker compose exec backend php bin/console app:s3:setup-bucket --sync-local   # once: bucket, CORS rules and the fixture files
+docker compose exec backend php bin/console app:s3:setup-bucket --sync-local   # once
 ```
 
-The bucket is reachable at `http://localhost:8333` (access key `burgieclan`, secret `burgieclan-dev-secret`). `--sync-local` copies the files in `backend/data/documents` that the bucket does not have yet, so the fixture documents from `make db` open in S3 mode too. It only adds to your local SeaweedFS bucket and refuses to run with `APP_ENV=prod`.
+The bucket is at `http://localhost:8333` (access key `burgieclan`, secret `burgieclan-dev-secret`). `--sync-local` copies the files that are not in the bucket yet, so the demo documents open there too. It only ever adds files, and refuses to run with `APP_ENV=prod`.
 
-#### Additional Makefile Commands
+</details>
 
-The `Makefile` contains many useful commands designed to be run from the host machine. If you are running commands directly inside the container, run the underlying command itself (e.g., `php bin/console` instead of `docker compose exec backend php bin/console`).
+## How it works
 
-- `make ps`: Show running containers
-- `make logs`: Show logs from all services
-- `make backend-shell`: Open a shell in the backend container
-- `make frontend-shell`: Open a shell in the frontend container
-- `make admin`: Create an admin user
-- `make reset-password`: Reset a user's password
-- `make phpstan`: Run PHP static analysis
-- `make phpunit`: Run PHP unit tests
-- `make phpcs`: Run PHP code style checks
-- `make phpcbf`: Auto-fix PHP code style issues
-
-## Production Setup
-
-This guide will help you deploy the application on a new server.
-
-### Prerequisites
-
-- Docker (v20.10 or higher) and Docker Compose (v2.0 or higher)
-- SSH access to the production server
-- A domain name with DNS configured
-- An external reverse proxy handling HTTPS (e.g., Caddy, Traefik, nginx, apache2)
-
-### Automated Deployment (Recommended)
-
-The application is automatically deployed via GitHub Actions. **No manual intervention is required** if the following are configured:
-
-**GitHub Secrets** (Settings → Secrets and variables → Actions):
-- `SSH_USER`: SSH username for the server
-- `SSH_HOST`: Server hostname/IP address
-- `SSH_PRIVATE_KEY`: SSH private key for authentication
-- `SENTRY_AUTH_TOKEN`: (Optional) For Sentry source map uploads
-
-**GitHub Variables** (Settings → Secrets and variables → Actions):
-- `DEPLOY_DIR`: Deployment directory (e.g., `/opt/burgieclan`)
-- `DATA_DIR`: Data directory path (e.g., `/opt/burgieclan/data`)
-- `JWT_DIR`: JWT keys directory (e.g., `/opt/burgieclan/jwt`)
-
-**Server Requirements**:
-1. Docker and Docker Compose installed
-2. Directories created (see Manual Deployment section below)
-3. `.env` file configured (see Manual Deployment section below)
-4. S3 credentials that may set the bucket's CORS and lifecycle rules: every deploy runs `app:s3:setup-bucket` after the migrations (see step 8 of the Manual Deployment section), and a failure there fails the deploy.
-
-#### Production Deployment
-
-**Trigger**: When a GitHub **release is published**
-
-**Target**: `https://burgieclan.vtk.be`
-
-The deployment pipeline will:
-- Build production Docker images
-- Push to GitHub Container Registry
-- SSH to the production server
-- Pull latest images
-- Start/restart containers
-- Run database migrations
-- Generate JWT keys
-
-#### Development Deployment
-
-**Trigger**: When code is **pushed to the `main` branch**
-
-**Target**: `https://dev.burgieclan.vtk.be`
-
-The development environment uses the same production-grade Docker setup but deploys automatically on every push to the `main` branch. This allows testing changes in a production-like environment before creating a release.
-
-**Note**: Both environments require separate server configurations with their own GitHub secrets/variables (configure per environment in GitHub repository settings).
-
-See [PRODUCTION.md](PRODUCTION.md) for detailed CI/CD pipeline documentation.
-
-### Manual Deployment (Alternative)
-
-If you prefer manual deployment or GitHub Actions is not configured:
-
-1. **Create required directories** on your production server:
-   ```bash
-   mkdir -p /opt/burgieclan/data
-   mkdir -p /opt/burgieclan/jwt
-   mkdir -p /opt/burgieclan/postgres
-   ```
-
-2. **Create a `.env` file** in your deployment directory (e.g., `/opt/burgieclan/.env`), see `.docker/.env.dist`:
-
-   ```bash
-   # Docker Images
-   IMAGE_TAG=prod  # Use 'prod' for production, 'dev' for development
-   
-   # Application
-   APP_SECRET=your-generated-secret-here
-   
-   # Database
-   POSTGRES_PASSWORD=your-strong-password-here
-   POSTGRES_DATA_DIR=/opt/burgieclan/postgres
-   
-   # Directories
-   DATA_DIR=/opt/burgieclan/data
-   JWT_DIR=/opt/burgieclan/jwt
-   
-   # OAuth (Fluxus SSO)
-   FLUXUS_SSO_ISSUER=https://vtk.be/api/auth/better
-   FLUXUS_SSO_CLIENT_ID=your-vtk-client-id
-   FLUXUS_SSO_CLIENT_SECRET=your-vtk-client-secret
-   
-   # JWT
-   JWT_PASSPHRASE=your-jwt-passphrase
-   
-   # Sentry error tracking
-   SENTRY_DSN=your-sentry-dsn
-   ```
-
-3. **Download the production compose file**:
-   ```bash
-   cd /opt/burgieclan
-   curl -o docker-compose.prod.yml https://raw.githubusercontent.com/vtkleuven/burgieclan/main/.docker/docker-compose.prod.yml
-   curl -o nginx.conf https://raw.githubusercontent.com/vtkleuven/burgieclan/main/.docker/nginx.conf
-   ```
-
-4. **Log in to GitHub Container Registry**:
-   ```bash
-   echo "YOUR_GITHUB_TOKEN" | docker login ghcr.io -u YOUR_GITHUB_USERNAME --password-stdin
-   ```
-
-5. **Pull and start the application**:
-   ```bash
-   # For production deployment (use prod images)
-   IMAGE_TAG=prod docker compose -f docker-compose.prod.yml pull
-   IMAGE_TAG=prod docker compose -f docker-compose.prod.yml up -d
-   
-   # For development deployment (use dev images)
-   IMAGE_TAG=dev docker compose -f docker-compose.prod.yml pull
-   IMAGE_TAG=dev docker compose -f docker-compose.prod.yml up -d
-   ```
-
-6. **Run database migrations**:
-   ```bash
-   docker compose -f docker-compose.prod.yml exec backend php bin/console doctrine:migrations:migrate --no-interaction
-   ```
-
-7. **Generate JWT keys**:
-   ```bash
-   docker compose -f docker-compose.prod.yml exec backend php bin/console lexik:jwt:generate-keypair
-   ```
-
-8. **Prepare the document bucket** (the GitHub Actions deploy does this on every run, with the environment's `FRONTEND_URL` as origin):
-   ```bash
-   docker compose -f docker-compose.prod.yml exec backend php bin/console app:s3:setup-bucket \
-       --origin=https://burgieclan.vtk.be --origin=https://dev.burgieclan.vtk.be
-   ```
-   This creates the bucket if it is missing, adds the origins to the CORS rule that lets the PDF viewer load files straight from it, and adds a lifecycle rule that deletes generated zips after 30 days. Without them, previews fail with "Dit document kon niet geladen worden." It is safe to run again: origins are only added, and rules it does not own are kept.
-
-### Accessing the Application
-
-The application will be available at `http://your-server:8000`. Configure your external reverse proxy to forward HTTPS traffic to this port.
-
-### Basic Troubleshooting
-
-**View logs**:
-```bash
-# All services
-docker compose -f docker-compose.prod.yml logs
-
-# Specific service
-docker compose -f docker-compose.prod.yml logs backend
-docker compose -f docker-compose.prod.yml logs frontend
-
-# Follow logs in real-time
-docker compose -f docker-compose.prod.yml logs -f
+```mermaid
+flowchart LR
+  B([Browser]) --> N[nginx]
+  N --> F["frontend<br/>Next.js 16"]
+  N --> A["backend<br/>Symfony 8 · API Platform<br/>admin panel"]
+  N -- websocket --> C["collab<br/>Hocuspocus"]
+  F --> A
+  C <-- load and store --> A
+  A <--> P[("PostgreSQL 18<br/>data · job queue")]
+  P --> W["workers<br/>previews · zips · screening"]
+  W --> G["gotenberg<br/>Office to PDF"]
+  A & W --> S[("S3<br/>documents")]
+  A <--> V["vtk.be<br/>login · events · Blokken"]
 ```
 
-**Check service health**:
-```bash
-docker compose -f docker-compose.prod.yml ps
-```
+| Path                 | What                                                                       |
+| -------------------- | -------------------------------------------------------------------------- |
+| `backend/`           | Symfony and API Platform: the API, the admin panel and the background jobs |
+| `frontend/`          | Next.js and React: everything a student sees                               |
+| `collab/`            | The server that lets several people edit an exam at once                   |
+| `.docker/`           | Production compose file, nginx and the deploy script                       |
+| `.github/workflows/` | CI, image builds and deploys                                               |
 
-**Restart services**:
-```bash
-docker compose -f docker-compose.prod.yml restart
-```
+## Deploying
 
-## Production Architecture
+GitHub Actions builds the images and rolls them out without downtime.
 
-For detailed information about the production setup, including architecture, CI/CD pipeline, configuration files, and operational guidelines, see [PRODUCTION.md](PRODUCTION.md).
+| Environment                                              | When                                          |
+| -------------------------------------------------------- | --------------------------------------------- |
+| [dev.burgieclan.vtk.be](https://dev.burgieclan.vtk.be)   | On every push to `main`                       |
+| [burgieclan.vtk.be](https://burgieclan.vtk.be)           | When a GitHub release is published            |
 
-### Quick Overview
+The old release keeps serving while the migrations of the new one run, so a migration may never break the code before it. [PRODUCTION.md](PRODUCTION.md) covers the rest: setting up a server, every setting, backups and what to do when something goes wrong.
 
-The production deployment consists of 4 Docker containers:
+## Documentation
 
-- **nginx**: Reverse proxy routing requests to backend/frontend (port 8000)
-- **backend**: Symfony API with PHP-FPM + nginx (internal port 8080)
-- **frontend**: Next.js application (internal port 3000)
-- **db**: PostgreSQL 18 database (internal port 5432)
+| Document                                 | What's in it                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------ |
+| [PRODUCTION.md](PRODUCTION.md)           | Architecture, deploys, settings, backups, security                 |
+| [AGENTS.md](AGENTS.md)                   | How the code is put together, feature by feature, and conventions  |
+| [collab/README.md](collab/README.md)     | How live editing works                                             |
+| [.githooks/README.md](.githooks/README.md) | The git hooks                                                    |
 
-Images are automatically built and deployed via GitHub Actions when releases are published.
+## Contributing
+
+Issues and pull requests are welcome.
+
+- Branch off `main` and keep commits small. Messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `feat: add MATLAB file uploads` or `fix(frontend): resolve favorites toggle`.
+- Run the checks above before you push. CI runs them too.
+- Texts exist in Dutch and English, so add both.
+
+No code? Use **Feedback geven** in the sidebar of the site.
+
+## License
+
+[GNU AGPL v3](LICENSE). If you run a changed version for others, share your changes with them.

@@ -21,7 +21,7 @@ export default function VtkPollsPage() {
         <>
             <PageHeader crumbs={[{ label: t('polls.title'), icon: <Vote /> }]} />
 
-            <div className="vtk-shell vtk-shell-narrow">
+            <div className="vtk-shell">
                 <PageBand scene="townHall" title={t('polls.title')} subtitle={t('polls.subtitle')} />
 
                 <div className="mt-6 grid gap-4">

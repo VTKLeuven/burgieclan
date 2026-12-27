@@ -12,6 +12,7 @@ import {
     saveProgram,
 } from '@/components/exchange/exchangeData';
 import ExchangeShell from '@/components/exchange/ExchangeShell';
+import { Fold, FoldGroup, ToggleChip, useOpenedGroups } from '@/components/exchange/Folds';
 import { MyStars, StarRow, useStarOverrides } from '@/components/exchange/Stars';
 import { RowsSkeleton } from '@/components/loading/LoadingPage';
 import Collapse from '@/components/ui/Collapse';
@@ -21,8 +22,8 @@ import Select from '@/components/ui/Select';
 import { useAthensOverview } from '@/hooks/useExchange';
 import { cn } from '@/lib/utils';
 import type { AthensCourse, AthensOverview, AthensRecent, AthensUniversity } from '@/types/entities';
-import { ArrowDownUp, CalendarCheck, CalendarDays, ChevronDown, ExternalLink, Info, ListChecks, MessageSquareQuote, Search, Star } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ArrowDownUp, CalendarCheck, CalendarDays, ExternalLink, ListChecks, MessageSquareQuote, Search, SlidersHorizontal, Star } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** The score of a course from its reviews, or that there are none yet. */
@@ -62,16 +63,13 @@ function CourseRow({
     const { t } = useTranslation();
     const nobody = course.programs.length === 0;
     const meta = [
-        course.evaluation,
+        course.code,
         showUniversity && university ? university.name : null,
-        !program ? (nobody ? t('exchange.athens.advice_none') : t('exchange.athens.advice_count', { count: course.programs.length })) : null,
+        !program && nobody ? t('exchange.athens.advice_none') : null,
     ].filter(Boolean);
 
     return (
-        <li className="vtk-list-row vtk-list-row-hover group relative min-h-14! flex-wrap gap-y-1 sm:flex-nowrap">
-            <span className="hidden w-[5.5rem] shrink-0 truncate text-caption font-medium text-fg-muted tabular sm:block" title={course.code}>
-                {course.code}
-            </span>
+        <li className="vtk-list-row vtk-list-row-hover group/row relative min-h-14! flex-wrap gap-y-1 sm:flex-nowrap">
             <span className="flex min-w-0 flex-[1_1_14rem] flex-col">
                 <Link
                     href={`/exchange/athens/${course.id}`}
@@ -79,30 +77,21 @@ function CourseRow({
                 >
                     {course.title}
                 </Link>
-                <span className="flex min-w-0 items-center gap-1.5 text-small text-fg-muted">
-                    <span className="truncate" title={!program ? course.programs.join(', ') : undefined}>
-                        <span className="sm:hidden">{course.code} · </span>
-                        {meta.join(' · ')}
-                    </span>
-                    {registerSession && course.onRegister && (
-                        <span
-                            className="inline-flex h-[18px] shrink-0 items-center gap-1 rounded-[5px] bg-surface-selected px-1.5 text-micro font-medium text-link"
-                            title={t('exchange.athens.register.badge_title', { session: athensSessionLabel(registerSession, t) })}
-                        >
-                            <CalendarCheck className="size-3" aria-hidden="true" />
-                            {athensSessionLabel(registerSession, t, true)}
-                        </span>
-                    )}
-                </span>
+                <span className="truncate text-caption text-fg-muted">{meta.join(' · ')}</span>
             </span>
-            <ReviewSummary course={course} quiet className="shrink-0 sm:w-24 sm:justify-end" />
-            {/* Above the row's link, so clicking a star does not open the course. Unchosen stars stay faint until the row is pointed at. */}
-            <span
-                className={cn(
-                    'relative z-10 shrink-0 transition-opacity duration-150',
-                    !starred && 'opacity-45 group-focus-within:opacity-100 group-hover:opacity-100',
-                )}
-            >
+            {registerSession && course.onRegister && (
+                <span
+                    className="hidden shrink-0 items-center gap-1.5 text-caption text-fg-muted sm:inline-flex"
+                    title={t('exchange.athens.register.badge_title', { session: athensSessionLabel(registerSession, t) })}
+                >
+                    <CalendarCheck className="size-3.5 text-icon" aria-hidden="true" />
+                    {athensSessionLabel(registerSession, t, true)}
+                </span>
+            )}
+            <ReviewSummary course={course} quiet className="shrink-0" />
+            {/* Above the row's link, so clicking a star does not open the course. Five empty stars on every row is a wall of them, so
+                unchosen ones wait until the row is pointed at; a touch screen always shows them. */}
+            <span className={cn('relative z-10 shrink-0', !starred && 'reveal-on-hover')}>
                 <MyStars courseId={course.id} initial={course.myStars} />
             </span>
         </li>
@@ -115,24 +104,24 @@ function Sessions({ overview }: { overview: AthensOverview }) {
     const sessions = useMemo(() => upcomingSessions(overview.sessions), [overview.sessions]);
 
     return (
-        <section className="rounded-card border border-border bg-surface-muted p-4" aria-labelledby="athens-sessions">
-            <h2 id="athens-sessions" className="m-0 flex items-center gap-2 text-body font-semibold text-fg">
-                <CalendarDays className="size-4 text-icon" aria-hidden="true" />
+        <section className="rounded-card bg-tile-soft p-4 text-on-tile-soft" aria-labelledby="athens-sessions">
+            <h2 id="athens-sessions" className="m-0 flex items-center gap-2 text-body font-semibold text-inherit">
+                <CalendarDays className="size-4 text-current" aria-hidden="true" />
                 {t('exchange.athens.sessions.title')}
             </h2>
             {sessions.length === 0 ? (
-                <p className="m-0 mt-2 text-small text-fg-muted">{t('exchange.athens.sessions.none')}</p>
+                <p className="m-0 mt-2 text-small text-tile-soft-muted">{t('exchange.athens.sessions.none')}</p>
             ) : (
                 <ul className="m-0 mt-3 flex list-none flex-col gap-2.5 p-0">
                     {sessions.map((session) => (
                         <li key={session.start}>
-                            <strong className="block text-small font-medium text-fg tabular">
+                            <strong className="block text-small font-medium text-inherit tabular">
                                 {t('exchange.athens.sessions.range', {
                                     start: formatAthensDate(session.start, locale, false),
                                     end: formatAthensDate(session.end, locale),
                                 })}
                             </strong>
-                            <span className="text-small text-fg-muted">
+                            <span className="text-small text-tile-soft-muted">
                                 {session.deadline
                                     ? t('exchange.athens.sessions.deadline', { date: formatAthensDate(session.deadline, locale) })
                                     : session.registrationOpens
@@ -147,43 +136,8 @@ function Sessions({ overview }: { overview: AthensOverview }) {
     );
 }
 
-/** How to apply, and the rules folded away under their heading. */
-function HowTo() {
-    const { t } = useTranslation();
-    const [rulesOpen, setRulesOpen] = useState(false);
-
-    return (
-        <section aria-labelledby="athens-steps">
-            <h2 id="athens-steps" className="m-0 text-small font-semibold text-fg">{t('exchange.athens.steps.title')}</h2>
-            <ol className="m-0 mt-2.5 flex list-none flex-col gap-2.5 p-0 text-small text-fg-secondary">
-                {(['register', 'choose', 'sign', 'selection', 'isp'] as const).map((key, index) => (
-                    <li key={key} className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-2">
-                        <span className="grid size-5 place-items-center rounded-full border border-border-strong bg-surface text-micro font-semibold text-fg-muted tabular">{index + 1}</span>
-                        <span>{t(`exchange.athens.steps.${key}`)}</span>
-                    </li>
-                ))}
-            </ol>
-
-            <button
-                type="button"
-                className="mt-4 flex w-full items-center justify-between gap-2 border-t border-border pt-3 text-left text-small font-semibold text-fg"
-                aria-expanded={rulesOpen}
-                aria-controls="athens-rules"
-                onClick={() => setRulesOpen((open) => !open)}
-            >
-                {t('exchange.athens.rules.title')}
-                <ChevronDown className={cn('size-4 text-icon transition-transform duration-200', rulesOpen && 'rotate-180')} aria-hidden="true" />
-            </button>
-            <Collapse open={rulesOpen} id="athens-rules">
-                <ul className="m-0 flex list-disc flex-col gap-1 pt-2 pl-4 text-small text-fg-secondary marker:text-fg-placeholder">
-                    {(['once', 'before', 'room', 'retake', 'costs', 'cancel'] as const).map((key) => <li key={key}>{t(`exchange.athens.rules.${key}`)}</li>)}
-                </ul>
-            </Collapse>
-        </section>
-    );
-}
-
-function Links({ source }: { source: string }) {
+/** How to apply, the rules and the links. */
+function HowTo({ source }: { source: string }) {
     const { t } = useTranslation();
     const links: [string, string][] = [
         ['practical', LINKS.athensPractical],
@@ -195,19 +149,35 @@ function Links({ source }: { source: string }) {
     ];
 
     return (
-        <section aria-labelledby="athens-links">
-            <SectionHeader id="athens-links" icon={<ExternalLink />} title={t('exchange.round.links')} />
-            <ul className="m-0 flex list-none flex-col gap-2 p-0 text-small">
-                {links.map(([key, href]) => (
-                    <li key={key}>
-                        <a href={href} target="_blank" rel="noopener noreferrer" className="vtk-link inline-flex items-center gap-1.5">
-                            {t(`exchange.athens.link.${key}`)}
-                            <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-                        </a>
-                    </li>
-                ))}
-            </ul>
-        </section>
+        <div>
+            <Fold id="athens-steps" title={t('exchange.athens.steps.title')}>
+                <ol className="m-0 flex list-none flex-col gap-2.5 p-0 text-small text-fg-secondary">
+                    {(['register', 'choose', 'sign', 'selection', 'isp'] as const).map((key, index) => (
+                        <li key={key} className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-2">
+                            <span className="grid size-5 place-items-center rounded-full border border-border-strong bg-surface text-micro font-semibold text-fg-muted tabular">{index + 1}</span>
+                            <span>{t(`exchange.athens.steps.${key}`)}</span>
+                        </li>
+                    ))}
+                </ol>
+            </Fold>
+            <Fold id="athens-rules" title={t('exchange.athens.rules.title')}>
+                <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-small text-fg-secondary marker:text-fg-placeholder">
+                    {(['once', 'before', 'room', 'retake', 'costs', 'cancel'] as const).map((key) => <li key={key}>{t(`exchange.athens.rules.${key}`)}</li>)}
+                </ul>
+            </Fold>
+            <Fold id="athens-links" title={t('exchange.round.links')}>
+                <ul className="m-0 flex list-none flex-col gap-2 p-0 text-small">
+                    {links.map(([key, href]) => (
+                        <li key={key}>
+                            <a href={href} target="_blank" rel="noopener noreferrer" className="vtk-link inline-flex items-center gap-1.5">
+                                {t(`exchange.athens.link.${key}`)}
+                                <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                            </a>
+                        </li>
+                    ))}
+                </ul>
+            </Fold>
+        </div>
     );
 }
 
@@ -255,26 +225,6 @@ function RecentReviews({ recent }: { recent: AthensRecent[] }) {
 
 type RegisterFilter = 'all' | 'on' | 'off';
 
-/** A filter that is on or off, drawn as a chip. */
-function ToggleChip({ active, onClick, title, children }: { active: boolean; onClick: () => void; title?: string; children: ReactNode }) {
-    return (
-        <button
-            type="button"
-            aria-pressed={active}
-            title={title}
-            onClick={onClick}
-            className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-small font-medium transition-colors',
-                active
-                    ? 'border-nav-active bg-nav-active text-on-nav-active'
-                    : 'border-border bg-surface text-fg-secondary hover:border-border-strong hover:bg-surface-hover',
-            )}
-        >
-            {children}
-        </button>
-    );
-}
-
 /**
  * /exchange/athens: the courses of the faculty's ATHENS catalogue that count for the reader's
  * programme, with reviews and their own stars, and how to apply beside them.
@@ -291,6 +241,8 @@ export default function AthensPage() {
     const [onlyStarred, setOnlyStarred] = useState(false);
     const [onlyReviews, setOnlyReviews] = useState(false);
     const [registerFilter, setRegisterFilter] = useState<RegisterFilter>('all');
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [opened, toggle] = useOpenedGroups('athens');
 
     // Remembered in this browser; read after the first render so the server's HTML matches.
     useEffect(() => {
@@ -359,6 +311,9 @@ export default function AthensPage() {
         setOnlyReviews(false);
         setRegisterFilter('all');
     };
+    const filterCount = [universityId !== '', registerFilter !== 'all', onlyStarred, onlyReviews].filter(Boolean).length;
+    // Someone who searches or filters wants the courses; otherwise the universities come first, folded.
+    const narrowed = query.trim() !== '' || filterCount > 0;
     // The badge on each row says nothing new while the list is already filtered on it.
     const badgeSession = register && registerFilter === 'all' ? register.session : null;
     const row = (course: AthensCourse, showUniversity: boolean) => (
@@ -386,7 +341,7 @@ export default function AthensPage() {
                         description={edition
                             ? program
                                 ? t('exchange.athens.edition_program', { edition, program: t(`exchange.programs.${program}`) })
-                                : t('exchange.athens.edition', { edition })
+                                : t('exchange.athens.choose_program')
                             : undefined}
                         action={overview && <span className="text-small text-fg-muted tabular">{t('exchange.athens.count', { count: shown.length })}</span>}
                     />
@@ -410,14 +365,29 @@ export default function AthensPage() {
                                     onChange={(value) => chooseProgram(value || null)}
                                     aria-label={t('exchange.overview.program')}
                                     placeholder={t('exchange.athens.all_programs')}
-                                    inputClassName={cn('h-8! text-small!', !program && overview && 'border-warning-border!')}
+                                    inputClassName="h-8! text-small!"
                                     options={[
                                         { value: '', label: t('exchange.athens.all_programs') },
                                         ...EXCHANGE_PROGRAMS.map((code) => ({ value: code, label: t(`exchange.programs.${code}`), keywords: code })),
                                     ]}
                                 />
                             </div>
-                            <div className="min-w-0 flex-[1_1_10rem]">
+                            <button
+                                type="button"
+                                className="vtk-button vtk-button-sm shrink-0"
+                                aria-expanded={filtersOpen}
+                                aria-controls="athens-filters"
+                                onClick={() => setFiltersOpen((open) => !open)}
+                            >
+                                <SlidersHorizontal className="size-4 text-icon" aria-hidden="true" />
+                                {t('exchange.athens.filter.title')}
+                                {filterCount > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-tile-yellow text-micro font-semibold text-on-tile-yellow tabular">{filterCount}</span>}
+                            </button>
+                        </div>
+
+                        <Collapse open={filtersOpen} id="athens-filters">
+                        <div className="flex flex-wrap items-center gap-2 rounded-card bg-surface-muted p-3">
+                            <div className="min-w-0 flex-[1_1_100%] sm:flex-[0_1_14rem]">
                                 <Select
                                     value={universityId}
                                     onChange={setUniversityId}
@@ -432,9 +402,6 @@ export default function AthensPage() {
                                     ]}
                                 />
                             </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
                             {register && (
                                 <div
                                     className="vtk-tabs"
@@ -476,13 +443,7 @@ export default function AthensPage() {
                                 />
                             </div>
                         </div>
-
-                        {overview && !program && (
-                            <p className="m-0 flex items-center gap-2 text-small text-warning-text">
-                                <Info className="size-4 shrink-0" aria-hidden="true" />
-                                {t('exchange.athens.choose_program')}
-                            </p>
-                        )}
+                        </Collapse>
                     </div>
 
                     {failed ? (
@@ -499,24 +460,28 @@ export default function AthensPage() {
                             <button type="button" className="vtk-button vtk-button-sm" onClick={clear}>{t('exchange.overview.clear')}</button>
                         </div>
                     ) : sort === 'university' ? (
-                        <div className="mt-3 flex flex-col gap-7">
-                            {groups.map(({ university, list }) => (
-                                <section key={university.id} aria-label={university.name} className="mt-3">
-                                    <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                        <h3 className="m-0 text-body font-semibold text-fg">{university.name}</h3>
-                                        <span className="text-small text-fg-muted">{university.city}, {countryName(university.country, locale)}</span>
-                                        <span className="text-caption text-fg-placeholder tabular">{list.length}</span>
+                        <div className="vtk-list mt-5">
+                            {groups.map(({ university, list }) => {
+                                const key = String(university.id);
+                                return (
+                                    <FoldGroup
+                                        key={key}
+                                        id={`athens-university-${key}`}
+                                        title={university.name}
+                                        detail={`${university.city}, ${countryName(university.country, locale)}`}
+                                        count={list.length}
+                                        open={narrowed || opened.has(key)}
+                                        onToggle={narrowed ? undefined : () => toggle(key)}
+                                    >
+                                        <ul className="m-0 list-none p-0">{list.map((course) => row(course, false))}</ul>
                                         {university.erasmusDestinationId && (
-                                            <Link href={`/exchange/${university.erasmusDestinationId}`} className="vtk-link ml-auto text-caption">
-                                                {t('exchange.athens.erasmus_too')}
-                                            </Link>
+                                            <p className="m-0 border-t border-border px-4 py-2.5 text-small">
+                                                <Link href={`/exchange/${university.erasmusDestinationId}`} className="vtk-link">{t('exchange.athens.erasmus_too')}</Link>
+                                            </p>
                                         )}
-                                    </div>
-                                    <ul className="vtk-list m-0 list-none p-0">
-                                        {list.map((course) => row(course, false))}
-                                    </ul>
-                                </section>
-                            ))}
+                                    </FoldGroup>
+                                );
+                            })}
                         </div>
                     ) : (
                         <ul className="vtk-list m-0 mt-5 list-none p-0">
@@ -525,10 +490,9 @@ export default function AthensPage() {
                     )}
                 </section>
 
-                <aside className="flex flex-col gap-7 lg:sticky lg:top-[72px]">
+                <aside className="flex flex-col gap-3 lg:sticky lg:top-[72px]">
                     {overview ? <Sessions overview={overview} /> : <RowsSkeleton rows={4} />}
-                    <HowTo />
-                    <Links source={overview?.source ?? ''} />
+                    <HowTo source={overview?.source ?? ''} />
                 </aside>
             </div>
 

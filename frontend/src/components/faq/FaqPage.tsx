@@ -44,7 +44,7 @@ export default function FaqPage() {
     return (
         <>
             <PageHeader crumbs={[{ label: t('FAQ'), icon: <CircleHelp /> }]} />
-            <div className="vtk-shell vtk-shell-narrow">
+            <div className="vtk-shell">
                 <PageBand scene="castle" title={t('faq.title')} subtitle={t('faq.description')} />
 
                 <div className="mt-6">

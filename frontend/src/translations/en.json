@@ -1559,12 +1559,12 @@
             "all": "All",
             "search": "Search a university, city or country",
             "only_reports": "Only with experiences",
+            "choose_program": "Choose your programme to see the faculty's preferred destinations.",
             "program_hint": "The faculty's preferred destinations for {{program}}. Others are possible too, in consultation with your exchange coordinator. Your choice is remembered.",
             "empty": "No destinations for these filters.",
             "clear": "Clear filters",
             "reports_one": "{{count}} experience",
             "reports_other": "{{count}} experiences",
-            "no_reports": "No experiences yet",
             "last": "latest {{year}}",
             "all_programs": "All programmes",
             "pending": "Awaiting review",
@@ -1572,7 +1572,6 @@
             "recent_hint": "From the reports of students who went",
             "load_failed": "The destinations could not be loaded. Please try again later.",
             "unknown_programs": "Programmes unknown",
-            "from_wiki": "from the old wiki",
             "region": {
                 "europe": "Europe",
                 "outside": "Outside Europe"
@@ -1858,9 +1857,8 @@
         },
         "athens": {
             "share": "Write a review",
-            "intro": "An intensive one-week course at another European technical university, in November or March. Here you find which courses of the faculty's catalogue count for your programme, what students who took them thought, and how to apply.",
+            "intro": "An intensive one-week course at another European technical university, in November or March.",
             "courses": "Courses",
-            "edition": "The faculty's {{edition}} catalogue",
             "count_one": "{{count}} course",
             "count_other": "{{count}} courses",
             "search": "Search a course, code, university or city",
@@ -1876,8 +1874,6 @@
             "empty_starred": "You have not starred any course yet. Click the stars next to a course to keep track of what interests you.",
             "load_failed": "The ATHENS courses could not be loaded. Try again later.",
             "average": "{{rating}} out of 5 on average",
-            "advice_count_one": "positive advice for {{count}} programme",
-            "advice_count_other": "positive advice for {{count}} programmes",
             "advice_none": "for no programme",
             "erasmus_too": "Also an Erasmus destination",
             "recent_hint": "From the reviews of students who did an ATHENS week",
@@ -1996,6 +1992,7 @@
             "edition_program": "The faculty's {{edition}} catalogue · only courses with a positive advice for {{program}}",
             "all_programs": "All programmes",
             "filter": {
+                "title": "Filters",
                 "starred": "My stars",
                 "reviews": "With reviews",
                 "starred_hint": "The stars next to each course are yours alone: how much you would like to take it. Nobody else sees them."

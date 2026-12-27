@@ -89,7 +89,7 @@ export default function ToledoPage() {
                 }
             />
 
-            <div className="vtk-shell vtk-shell-narrow">
+            <div className="vtk-shell">
                 <PageBand scene="library" title={t('toledo.title')} subtitle={t('toledo.intro')} />
                 <p className="m-0 mt-3 text-small text-fg-muted">{t('toledo.anonymous')}</p>
 

@@ -5,7 +5,7 @@ import { logOut } from '@/actions/auth';
 import LanguageSwitcher from '@/components/header/LanguageSwitcher';
 import { useCurriculumLocation } from '@/components/curriculum/CurriculumLocationContext';
 import { openFeedback, openSearch } from '@/components/layout/navEvents';
-import SettingsSubmenu from '@/components/layout/SettingsSubmenu';
+import AccountPreferences from '@/components/layout/AccountPreferences';
 import SettingsMenu, { SIDEBAR_ROW_HEIGHT } from '@/components/layout/SettingsMenu';
 import {
     DropdownMenu,
@@ -530,7 +530,6 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                             <UserRound />
                             {t('shell.my_account')}
                         </DropdownMenuItem>
-                        <SettingsSubmenu />
                         {isAdmin && (
                             <DropdownMenuItem asChild>
                                 <a href={adminUrl} target="_blank" rel="noopener noreferrer">
@@ -554,6 +553,8 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                                 <ExternalLink className="size-3.5!" />
                             </a>
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <AccountPreferences />
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={handleLogout} className="text-danger-text focus:text-danger-text [&_svg]:text-danger-text!">
                             <LogOut />

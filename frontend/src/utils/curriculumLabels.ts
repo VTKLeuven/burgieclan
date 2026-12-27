@@ -33,15 +33,17 @@ export function treeProgramName(name?: string): string {
 /**
  * The same name split for a tile: what tells programmes apart as the title, the degree in front of
  * it as a small line above. "Master in de ingenieurswetenschappen: bouwkunde" gives "Bouwkunde"
- * under "Master in de ingenieurswetenschappen"; "Master of Biomedical Engineering" has no colon
- * and splits after "of".
+ * under "Master ingenieurswetenschappen", without "in de" so it fits on one line; "Master of
+ * Biomedical Engineering" has no colon and splits after "of".
  */
 export function programTitle(name?: string): { kicker: string | null; title: string } {
     const shortened = shortProgramName(name);
     const parts = shortened.match(/^((?:Bachelor|Master)\b[^:]*):\s*(.+)$/i) ?? shortened.match(/^(Master of)\s+(.+)$/i);
     if (!parts) return { kicker: null, title: shortened };
 
-    return { kicker: parts[1].trim(), title: parts[2].charAt(0).toLocaleUpperCase('nl-BE') + parts[2].slice(1) };
+    const kicker = parts[1].trim().replace(/^(Bachelor|Master) in de /i, '$1 ');
+
+    return { kicker, title: parts[2].charAt(0).toLocaleUpperCase('nl-BE') + parts[2].slice(1) };
 }
 
 /** The bracketed qualifier on its own, for pages with room to show it under the title. */
@@ -51,5 +53,6 @@ export function programQualifier(name?: string): string | null {
     const bracket = name.indexOf('(');
     if (bracket <= 0) return null;
 
-    return name.slice(bracket).replace(/^\(|\)$/g, '').trim() || null;
+    // Some have two: "(Programme for students started in 2026-2027 or later) (Leuven)".
+    return name.slice(bracket).replace(/\)\s*\(/g, ' · ').replace(/^\(|\)$/g, '').trim() || null;
 }

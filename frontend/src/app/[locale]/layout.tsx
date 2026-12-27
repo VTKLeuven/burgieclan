@@ -11,11 +11,13 @@ import { parseThemePreference, themeScript } from "@/components/theme/themePrefe
 import { ToastProvider } from "@/components/ui/Toast";
 import ZipDownloads from "@/components/ui/ZipDownloads";
 import { UserProvider } from "@/components/UserContext";
-import { BLOKKEN_AVAILABLE_ENDPOINT, BlokkenAvailableProvider } from "@/components/blokken/useAvailable";
+import { BlokkenAvailableProvider } from "@/components/blokken/useAvailable";
+import { IsMacProvider } from "@/hooks/useIsMac";
+import { apiEndpoints } from "@/utils/apiEndpoints";
 import { COOKIE_NAMES } from "@/utils/cookieNames";
 import type { Metadata } from "next";
 import { Inter } from 'next/font/google';
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import React from "react";
 
 // Inter as default font
@@ -49,24 +51,28 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
   const userId = await getUserId();
   const userEndpoint = userId !== null ? `/api/users/${userId}` : null;
 
-  const [translations, isAdmin, features, cookieStore, userSeed] = await Promise.all([
+  const [translations, isAdmin, features, cookieStore, requestHeaders, userSeed] = await Promise.all([
     initTranslations(locale),
     canAccessAdmin(),
     getFeatures(),
     cookies(),
+    headers(),
     // Blokken too, so its tab is in the sidebar on the first paint instead of pushing it down later.
-    seedApi([userEndpoint, userId !== null && BLOKKEN_AVAILABLE_ENDPOINT]),
+    seedApi([userEndpoint, userId !== null && apiEndpoints.blokkenAvailable()]),
   ]);
   const { resources } = translations;
   const initialUser = userEndpoint ? userSeed.values[userEndpoint] ?? null : null;
-  const blokkenSeed = userSeed.values[BLOKKEN_AVAILABLE_ENDPOINT] as { available?: unknown } | undefined;
+  const blokkenSeed = userSeed.values[apiEndpoints.blokkenAvailable()] as { available?: unknown } | undefined;
   const blokkenAvailable = userId !== null && blokkenSeed ? blokkenSeed.available === true : null;
+  // For the ⌘ or Ctrl in the search field, which otherwise changed right after the first paint.
+  const isMac = /mac|iphone|ipad|ipod/i.test(requestHeaders.get('user-agent') ?? '');
   const theme = parseThemePreference(cookieStore.get(COOKIE_NAMES.THEME)?.value);
 
   return (
     // UserProvider and TranslationsProvider are server components designed for root-level wrapping.
     <UserProvider userId={userId} isAdmin={isAdmin} initialUser={initialUser}>
       <BlokkenAvailableProvider value={blokkenAvailable}>
+      <IsMacProvider value={isMac}>
       <TranslationsProvider
         locale={locale}
         resources={resources}>
@@ -96,6 +102,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
           </body>
         </html>
       </TranslationsProvider>
+      </IsMacProvider>
       </BlokkenAvailableProvider>
     </UserProvider>
   );

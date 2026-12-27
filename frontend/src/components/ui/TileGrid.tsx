@@ -17,12 +17,13 @@ const WIDE: Record<number, string> = { 2: '@[60rem]:grid-cols-2', 3: '@[60rem]:g
 
 /**
  * The grid of `ColorTile`s. `compact` for short names (courses): two next to each other on a phone,
- * up to five on a wide page. Otherwise wide tiles, for the names of programmes.
+ * up to five on a wide page. Otherwise wide tiles for programmes, with another column only once
+ * "Master ingenieurswetenschappen" fits on one line in it.
  */
 export default function TileGrid({ count, compact = false, children }: { count: number; compact?: boolean; children: ReactNode }) {
     const columns = compact
         ? cn('grid-cols-2', MEDIUM[balancedColumns(count, [3, 2])], LARGE[balancedColumns(count, [4, 3])], WIDE[balancedColumns(count, [4, 5, 3])])
-        : cn('grid-cols-1', MEDIUM[2], count > 2 && LARGE[3], count > 2 && WIDE[balancedColumns(count, [3, 4])]);
+        : cn('grid-cols-1 @[38rem]:grid-cols-2', count > 2 && count !== 4 && '@[57rem]:grid-cols-3');
 
     return (
         <div className="@container">

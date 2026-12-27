@@ -19,7 +19,7 @@ import { convertToProgram } from "@/utils/convertToEntity";
 import { searchCourses } from '@/utils/courseSearch';
 import { filtersFromParams, isEmptySearch, paramsFromFilters } from '@/utils/courseSearchParams';
 import { programSymbol } from '@/utils/courseSymbol';
-import { programQualifier, programTitle } from '@/utils/curriculumLabels';
+import { programQualifier, programTitle, shortProgramName } from '@/utils/curriculumLabels';
 import { GraduationCap } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -241,16 +241,18 @@ export default function CurriculumNavigator() {
                   <TileGrid count={group.programs.length}>
                     {group.programs.map((program) => {
                       const { kicker, title } = programTitle(program.name);
+                      // "(Leuven)" or "(programme for students started in …)" only where it tells two apart.
+                      const twin = group.programs.some((other) => other !== program && shortProgramName(other.name) === shortProgramName(program.name));
                       return (
                         <ColorTile
                           key={program.id}
                           href={curriculumHref.program(program)}
                           apiEndpoints={apiEndpoints.programTree(program.id)}
-                          kicker={[kicker, programQualifier(program.name)].filter(Boolean).join(' · ')}
+                          kicker={[kicker, twin && programQualifier(program.name)].filter(Boolean).join(' · ')}
                           title={title}
                           icon={programSymbol(program.name)}
                           tone={group.key === 'bachelor' ? 'navy' : 'soft'}
-                          className="min-h-[84px]"
+                          className="min-h-[88px]"
                           actions={
                             <>
                               <span className="reveal-on-hover flex">

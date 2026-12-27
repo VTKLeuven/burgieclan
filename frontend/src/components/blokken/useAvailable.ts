@@ -4,9 +4,6 @@ import { useUser } from '@/components/UserContext';
 import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from 'react';
 import { fetchAvailable } from './api';
 
-/** The endpoint, also read by the root layout on the server (`seedApi`). */
-export const BLOKKEN_AVAILABLE_ENDPOINT = '/api/vtk_blokken/available';
-
 /**
  * What the server already knew when it drew the page: `null` when it did not ask (signed out) or got no
  * answer in time. Without it the tab only appeared after a fetch, and the whole sidebar shifted down.
