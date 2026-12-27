@@ -5,7 +5,7 @@ import { logOut } from '@/actions/auth';
 import LanguageSwitcher from '@/components/header/LanguageSwitcher';
 import { useCurriculumLocation } from '@/components/curriculum/CurriculumLocationContext';
 import { openFeedback, openSearch } from '@/components/layout/navEvents';
-import SettingsMenu from '@/components/layout/SettingsMenu';
+import SettingsMenu, { SIDEBAR_ROW_HEIGHT } from '@/components/layout/SettingsMenu';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -87,14 +87,15 @@ function NavItem({
             aria-current={active ? 'page' : undefined}
             title={title}
             className={cn(
-                'group flex h-7 items-center gap-2.5 rounded-control px-2.5 text-small font-medium text-fg-nav',
+                'group flex items-center gap-2.5 rounded-control px-2.5 text-body font-medium text-fg-nav',
+                SIDEBAR_ROW_HEIGHT,
                 // No colour transition: the highlight moves from one row to the next in a single
                 // frame. Faded, both rows sat half-highlighted in between.
-                '[&_svg]:size-4 [&_svg]:shrink-0',
+                '[&_svg]:size-4.5 [&_svg]:shrink-0',
                 // Navy marks where you are, the same navy as the primary button; in dark mode a
-                // raised grey, since a near-white row would shout on every page.
+                // raised grey, since a near-white row would shout on every page. The icon takes VTK's yellow.
                 active
-                    ? 'bg-nav-active text-on-nav-active [&_svg]:text-on-nav-active/80'
+                    ? 'bg-nav-active text-on-nav-active [&_svg]:text-vtk-yellow'
                     : '[&_svg]:text-icon-strong hover:bg-sidebar-hover',
             )}
         >
@@ -271,9 +272,9 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                     }}
                     // The list it searches, on its way before the first letter is typed.
                     onPointerEnter={loadCourseIndex}
-                    className="mt-3 flex h-8 w-full items-center gap-2 rounded-control border border-border-field bg-surface px-2.5 text-left text-small text-fg-placeholder shadow-xs transition-colors hover:border-fg-placeholder dark:border-transparent dark:bg-surface-raised dark:shadow-none dark:hover:border-transparent dark:hover:bg-surface-hover"
+                    className="mt-3 flex h-9 w-full items-center gap-2.5 rounded-control border border-border-field bg-surface px-2.5 text-left text-body text-fg-placeholder shadow-xs transition-colors hover:border-fg-placeholder dark:border-transparent dark:bg-surface-raised dark:shadow-none dark:hover:border-transparent dark:hover:bg-surface-hover"
                 >
-                    <Search className="size-4 text-icon" aria-hidden="true" />
+                    <Search className="size-4.5 text-icon" aria-hidden="true" />
                     <span className="flex-1 truncate">{t('search.placeholder')}</span>
                     <span className="flex items-center gap-0.5" aria-hidden="true">
                         <kbd className="vtk-kbd">{isMac ? '⌘' : 'Ctrl'}</kbd>
@@ -396,7 +397,7 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                                         <div key={course.id} className="relative">
                                             <NavItem
                                                 href={`/course/${course.id}`}
-                                                icon={<span className="size-4 shrink-0" aria-hidden="true" />}
+                                                icon={<span className="size-4.5 shrink-0" aria-hidden="true" />}
                                                 label={name}
                                                 // The code only here: beside the name it took room
                                                 // from names that did not fit already.
@@ -407,7 +408,7 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                                             <FavoriteButton
                                                 itemId={course.id}
                                                 itemType="course"
-                                                size={14}
+                                                size={16}
                                                 // A light wash on the navy active row: the grey one that suits the
                                                 // canvas reads as a hole punched in it.
                                                 className={`absolute top-1/2 left-1.5 grid size-6 -translate-y-1/2 place-items-center rounded-[6px]! p-0! ${active ? 'hover:bg-white/15!' : 'hover:bg-black/[0.07]!'}`}
@@ -438,7 +439,7 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                             onNavigate?.();
                             openFeedback();
                         }}
-                        className="flex h-7 items-center gap-2.5 rounded-control px-2.5 text-left text-small font-medium text-fg-nav transition-colors hover:bg-sidebar-hover [&_svg]:size-4 [&_svg]:text-icon-strong"
+                        className={cn('flex items-center gap-2.5 rounded-control px-2.5 text-left text-body font-medium text-fg-nav transition-colors hover:bg-sidebar-hover [&_svg]:size-4.5 [&_svg]:text-icon-strong', SIDEBAR_ROW_HEIGHT)}
                     >
                         <MessageSquareText aria-hidden="true" />
                         <span className="truncate">{t('shell.feedback')}</span>
