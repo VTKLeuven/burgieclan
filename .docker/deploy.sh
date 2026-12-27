@@ -150,8 +150,15 @@ else
     roll frontend 3000
     # The rest only changes when its image or settings did. collab stores every open document before
     # it stops, and the editors reconnect to the new one by themselves.
+    old_collab=$(compose ps -q collab)
     echo "▶ Updating the other services where they changed..."
     compose up -d --no-deps --wait --wait-timeout "$HEALTH_TIMEOUT" db gotenberg worker zip-worker collab nginx
+    # nginx.conf re-resolves collab via Docker DNS every 10s, so reload immediately if collab was
+    # recreated rather than waiting for the cached entry to expire.
+    if [ "$old_collab" != "$(compose ps -q collab)" ]; then
+        echo "▶ Reloading nginx for the new collab container..."
+        compose exec -T nginx nginx -t -q && compose exec -T nginx nginx -s reload
+    fi
 fi
 
 # The jq predicate is vacuously true for an empty list, so require at least one container.

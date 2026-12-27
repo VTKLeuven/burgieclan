@@ -33,8 +33,9 @@ function writeDismissed(ids: number[]) {
 
 /**
  * "Had je net dit examen?" at the top of the homepage: during an exam period, the reconstructions
- * of that period for your favourite courses, so you can add the questions you got while you still
- * remember them. Only courses that already have one; starting one stays on the course page.
+ * of that period for your favourite courses that already have at least one question, so you can
+ * add the questions you got while you still remember them. Empty reconstructions stay hidden so
+ * an accidental start does not nudge every follower; starting one stays on the course page.
  *
  * Shown from the period's start to its end date (currentExamPeriod), not in the weeks after, while
  * the reconstructions are still open. Closing one is remembered in this browser only.
@@ -81,7 +82,9 @@ export const ExamPrompt = () => {
     }, [query, request]);
 
     const exams = result !== null && result.query === query ? result.exams : [];
-    const shown = dismissed === null ? [] : exams.filter((exam) => exam.editable && !dismissed.includes(exam.id));
+    const shown = dismissed === null
+        ? []
+        : exams.filter((exam) => exam.editable && exam.questionCount > 0 && !dismissed.includes(exam.id));
     if (!current || shown.length === 0) {
         return null;
     }

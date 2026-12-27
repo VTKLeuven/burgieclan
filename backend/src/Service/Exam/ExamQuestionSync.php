@@ -26,6 +26,21 @@ class ExamQuestionSync
     ) {}
 
     /**
+     * Whether the exam already has at least one real question row (ignoring placeholders inserted
+     * by ExamQuestionRepository::findOrCreate() before the first store).
+     */
+    public function hasRealQuestions(Exam $exam): bool
+    {
+        foreach ($this->questions->findAllByUid($exam) as $row) {
+            if (!self::isPlaceholder($row)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Upserts the questions of $content by uid, and marks the ones that are no longer in it as
      * removed. Does not flush.
      *
@@ -78,13 +93,7 @@ class ExamQuestionSync
                 continue;
             }
 
-            // A placeholder inserted by findOrCreate() starts out removed with empty text and
-            // createdAt == removedAt; its first real store still counts as a newly added question.
-            $isPlaceholder = $row->isRemoved()
-                && '' === $row->getText()
-                && [] === $row->getSittings()
-                && $row->getCreatedAt()->getTimestamp() === $row->getRemovedAt()?->getTimestamp();
-            if ($isPlaceholder) {
+            if (self::isPlaceholder($row)) {
                 ++$added;
             }
 
@@ -101,5 +110,17 @@ class ExamQuestionSync
         }
 
         return $added;
+    }
+
+    /**
+     * A placeholder inserted by findOrCreate() starts out removed with empty text and
+     * createdAt == removedAt; its first real store still counts as a newly added question.
+     */
+    private static function isPlaceholder(ExamQuestion $row): bool
+    {
+        return $row->isRemoved()
+            && '' === $row->getText()
+            && [] === $row->getSittings()
+            && $row->getCreatedAt()->getTimestamp() === $row->getRemovedAt()?->getTimestamp();
     }
 }

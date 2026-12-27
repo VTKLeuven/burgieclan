@@ -4,7 +4,6 @@ namespace App\EventListener;
 
 use App\Entity\CourseComment;
 use App\Entity\Document;
-use App\Entity\Exam;
 use App\Entity\User;
 use App\Service\Notification\CourseNotifier;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsEntityListener;
@@ -12,20 +11,21 @@ use Doctrine\ORM\Event\PreUpdateEventArgs;
 use Doctrine\ORM\Events;
 
 /**
- * Notifies the followers of a course when a document, comment or exam reconstruction appears in it.
+ * Notifies the followers of a course when a document or comment appears in it.
  *
  * A document counts once students can see it: when a moderator takes it out of review, or when it
  * is created without review in the first place (an upload in the admin). An upload waiting for
  * review notifies nobody yet.
  *
- * New questions in a reconstruction do not pass through here; CollabDocumentStore reports those,
- * since only it knows who wrote them.
+ * Exam reconstructions do not notify on creation: empty reconstructions notify nobody, and
+ * CollabDocumentStore (plus ExamCreateProcessor for non-empty copies) announces a reconstruction
+ * once its first question is actually saved. New questions after that are reported by
+ * CollabDocumentStore as well, since only it knows who wrote them.
  */
 #[AsEntityListener(event: Events::postPersist, method: 'documentPersisted', entity: Document::class)]
 #[AsEntityListener(event: Events::preUpdate, method: 'documentUpdating', entity: Document::class)]
 #[AsEntityListener(event: Events::postUpdate, method: 'documentUpdated', entity: Document::class)]
 #[AsEntityListener(event: Events::postPersist, method: 'courseCommentPersisted', entity: CourseComment::class)]
-#[AsEntityListener(event: Events::postPersist, method: 'examPersisted', entity: Exam::class)]
 class CourseNotificationListener
 {
     /** @var array<int, true> spl_object_id of the documents leaving review in the running flush */
@@ -67,11 +67,6 @@ class CourseNotificationListener
     public function courseCommentPersisted(CourseComment $comment): void
     {
         $this->notifier->courseCommentAdded($comment, self::ids($comment->getCreator()));
-    }
-
-    public function examPersisted(Exam $exam): void
-    {
-        $this->notifier->examStarted($exam, self::ids($exam->getCreator()));
     }
 
     /** @return int[] */

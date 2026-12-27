@@ -58,9 +58,17 @@ class CourseNotifier implements ResetInterface
     }
 
     /** @param int[] $excludedUserIds */
-    public function examStarted(Exam $exam, array $excludedUserIds): void
+    public function examStarted(Exam $exam, array $excludedUserIds, ?DateTimeImmutable $now = null): void
     {
-        $this->insert($exam->getCourse(), NotificationType::EXAM, $excludedUserIds, exam: $exam);
+        $this->insert($exam->getCourse(), NotificationType::EXAM, $excludedUserIds, exam: $exam, now: $now);
+    }
+
+    public function hasExamStartedNotification(Exam $exam): bool
+    {
+        return false !== $this->connection()->fetchOne(
+            'SELECT 1 FROM notification WHERE exam_id = :exam AND type = :type LIMIT 1',
+            ['exam' => $exam->getId(), 'type' => NotificationType::EXAM->value],
+        );
     }
 
     /**
@@ -116,12 +124,13 @@ class CourseNotifier implements ResetInterface
         ?Document $document = null,
         ?Exam $exam = null,
         ?CourseComment $comment = null,
+        ?DateTimeImmutable $now = null,
     ): void {
         if ($this->muted) {
             return;
         }
 
-        $now = self::format(new DateTimeImmutable());
+        $timestamp = self::format($now ?? new DateTimeImmutable());
 
         $this->connection()->executeStatement(
             'INSERT INTO notification
@@ -134,7 +143,7 @@ class CourseNotifier implements ResetInterface
                 'document' => $document?->getId(),
                 'exam' => $exam?->getId(),
                 'comment' => $comment?->getId(),
-                'now' => $now,
+                'now' => $timestamp,
                 'excluded' => self::intArray($excludedUserIds),
             ],
         );

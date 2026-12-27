@@ -970,6 +970,7 @@ function EditableExamEditor({
         people,
         tooLarge,
         messageTooLargeCount,
+        hasUnsyncedChanges,
         discardedOnLockCount,
         activity,
         reconnect,
@@ -1027,7 +1028,14 @@ function EditableExamEditor({
     return (
         <div className="grid gap-4 print:block">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 print:hidden">
-                <CollabStatus status={status} readOnly={readOnly} people={people} hideReadOnlyBadge={!exam.editable} />
+                <CollabStatus
+                    status={status}
+                    readOnly={readOnly}
+                    people={people}
+                    hideReadOnlyBadge={!exam.editable}
+                    synced={synced}
+                    hasUnsyncedChanges={hasUnsyncedChanges}
+                />
                 {user && (
                     <label
                         className="flex cursor-pointer items-center gap-2 text-small text-fg-secondary"

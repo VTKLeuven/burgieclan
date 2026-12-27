@@ -61,7 +61,7 @@ class CollabDocumentStore
         array $contributors,
         ?DateTimeImmutable $now = null
     ): CollabDocument {
-        [$document, $exam, $added] = $this->entityManager->wrapInTransaction(
+        [$document, $exam, $hadQuestions, $added] = $this->entityManager->wrapInTransaction(
             function () use ($name, $state, $content, $fields, $contributors, $now): array {
                 $document = $this->documents->createQueryBuilder('d')
                     ->where('d.name = :name')
@@ -85,6 +85,7 @@ class CollabDocumentStore
                 $document->setFields($fields);
                 $document->addPendingContributors($contributors);
                 $exam = $this->exams->findByDocumentName($name);
+                $hadQuestions = null !== $exam && $this->questionSync->hasRealQuestions($exam);
                 $added = null === $exam ? 0 : $this->questionSync->sync($exam, $content);
 
                 $this->entityManager->flush();
@@ -93,12 +94,12 @@ class CollabDocumentStore
                     $this->revisions->pruneAutomaticRevisions($document, self::MAX_AUTOMATIC_REVISIONS);
                 }
 
-                return [$document, $exam, $added];
+                return [$document, $exam, $hadQuestions, $added];
             }
         );
 
         if (null !== $exam && $added > 0) {
-            $this->notifyQuestionsAdded($exam, $added, $contributors, $now);
+            $this->notifyExamActivity($exam, $hadQuestions, $added, $contributors, $now);
         }
 
         return $document;
@@ -193,17 +194,28 @@ class CollabDocumentStore
     }
 
     /**
-     * Tells the followers of the course about new questions, after the store went through. Whoever
-     * wrote them is among $contributors and hears nothing about their own questions. A failure
-     * here is logged, not thrown: the document is stored, and an error would only make the collab
-     * server send it again.
+     * Tells the followers of the course once questions are saved, after the store went through.
+     * The very first question(s) trigger the "exam started" notification instead of a duplicate
+     * "new questions" row (unless an earlier version already sent one). Whoever wrote them is
+     * among $contributors and hears nothing about their own questions. A failure here is logged,
+     * not thrown: the document is stored, and an error would only make the collab server send it
+     * again.
      *
      * @param int[] $contributors
      */
-    private function notifyQuestionsAdded(Exam $exam, int $added, array $contributors, ?DateTimeImmutable $now): void
-    {
+    private function notifyExamActivity(
+        Exam $exam,
+        bool $hadQuestions,
+        int $added,
+        array $contributors,
+        ?DateTimeImmutable $now,
+    ): void {
         try {
-            $this->notifier->questionsAdded($exam, $added, $contributors, $now);
+            if (!$hadQuestions && !$this->notifier->hasExamStartedNotification($exam)) {
+                $this->notifier->examStarted($exam, $contributors, $now);
+            } else {
+                $this->notifier->questionsAdded($exam, $added, $contributors, $now);
+            }
         } catch (Throwable $exception) {
             $this->logger->error(
                 'Could not notify the followers of exam {exam} about {count} new questions: {reason}',

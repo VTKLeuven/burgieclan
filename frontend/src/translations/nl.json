@@ -695,6 +695,8 @@
             "connecting": "Verbinden…",
             "connected": "Verbonden",
             "disconnected": "Verbinding verbroken. Je wijzigingen worden verstuurd zodra ze terug is; sluit dit tabblad niet.",
+            "disconnected_initial": "Kan geen live verbinding maken. Je ziet een alleen-lezen kopie; we blijven proberen te verbinden.",
+            "disconnected_idle": "Verbinding verbroken. Opnieuw verbinden…",
             "denied": "Je hebt geen toegang tot dit document.",
             "unavailable": "Live bewerken is momenteel niet beschikbaar."
         },
@@ -724,7 +726,7 @@
         },
         "section": {
             "title": "Examenreconstructies",
-            "description": "Reconstructies van examens, samen opgebouwd door wie ze aflegde. Net een examen gehad? Vul de vragen aan terwijl ze nog vers zijn.",
+            "description": "Reconstructies van examens, samen uitgetypt door wie ze aflegde (geen upload van oude examens). Net een examen gehad? Vul de vragen aan terwijl ze nog vers zijn.",
             "start": "Reconstructie starten",
             "empty": "Nog geen reconstructies voor dit vak.",
             "error": "De reconstructies konden niet geladen worden.",
@@ -735,7 +737,7 @@
         },
         "start": {
             "title": "Reconstructie starten",
-            "description": "Er is één reconstructie per examen. Alle dagen van hetzelfde examen (bijvoorbeeld mondelinge examens over meerdere dagen) horen in dezelfde reconstructie: je voegt de dagen daarna zelf toe.",
+            "description": "Hiermee open je een gedeeld document waarin studenten samen de vragen van dit examen uittypen. Oude examens (PDF's of foto's) upload je niet hier, maar bij Documenten. Er is één reconstructie per examen; alle dagen of reeksen (bijvoorbeeld mondelinge examens over meerdere dagen) voeg je in dezelfde reconstructie toe. Volgers krijgen pas een melding zodra de eerste vraag is toegevoegd.",
             "year": "Academiejaar",
             "period": "Examenperiode",
             "hint": {

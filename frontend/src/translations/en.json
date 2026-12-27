@@ -695,6 +695,8 @@
             "connecting": "Connecting…",
             "connected": "Connected",
             "disconnected": "Connection lost. Your changes are sent as soon as it's back; don't close this tab.",
+            "disconnected_initial": "Could not connect live. Showing a read-only copy; we'll keep trying to connect.",
+            "disconnected_idle": "Connection lost. Reconnecting…",
             "denied": "You don't have access to this document.",
             "unavailable": "Live editing isn't available right now."
         },
@@ -724,7 +726,7 @@
         },
         "section": {
             "title": "Exam reconstructions",
-            "description": "Reconstructions of past exams, rebuilt together by the students who took them. Just had an exam? Add the questions while they are fresh.",
+            "description": "Reconstructions of past exams, typed up together by the students who took them (not for uploading old exam files). Just had an exam? Add the questions while they are fresh.",
             "start": "Start a reconstruction",
             "empty": "No reconstructions for this course yet.",
             "error": "The reconstructions could not be loaded.",
@@ -735,7 +737,7 @@
         },
         "start": {
             "title": "Start a reconstruction",
-            "description": "There is one reconstruction per exam. All days of the same exam (oral exams spread over several days, for instance) belong in the same reconstruction: you add the days yourself afterwards.",
+            "description": "This opens a shared document where students type up the questions from this exam together. Do not start one to upload old exam PDFs or photos — upload those under Documents instead. There is one reconstruction per exam; add all days or sessions (such as multi-day oral exams) in the same reconstruction. Course followers are only notified once the first question is added.",
             "year": "Academic year",
             "period": "Exam period",
             "hint": {

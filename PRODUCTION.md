@@ -250,6 +250,9 @@ unreachable for about two minutes. `.docker/deploy.sh` keeps it up:
 4. **db, gotenberg, worker, zip-worker, collab, nginx**: `up --no-deps`, which only recreates a service whose
    image or settings changed. The database is no longer restarted on every deploy. When collab's
    image changes it stores every open document before it stops, and editors reconnect by themselves.
+   `nginx.conf` resolves `collab` dynamically through Docker's DNS (`127.0.0.11`, 10s TTL), and
+   `deploy.sh` also reloads nginx immediately whenever `collab` is recreated so `/collab` never
+   points at a dead container IP.
 
 Why nginx names a container rather than the service: while two backends run, the service name
 answers with both. Pointing nginx at the new one alone keeps a page and its scripts coming from the

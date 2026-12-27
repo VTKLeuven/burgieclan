@@ -7,14 +7,17 @@ use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\ExamApi;
 use App\Entity\Exam;
 use App\Service\Collab\CollabDocumentStore;
+use App\Service\Notification\CourseNotifier;
 use App\Service\RateLimit\UserRateLimiter;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfonycasts\MicroMapper\MicroMapperInterface;
+use Throwable;
 
 /**
  * Starts an exam reconstruction, optionally as a copy of another one.
@@ -41,6 +44,8 @@ class ExamCreateProcessor implements ProcessorInterface
         private readonly UserRateLimiter $rateLimiter,
         #[Target('exam_start')]
         private readonly RateLimiterFactoryInterface $examStartLimiter,
+        private readonly CourseNotifier $notifier,
+        private readonly LoggerInterface $logger,
     ) {}
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): ExamApi
@@ -68,9 +73,28 @@ class ExamCreateProcessor implements ProcessorInterface
 
         // Copy outside the insert transaction so Postgres locks are not held across the HTTP call
         // to the collab server.
-        $this->store->copy($source->getDocumentName(), $exam->getDocumentName());
+        $copied = $this->store->copy($source->getDocumentName(), $exam->getDocumentName());
         $this->entityManager->flush();
 
-        return $this->microMapper->map($exam, ExamApi::class);
+        $dto = $this->microMapper->map($exam, ExamApi::class);
+        // Empty reconstructions stay silent until their first question is saved via CollabDocumentStore;
+        // a copy that already brings questions announces itself right away.
+        if (null !== $copied && $dto->questionCount > 0) {
+            $creatorId = $exam->getCreator()?->getId();
+            try {
+                $this->notifier->examStarted($exam, null === $creatorId ? [] : [$creatorId]);
+            } catch (Throwable $exception) {
+                $this->logger->error(
+                    'Could not notify the followers of copied exam {exam}: {reason}',
+                    [
+                        'exam' => $exam->getId(),
+                        'reason' => $exception->getMessage(),
+                        'exception' => $exception,
+                    ]
+                );
+            }
+        }
+
+        return $dto;
     }
 }

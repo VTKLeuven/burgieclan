@@ -273,6 +273,7 @@ export function useCollabSession(
         let disposed = false;
         let refused: 'denied' | 'unavailable' | null = null;
         let transientFailure = false;
+        let disconnected = false;
         let hasSyncedOnce = false;
         let wasEditable = false;
         refusedRef.current = null;
@@ -292,6 +293,7 @@ export function useCollabSession(
                         return '';
                     }
                     transientFailure = true;
+                    disconnected = true;
                     refused = null;
                     refusedRef.current = null;
                     clearQuietReconnect();
@@ -310,6 +312,7 @@ export function useCollabSession(
                         refused = 'denied';
                     } else {
                         transientFailure = true;
+                        disconnected = true;
                         refused = null;
                         refusedRef.current = null;
                         clearQuietReconnect();
@@ -334,8 +337,18 @@ export function useCollabSession(
                 if (disposed || refused) {
                     return;
                 }
-                if (next === WebSocketStatus.Disconnected && quietReconnectRef.current) {
-                    setStatus('connecting');
+                if (next === WebSocketStatus.Disconnected) {
+                    if (quietReconnectRef.current) {
+                        setStatus('connecting');
+                        return;
+                    }
+                    disconnected = true;
+                    setStatus('disconnected');
+                    return;
+                }
+                // Keep showing disconnected while retrying in the background instead of strobing
+                // between connecting and disconnected on every failed reconnect attempt.
+                if (disconnected) {
                     return;
                 }
                 setStatus(SOCKET_STATUS[next]);
@@ -345,6 +358,7 @@ export function useCollabSession(
                     return;
                 }
                 clearQuietReconnect();
+                disconnected = false;
                 const nextReadOnly = scope === 'readonly';
                 // If an editor was downgraded to read-only while local unsynced edits were sitting
                 // in its Y.Doc, reset the Y.Doc so rejected local edits do not linger as ghosts.
@@ -407,6 +421,7 @@ export function useCollabSession(
                 }
                 clearQuietReconnect();
                 if (transientFailure) {
+                    disconnected = true;
                     setStatus('disconnected');
                     return;
                 }

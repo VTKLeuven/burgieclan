@@ -20,6 +20,10 @@ interface CollabStatusProps {
     people: string[];
     /** Suppresses the read-only badge when the page header already shows that the document is locked. */
     hideReadOnlyBadge?: boolean;
+    /** Whether the live document has loaded at least once (otherwise a read-only stored copy is shown). */
+    synced?: boolean;
+    /** Whether local edits are waiting to be sent to the collab server. */
+    hasUnsyncedChanges?: boolean;
 }
 
 /**
@@ -30,6 +34,8 @@ export default function CollabStatus({
     readOnly,
     people,
     hideReadOnlyBadge = false,
+    synced = true,
+    hasUnsyncedChanges = true,
 }: CollabStatusProps) {
     const { t } = useTranslation();
     const [peopleOpen, setPeopleOpen] = useState(false);
@@ -63,6 +69,14 @@ export default function CollabStatus({
         };
     }, [popoverOpen]);
 
+    const statusKey = status === 'disconnected'
+        ? !synced
+            ? 'disconnected_initial'
+            : hasUnsyncedChanges
+                ? 'disconnected'
+                : 'disconnected_idle'
+        : status;
+
     return (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-fg-muted" aria-live="polite">
             <span
@@ -72,7 +86,7 @@ export default function CollabStatus({
                 )}
             >
                 <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[status]}`} aria-hidden="true" />
-                {t(`collab.status.${status}`)}
+                {t(`collab.status.${statusKey}`)}
             </span>
             {status === 'connected' && (
                 people.length > 0 ? (

@@ -185,13 +185,17 @@ class ExamQuestionSyncTest extends KernelTestCase
     public function testPlaceholderRowStillCountsAsNewlyAddedOnFirstSync(): void
     {
         $exam = ExamFactory::createOne();
-        $this->questions->findOrCreate($exam, 'early');
-
         $sync = self::getContainer()->get(ExamQuestionSync::class);
+        $this->assertFalse($sync->hasRealQuestions($exam));
+
+        $this->questions->findOrCreate($exam, 'early');
+        $this->assertFalse($sync->hasRealQuestions($exam));
+
         $added = $sync->sync($exam, self::content(['early' => ['Bewijs dit.', []]]));
         self::getContainer()->get(EntityManagerInterface::class)->flush();
 
         $this->assertSame(1, $added);
+        $this->assertTrue($sync->hasRealQuestions($exam));
         $this->assertFalse($this->rows($exam)['early']['removed']);
         $this->assertSame('Bewijs dit.', $this->rows($exam)['early']['text']);
     }
