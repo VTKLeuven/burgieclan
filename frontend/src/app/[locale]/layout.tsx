@@ -9,6 +9,7 @@ import TranslationsProvider from "@/components/TranslationProvider";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { parseThemePreference, themeScript } from "@/components/theme/themePreference";
 import { ToastProvider } from "@/components/ui/Toast";
+import ZipDownloads from "@/components/ui/ZipDownloads";
 import { UserProvider } from "@/components/UserContext";
 import { BLOKKEN_AVAILABLE_ENDPOINT, BlokkenAvailableProvider } from "@/components/blokken/useAvailable";
 import { COOKIE_NAMES } from "@/utils/cookieNames";
@@ -86,6 +87,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
                 <FeaturesProvider features={features}>
                   <div className="flex min-h-full w-full flex-1 flex-col">
                     {children}
+                    <ZipDownloads />
                     <CookieBanner />
                   </div>
                 </FeaturesProvider>

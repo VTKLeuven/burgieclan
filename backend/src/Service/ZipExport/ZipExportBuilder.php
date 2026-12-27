@@ -5,6 +5,7 @@ namespace App\Service\ZipExport;
 use App\Constants\ZipExport;
 use App\Entity\Course;
 use App\Entity\Document;
+use App\Entity\DocumentCategory;
 use App\Entity\Module;
 use App\Entity\Program;
 use App\Repository\DocumentRepository;
@@ -99,6 +100,13 @@ final class ZipExportBuilder
 
     private int $plannedFileCount = 0;
 
+    /**
+     * The folders the selection is limited to, or empty for all of them.
+     *
+     * @var int[]
+     */
+    private array $categoryIds = [];
+
     /** While build() runs: called after each file is copied, with how many are done so far. */
     private ?\Closure $onFile = null;
 
@@ -114,14 +122,26 @@ final class ZipExportBuilder
      * @param Module[] $modules
      * @param Course[] $courses
      * @param Document[] $documents only those the user may open
+     * @param DocumentCategory[] $categories when given, only these folders of every course;
+     *     documents selected on their own are in the zip whatever their folder
      */
-    public function plan(array $programs, array $modules, array $courses, array $documents): ?ZipExportPlan
-    {
+    public function plan(
+        array $programs,
+        array $modules,
+        array $courses,
+        array $documents,
+        array $categories = [],
+    ): ?ZipExportPlan {
+        $this->onlyCategories($categories);
         $this->plannedDocumentIds = [];
         $this->plannedFileCount = 0;
 
         $hash = $this->generateContentHash($programs, $modules, $courses, $documents);
         if (null === $hash) {
+            return null;
+        }
+        // An empty course is still a (documented) empty zip; an empty folder is nothing at all.
+        if ([] !== $categories && [] === $this->plannedDocumentIds) {
             return null;
         }
 
@@ -133,7 +153,53 @@ final class ZipExportBuilder
             array_values($documents),
             array_keys($this->plannedDocumentIds),
             $this->plannedFileCount,
+            array_values($categories),
         );
+    }
+
+    /**
+     * @param DocumentCategory[] $categories
+     */
+    private function onlyCategories(array $categories): void
+    {
+        $this->categoryIds = array_map(
+            fn (DocumentCategory $category) => (int) $category->getId(),
+            array_values($categories)
+        );
+    }
+
+    /**
+     * The documents of a course that go in the zip.
+     *
+     * @return Document[]
+     */
+    private function documentsOf(Course $course): array
+    {
+        $documents = $this->documentRepository->findApprovedByCourseWithFile($course);
+        if ([] === $this->categoryIds) {
+            return $documents;
+        }
+
+        return array_values(
+            array_filter(
+                $documents,
+                fn (Document $document) => \in_array($document->getCategory()->getId(), $this->categoryIds, true)
+            )
+        );
+    }
+
+    /**
+     * A module's courses, always in the same order: the relation has none of its own, and the
+     * order counts in the zip's hash (see DocumentRepository::findApprovedByCourseWithFile).
+     *
+     * @return Course[]
+     */
+    private function coursesOf(Module $module): array
+    {
+        $courses = $module->getCourses()->toArray();
+        usort($courses, fn (Course $a, Course $b) => $a->getId() <=> $b->getId());
+
+        return $courses;
     }
 
     /**
@@ -163,7 +229,13 @@ final class ZipExportBuilder
      */
     public function downloadName(ZipExportPlan $plan): string
     {
-        return $this->generateDescriptiveFilename($plan->programs, $plan->modules, $plan->courses, $plan->documents);
+        return $this->generateDescriptiveFilename(
+            $plan->programs,
+            $plan->modules,
+            $plan->courses,
+            $plan->documents,
+            $plan->categories,
+        );
     }
 
     /**
@@ -190,6 +262,7 @@ final class ZipExportBuilder
         $this->filesDone = 0;
         $this->filesTotal = $plan->fileCount;
         $exportName = $plan->exportName();
+        $this->onlyCategories($plan->categories);
 
         try {
             $zip = new ZipArchive();
@@ -294,7 +367,7 @@ final class ZipExportBuilder
                 $this->getModuleContent($module->getModules()->toArray()),
                 array_map(
                     fn (Course $course) => $this->getCourseContent($course),
-                    array_values($module->getCourses()->toArray())
+                    $this->coursesOf($module)
                 ),
             ];
         }
@@ -311,7 +384,7 @@ final class ZipExportBuilder
             $course->getCode(),
             array_map(
                 fn (Document $document) => $this->getDocumentContent($document),
-                $this->documentRepository->findApprovedByCourseWithFile($course)
+                $this->documentsOf($course)
             ),
         ];
     }
@@ -366,7 +439,7 @@ final class ZipExportBuilder
             $this->folderPaths[$parentDir . "\0module\0" . $module->getId()] = $moduleDir;
             $zip->addEmptyDir($moduleDir);
             $this->addModulesToZip($zip, $module->getModules()->toArray(), $moduleDir);
-            $this->addCoursesToZip($zip, $module->getCourses()->toArray(), $moduleDir);
+            $this->addCoursesToZip($zip, $this->coursesOf($module), $moduleDir);
         }
     }
 
@@ -378,7 +451,7 @@ final class ZipExportBuilder
             $courseDir = $this->allocateFolderPath($parentDir, $folderName);
             $this->folderPaths[$parentDir . "\0course\0" . $course->getId()] = $courseDir;
             $zip->addEmptyDir($courseDir);
-            $documents = $this->documentRepository->findApprovedByCourseWithFile($course);
+            $documents = $this->documentsOf($course);
             $this->addDocumentsToZip($zip, $documents, $courseDir);
         }
     }
@@ -481,13 +554,17 @@ final class ZipExportBuilder
      */
     private function categoryFolderName(Document $document): string
     {
-        $category = $document->getCategory();
-        $raw = $category->getNameEn();
-        if (null === $raw || '' === trim($raw)) {
-            $raw = $category->getNameNl();
+        return DownloadFilename::forFolder($this->categoryName($document->getCategory()), '');
+    }
+
+    private function categoryName(DocumentCategory $category): string
+    {
+        $name = $category->getNameEn();
+        if (null === $name || '' === trim($name)) {
+            $name = $category->getNameNl();
         }
 
-        return DownloadFilename::forFolder($raw, '');
+        return (string) $name;
     }
 
     /**
@@ -833,7 +910,7 @@ final class ZipExportBuilder
 
             // Count documents in module courses
             foreach ($module->getCourses() as $course) {
-                $docs = $this->documentRepository->findApprovedByCourseWithFile($course);
+                $docs = $this->documentsOf($course);
                 $totalDocuments += count($docs);
             }
         }
@@ -845,7 +922,7 @@ final class ZipExportBuilder
 
         // Count standalone course documents
         foreach ($courses as $course) {
-            $docs = $this->documentRepository->findApprovedByCourseWithFile($course);
+            $docs = $this->documentsOf($course);
             $totalDocuments += count($docs);
         }
 
@@ -970,7 +1047,7 @@ final class ZipExportBuilder
 
             // Count documents in courses
             foreach ($module->getCourses() as $course) {
-                $docs = $this->documentRepository->findApprovedByCourseWithFile($course);
+                $docs = $this->documentsOf($course);
                 $documentCount += count($docs);
             }
 
@@ -991,7 +1068,7 @@ final class ZipExportBuilder
 
         // Count documents in courses
         foreach ($module->getCourses() as $course) {
-            $docs = $this->documentRepository->findApprovedByCourseWithFile($course);
+            $docs = $this->documentsOf($course);
             $documentCount += count($docs);
         }
 
@@ -1130,7 +1207,7 @@ final class ZipExportBuilder
     private function renderCourseHTML(Course $course, string $parentPath = ''): string
     {
         $courseId = 'course-' . $course->getId();
-        $documents = $this->documentRepository->findApprovedByCourseWithFile($course);
+        $documents = $this->documentsOf($course);
         $documentCount = count($documents);
 
         // Construct the full path for this course matching addCoursesToZip().
@@ -1248,8 +1325,13 @@ final class ZipExportBuilder
     /**
      * Generate a descriptive filename for the ZIP download based on its contents
      */
-    private function generateDescriptiveFilename(array $programs, array $modules, array $courses, array $documents): string
-    {
+    private function generateDescriptiveFilename(
+        array $programs,
+        array $modules,
+        array $courses,
+        array $documents,
+        array $categories,
+    ): string {
         // Create the timestamp part
         $timestamp = (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d');
 
@@ -1284,6 +1366,12 @@ final class ZipExportBuilder
         } elseif (!empty($documents)) {
             // Only standalone documents
             $baseName = 'document-collection';
+        }
+
+        // One folder of it: "Analyse-1-Exams-2026-01-05.zip"
+        if (1 === count($categories)) {
+            $category = $this->sanitizeFilename($this->categoryName($categories[0]));
+            $baseName .= '' !== $category ? '-' . $category : '';
         }
 
         // Build final filename

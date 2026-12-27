@@ -326,11 +326,28 @@
         "download-error": "Downloaden mislukt.",
         "as-pdf": "PDF",
         "as-pdf-title": "Download als PDF",
-        "zip-preparing": "De zip wordt klaargemaakt. Voor een hele richting duurt dat een paar minuten; laat deze pagina open, de download start vanzelf.",
         "zip-progress": "Zip klaarmaken… {{percent}}%",
         "zip-queued": "Zip klaarmaken…",
-        "zip-failed": "De zip kon niet gemaakt worden. Probeer het over een paar minuten opnieuw.",
-        "zip-timeout": "De zip is nog niet klaar. Probeer het later opnieuw; hij wordt intussen verder gemaakt."
+        "folder": "Download alles in {{name}}",
+        "zip": {
+            "title": "Downloads",
+            "documents": "Geselecteerde documenten",
+            "queued": "Zip aangevraagd, het bouwen begint zo…",
+            "building": "Zip maken: {{done}} van {{total}} bestanden",
+            "finishing": "Bijna klaar, de zip wordt opgeslagen…",
+            "ready": "Klaar. De download is gestart.",
+            "hint": "Je kan verder surfen op Burgieclan. De download start vanzelf.",
+            "again": "Start er niets? Download opnieuw",
+            "retry": "Probeer opnieuw",
+            "cancel": "Niet meer op deze zip wachten",
+            "close": "Sluiten",
+            "failure": {
+                "failed": "De zip kon niet gemaakt worden. Probeer het over een paar minuten opnieuw.",
+                "timeout": "De zip is nog niet klaar. Hij wordt intussen verder gemaakt, probeer het later opnieuw.",
+                "empty": "Er zijn hier geen bestanden om te downloaden.",
+                "error": "Downloaden mislukt."
+            }
+        }
     },
     "favorites": {
         "add-favorite": "Voeg toe aan favorieten",

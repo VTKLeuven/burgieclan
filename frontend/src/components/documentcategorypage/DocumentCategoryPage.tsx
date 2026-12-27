@@ -3,6 +3,7 @@
 import DocumentList from "@/components/documentcategorypage/DocumentList";
 import FavoriteDocuments from "@/components/documentcategorypage/FavoriteDocuments";
 import CreateDocumentButton from "@/components/ui/CreateDocumentButton";
+import DownloadButton from "@/components/ui/DownloadButton";
 import CurriculumPageHeader from "@/components/ui/DynamicBreadcrumb";
 import type { Course, DocumentCategory } from "@/types/entities";
 import { courseTitle } from '@/utils/courseName';
@@ -28,7 +29,10 @@ export default function DocumentCategoryPage({ category, course }: DocumentCateg
             />
 
             <div className="vtk-shell">
-                <h1 className="vtk-page-title">{category.name}</h1>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <h1 className="vtk-page-title">{category.name}</h1>
+                    <DownloadButton courses={[course]} category={category} size={20} />
+                </div>
                 <p className="vtk-page-subtitle m-0">
                     <Link href={`/course/${course.id}`} className="hover:text-fg hover:underline">
                         {courseName}

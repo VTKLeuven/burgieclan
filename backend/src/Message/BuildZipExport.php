@@ -16,6 +16,8 @@ final class BuildZipExport
      * @param int[] $moduleIds
      * @param int[] $courseIds
      * @param int[] $documentIds
+     * @param int[]|null $categoryIds the only folders to include, or none for all of them. Read
+     *     with ??: a message queued before this was added has no value for it.
      */
     public function __construct(
         public readonly array $programIds = [],
@@ -24,6 +26,7 @@ final class BuildZipExport
         public readonly array $documentIds = [],
         /** The key the request claimed for this zip (ZipExportJobs), released when the build ends. */
         public readonly ?string $claimedKey = null,
+        public readonly ?array $categoryIds = null,
     ) {
     }
 }

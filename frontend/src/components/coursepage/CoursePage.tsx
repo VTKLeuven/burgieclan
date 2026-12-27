@@ -108,14 +108,7 @@ export default function CoursePage() {
     return (
         <>
             <CurriculumPageHeader
-                actions={
-                    <>
-                        <FavoriteButton itemId={course.id} itemType="course" size={18} className="vtk-icon-button" />
-                        <CourseNotificationButton courseId={course.id} size={18} className="vtk-icon-button" />
-                        <DownloadButton courses={[course]} size={18} />
-                        <CreateDocumentButton initialData={{ course }} size={16} />
-                    </>
-                }
+                actions={<CreateDocumentButton initialData={{ course }} size={16} />}
             />
 
             <div className="page-in min-w-0 flex-1 px-4 pt-7 pb-16 md:px-8">
@@ -128,7 +121,16 @@ export default function CoursePage() {
                                 <BookOpen className="size-5 text-icon-strong" strokeWidth={1.75} aria-hidden="true" />
                             </span>
                             <div className="min-w-0">
-                                <h1 className="vtk-page-title">{courseName}</h1>
+                                {/* What you do with the course as a whole, right at its name: in the bar
+                                    above, readers overlooked it. */}
+                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                                    <h1 className="vtk-page-title">{courseName}</h1>
+                                    <div className="-ml-1.5 flex items-center gap-0.5 sm:ml-0">
+                                        <FavoriteButton itemId={course.id} itemType="course" size={20} className="vtk-icon-button" />
+                                        <CourseNotificationButton courseId={course.id} size={20} className="vtk-icon-button" />
+                                        <DownloadButton courses={[course]} size={20} />
+                                    </div>
+                                </div>
                                 <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-fg-muted">
                                     <span className="tabular">{course.code}</span>
                                     <MetaDot />

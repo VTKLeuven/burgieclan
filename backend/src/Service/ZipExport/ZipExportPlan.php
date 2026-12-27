@@ -4,6 +4,7 @@ namespace App\Service\ZipExport;
 
 use App\Entity\Course;
 use App\Entity\Document;
+use App\Entity\DocumentCategory;
 use App\Entity\Module;
 use App\Entity\Program;
 
@@ -18,6 +19,7 @@ final class ZipExportPlan
      * @param Course[] $courses
      * @param Document[] $documents
      * @param int[] $documentIds every document in the zip, each once
+     * @param DocumentCategory[] $categories the only folders of the courses in it, or empty for all
      */
     public function __construct(
         /** The key the zip is cached under: a hash of everything it holds. */
@@ -29,6 +31,7 @@ final class ZipExportPlan
         public readonly array $documentIds,
         /** How many files building it copies, for the progress shown while it is built. */
         public readonly int $fileCount,
+        public readonly array $categories = [],
     ) {
     }
 

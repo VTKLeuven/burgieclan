@@ -326,11 +326,28 @@
         "download-error": "Failed to download documents.",
         "as-pdf": "PDF",
         "as-pdf-title": "Download as PDF",
-        "zip-preparing": "The zip is being prepared. For a whole programme that takes a few minutes; keep this page open and the download starts by itself.",
         "zip-progress": "Preparing zip… {{percent}}%",
         "zip-queued": "Preparing zip…",
-        "zip-failed": "The zip could not be made. Please try again in a few minutes.",
-        "zip-timeout": "The zip is not ready yet. Try again later; it keeps being prepared meanwhile."
+        "folder": "Download everything in {{name}}",
+        "zip": {
+            "title": "Downloads",
+            "documents": "Selected documents",
+            "queued": "Zip requested, building starts in a moment…",
+            "building": "Making the zip: {{done}} of {{total}} files",
+            "finishing": "Almost there, saving the zip…",
+            "ready": "Done. The download has started.",
+            "hint": "You can keep browsing Burgieclan. The download starts by itself.",
+            "again": "Nothing happening? Download again",
+            "retry": "Try again",
+            "cancel": "Stop waiting for this zip",
+            "close": "Close",
+            "failure": {
+                "failed": "The zip could not be made. Please try again in a few minutes.",
+                "timeout": "The zip is not ready yet. It keeps being made meanwhile, so try again later.",
+                "empty": "There are no files to download here.",
+                "error": "Download failed."
+            }
+        }
     },
     "favorites": {
         "add-favorite": "Add to favorites",
