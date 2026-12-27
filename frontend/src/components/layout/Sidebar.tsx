@@ -33,6 +33,7 @@ import {
     ChevronsUpDown,
     CircleHelp,
     Earth,
+    Ellipsis,
     ExternalLink,
     FolderDown,
     GraduationCap,
@@ -49,7 +50,7 @@ import {
 import Image from 'next/image';
 import Link from '@/components/ui/Link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const OLD_BURGIECLAN = 'https://burgieclan-backup.vtk.be';
@@ -89,6 +90,7 @@ function NavItem({
             target={external ? '_blank' : undefined}
             rel={external ? 'noopener noreferrer' : undefined}
             aria-current={active ? 'page' : undefined}
+            data-sidebar-row=""
             title={title}
             className={cn(
                 'group flex items-center gap-2.5 rounded-control px-2.5 text-body font-medium text-fg-nav',
@@ -129,6 +131,38 @@ function SectionLabel({ children, action }: { children: ReactNode; action?: Reac
             {action}
         </div>
     );
+}
+
+/** The heading above the courses, with the space around it. */
+const COURSES_HEADING = 42;
+/** Rows are this far apart (`gap-0.5`). */
+const ROW_GAP = 2;
+
+/**
+ * How many sidebar rows fit under the courses heading in the height the element gets. Every row
+ * until it has been measured, which happens before the browser paints: the server cannot know the
+ * window, and what does not fit is clipped in the meantime.
+ */
+function useFittingRows() {
+    const ref = useRef<HTMLDivElement>(null);
+    const [fitting, setFitting] = useState(Infinity);
+
+    useLayoutEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+        const measure = () => {
+            // A closed sidebar has no height to divide; it is measured again when it opens.
+            if (element.offsetParent === null) return;
+            const row = element.parentElement?.querySelector<HTMLElement>('[data-sidebar-row]')?.offsetHeight ?? 32;
+            setFitting(Math.max(0, Math.floor((element.clientHeight - COURSES_HEADING + ROW_GAP) / (row + ROW_GAP))));
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
+    return { ref, fitting };
 }
 
 function initials(name?: string) {
@@ -241,6 +275,15 @@ export default function Sidebar({ onNavigate, onCollapse }: {
         () => sortCoursesByName(user?.favoriteCourses ?? [], i18n.language),
         [user?.favoriteCourses, i18n.language],
     );
+    const { ref: coursesRef, fitting } = useFittingRows();
+    // Too many for this window: the last row says how many there are, and the course being read
+    // keeps a place, as the row that shows where you are.
+    const shownCourses = useMemo(() => {
+        if (courses.length <= fitting) return courses;
+        const first = courses.slice(0, Math.max(0, fitting - 1));
+        const current = courses.find((course) => course.id === activeCourseId);
+        return current && first.length > 0 && !first.includes(current) ? [...first.slice(0, -1), current] : first;
+    }, [courses, fitting, activeCourseId]);
     const adminUrl = `${process.env.NEXT_PUBLIC_BACKEND_URL}/admin`;
 
     const handleLogout = async () => {
@@ -249,7 +292,8 @@ export default function Sidebar({ onNavigate, onCollapse }: {
     };
 
     return (
-        <nav aria-label="Burgieclan" className="flex h-full flex-col px-3 pt-3 pb-3">
+        // Only a window too low for the links themselves (a phone on its side) still scrolls.
+        <nav aria-label="Burgieclan" className="flex h-full flex-col px-3 pt-3 pb-3 [@media(max-height:540px)]:overflow-y-auto">
             <div className="flex items-center gap-1">
                 <div className="flex min-w-0 flex-1">
                     <SidebarBrand />
@@ -361,9 +405,10 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                 <NavItem href="/faq" icon={<CircleHelp />} label={t('FAQ')} active={shownActive('/faq', isActive('/faq'))} onNavigate={follow('/faq')} />
             </div>
 
-            {/* Scrolls on its own, so the account menu always stays at the bottom. */}
-            <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 scrollbar-thin">
-                {user && (
+            {/* Never scrolls: it takes the height that is left and shows the courses that fit in it, so
+                everything else in the sidebar always stays in view. */}
+            <div ref={coursesRef} className="-mx-1 flex min-h-0 flex-1 flex-col overflow-hidden px-1">
+                {user && fitting > 0 && (
                     <>
                         <SectionLabel
                             action={
@@ -382,7 +427,7 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                             {courses.length === 0 ? (
                                 <p className="m-0 px-2.5 py-1.5 text-small text-fg-muted">{t('shell.no_courses')}</p>
                             ) : (
-                                courses.map((course) => {
+                                shownCourses.map((course) => {
                                     const name = courseTitle(course) ?? course.code ?? '';
                                     const active = shownActive(`/course/${course.id}`, activeCourseId === course.id && inCurriculum);
                                     // The star says why the course is listed here, and clicking it
@@ -411,6 +456,14 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                                         </div>
                                     );
                                 })
+                            )}
+                            {shownCourses.length < courses.length && (
+                                <NavItem
+                                    href="/account"
+                                    icon={<Ellipsis />}
+                                    label={t('shell.show_all', { count: courses.length })}
+                                    onNavigate={follow('/account')}
+                                />
                             )}
                         </div>
 
