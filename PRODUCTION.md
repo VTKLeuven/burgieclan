@@ -11,6 +11,7 @@ This document provides a comprehensive technical overview of the production depl
 5. [Environment Variables](#environment-variables)
 6. [Maintenance & Operations](#maintenance--operations)
 7. [Security](#security)
+8. [Setting Up a New Server](#setting-up-a-new-server)
 
 ---
 
@@ -18,7 +19,7 @@ This document provides a comprehensive technical overview of the production depl
 
 ### Service Topology
 
-The production deployment uses an 8-container architecture orchestrated by Docker Compose:
+The production deployment uses a 9-container architecture orchestrated by Docker Compose:
 
 ```
 Internet → External Reverse Proxy (HTTPS)
@@ -39,7 +40,8 @@ Internet → External Reverse Proxy (HTTPS)
 
 `worker` and `gotenberg` make the PDF previews of office documents; see
 [Document previews (worker + Gotenberg)](#document-previews-worker--gotenberg). `zip-worker` builds
-zip downloads (see `POST /api/zip` under the S3 notes below).
+zip downloads (see `POST /api/zip` under the S3 notes below). `oer-worker` is not in the drawing: it
+screens documents with Kenny when `AI_API_URL` is set and the feature is switched on.
 
 ### Port Mappings
 
@@ -1078,6 +1080,106 @@ npm audit
 
 ---
 
+## Setting Up a New Server
+
+You need Docker with the compose plugin, SSH access, a domain name, and a reverse proxy that handles
+HTTPS and forwards to port 8000.
+
+**With GitHub Actions** (how VTK runs it): do steps 1 and 2 below, and set the secrets and variables from
+[GitHub Secrets & Variables](#github-secrets--variables) on the GitHub environment. Every deploy then does the
+rest. The S3 credentials must be allowed to set the bucket's CORS and lifecycle rules, because each deploy
+runs `app:s3:setup-bucket` and fails if that fails.
+
+**By hand**, all steps:
+
+1. **Create required directories** on your production server:
+   ```bash
+   mkdir -p /opt/burgieclan/data
+   mkdir -p /opt/burgieclan/jwt
+   mkdir -p /opt/burgieclan/postgres
+   ```
+
+2. **Create a `.env` file** in your deployment directory (e.g., `/opt/burgieclan/.env`), see `.docker/.env.dist`:
+
+   ```bash
+   # Docker Images
+   IMAGE_TAG=production  # 'production' or 'dev'
+   
+   # Application
+   APP_SECRET=your-generated-secret-here
+   
+   # Database
+   POSTGRES_PASSWORD=your-strong-password-here
+   POSTGRES_DATA_DIR=/opt/burgieclan/postgres
+   
+   # Directories
+   DATA_DIR=/opt/burgieclan/data
+   JWT_DIR=/opt/burgieclan/jwt
+   
+   # OAuth (Fluxus SSO)
+   FLUXUS_SSO_ISSUER=https://vtk.be/api/auth/better
+   FLUXUS_SSO_CLIENT_ID=your-vtk-client-id
+   FLUXUS_SSO_CLIENT_SECRET=your-vtk-client-secret
+   
+   # JWT
+   JWT_PASSPHRASE=your-jwt-passphrase
+   
+   # Sentry error tracking
+   SENTRY_DSN=your-sentry-dsn
+
+   # Document storage (S3)
+   S3_ENDPOINT=https://nbg1.your-objectstorage.com
+   S3_BUCKET=your-bucket
+   S3_REGION=nbg1
+   S3_ACCESS_KEY=your-access-key
+   S3_SECRET_KEY=your-secret-key
+
+   # Live editing: openssl rand -hex 32
+   COLLAB_SECRET=your-collab-secret
+   ```
+
+3. **Download the production compose file**:
+   ```bash
+   cd /opt/burgieclan
+   curl -o docker-compose.prod.yml https://raw.githubusercontent.com/vtkleuven/burgieclan/main/.docker/docker-compose.prod.yml
+   curl -o nginx.conf https://raw.githubusercontent.com/vtkleuven/burgieclan/main/.docker/nginx.conf
+   ```
+
+4. **Log in to GitHub Container Registry**:
+   ```bash
+   echo "YOUR_GITHUB_TOKEN" | docker login ghcr.io -u YOUR_GITHUB_USERNAME --password-stdin
+   ```
+
+5. **Pull and start the application**:
+   ```bash
+   # Production
+   IMAGE_TAG=production docker compose -f docker-compose.prod.yml pull
+   IMAGE_TAG=production docker compose -f docker-compose.prod.yml up -d
+   
+   # Development
+   IMAGE_TAG=dev docker compose -f docker-compose.prod.yml pull
+   IMAGE_TAG=dev docker compose -f docker-compose.prod.yml up -d
+   ```
+
+6. **Run database migrations**:
+   ```bash
+   docker compose -f docker-compose.prod.yml exec backend php bin/console doctrine:migrations:migrate --no-interaction
+   ```
+
+7. **Generate JWT keys**:
+   ```bash
+   docker compose -f docker-compose.prod.yml exec backend php bin/console lexik:jwt:generate-keypair
+   ```
+
+8. **Prepare the document bucket** (the GitHub Actions deploy does this on every run, with the environment's `FRONTEND_URL` as origin):
+   ```bash
+   docker compose -f docker-compose.prod.yml exec backend php bin/console app:s3:setup-bucket \
+       --origin=https://burgieclan.vtk.be --origin=https://dev.burgieclan.vtk.be
+   ```
+   This creates the bucket if it is missing, adds the origins to the CORS rule that lets the PDF viewer load files straight from it, and adds a lifecycle rule that deletes generated zips after 30 days. Without them, previews fail with "Dit document kon niet geladen worden." It is safe to run again: origins are only added, and rules it does not own are kept.
+
+---
+
 ## Additional Resources
 
 - [Docker Documentation](https://docs.docker.com/)
@@ -1089,5 +1191,5 @@ npm audit
 
 ---
 
-**Last Updated**: November 2025
+**Last Updated**: December 2026
 
