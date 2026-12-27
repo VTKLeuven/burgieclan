@@ -1,7 +1,7 @@
 'use client';
 
 import Loading from '@/components/loading/LoadingPage';
-import CurriculumLevel from '@/components/curriculum/CurriculumLevel';
+import CurriculumTree, { TITLE_DOWNLOAD } from '@/components/curriculum/CurriculumTree';
 import { usePublishCurriculumLocation } from '@/components/curriculum/CurriculumLocationContext';
 import ErrorPage from '@/components/error/ErrorPage';
 import DownloadButton from '@/components/ui/DownloadButton';
@@ -13,15 +13,16 @@ import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Module } from '@/types/entities';
 import { convertToModule } from '@/utils/convertToEntity';
 import { Folder } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiEndpoints } from '@/utils/apiEndpoints';
+import { buildTree } from '@/utils/curriculumTree';
 
 export default function ModulePage({ id }: { id: number }) {
     const readPreloadedApi = usePreloadedApi();
     const { t } = useTranslation();
     const { request, loading, error } = useApi<unknown>();
-    const endpoint = apiEndpoints.module(id);
+    const endpoint = apiEndpoints.moduleTree(id);
     const [module, setModule] = useState<Module | null>(() => {
         const preloaded = readPreloadedApi(endpoint);
         return preloaded ? convertToModule(preloaded) : null;
@@ -49,27 +50,28 @@ export default function ModulePage({ id }: { id: number }) {
         }
     }, [module?.name]);
 
+    // The page's own module, counted like the groups on it.
+    const totals = useMemo(() => (module ? buildTree([module])[0] : null), [module]);
+
     const header = (actions?: React.ReactNode) => <CurriculumPageHeader actions={actions} />;
 
     if (error) return <ErrorPage status={error.status} detail={error.message} />;
     if (loading || !module) return <>{header()}<Loading variant="list" /></>;
 
-    const courseCount = module.courses?.length ?? 0;
+    const courseCount = totals?.count ?? 0;
     const groupCount = module.modules?.length ?? 0;
-    const credits = (module.courses ?? []).reduce((sum, course) => sum + (course.credits ?? 0), 0);
+    const credits = totals?.credits ?? 0;
 
     return (
         <>
             {header(
-                <>
-                    <FavoriteButton itemId={module.id} itemType="module" size={18} className="vtk-icon-button" />
-                    <DownloadButton modules={[module]} showText size={16} className="vtk-button-sm" />
-                </>
+                <FavoriteButton itemId={module.id} itemType="module" size={18} className="vtk-icon-button" />
             )}
             <div className="vtk-shell">
                 <PageHead
                     icon={Folder}
                     title={module.name}
+                    actions={<DownloadButton modules={[module]} showText size={16} className={TITLE_DOWNLOAD} />}
                     subtitle={[
                         groupCount > 0 ? t('curriculum-navigator.meta-modules-count', { count: groupCount }) : null,
                         courseCount > 0 ? t('curriculum-navigator.meta-courses-count', { count: courseCount }) : null,
@@ -77,7 +79,13 @@ export default function ModulePage({ id }: { id: number }) {
                     ].filter(Boolean).join(' · ')}
                 />
 
-                <CurriculumLevel modules={module.modules} courses={module.courses} moduleId={module.id} />
+                <CurriculumTree
+                    key={module.id}
+                    page={`module-${module.id}`}
+                    modules={module.modules}
+                    courses={module.courses}
+                    moduleId={module.id}
+                />
             </div>
         </>
     );

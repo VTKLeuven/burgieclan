@@ -1,3 +1,4 @@
+import { apiEndpoints } from '@/utils/apiEndpoints';
 import React from 'react';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import SectionHeader from '@/components/ui/SectionHeader';
@@ -27,8 +28,8 @@ const FavoriteList: React.FC<FavoriteListProps> = ({
 }) => {
     const { i18n } = useTranslation();
     const apiEndpointFor = (item: FavoriteItem) => {
-        if (item.type === 'program') return `/api/programs/${item.id}`;
-        if (item.type === 'module') return `/api/modules/${item.id}`;
+        if (item.type === 'program') return apiEndpoints.programTree(item.id);
+        if (item.type === 'module') return apiEndpoints.moduleTree(item.id);
         if (item.type === 'course') return `/api/courses/${item.id}`;
         return [
             `/api/documents/${item.id}?lang=${i18n.language}`,

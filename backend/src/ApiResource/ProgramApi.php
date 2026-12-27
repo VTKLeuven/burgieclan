@@ -39,6 +39,14 @@ use Symfony\Component\Validator\Constraints as Assert;
             name: 'program_detail',
             normalizationContext: ['groups' => [SerializationGroups::PROGRAM_GET]],
         ),
+        // One program with everything below it, for its own page: every group opens in place there.
+        new Get(
+            uriTemplate: 'programs/{id}/tree',
+            name: 'program_branch',
+            normalizationContext: [
+                'groups' => [SerializationGroups::PROGRAM_GET, SerializationGroups::MODULE_GET],
+            ],
+        ),
     ],
     provider: EntityClassDtoStateProvider::class,
     processor: EntityClassDtoStateProcessor::class,

@@ -3,7 +3,7 @@
 import { captureException } from '@sentry/nextjs';
 import Image from 'next/image';
 import Link from '@/components/ui/Link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface ProfessorDivProps {
@@ -41,6 +41,35 @@ function getAvatarColor(name: string): string {
     return tones[hash % tones.length];
 }
 
+/** Names already asked for, by number: the same teacher stands beside many courses. */
+const names = new Map<string, Promise<string>>();
+
+function professorNameOf(unumber: string): Promise<string> {
+    const known = names.get(unumber);
+    if (known) return known;
+    const name = fetchProfessorName(unumber);
+    names.set(unumber, name);
+    return name;
+}
+
+async function fetchProfessorName(unumber: string): Promise<string> {
+    try {
+        const response = await fetch(`https://dataservice.kuleuven.be/employee/_doc/0${unumber}`);
+        const data = await response.json();
+        if (data._source?.firstName && data._source?.surname) {
+            return `${data._source.firstName[0]}. ${data._source.surname}`;
+        }
+    } catch (error) {
+        // Not remembered, so the next avatar of this teacher tries again.
+        names.delete(unumber);
+        captureException(
+            error instanceof Error ? error : new Error(String(error)),
+            { extra: { context: "Error fetching professor name" } }
+        );
+    }
+    return "N.";
+}
+
 export default function ProfessorDiv({
     unumber,
     index,
@@ -56,38 +85,38 @@ export default function ProfessorDiv({
     const [professorName, setProfessorName] = useState("N.");
     const [imageError, setImageError] = useState(false);
 
+    const [seen, setSeen] = useState(false);
+    const avatarRef = useRef<HTMLDivElement>(null);
+
+    // A whole programme lists hundreds of teachers: a name is only asked for once its avatar is
+    // on the screen. The photos wait the same way (`loading="lazy"`, the default of next/image).
     useEffect(() => {
-        async function fetchProfessorName(): Promise<string> {
-            try {
-                const response = await fetch(`https://dataservice.kuleuven.be/employee/_doc/0${sanitizedUnumber}`);
+        const avatar = avatarRef.current;
+        if (!avatar) return;
+        const observer = new IntersectionObserver((entries) => {
+            if (!entries.some((entry) => entry.isIntersecting)) return;
+            setSeen(true);
+            observer.disconnect();
+        });
+        observer.observe(avatar);
+        return () => observer.disconnect();
+    }, []);
 
-                const data = await response.json();
-                if (data._source?.firstName && data._source?.surname) {
-                    return `${data._source.firstName[0]}. ${data._source.surname}`;
-                }
-            } catch (error) {
-                captureException(
-                    error instanceof Error ? error : new Error(String(error)),
-                    {
-                        extra: { context: "Error fetching professor name" },
-                    }
-                );
-            }
-            return "N.";
-        }
-
-        async function loadProfessorName() {
-            const name = await fetchProfessorName();
-            setProfessorName(name);
-        }
-        loadProfessorName();
-    }, [sanitizedUnumber]);
+    useEffect(() => {
+        if (!seen) return;
+        let cancelled = false;
+        void professorNameOf(sanitizedUnumber).then((name) => {
+            if (!cancelled) setProfessorName(name);
+        });
+        return () => { cancelled = true; };
+    }, [seen, sanitizedUnumber]);
 
     const roleText = index === 0 ? t('course-page.coordinator') : t('course-page.professor');
     const borderClass = size < 36 ? 'border border-surface' : 'border-2 border-surface';
 
     const avatarContent = !imageError ? (
         <div
+            ref={avatarRef}
             className={`rounded-full overflow-hidden bg-neutral-150 ${borderClass} 
                 ${linkToProfile && variant === 'avatar' ? 'cursor-pointer transition-transform duration-200 hover:scale-105' : ''}
                 relative z-10 group-hover:z-20 group-focus-within:z-20`}
@@ -105,6 +134,7 @@ export default function ProfessorDiv({
         </div>
     ) : (
         <div
+            ref={avatarRef}
             className={`relative z-10 flex items-center justify-center rounded-full ${borderClass} font-semibold 
                 ${linkToProfile && variant === 'avatar' ? 'cursor-pointer transition-transform duration-200 hover:scale-105' : ''}
                 group-hover:z-20 group-focus-within:z-20 ${getAvatarColor(professorName)}`}
@@ -165,9 +195,6 @@ export default function ProfessorDiv({
         );
     }
 
-    return (
-        <div className="relative group">
-            {inner}
-        </div>
-    );
+    // In a list: the browser's own tooltip, because the drawn one is cut off at the edge of a card.
+    return <div title={`${professorName} (${roleText})`}>{avatarContent}</div>;
 }

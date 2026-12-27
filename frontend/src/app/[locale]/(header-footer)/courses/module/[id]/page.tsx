@@ -16,7 +16,7 @@ export default async function Page({ params }: { params: Params }) {
 
     const moduleId = numericId(id);
     const [page, treeOpen] = await Promise.all([
-        seedApi(moduleId ? [apiEndpoints.module(moduleId), apiEndpoints.modulePath(moduleId)] : []),
+        seedApi(moduleId ? [apiEndpoints.moduleTree(moduleId), apiEndpoints.modulePath(moduleId)] : []),
         curriculumTreeOpen(),
     ]);
     // The folder tree beside the page, opened down to this module, when it is showing.

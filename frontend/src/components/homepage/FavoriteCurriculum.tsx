@@ -1,5 +1,6 @@
 'use client';
 
+import { apiEndpoints } from '@/utils/apiEndpoints';
 import { useUser } from '@/components/UserContext';
 import { curriculumHref } from '@/components/curriculum/curriculumLinks';
 import FavoriteButton from '@/components/ui/FavoriteButton';
@@ -29,7 +30,7 @@ const FavoriteRow = ({ id, name, typeLabel, type, icon: Icon }: FavoriteRowProps
         <ApiPrefetchLink
             className="flex min-h-12 items-center gap-3 px-4 py-2 pr-12 transition-colors hover:bg-surface-hover"
             href={type === 'program' ? curriculumHref.program({ id }) : curriculumHref.module({ id })}
-            apiEndpoints={type === 'program' ? `/api/programs/${id}` : `/api/modules/${id}`}
+            apiEndpoints={type === 'program' ? apiEndpoints.programTree(id) : apiEndpoints.moduleTree(id)}
         >
             <Icon aria-hidden="true" className="size-4 shrink-0 text-icon" />
             <span className="min-w-0 flex-1 truncate text-body font-medium text-fg">{name}</span>

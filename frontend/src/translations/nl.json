@@ -362,6 +362,12 @@
         "remove-favorite": "Verwijder uit favorieten"
     },
     "curriculum-navigator": {
+        "filter-placeholder": "Filter op vak of code",
+        "expand-all": "Alles uitklappen",
+        "collapse-all": "Alles dicht",
+        "whole-year": "Hele jaar",
+        "code": "Code",
+        "actions": "Acties",
         "search-placeholder": "Zoeken naar vakken, modules, richtingen...",
         "no-search-results": "Geen zoekresultaten gevonden",
         "no-programs": "Geen richtingen gevonden die overeenkomen met je zoekopdracht.",

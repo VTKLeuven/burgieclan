@@ -221,6 +221,9 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   moves approved documents there ("Move to Toledo", per row under Pending Documents or as a batch action); approved
   ones count as reviewed. Three `Feature` switches: `toledo` (the whole tab and its API), `toledo_block_videos`
   (refuses video uploads) and `toledo_block_links` (refuses links).
+- **Programme and module pages** show everything below them on one page (`CurriculumTree.tsx`, `utils/curriculumTree.ts`):
+  groups open in place, from one request each (`/api/programs/{id}/tree`, `/api/modules/{id}/tree`; their `@id` ends in
+  `/tree`, which `parseId` strips). What was open is remembered per page for as long as the tab lives.
 - **Course notifications**: a favourite course ("Mijn vakken") is a followed course; `User::$mutedCourses` holds
   the exceptions (the bell next to the star). `CourseNotifier` fans out with one DBAL statement per event from
   `CourseNotificationListener` (document out of review, course comment, exam started) and from

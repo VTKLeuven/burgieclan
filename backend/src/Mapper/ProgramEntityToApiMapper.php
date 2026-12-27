@@ -46,7 +46,11 @@ class ProgramEntityToApiMapper extends BaseEntityToApiMapper
             return $to;
         }
 
-        $includeCurriculumTree = ($context[MappingContext::OPERATION_NAME] ?? null) === 'program_tree';
+        $includeCurriculumTree = in_array(
+            $context[MappingContext::OPERATION_NAME] ?? null,
+            ['program_tree', 'program_branch'],
+            true
+        );
         $to->modules = array_map(
             function (Module $module) use ($includeCurriculumTree) {
                 if (!$includeCurriculumTree) {

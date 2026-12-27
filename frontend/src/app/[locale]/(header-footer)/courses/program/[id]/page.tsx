@@ -14,7 +14,7 @@ export default async function Page({ params }: { params: Params }) {
     const { id } = await params;
 
     const programId = numericId(id);
-    const seed = await seedApi([programId && apiEndpoints.program(programId)]);
+    const seed = await seedApi([programId && apiEndpoints.programTree(programId)]);
 
     return <ApiSeed seed={seed}><ProgramPage id={Number(id)} /></ApiSeed>;
 }

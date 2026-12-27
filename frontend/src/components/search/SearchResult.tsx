@@ -1,3 +1,4 @@
+import { apiEndpoints } from '@/utils/apiEndpoints';
 import { ComboboxOption } from "@headlessui/react";
 import { Course, Document, ExamQuestionSearchHit, Module, Program } from "@/types/entities";
 import clsx from "clsx";
@@ -66,12 +67,12 @@ export function CourseSearchResult({ course, query }: { course: Course; query?: 
 export function ModuleSearchResult({ module }: { module: Module }) {
     const { t } = useTranslation();
     return <SearchResult mainResult={module.name || `${t('curriculum-navigator.module', { defaultValue: 'Module' })} #${module.id}`} extraInfo={module.program?.name}
-        redirect={curriculumHref.module(module)} apiEndpoint={`/api/modules/${module.id}`} />
+        redirect={curriculumHref.module(module)} apiEndpoint={apiEndpoints.moduleTree(module.id)} />
 }
 
 export function ProgramSearchResult({ program }: { program: Program }) {
     const { t } = useTranslation();
-    return <SearchResult mainResult={program.name || `${t('curriculum-navigator.program', { defaultValue: 'Richting' })} #${program.id}`} redirect={curriculumHref.program(program)} apiEndpoint={`/api/programs/${program.id}`} />
+    return <SearchResult mainResult={program.name || `${t('curriculum-navigator.program', { defaultValue: 'Richting' })} #${program.id}`} redirect={curriculumHref.program(program)} apiEndpoint={apiEndpoints.programTree(program.id)} />
 }
 
 export function DocumentSearchResult({ document }: { document: Document }) {

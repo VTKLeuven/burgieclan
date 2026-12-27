@@ -618,7 +618,9 @@ function parseId(urlId: unknown): number {
     if (typeof urlId !== 'string') {
         throw new Error('Invalid id: expected string or number');
     }
-    const idString = urlId.includes('/') ? urlId.split('/').pop() ?? '' : urlId;
+    // A programme or module fetched with everything below it is named by that address: /api/programs/12/tree.
+    const path = urlId.replace(/\/tree$/, '');
+    const idString = path.includes('/') ? path.split('/').pop() ?? '' : path;
     const parsed = parseInt(idString, 10);
     if (Number.isNaN(parsed)) {
         throw new Error(`Invalid id value: "${urlId}"`);

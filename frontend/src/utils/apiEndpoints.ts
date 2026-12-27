@@ -34,6 +34,9 @@ export const apiEndpoints = {
     programs: () => '/api/programs?pagination=false&order[name]=asc',
     program: (id: number | string) => `/api/programs/${id}`,
     module: (id: number | string) => `/api/modules/${id}`,
+    /** One programme or module with everything below it: what their own pages show. */
+    programTree: (id: number | string) => `/api/programs/${id}/tree`,
+    moduleTree: (id: number | string) => `/api/modules/${id}/tree`,
     modulePath: (id: number | string) => `/api/modules/${id}/path`,
     documentViews: () => '/api/document_views',
     quickLinks: (lang: string) => `/api/quick_links?lang=${lang}`,

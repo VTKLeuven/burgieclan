@@ -29,6 +29,11 @@ use Symfony\Component\Validator\Constraints as Assert;
             read: false,
             name: 'module_path',
         ),
+        // The module with every group and course below it, see the same operation on ProgramApi.
+        new Get(
+            uriTemplate: 'modules/{id}/tree',
+            name: 'module_branch',
+        ),
     ],
     normalizationContext: ['groups' => [SerializationGroups::BASE_READ, SerializationGroups::MODULE_GET]],
     provider: EntityClassDtoStateProvider::class,

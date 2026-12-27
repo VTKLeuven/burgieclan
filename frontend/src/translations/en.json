@@ -362,6 +362,12 @@
         "remove-favorite": "Remove from favorites"
     },
     "curriculum-navigator": {
+        "filter-placeholder": "Filter by course or code",
+        "expand-all": "Expand all",
+        "collapse-all": "Collapse all",
+        "whole-year": "Full year",
+        "code": "Code",
+        "actions": "Actions",
         "search-placeholder": "Search for courses, modules, programs...",
         "no-search-results": "No results found for your search.",
         "no-programs": "No programs found matching your search.",

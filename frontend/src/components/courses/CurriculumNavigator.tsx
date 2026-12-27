@@ -243,7 +243,7 @@ export default function CurriculumNavigator() {
                           <div key={program.id} className="group/row vtk-list-row vtk-list-row-hover py-0 pr-2">
                             <ApiPrefetchLink
                               href={curriculumHref.program(program)}
-                              apiEndpoints={`/api/programs/${program.id}`}
+                              apiEndpoints={apiEndpoints.programTree(program.id)}
                               className="flex min-h-12 min-w-0 flex-1 items-center gap-3"
                             >
                               <GraduationCap className="size-4 shrink-0 text-icon" aria-hidden="true" />

@@ -42,7 +42,8 @@ class ModuleEntityToApiMapper extends BaseEntityToApiMapper
             return $to;
         }
 
-        $includeCurriculumTree = $context[MappingContext::CURRICULUM_TREE] ?? false;
+        $includeCurriculumTree = ($context[MappingContext::CURRICULUM_TREE] ?? false)
+            || ($context[MappingContext::OPERATION_NAME] ?? null) === 'module_branch';
         $to->courses = array_map(
             function (Course $course): object {
                 return $this->microMapper->map(

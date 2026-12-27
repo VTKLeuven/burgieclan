@@ -169,6 +169,26 @@ class ProgramResourceTest extends ApiTestCase
         $this->assertSame('Elective Course A', $grandchildJson['courses'][0]['nameEn']);
         $this->assertSame(3, $grandchildJson['courses'][0]['credits']);
         $this->assertSame(['Semester 2'], $grandchildJson['courses'][0]['semesters']);
+
+        // The pages of one program and of one module get their own part of that tree.
+        $branch = fn (string $url): array => $this->browser()
+            ->get($url, ['headers' => ['Authorization' => 'Bearer ' . $this->token]])
+            ->assertStatus(200)
+            ->json()
+            ->decoded();
+
+        $programBranch = $branch('/api/programs/' . $program->getId() . '/tree');
+        $this->assertSame($program->getName(), $programBranch['name']);
+        $this->assertCount(1, $programBranch['modules']);
+        $this->assertSame(
+            'H02B2B',
+            $programBranch['modules'][0]['modules'][0]['modules'][0]['courses'][0]['code']
+        );
+
+        $moduleBranch = $branch('/api/modules/' . $child->getId() . '/tree');
+        $this->assertSame($child->getName(), $moduleBranch['name']);
+        $this->assertSame('H01A1A', $moduleBranch['courses'][0]['code']);
+        $this->assertSame('H02B2B', $moduleBranch['modules'][0]['courses'][0]['code']);
     }
 
     /**

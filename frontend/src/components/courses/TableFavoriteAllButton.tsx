@@ -4,7 +4,7 @@ import { useUser } from '@/components/UserContext';
 import { useToast } from '@/components/ui/Toast';
 import { useFavorites } from '@/hooks/useFavorites';
 import type { Course } from '@/types/entities';
-import { LoaderCircle, Star } from 'lucide-react';
+import { ListChecks, ListPlus, LoaderCircle } from 'lucide-react';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,12 +15,12 @@ interface TableFavoriteAllButtonProps {
 }
 
 /**
- * Subtle bulk-favorite toggle button placed in the CourseTableHeader,
- * directly aligned with the favorite stars in the CourseRows below.
+ * Adds every course of a group to Mijn vakken, or takes them all off again. A list and not a star,
+ * because the star beside it marks the group itself.
  */
 export default function TableFavoriteAllButton({
     courses,
-    size = 15,
+    size = 16,
     className = ''
 }: TableFavoriteAllButtonProps) {
     const { t } = useTranslation();
@@ -100,17 +100,9 @@ export default function TableFavoriteAllButton({
             {loading ? (
                 <LoaderCircle size={size} className="animate-spin text-icon" aria-hidden="true" />
             ) : isAllFavorited ? (
-                <Star
-                    size={size}
-                    className="fill-star text-star"
-                    aria-hidden="true"
-                />
+                <ListChecks size={size} className="text-star" aria-hidden="true" />
             ) : (
-                <Star
-                    size={size}
-                    className="text-icon"
-                    aria-hidden="true"
-                />
+                <ListPlus size={size} aria-hidden="true" />
             )}
         </button>
     );
