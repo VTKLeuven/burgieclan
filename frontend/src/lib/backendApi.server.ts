@@ -110,7 +110,7 @@ export const writeSharedAnnouncement = (endpoint: string, value: unknown): void 
     for (const [key, entry] of sharedAnnouncementCache) {
         if (entry.expiresAt <= now) sharedAnnouncementCache.delete(key);
     }
-    sharedAnnouncementCache.set(endpoint, { value, expiresAt: Date.now() + SHARED_ANNOUNCEMENT_TTL_MS });
+    sharedAnnouncementCache.set(endpoint, { value, expiresAt: now + SHARED_ANNOUNCEMENT_TTL_MS });
 };
 
 /** What a read came back as: the body, a structured error, or no answer worth keeping. */

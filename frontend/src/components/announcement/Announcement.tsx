@@ -16,7 +16,7 @@ export default function Announcement(props: Announcement) {
                 <h2 className="m-0 text-body font-semibold text-fg">{title}</h2>
                 {/* vtk-prose: without it a link looks just like the text around it. */}
                 <div
-                    className="vtk-prose mt-0.5 break-words text-body text-fg-secondary [&_p]:m-0 [&_p]:text-body [&_ul]:list-disc [&_ol]:list-decimal"
+                    className="vtk-prose mt-0.5 break-words text-body text-fg-secondary [&_p]:m-0 [&_p]:text-body"
                     dangerouslySetInnerHTML={{ __html: content || '' }}
                 />
             </div>

@@ -6,6 +6,7 @@ use App\Entity\Announcement;
 use App\Entity\User;
 use DateTime;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 class AnnouncementTest extends KernelTestCase
 {
@@ -43,6 +44,10 @@ class AnnouncementTest extends KernelTestCase
         $announcement->setContentEn("English announcement content");
 
         $this->assertSame("English announcement content", $announcement->getContentEn());
+
+        $announcement->setContentEn(null);
+
+        $this->assertNull($announcement->getContentEn());
     }
 
     public function testSetStartTime(): void
@@ -75,5 +80,40 @@ class AnnouncementTest extends KernelTestCase
 
         $announcement->setPriority(false);
         $this->assertFalse($announcement->isPriority());
+    }
+
+    public function testPastStartTimeIsValidWhenEndTimeIsLater(): void
+    {
+        self::bootKernel();
+        $validator = static::getContainer()->get(ValidatorInterface::class);
+        assert($validator instanceof ValidatorInterface);
+
+        $user = $this->createStub(User::class);
+        $announcement = new Announcement($user);
+        $announcement->setPriority(false);
+        $announcement->setTitleNl('Running announcement');
+        $announcement->setContentNl('<p>Content</p>');
+        $announcement->setStartTime(new DateTime('-1 hour'));
+        $announcement->setEndTime(new DateTime('+1 hour'));
+
+        $this->assertCount(0, $validator->validate($announcement));
+    }
+
+    public function testEndTimeMustBeAfterStartTime(): void
+    {
+        self::bootKernel();
+        $validator = static::getContainer()->get(ValidatorInterface::class);
+        assert($validator instanceof ValidatorInterface);
+
+        $user = $this->createStub(User::class);
+        $announcement = new Announcement($user);
+        $announcement->setPriority(false);
+        $announcement->setTitleNl('Invalid announcement');
+        $announcement->setContentNl('<p>Content</p>');
+        $start = new DateTime('-1 hour');
+        $announcement->setStartTime($start);
+        $announcement->setEndTime(clone $start);
+
+        $this->assertGreaterThan(0, count($validator->validate($announcement)));
     }
 }

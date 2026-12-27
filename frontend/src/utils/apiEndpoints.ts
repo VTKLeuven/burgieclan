@@ -64,7 +64,7 @@ export const apiEndpoints = {
         bucket.setSeconds(0, 0);
         const formatted = bucket.toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace('T', ' ');
         const params = new URLSearchParams({
-            'startTime[strictly_before]': formatted,
+            'startTime[before]': formatted,
             'endTime[after]': formatted,
             lang,
         });

@@ -101,7 +101,7 @@ class Announcement extends Node
         return $this;
     }
 
-    public function setContentEn(string $content): static
+    public function setContentEn(?string $content): static
     {
         $this->content_en = $content;
 
