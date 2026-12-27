@@ -106,7 +106,9 @@ export default function CodeTabs({ tabs, activeId, onSelect, kind, panelId }: {
         <div
             role="tablist"
             aria-label={t(`course-page.related.tabs-${kind}`)}
-            className="mb-3 flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none]"
+            // The line is a shadow under the tabs, not a border below them: a scrolling box cuts off what
+            // hangs over its border, and the selected tab would draw a second line above it.
+            className="mb-3 flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)] [scrollbar-width:none]"
         >
             {tabs.map((tab, index) => {
                 const selected = tab.id === activeId;
@@ -127,10 +129,10 @@ export default function CodeTabs({ tabs, activeId, onSelect, kind, panelId }: {
                         onPointerEnter={() => warm(tab)}
                         onFocus={() => warm(tab)}
                         className={cn(
-                            '-mb-px inline-flex shrink-0 items-baseline gap-1.5 border-b-2 px-3 pt-1.5 pb-2 text-small transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
+                            'inline-flex shrink-0 items-baseline gap-1.5 border-b-[3px] px-3 pt-1.5 pb-2 text-small transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
                             selected
-                                ? 'border-primary font-medium text-fg'
-                                : 'border-transparent text-fg-muted hover:border-border-strong hover:text-fg',
+                                ? 'border-accent-line font-semibold text-primary-text'
+                                : 'border-transparent text-fg-muted hover:text-fg',
                         )}
                     >
                         <span className="tabular">{tab.code}</span>

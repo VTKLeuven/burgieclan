@@ -267,7 +267,7 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
                     />
                 )}
                 {overview && (
-                    <nav aria-label="Blokken" className="mb-6 flex items-center gap-5 overflow-x-auto border-b border-border">
+                    <nav aria-label="Blokken" className="mb-6 flex items-center gap-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]">
                         {tabs.map((item) => {
                             const active = item.place === tab;
                             return (
