@@ -88,7 +88,7 @@ export const FavoriteCurriculum = ({ tiles = false }: { tiles?: boolean }) => {
                                 title={title}
                                 icon={programSymbol(program.name)}
                                 tone="yellow"
-                                className="min-h-[84px]"
+                                className="min-h-[88px]"
                                 actions={<FavoriteButton itemId={program.id} itemType="program" size={16} colorScheme="tile" />}
                             />
                         );
@@ -102,7 +102,7 @@ export const FavoriteCurriculum = ({ tiles = false }: { tiles?: boolean }) => {
                             title={module.name ?? ''}
                             icon={Layers}
                             tone="yellow"
-                            className="min-h-[84px]"
+                            className="min-h-[88px]"
                             actions={<FavoriteButton itemId={module.id} itemType="module" size={16} colorScheme="tile" />}
                         />
                     ))}

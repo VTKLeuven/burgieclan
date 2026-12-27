@@ -127,8 +127,8 @@
   --color-star-edge: #d9a400;
 
   /* The house colours as fills (components/ui/ColorTile, IconTile). Yellow is what is yours, new
-     or now; navy what is done or on top; the light blue everything else. `mark` is the symbol cut
-     off by the corner, `muted` the small text on the fill. */
+     or now; navy what is done or on top; the light blue everything else. `mark` is the symbol
+     in the corner, `muted` the small text on the fill. */
   --color-tile-soft: #e6ecf5;
   --color-on-tile-soft: #0f1a36;
   --color-tile-soft-muted: #4d5770;

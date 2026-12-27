@@ -51,5 +51,6 @@ export function programQualifier(name?: string): string | null {
     const bracket = name.indexOf('(');
     if (bracket <= 0) return null;
 
-    return name.slice(bracket).replace(/^\(|\)$/g, '').trim() || null;
+    // Some have two: "(Programme for students started in 2026-2027 or later) (Leuven)".
+    return name.slice(bracket).replace(/\)\s*\(/g, ' · ').replace(/^\(|\)$/g, '').trim() || null;
 }
