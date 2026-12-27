@@ -155,8 +155,10 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   drops `error`; a 401 from vtk.be becomes 409 `NOT_AVAILABLE`, since a 401 here would log the member out.
   The tab only shows for accounts with a `fluxusSub` (`/api/vtk_blokken/available`, `useBlokkenAvailable`).
   A browser cannot lock other apps, so what vtk.be gives only for time with the lock (bricks, and the leaderboard
-  from `lockRequiredFrom`) is not earned here, and the pages say so. The frontend is a port of the app
-  (`frontend/src/components/blokken/`): its texts stay side by side as `t(nl, en)` like in the app, not in
+  from `lockRequiredFrom`) is not earned here, and the pages say so.
+  Blokken for Mac and Windows can: a card on top of `/blokken` (`DesktopApp.tsx`) links to the newest release of
+  VTKLeuven/blokken-app, whose file names never change, so a new version needs no change here.
+  The frontend is a port of the app (`frontend/src/components/blokken/`): its texts stay side by side as `t(nl, en)` like in the app, not in
   `translations/*.json`, so the two can be compared line by line. The contract, the drawings and the avatars
   are copies from vtk-app: `npm run blokken:sync` (or `blokken:check`) with vtk-app cloned next to burgieclan.
   The sync also copies `feest.json`, `podium.json` and `status.json` (loaded only when needed, `lib/loading.ts`) and the

@@ -303,8 +303,8 @@ export function GroupPage({ id }: { id: string }) {
                 {lockRequired(overview) ? (
                     <Hint>
                         {t(
-                            'In de ranglijst telt enkel tijd met je andere apps op slot, en dat kan enkel in de VTK-app.',
-                            'Only time with your other apps locked counts on the leaderboard, and only the VTK app can do that.',
+                            'In de ranglijst telt enkel tijd met je andere apps op slot. Dat kan in de VTK-app en in Blokken voor Mac en Windows.',
+                            'Only time with your other apps locked counts on the leaderboard. You can do that in the VTK app and in Blokken for Mac and Windows.',
                         )}
                     </Hint>
                 ) : null}

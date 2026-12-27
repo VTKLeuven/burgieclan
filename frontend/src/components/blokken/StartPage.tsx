@@ -24,6 +24,7 @@ import {
 import { AvatarImage, BuildingImage, Card, CardTitle, Choices, Coins, Confirm, LandmarkImage, ProgressBar, Segments, Sheet } from './Art';
 import { BuildingChoice } from './BuildingChoice';
 import { Collapse } from './Collapse';
+import { DesktopApp, DesktopAppLink } from './DesktopApp';
 import { useBlokken } from './BlokkenShell';
 import { currentGroup, getPref, liveLine, presentMembers, setPref, shopErrorText } from './groups';
 import { Island } from './Island';
@@ -137,6 +138,7 @@ export default function StartPage() {
 
     return (
         <>
+            <DesktopApp studying={Boolean(session)} />
             <Columns
                 side={
                     <>
@@ -272,14 +274,10 @@ function LockNote({ overview }: { overview: AppStudyOverview }) {
     return (
         <p className="m-0 text-center text-small text-fg-muted">
             {required
-                ? t(
-                      'In de ranglijst en voor bakstenen telt enkel tijd met je andere apps op slot, en dat kan enkel in de VTK-app. Hier bouw je wel aan je stad, je doelen en je reeks.',
-                      'Only time with your other apps locked counts on the leaderboard and for bricks, and only the VTK app can do that. Here you still build your city, your goals and your streak.',
-                  )
-                : t(
-                      'Bakstenen verdien je met je andere apps op slot, en dat kan enkel in de VTK-app. Hier bouw je wel aan je stad, je doelen en je reeks.',
-                      'You earn bricks with your other apps locked, and only the VTK app can do that. Here you still build your city, your goals and your streak.',
-                  )}
+                ? t('In de ranglijst en voor bakstenen telt enkel tijd met je andere apps op slot. Dat kan in de VTK-app en in ', 'Only time with your other apps locked counts on the leaderboard and for bricks. You can do that in the VTK app and in ')
+                : t('Bakstenen verdien je met je andere apps op slot. Dat kan in de VTK-app en in ', 'You earn bricks with your other apps locked. You can do that in the VTK app and in ')}
+            <DesktopAppLink />
+            {t(', niet in een browser. Hier bouw je wel aan je stad, je doelen en je reeks.', ', not in a browser. Here you still build your city, your goals and your streak.')}
         </p>
     );
 }
@@ -1114,7 +1112,7 @@ function Done({
                 </p>
             ) : reward && reward.total === 0 ? (
                 <p className="m-0 text-center text-small text-fg-muted">
-                    {t('Bakstenen krijg je voor tijd met je andere apps op slot, in de VTK-app.', 'You earn bricks for time with your other apps locked, in the VTK app.')}
+                    {t('Bakstenen krijg je voor tijd met je andere apps op slot, in de VTK-app of in Blokken voor Mac en Windows.', 'You earn bricks for time with your other apps locked, in the VTK app or in Blokken for Mac and Windows.')}
                 </p>
             ) : null}
             {landmark && landmark.added > 0 ? (
