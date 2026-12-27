@@ -14,8 +14,9 @@ export default function Announcement(props: Announcement) {
             </span>
             <div className="min-w-0 flex-1">
                 <h2 className="m-0 text-body font-semibold text-fg">{title}</h2>
+                {/* vtk-prose: without it a link looks just like the text around it. */}
                 <div
-                    className="mt-0.5 text-body text-fg-secondary [&_p]:m-0 [&_p]:text-body [&_a]:font-medium [&_a]:text-link [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                    className="vtk-prose mt-0.5 break-words text-body text-fg-secondary [&_p]:m-0 [&_p]:text-body [&_ul]:list-disc [&_ol]:list-decimal"
                     dangerouslySetInnerHTML={{ __html: content || '' }}
                 />
             </div>
