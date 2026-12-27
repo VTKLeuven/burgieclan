@@ -59,10 +59,11 @@ const DRAWINGS = {
         + tree(382, G, 25, SCENE.tree) + tree(422, G, 18, SCENE.tree2),
     ),
     library: () => page(
-        stars([[60, 30], [110, 60], [206, 24], [330, 30], [392, 52]]) + sunAndMoon(150, 42, 22),
+        // Everything stands against the right edge, the sun too, so a long subtitle has the room left of it.
+        stars([[60, 30], [110, 60], [214, 24], [356, 62], [424, 22]]) + sunAndMoon(396, 44, 22),
         houses(40, 440, G, SCENE.far, 17, true)
-        + tree(172, G, 17, SCENE.tree) + at(library(), 200, G, 0.66)
-        + tree(360, G, 18, SCENE.tree) + tree(396, G, 13, SCENE.tree2),
+        + at(library(), 238, G, 0.66)
+        + tree(394, G, 18, SCENE.tree) + tree(426, G, 13, SCENE.tree2),
     ),
     townHall: () => page(
         stars([[90, 34], [140, 58], [218, 20], [380, 28], [418, 60]]) + sunAndMoon(192, 48, 22),
@@ -84,7 +85,7 @@ export type Scene = keyof typeof DRAWINGS;
 /** The text runs on until just before the drawing, and not every drawing takes the same room. */
 const TEXT_WIDTHS: Record<Exclude<Scene, 'leuven'>, string> = {
     castle: '@[44rem]:max-w-[calc(100%-25rem)]',
-    library: '@[44rem]:max-w-[calc(100%-19rem)]',
+    library: '@[44rem]:max-w-[calc(100%-13.5rem)]',
     townHall: '@[44rem]:max-w-[calc(100%-17.5rem)]',
     journey: '@[44rem]:max-w-[calc(100%-26rem)]',
 };
@@ -147,7 +148,7 @@ export default function PageBand({ title, subtitle, scene, night = false, childr
                 >
                     <h1 className="vtk-page-title text-inherit!" suppressHydrationWarning={home}>{title}</h1>
                     {subtitle && (
-                        <p className="m-0 mt-1 max-w-[72ch] text-pretty text-body text-[var(--scene-muted)]" suppressHydrationWarning={home}>{subtitle}</p>
+                        <p className="m-0 mt-1 max-w-[78ch] text-pretty text-body text-[var(--scene-muted)]" suppressHydrationWarning={home}>{subtitle}</p>
                     )}
                     {children}
                 </div>
