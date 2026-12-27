@@ -65,7 +65,7 @@
     "brianium/paratest": "^7.30",
     "dama/doctrine-test-bundle": "^8.6",
     "doctrine/doctrine-fixtures-bundle": "^4.3",
-    "mtdowling/jmespath.php": "^2.7",
+    "mtdowling/jmespath.php": "^2.9.4",
     "phpstan/extension-installer": "^1.4",
     "phpstan/phpstan": "^2.1",
     "phpstan/phpstan-doctrine": "^2.0",
