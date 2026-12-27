@@ -34,7 +34,8 @@ use Throwable;
  * - POST /api/toledo/links: {"course", "url", "title"?}.
  * - GET /api/toledo/items/{id}/file-url: a short-lived link to a file.
  *
- * Everything shows at once, without a moderator; they delete what does not belong in the admin.
+ * Everything shows at once; moderators review it afterwards and delete what does not belong
+ * (App\Service\Toledo\ToledoReview).
  * Who added something is never stored. Sharing what a course already has answers 200 with
  * "duplicate" instead of 201 and adds nothing.
  */

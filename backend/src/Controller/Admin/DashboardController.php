@@ -9,6 +9,7 @@ use App\Repository\ExchangeDestinationRepository;
 use App\Repository\ExchangeReportRepository;
 use App\Repository\FaqQuestionRepository;
 use App\Repository\LegacySiteClickRepository;
+use App\Repository\ToledoItemRepository;
 use DateTimeImmutable;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminDashboard;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Assets;
@@ -34,6 +35,7 @@ class DashboardController extends AbstractDashboardController
         private readonly AthensReviewRepository $athensReviewRepository,
         private readonly FaqQuestionRepository $faqQuestionRepository,
         private readonly LegacySiteClickRepository $legacySiteClickRepository,
+        private readonly ToledoItemRepository $toledoItemRepository,
     ) {}
 
     public function index(): Response
@@ -135,12 +137,17 @@ class DashboardController extends AbstractDashboardController
             $pendingDocumentsMenu->setBadge($amountPending, 'danger');
         }
         yield $documentsMenu;
-        // Temporary, while Toledo is down: what students shared, and the way to move there what was
-        // approved as a regular document in the meantime (the "Move to Toledo" batch action).
-        yield MenuItem::subMenu('Toledo', 'fa-solid fa-box-open')
+        // Temporary, while Toledo is down: what students shared, which is on the site before anyone
+        // reviewed it, and the way to move there what was approved as a regular document in the
+        // meantime (the "Move to Toledo" batch action).
+        $toledoReviewMenu = MenuItem::linkToUrl('Review', 'fa-solid fa-play', $this->generateUrl('admin_toledo_review'));
+        $toledoPendingMenu = MenuItem::linkTo(ToledoItemPendingCrudController::class, 'Not reviewed yet', 'fa-regular fa-circle');
+        $toledoMenu = MenuItem::subMenu('Toledo', 'fa-solid fa-box-open')
             ->setSubItems(
                 [
-                    MenuItem::linkTo(ToledoItemCrudController::class, 'Files and links', 'fa-solid fa-list'),
+                    $toledoReviewMenu,
+                    $toledoPendingMenu,
+                    MenuItem::linkTo(ToledoItemCrudController::class, 'Reviewed', 'fa-regular fa-circle-check'),
                     MenuItem::linkTo(DocumentCrudController::class, 'Move recent documents', 'fa-solid fa-right-left')
                         ->setQueryParameter(
                             'filters',
@@ -155,6 +162,12 @@ class DashboardController extends AbstractDashboardController
                         ->setQueryParameter('sort', ['createdAt' => 'DESC']),
                 ]
             );
+        $toledoUnreviewed = $this->toledoItemRepository->countUnreviewed();
+        if ($toledoUnreviewed > 0) {
+            $toledoMenu->setBadge($toledoUnreviewed, 'danger');
+            $toledoPendingMenu->setBadge($toledoUnreviewed, 'danger');
+        }
+        yield $toledoMenu;
         // Moderators review what students share about their exchange, and the universities they add.
         $exchangeReportsMenu = MenuItem::linkTo(ExchangeReportCrudController::class, 'Reports', 'fa-solid fa-comment-dots');
         $exchangeDestinationsMenu = MenuItem::linkTo(ExchangeDestinationCrudController::class, 'Destinations', 'fa-solid fa-building-columns');

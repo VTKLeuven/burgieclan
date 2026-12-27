@@ -5,7 +5,9 @@ namespace App\Service\Toledo;
 use App\Constants\PreviewableFile;
 use App\Entity\ToledoItem;
 use App\Service\DocumentFileUrlGenerator;
+use App\Service\DocumentPreview\DocumentPreviewStore;
 use App\Service\PresignedUrlGenerator;
+use App\Service\StorageRangeReader;
 use App\Utils\DownloadFilename;
 use DateInterval;
 use League\Flysystem\Config;
@@ -22,6 +24,9 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * The files of the Toledo tab. They live in a folder of the documents storage rather than one of
  * their own, so moving a document here is a copy inside one bucket, which S3 does by itself, and
  * the backup covers them with the documents.
+ *
+ * The PDF copies of office files, made for the review only, sit in the same folder of the previews
+ * storage (DocumentPreviewStore) and go when their item is reviewed or deleted.
  */
 class ToledoFileStore
 {
@@ -34,6 +39,10 @@ class ToledoFileStore
         private readonly UriSigner $uriSigner,
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly LoggerInterface $logger,
+        private readonly DocumentPreviewStore $previews,
+        #[Autowire(service: 'previews.storage')]
+        private readonly FilesystemOperator $previewStorage,
+        private readonly StorageRangeReader $ranges,
     ) {}
 
     /**
@@ -76,6 +85,56 @@ class ToledoFileStore
         return $this->storage->readStream(self::path($item));
     }
 
+    /**
+     * @throws FilesystemException
+     */
+    public function size(ToledoItem $item): int
+    {
+        return $this->storage->fileSize(self::path($item));
+    }
+
+    /**
+     * One part of the file, or of its PDF copy.
+     *
+     * @return array{data: string, start: int, total: int}|null see StorageRangeReader
+     *
+     * @throws FilesystemException
+     */
+    public function readRange(ToledoItem $item, string $range, bool $preview = false): ?array
+    {
+        return $preview
+            ? $this->ranges->read(
+                $this->previewStorage,
+                DocumentPreviewStore::BUCKET_PREFIX,
+                DocumentPreviewStore::nameFor(self::path($item)),
+                $range
+            )
+            : $this->ranges->read($this->storage, 'documents/', self::path($item), $range);
+    }
+
+    /**
+     * @return array{stream: resource, size: int}|null
+     */
+    public function openPreview(ToledoItem $item): ?array
+    {
+        return $this->previews->open(self::path($item));
+    }
+
+    /**
+     * @param resource $pdf
+     *
+     * @throws FilesystemException
+     */
+    public function writePreview(ToledoItem $item, $pdf): void
+    {
+        $this->previews->write(self::path($item), $pdf);
+    }
+
+    public function deletePreview(string $fileName): void
+    {
+        $this->previews->delete(self::FOLDER . $fileName);
+    }
+
     /** Best effort: a file that cannot be deleted is logged, not fatal, since nothing links to it any more. */
     public function delete(string $fileName): void
     {
@@ -86,6 +145,9 @@ class ToledoFileStore
                 'Could not delete Toledo file "{file}": {message}',
                 ['file' => $fileName, 'message' => $exception->getMessage()]
             );
+        }
+        if (PreviewableFile::convertsToPdf($fileName)) {
+            $this->deletePreview($fileName);
         }
     }
 

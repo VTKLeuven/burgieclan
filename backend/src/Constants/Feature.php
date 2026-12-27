@@ -42,9 +42,10 @@ enum Feature: string
             self::EXCHANGE => 'The Uitwisselingen pages: exchange destinations with the reports of students who went '
                 . 'there, and the shorter options abroad. Off hides the sidebar item and the pages, and the API '
                 . 'refuses exchange requests. Moderators keep reviewing reports in the admin.',
-            self::TOLEDO => 'The temporary Toledo tab: students share course material per course, anonymously and '
-                . 'without review, while Toledo is down. Off hides the sidebar item and the pages, and the API '
-                . 'refuses Toledo requests. Nothing is deleted, and moderators keep access in the admin.',
+            self::TOLEDO => 'The temporary Toledo tab: students share course material per course, anonymously, '
+                . 'while Toledo is down. It shows at once and moderators review it afterwards. Off hides the '
+                . 'sidebar item and the pages, and the API refuses Toledo requests. Nothing is deleted, and '
+                . 'moderators keep access in the admin.',
             self::TOLEDO_BLOCK_VIDEOS => 'On refuses video files on the Toledo tab. Videos already there stay, and '
                 . 'links to videos elsewhere stay possible.',
         };

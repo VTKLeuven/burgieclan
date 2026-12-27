@@ -2,9 +2,15 @@
 
 namespace App\Repository;
 
+use App\Constants\PreviewableFile;
 use App\Entity\Course;
+use App\Entity\Document;
 use App\Entity\ToledoItem;
+use App\Entity\User;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -72,5 +78,152 @@ class ToledoItemRepository extends ServiceEntityRepository
             ->setParameter('course', $course)
             ->getQuery()
             ->getSingleColumnResult();
+    }
+
+    public function countUnreviewed(): int
+    {
+        return $this->count(['reviewedAt' => null]);
+    }
+
+    /** How many other moderators are reviewing right now. */
+    public function countOtherReviewers(User $user, DateTimeImmutable $now): int
+    {
+        return (int) $this->createQueryBuilder('i')
+            ->select('COUNT(DISTINCT i.reviewer)')
+            ->andWhere('i.reviewedAt IS NULL')
+            ->andWhere('i.claimedUntil >= :now')
+            ->andWhere('i.reviewer != :user')
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
+            ->setParameter('user', $user)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
+     * Holds up to $limit unreviewed items for this moderator until $until: the ones they already
+     * had, then the oldest nobody else holds. Safe when several ask at once: SKIP LOCKED passes
+     * over rows another request is claiming, so an item only ever goes to one of them.
+     *
+     * @param list<int> $skip items to leave alone
+     *
+     * @return ToledoItem[]
+     */
+    public function claim(User $user, array $skip, int $limit, DateTimeImmutable $now, DateTimeImmutable $until): array
+    {
+        $connection = $this->getEntityManager()->getConnection();
+        $parameters = ['user' => $user->getId(), 'skip' => [] === $skip ? [0] : $skip, 'now' => $now, 'until' => $until];
+        $types = [
+            'skip' => ArrayParameterType::INTEGER,
+            'now' => Types::DATETIME_IMMUTABLE,
+            'until' => Types::DATETIME_IMMUTABLE,
+        ];
+
+        $ids = $connection->executeQuery(
+            'UPDATE toledo_item SET claimed_until = :until
+             WHERE reviewer_id = :user AND reviewed_at IS NULL AND id NOT IN (:skip)
+             RETURNING id',
+            $parameters,
+            $types,
+        )->fetchFirstColumn();
+
+        if (count($ids) < $limit) {
+            // MATERIALIZED, so the LIMIT is applied once and not per row of the UPDATE.
+            $new = $connection->executeQuery(
+                'WITH free AS MATERIALIZED (
+                     SELECT id FROM toledo_item
+                     WHERE reviewed_at IS NULL
+                       AND (claimed_until IS NULL OR claimed_until < :now)
+                       AND id NOT IN (:skip)
+                     ORDER BY created_at, id
+                     LIMIT :limit
+                     FOR UPDATE SKIP LOCKED
+                 )
+                 UPDATE toledo_item item SET reviewer_id = :user, claimed_until = :until
+                 FROM free WHERE item.id = free.id
+                 RETURNING item.id',
+                $parameters + ['limit' => $limit - count($ids)],
+                $types,
+            )->fetchFirstColumn();
+            $ids = [...$ids, ...$new];
+        }
+
+        return $this->createQueryBuilder('i')
+            ->addSelect('c')
+            ->join('i.course', 'c')
+            ->andWhere('i.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->orderBy('i.createdAt', 'ASC')
+            ->addOrderBy('i.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * Lets go of items this moderator holds, so another can get them at once.
+     *
+     * @param list<int> $ids
+     */
+    public function release(User $user, array $ids): void
+    {
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE toledo_item SET reviewer_id = NULL, claimed_until = NULL
+             WHERE reviewer_id = :user AND reviewed_at IS NULL AND id IN (:ids)',
+            ['user' => $user->getId(), 'ids' => $ids],
+            ['ids' => ArrayParameterType::INTEGER],
+        );
+    }
+
+    /**
+     * Marks the oldest unreviewed office files without a PDF copy as pending, and returns them for
+     * the caller to queue. Also the ones pending since before $staleBefore: their message got lost.
+     *
+     * @return list<int>
+     */
+    public function takeForPreview(int $limit, DateTimeImmutable $now, DateTimeImmutable $staleBefore): array
+    {
+        return array_map(
+            intval(...),
+            $this->getEntityManager()->getConnection()->executeQuery(
+                'WITH waiting AS MATERIALIZED (
+                     SELECT id FROM toledo_item
+                     WHERE reviewed_at IS NULL
+                       AND substring(file_name from \'[^.]+$\') IN (:extensions)
+                       AND (preview_status IS NULL OR (preview_status = :pending AND preview_queued_at < :stale))
+                     ORDER BY created_at, id
+                     LIMIT :limit
+                     FOR UPDATE SKIP LOCKED
+                 )
+                 UPDATE toledo_item item SET preview_status = :pending, preview_queued_at = :now
+                 FROM waiting WHERE item.id = waiting.id
+                 RETURNING item.id',
+                [
+                    'extensions' => PreviewableFile::CONVERTED_EXTENSIONS,
+                    'pending' => Document::PREVIEW_PENDING,
+                    'stale' => $staleBefore,
+                    'limit' => $limit,
+                    'now' => $now,
+                ],
+                [
+                    'extensions' => ArrayParameterType::STRING,
+                    'stale' => Types::DATETIME_IMMUTABLE,
+                    'now' => Types::DATETIME_IMMUTABLE,
+                ],
+            )->fetchFirstColumn()
+        );
+    }
+
+    /**
+     * Straight in the database: the worker may take a minute, and the item can be reviewed or
+     * deleted meanwhile.
+     *
+     * @return bool whether the item still waited for its copy
+     */
+    public function finishPreview(int $id, string $status): bool
+    {
+        return 0 < $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE toledo_item SET preview_status = :status
+             WHERE id = :id AND reviewed_at IS NULL AND preview_status = :pending',
+            ['status' => $status, 'id' => $id, 'pending' => Document::PREVIEW_PENDING],
+        );
     }
 }

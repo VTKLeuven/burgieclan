@@ -9,6 +9,9 @@ use App\Entity\Document;
 use App\Entity\DocumentCategory;
 use App\Entity\Tag;
 use App\Entity\User;
+use App\Repository\DocumentRepository;
+use App\Service\Feature\FeatureFlags;
+use App\Service\Toledo\ToledoDocumentMover;
 use App\Utils\DownloadFilename;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -62,6 +65,13 @@ class DocumentPendingCrudController extends DocumentCrudController
             ->setIcon('fa fa-check-circle')
             ->renderAsButton();
 
+        $moveToToledo = Action::new('moveOneToToledo', 'Move to Toledo')
+            ->linkToCrudAction('moveOneToToledo')
+            ->setTemplatePath('admin/approve_action.html.twig')
+            ->addCssClass('btn btn-secondary')
+            ->setIcon('fa-solid fa-right-left')
+            ->renderAsButton();
+
         $batchApprove = Action::new('batchApprove', 'Approve Selected')
             ->linkToCrudAction('batchApprove')
             ->addCssClass('btn btn-success')
@@ -80,7 +90,10 @@ class DocumentPendingCrudController extends DocumentCrudController
             ->setHtmlAttributes(['data-action-batch-no-confirm' => 'true']);
 
         return parent::configureActions($actions)
-            ->add(Crud::PAGE_INDEX, $approveAction)
+            ->add(Crud::PAGE_INDEX, self::iconOnly($approveAction, 'Approve'))
+            ->add(Crud::PAGE_INDEX, self::iconOnly($moveToToledo, 'Move to Toledo'))
+            ->update(Crud::PAGE_INDEX, Action::EDIT, static fn (Action $action): Action => self::iconOnly($action, 'Edit'))
+            ->update(Crud::PAGE_INDEX, Action::DELETE, static fn (Action $action): Action => self::iconOnly($action, 'Delete'))
             ->addBatchAction($batchApprove)
             ->addBatchAction($batchDownload)
             ->addBatchAction($batchMerge)
@@ -97,6 +110,7 @@ class DocumentPendingCrudController extends DocumentCrudController
                 Crud::PAGE_INDEX,
                 [
                 'approve',
+                'moveOneToToledo',
                 Action::EDIT,
                 Action::DELETE,
                 'batchApprove',
@@ -107,6 +121,12 @@ class DocumentPendingCrudController extends DocumentCrudController
                 ]
             )
             ->disable(Action::NEW);
+    }
+
+    /** Four buttons with text do not fit next to each other; the name shows on hover. */
+    private static function iconOnly(Action $action, string $name): Action
+    {
+        return $action->setLabel(false)->setHtmlAttributes(['title' => $name, 'aria-label' => $name]);
     }
 
     public function createIndexQueryBuilder(
@@ -208,6 +228,28 @@ class DocumentPendingCrudController extends DocumentCrudController
         yield TextField::new('file_name', 'Preview')
             ->setTemplatePath('admin/field/file_preview_toggle.html.twig')
             ->onlyOnIndex();
+    }
+
+    /** The button in the row; for many at once there is batchMoveToToledo. */
+    #[AdminRoute('/move-to-toledo', name: 'move_to_toledo', options: ['methods' => ['POST']])]
+    public function moveOneToToledo(
+        AdminContext $adminContext,
+        DocumentRepository $documents,
+        ToledoDocumentMover $mover,
+        FeatureFlags $features,
+        AdminUrlGenerator $adminUrlGenerator,
+    ): RedirectResponse {
+        $request = $adminContext->getRequest();
+        $document = $documents->find($request->query->getInt('entityId'));
+        if (!$this->isCsrfTokenValid(AdminActionCsrf::INTENTION, (string) $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token, nothing was moved.');
+        } elseif (null === $document) {
+            $this->addFlash('warning', 'This document is gone: someone else moved or deleted it.');
+        } else {
+            $this->moveToToledo([$document], $mover, $features);
+        }
+
+        return $this->redirect($this->listUrl($adminContext, $adminUrlGenerator));
     }
 
     /**

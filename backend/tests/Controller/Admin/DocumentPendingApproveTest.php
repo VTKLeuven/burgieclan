@@ -37,7 +37,7 @@ class DocumentPendingApproveTest extends WebTestCase
         self::assertResponseIsSuccessful();
         // "Approve Selected" in the batch bar is a button too, but not in a form of its own.
         $row = $crawler->filter('form[action*="/admin/document-pending/approve"]');
-        $client->submit($row->selectButton('Approve')->form());
+        $client->submit($row->filter('button[title="Approve"]')->form());
 
         self::assertResponseRedirects();
         self::assertStringContainsString(

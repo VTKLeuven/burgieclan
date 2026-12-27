@@ -1,0 +1,39 @@
+{# The full-screen review of the Toledo tab: App\Controller\Admin\ToledoReviewController. Everything
+   that changes is drawn by toledo-review.js. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Review Toledo | Burgieclan</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/admin-assets/css/toledo-review.css?v={{ version }}">
+    <script type="module" src="/admin-assets/js/toledo-review.js?v={{ version }}"></script>
+</head>
+<body data-claim-url="{{ path('admin_toledo_review_claim') }}"
+      data-release-url="{{ path('admin_toledo_review_release') }}"
+      data-token="{{ csrf_token(csrf_intention) }}">
+    <header>
+        <div class="what">
+            <h1 id="title">Review Toledo</h1>
+            <p id="details"></p>
+        </div>
+        <span id="page" class="note"></span>
+        <span id="count" class="note" aria-live="polite"></span>
+        <nav>
+            <button type="button" id="grid" hidden aria-pressed="false" title="Several pages next to each other (G)">Overview <kbd>G</kbd></button>
+            <a id="open" hidden target="_blank" rel="noopener noreferrer" title="Open the original in a new tab (O)">Open <kbd>O</kbd></a>
+            <a id="edit" hidden target="_blank" rel="noopener" title="Change the title or the course">Edit</a>
+            <a href="{{ path('admin_toledo_item_pending_index') }}" title="Back to the admin">Close</a>
+        </nav>
+    </header>
+    <main id="stage"><div class="message" id="message"><p>Loading…</p></div></main>
+    <div id="toast" role="status" hidden><span></span> <button type="button" id="undo">Undo <kbd>Z</kbd></button></div>
+    <footer>
+        <button type="button" id="delete" disabled><strong>No, delete</strong> <kbd>N</kbd> <kbd>←</kbd></button>
+        <button type="button" id="skip" disabled><strong>Skip</strong> <kbd>S</kbd></button>
+        <button type="button" id="approve" disabled><strong>Yes, keep</strong> <kbd>Y</kbd> <kbd>→</kbd></button>
+    </footer>
+</body>
+</html>

@@ -36,6 +36,7 @@ framework:
 
         routing:
             'App\Message\GenerateDocumentPreview': async
+            'App\Message\GenerateToledoPreview': async
             'App\Message\BuildZipExport': zips
             'App\Message\RebuildProgramZip': zips
 

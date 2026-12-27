@@ -118,8 +118,12 @@ class ToledoTest extends ApiTestCase
             ->fetchFirstColumn("SELECT column_name FROM information_schema.columns WHERE table_name = 'toledo_item'");
         sort($columns);
 
+        // reviewer_id is the moderator who approved it, never who shared it.
         $this->assertSame(
-            ['content_hash', 'course_id', 'created_at', 'file_name', 'file_size', 'id', 'title', 'updated_at', 'url'],
+            [
+                'claimed_until', 'content_hash', 'course_id', 'created_at', 'file_name', 'file_size', 'id',
+                'preview_queued_at', 'preview_status', 'reviewed_at', 'reviewer_id', 'title', 'updated_at', 'url',
+            ],
             $columns
         );
     }

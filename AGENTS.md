@@ -201,10 +201,17 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
 - **Toledo** (`/toledo`, temporary, while KU Leuven's Toledo is down): files and links students share per course,
   apart from `Document` on purpose, so nothing of it reaches search, zips, course pages or notifications.
   `ToledoItem` stores no uploader and the API only gives the day it was added: sharing is anonymous, also to admins.
-  No review; moderators delete afterwards (admin, Toledo). Files live under `toledo/` in the documents storage
-  (`ToledoFileStore`), deleted with their item (`ToledoFileCleanup`). `ToledoDocumentMover` moves approved
-  documents there (batch action "Move to Toledo"). Two `Feature` switches: `toledo` (the whole tab and its API) and
-  `toledo_block_videos` (refuses video uploads).
+  Everything shows at once and is reviewed afterwards: `reviewedAt` splits the admin's two lists, and
+  `/admin/toledo-review` (`ToledoReviewController`, `public/admin-assets/js/toledo-review.js`, no build step) goes
+  through the unreviewed ones full screen with yes, no and skip. `ToledoReview::claim()` holds the items on a
+  moderator's screen for ten minutes (`FOR UPDATE SKIP LOCKED`), so several can review at once without seeing the same
+  one; "no" deletes for good, after six seconds to undo it. Office files get a PDF copy for this page only
+  (`GenerateToledoPreview`, the `async` queue), removed once reviewed. The page reads files in parts
+  (`StorageRangeReader`), a few at a time: production has 8 PHP workers for the whole site. Files live under `toledo/`
+  in the documents storage (`ToledoFileStore`), deleted with their item (`ToledoFileCleanup`). `ToledoDocumentMover`
+  moves approved documents there ("Move to Toledo", per row under Pending Documents or as a batch action); approved
+  ones count as reviewed. Two `Feature` switches: `toledo` (the whole tab and its API) and `toledo_block_videos`
+  (refuses video uploads).
 - **Course notifications**: a favourite course ("Mijn vakken") is a followed course; `User::$mutedCourses` holds
   the exceptions (the bell next to the star). `CourseNotifier` fans out with one DBAL statement per event from
   `CourseNotificationListener` (document out of review, course comment, exam started) and from
