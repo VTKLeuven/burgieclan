@@ -4,7 +4,9 @@ import Loading from '@/components/loading/LoadingPage';
 import PageHeader, { Breadcrumbs } from '@/components/layout/PageHeader';
 import PageBand from '@/components/scenery/PageBand';
 import PlannerInfo from '@/components/study-planner/PlannerInfo';
+import type { StartedRead } from '@/lib/seedApi.server';
 import { cn } from '@/lib/utils';
+import { COOKIE_NAMES } from '@/utils/cookieNames';
 import { AlertTriangle, CalendarDays, CalendarPlus, PartyPopper, Settings2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,30 +18,19 @@ import { CourseList, SemesterGrid, TotalsRow } from './Overview';
 import SettingsDialog from './SettingsDialog';
 import SetupPanel from './SetupPanel';
 import { addDays, dateTime, mondayOf, nowInLeuven, shortDay } from './time';
+import { VIEWS, type PlannerParams, type View } from './plannerParams';
 import { useStudyPlanner, type PlannerApi } from './useStudyPlanner';
 import { VtkEventDialog, VtkPickerDialog } from './VtkDialogs';
 import type { VtkSlot } from './vtk';
 import WeekCalendar from './WeekCalendar';
 import BlockPlanner from './block/BlockPlanner';
+import { useVtkStudy } from './block/useVtkStudy';
 
-type View = 'week' | 'courses' | 'grid' | 'block';
-const VIEWS: View[] = ['week', 'courses', 'grid', 'block'];
-/** The tab last chosen, kept in this browser: coming back to the planner opens it again. */
-const VIEW_KEY = 'study-planner.view';
+const YEAR_SECONDS = 365 * 24 * 60 * 60;
 
-/**
- * `view` is the one the address names, else the one last chosen; null when neither: the page then
- * picks one from the planner.
- */
-function initialParams(): { view: View | null; course: string | null; semester: string | null } {
-    if (typeof window === 'undefined') return { view: null, course: null, semester: null };
-    const params = new URLSearchParams(window.location.search);
-    const view = params.get('view') ?? localStorage.getItem(VIEW_KEY);
-    return {
-        view: VIEWS.includes(view as View) ? (view as View) : null,
-        course: params.get('course'),
-        semester: params.get('semester'),
-    };
+/** The next visit opens on this tab; the server reads it (`plannerParams`). */
+function rememberView(view: View) {
+    document.cookie = `${COOKIE_NAMES.PLANNER_VIEW}=${view}; path=/; max-age=${YEAR_SECONDS}; samesite=lax`;
 }
 
 /**
@@ -49,15 +40,16 @@ function initialParams(): { view: View | null; course: string | null; semester: 
  * come) as a list or a grid, and the "Blok" calendar. The timetable tabs ask for the timetable's
  * subscription link until there is one; the "Blok" calendar works without it.
  */
-export default function StudyPlannerPage() {
+export default function StudyPlannerPage({ initial, vtkStudy }: { initial: PlannerParams; vtkStudy?: Promise<StartedRead> }) {
     const { t, i18n } = useTranslation();
     const handle = useStudyPlanner();
+    // Here and not in the tabs that show it, so another tab does not start from nothing again.
+    const vtk = useVtkStudy(vtkStudy);
     const { state } = handle;
-    const [initial] = useState(initialParams);
     const [viewChoice, setViewChoice] = useState<View | null>(initial.view);
     const setView = (next: View) => {
         setViewChoice(next);
-        localStorage.setItem(VIEW_KEY, next);
+        rememberView(next);
     };
     // Without a timetable but with something in the "Blok" calendar, that is what there is to see.
     const hasBlok = state ? state.block.exams.length + state.block.tasks.length + state.block.sessions.length > 0 : false;
@@ -211,7 +203,7 @@ export default function StudyPlannerPage() {
 
                 <div className="mt-6">
                     {view === 'block' ? (
-                        <BlockPlanner api={api} />
+                        <BlockPlanner api={api} vtk={vtk} />
                     ) : !state.subscribed ? (
                         <SetupPanel
                             busy={handle.busy}
@@ -221,7 +213,7 @@ export default function StudyPlannerPage() {
                         />
                     ) : view === 'week' ? (
                         <>
-                            <WeekCalendar api={api} onSelect={setSelected} onSelectVtk={setVtkSlot} />
+                            <WeekCalendar api={api} vtk={vtk} onSelect={setSelected} onSelectVtk={setVtkSlot} />
                             <div className="mt-10">
                                 <Deadlines api={api} onSelect={setSelected} />
                             </div>

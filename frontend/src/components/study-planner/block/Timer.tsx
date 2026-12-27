@@ -80,7 +80,8 @@ export default function Timer({
     const r = linked && vtk.study ? vtkReading(vtk.study, now) : localReading(sessions, now);
     const span = r.first && r.last ? r.last.getTime() - r.first.getTime() : 0;
     const breaks = Math.max(0, span - r.studied);
-    const busy = linked ? vtk.busy : api.busy;
+    // Until then it is not known whose timer it is: "0 min" would be a guess, and starting one a mistake.
+    const busy = vtk.loading || (linked ? vtk.busy : api.busy);
     const started = r.first !== null;
 
     const start = () => (linked ? void vtk.act(r.paused ? 'resume' : 'start') : void api.run({ op: 'timerStart' }));
@@ -143,7 +144,12 @@ export default function Timer({
         </div>
     ) : null;
 
-    const clock = (
+    const clock = vtk.loading ? (
+        <div className="min-w-0 flex-1" role="status" aria-label={t('loading')}>
+            <span className="skeleton-bone my-1 h-5 w-24" />
+            <span className="skeleton-bone my-1 h-3 w-36" />
+        </div>
+    ) : (
         <div className="min-w-0 flex-1">
             <p className="m-0 text-[22px] leading-7 font-semibold tracking-tight tabular text-fg">{duration(r.studied, locale, true)}</p>
             <p className="m-0 text-small text-fg-muted" role="status">

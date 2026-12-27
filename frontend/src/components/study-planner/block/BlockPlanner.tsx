@@ -16,7 +16,7 @@ import ExamTimeline from './ExamTimeline';
 import { ExamForm } from './Forms';
 import { buildBlok, KURT_URL, timerTotals } from './model';
 import Timer from './Timer';
-import { useVtkStudy } from './useVtkStudy';
+import type { VtkStudyHandle } from './useVtkStudy';
 
 // The week is the planner's own Week tab, which shows the Blok calendar's exams and tasks too.
 type Layout = 'month' | 'list';
@@ -31,12 +31,11 @@ const LAYOUT_KEY = 'study-planner.block.layout';
  * app for accounts that signed in through VTK. Nothing is planned for the student, and no
  * timetable is needed.
  */
-export default function BlockPlanner({ api }: { api: PlannerApi }) {
+export default function BlockPlanner({ api, vtk }: { api: PlannerApi; vtk: VtkStudyHandle }) {
     const { t, i18n } = useTranslation();
     const locale = i18n.language;
     const { state, run, busy, error } = api;
     const view = useMemo(() => buildBlok(state), [state]);
-    const vtk = useVtkStudy();
     const [layout, setLayoutState] = useState<Layout>('month');
     useEffect(() => {
         const stored = localStorage.getItem(LAYOUT_KEY) as Layout | null;

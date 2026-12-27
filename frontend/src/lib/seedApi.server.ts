@@ -39,6 +39,23 @@ export async function seedApi(endpoints: ReadonlyArray<string | false | null | u
     return { at, values: Object.fromEntries(results.filter((entry) => entry !== null)) };
 }
 
+/** What `startRead` came back with, and when; null when the component has to ask for itself. */
+export type StartedRead = { at: number; value: unknown } | null;
+
+/**
+ * Starts one read and does not wait for it: handed to a client component as a promise, the answer
+ * follows in the same response once it is there. For what is worth asking early but too slow to
+ * hold the page up for, such as anything vtk.be has to answer. Never rejects.
+ */
+export async function startRead(endpoint: string): Promise<StartedRead> {
+    try {
+        const result = await readBackend(endpoint, { jwt: await getServerJWT(), signal: AbortSignal.timeout(10_000) });
+        return result.ok ? { at: Date.now(), value: result.value } : null;
+    } catch {
+        return null;
+    }
+}
+
 /** At most this many programmes and modules are fetched ahead for the folder tree. */
 const MAX_TREE_ENDPOINTS = 12;
 

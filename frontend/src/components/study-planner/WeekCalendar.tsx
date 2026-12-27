@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import BlockDayDialog from './block/BlockDayDialog';
 import { buildBlok, courseStyle, examMinutes, type BlokView } from './block/model';
 import type { StudyPlannerExam } from '@/types/entities';
-import { useVtkStudy } from './block/useVtkStudy';
+import type { VtkStudyHandle } from './block/useVtkStudy';
 import { MANDATORY_MARK, sessionTone, TONE_BLOCK, TONES, typeKey, type SessionTone } from './model';
 import { addDays, isoWeek, longDay, mondayOf, nowInLeuven, weekdayName, weekRange } from './time';
 import type { PlannerApi } from './useStudyPlanner';
@@ -84,10 +84,12 @@ function place<T extends Timed>(events: T[]): Placed<T>[] {
 /** The week view of the timetable: Monday to Friday, plus the weekend when it has sessions. */
 export default function WeekCalendar({
     api,
+    vtk: vtkStudy,
     onSelect,
     onSelectVtk,
 }: {
     api: PlannerApi;
+    vtk: VtkStudyHandle;
     onSelect: (uid: string) => void;
     onSelectVtk: (slot: VtkSlot) => void;
 }) {
@@ -96,7 +98,6 @@ export default function WeekCalendar({
     const { state } = api;
     // The exams and tasks of the "Blok" calendar sit above the hours: they have a day, not a time.
     const blok = useMemo(() => buildBlok(state), [state]);
-    const vtkStudy = useVtkStudy();
     const [blokDay, setBlokDay] = useState<string | null>(null);
     const thisMonday = mondayOf(state.today);
     const [monday, setMonday] = useState(thisMonday);

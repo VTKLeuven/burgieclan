@@ -43,6 +43,8 @@ export const apiEndpoints = {
     faqItems: (lang: string) => `/api/faq_items?${new URLSearchParams({ published: 'true', pagination: 'false', lang }).toString()}`,
     page: (urlKey: string, lang: string) => `/api/pages/${urlKey}?lang=${lang}`,
     studyPlanner: () => '/api/study_planner',
+    /** "Samen blokken" of the signed-in member, asked of vtk.be: how long they studied, and the timer. */
+    vtkStudy: () => '/api/vtk_study',
     /** The VTK POC polls for the signed-in member, worded in this language by vtk.be. */
     /** Whether this account can use Blokken; the root layout asks it for the sidebar. */
     blokkenAvailable: () => '/api/vtk_blokken/available',
