@@ -3,7 +3,7 @@
 import { captureException } from '@sentry/nextjs';
 
 /** The admin's feature switches (backend App\Constants\Feature), keyed by name. */
-export type Feature = 'exam_reconstructions' | 'exchange' | 'toledo' | 'toledo_block_videos';
+export type Feature = 'exam_reconstructions' | 'exchange' | 'toledo' | 'toledo_block_videos' | 'toledo_block_links';
 export type Features = Record<Feature, boolean>;
 
 /** What a page sees when the switches cannot be read: everything off, like a feature without a row. */
@@ -12,6 +12,7 @@ const ALL_OFF: Features = {
     exchange: false,
     toledo: false,
     toledo_block_videos: false,
+    toledo_block_links: false,
 };
 
 /**

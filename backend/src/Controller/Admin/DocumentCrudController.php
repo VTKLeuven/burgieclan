@@ -103,12 +103,7 @@ class DocumentCrudController extends AbstractCrudController
         FeatureFlags $features,
         AdminUrlGenerator $adminUrlGenerator,
     ): RedirectResponse {
-        // Back to the list as it was filtered, for the next batch. Only its path and query are
-        // used, so a forged Referer cannot lead off the admin.
-        $referer = parse_url((string) $adminContext->getRequest()->headers->get('referer'));
-        $index = is_array($referer) && 1 === preg_match('#^/admin/document(-pending)?$#', $referer['path'] ?? '')
-            ? $referer['path'] . (isset($referer['query']) ? '?' . $referer['query'] : '')
-            : $adminUrlGenerator->unsetAll()->setController(static::class)->setAction(Crud::PAGE_INDEX)->generateUrl();
+        $index = $this->listUrl($adminContext, $adminUrlGenerator);
         $csrfTokenId = 'ea-batch-action-' . $batchActionDto->getName() . '-' . $batchActionDto->getEntityFqcn();
         if (!$this->isCsrfTokenValid($csrfTokenId, $batchActionDto->getCsrfToken())) {
             $this->addFlash('danger', 'Invalid CSRF token, nothing was moved.');
@@ -119,9 +114,34 @@ class DocumentCrudController extends AbstractCrudController
             throw new BadRequestHttpException();
         }
 
-        $result = $mover->move(
-            $entityManager->getRepository(Document::class)->findBy(['id' => $batchActionDto->getEntityIds()])
+        $this->moveToToledo(
+            $entityManager->getRepository(Document::class)->findBy(['id' => $batchActionDto->getEntityIds()]),
+            $mover,
+            $features
         );
+
+        return $this->redirect($index);
+    }
+
+    /**
+     * The list as it was filtered, to go on with the next documents. Only the path and query of the
+     * Referer are used, so a forged one cannot lead off the admin.
+     */
+    protected function listUrl(AdminContext $adminContext, AdminUrlGenerator $adminUrlGenerator): string
+    {
+        $referer = parse_url((string) $adminContext->getRequest()->headers->get('referer'));
+
+        return is_array($referer) && 1 === preg_match('#^/admin/document(-pending)?$#', $referer['path'] ?? '')
+            ? $referer['path'] . (isset($referer['query']) ? '?' . $referer['query'] : '')
+            : $adminUrlGenerator->unsetAll()->setController(static::class)->setAction(Crud::PAGE_INDEX)->generateUrl();
+    }
+
+    /**
+     * @param Document[] $documents
+     */
+    protected function moveToToledo(array $documents, ToledoDocumentMover $mover, FeatureFlags $features): void
+    {
+        $result = $mover->move($documents);
         if ($result['moved'] > 0) {
             $this->addFlash('success', sprintf('%d document(s) moved to Toledo.', $result['moved']));
             if (!$features->isEnabled(Feature::TOLEDO)) {
@@ -137,8 +157,6 @@ class DocumentCrudController extends AbstractCrudController
                 )
             );
         }
-
-        return $this->redirect($index);
     }
 
     /**

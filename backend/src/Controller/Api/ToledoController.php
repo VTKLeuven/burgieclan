@@ -34,7 +34,8 @@ use Throwable;
  * - POST /api/toledo/links: {"course", "url", "title"?}.
  * - GET /api/toledo/items/{id}/file-url: a short-lived link to a file.
  *
- * Everything shows at once, without a moderator; they delete what does not belong in the admin.
+ * Everything shows at once; moderators review it afterwards and delete what does not belong
+ * (App\Service\Toledo\ToledoReview).
  * Who added something is never stored. Sharing what a course already has answers 200 with
  * "duplicate" instead of 201 and adds nothing.
  */
@@ -127,9 +128,13 @@ class ToledoController extends AbstractController
     }
 
     #[Route('/api/toledo/links', name: 'api_toledo_link', methods: ['POST'])]
-    public function shareLink(Request $request): JsonResponse
+    public function shareLink(Request $request, FeatureFlags $features): JsonResponse
     {
         $this->rateLimiter->consume($this->shareLimiter, 'You are sharing a lot at once. Try again later.');
+
+        if ($features->isEnabled(Feature::TOLEDO_BLOCK_LINKS)) {
+            return self::invalid('Links cannot be shared.', 'link');
+        }
 
         $body = json_decode($request->getContent(), true);
         $body = is_array($body) ? $body : [];

@@ -52,20 +52,25 @@ export default function ToledoPage() {
     const [sharing, setSharing] = useState(false);
 
     const { own, others } = useMemo(() => {
-        const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const needle = query.trim().toLowerCase().replace(/\s+/g, ' ');
+        const terms = needle.split(' ').filter(Boolean);
         const matches = (course: Row) => {
             const text = [course.code, course.name, course.nameNl, course.nameEn].join(' ').toLowerCase();
             return terms.every((term) => text.includes(term));
+        };
+        // Sorted by name, and while searching what starts with the search goes first.
+        const sorted = (rows: Row[]) => {
+            const byName = sortCoursesByName(rows, i18n.language);
+            const starts = (course: Row) => needle !== ''
+                && [courseTitle(course), course.code].some((text) => text?.toLowerCase().startsWith(needle));
+            return [...byName.filter(starts), ...byName.filter((course) => !starts(course))];
         };
         const counted = new Map((courses ?? []).map((course) => [course.id, course]));
         const favorites = user?.favoriteCourses ?? [];
         const favoriteIds = new Set(favorites.map((course) => course.id));
         return {
-            own: sortCoursesByName(
-                favorites.map((course): Row => ({ ...course, files: counted.get(course.id)?.files ?? 0, links: counted.get(course.id)?.links ?? 0 })).filter(matches),
-                i18n.language,
-            ),
-            others: sortCoursesByName((courses ?? []).filter((course) => !favoriteIds.has(course.id) && matches(course)), i18n.language),
+            own: sorted(favorites.map((course): Row => ({ ...course, files: counted.get(course.id)?.files ?? 0, links: counted.get(course.id)?.links ?? 0 })).filter(matches)),
+            others: sorted((courses ?? []).filter((course) => !favoriteIds.has(course.id) && matches(course))),
         };
     }, [courses, user?.favoriteCourses, query, i18n.language]);
 

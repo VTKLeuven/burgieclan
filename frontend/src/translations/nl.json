@@ -2067,6 +2067,7 @@
             "link_duplicate": "Die link stond al bij dit vak.",
             "errors": {
                 "video": "Video's kunnen niet geüpload worden",
+                "link": "Links kunnen niet gedeeld worden",
                 "file": "Dit type bestand kan niet",
                 "size": "Te groot",
                 "course": "Kies een vak",

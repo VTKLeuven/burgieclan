@@ -4,6 +4,8 @@ namespace App\EventListener;
 
 use App\Entity\Document;
 use App\Message\GenerateDocumentPreview;
+use App\Message\GenerateToledoPreview;
+use App\Repository\ToledoItemRepository;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -13,6 +15,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
  * A conversion that ran out of retries (the converter kept timing out or was down) marks its
  * document failed, so the page stops saying the preview is on its way. The message itself goes
  * to the `failed` queue; `app:documents:generate-previews --failed` tries those documents again.
+ * The same for office files on the Toledo tab, whose copies only the review page shows.
  *
  * Straight in the database: after an exception the entity manager may be closed.
  */
@@ -21,6 +24,7 @@ final class DocumentPreviewFailureListener
     public function __construct(
         private readonly Connection $connection,
         private readonly LoggerInterface $logger,
+        private readonly ToledoItemRepository $toledoItems,
     ) {
     }
 
@@ -28,6 +32,11 @@ final class DocumentPreviewFailureListener
     public function __invoke(WorkerMessageFailedEvent $event): void
     {
         $message = $event->getEnvelope()->getMessage();
+        if ($message instanceof GenerateToledoPreview && !$event->willRetry()) {
+            $this->toledoItems->finishPreview($message->itemId, Document::PREVIEW_FAILED);
+
+            return;
+        }
         if (!$message instanceof GenerateDocumentPreview || $event->willRetry()) {
             return;
         }

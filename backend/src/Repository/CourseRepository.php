@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\Course;
+use App\Utils\SearchRank;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -42,6 +43,8 @@ class CourseRepository extends ServiceEntityRepository
     }
 
     /**
+     * The courses matching every term by title (in either language) or code, best match first.
+     *
      * @return Course[]
      */
     public function findBySearchQuery(string $query, int $limit = 20): array
@@ -52,15 +55,10 @@ class CourseRepository extends ServiceEntityRepository
             return [];
         }
 
-        $queryBuilder = $this->createQueryBuilder('c');
-
-        // Match both the course's own onderwijsaanbod title ($name), its translations ($nameNl,
-        // $nameEn) and its code, but rank courses whose own title or code matches every term ahead
-        // of courses that only match through a translated title.
-        $ownMatches = [];
+        $queryBuilder = $this->createQueryBuilder('c')
+            ->select('c.id, c.name, c.nameNl, c.nameEn, c.code');
         foreach ($searchTerms as $key => $term) {
             $parameter = 't_' . $key;
-            $ownMatches[] = '(LOWER(c.name) LIKE :' . $parameter . ' OR LOWER(c.code) LIKE :' . $parameter . ')';
             $queryBuilder
                 ->andWhere(
                     '(LOWER(c.name) LIKE :' . $parameter
@@ -68,19 +66,56 @@ class CourseRepository extends ServiceEntityRepository
                     . ' OR LOWER(c.nameEn) LIKE :' . $parameter
                     . ' OR LOWER(c.code) LIKE :' . $parameter . ')'
                 )
-                ->setParameter($parameter, '%' . mb_strtolower((string) $term) . '%');
+                ->setParameter($parameter, '%' . addcslashes(mb_strtolower((string) $term), '%_\\') . '%');
         }
 
-        /** @var Course[] $result */
-        $result = $queryBuilder
-            ->addSelect('CASE WHEN ' . implode(' AND ', $ownMatches) . ' THEN 0 ELSE 1 END AS HIDDEN matchRank')
-            ->orderBy('matchRank', 'ASC')
-            ->addOrderBy('c.name', 'ASC')
-            ->setMaxResults($limit)
-            ->getQuery()
-            ->getResult();
+        // Ranked before the limit, or the best match could be cut off for its place in the alphabet.
+        $normalizedQuery = SearchRank::normalize($query);
+        $ranked = [];
+        foreach ($queryBuilder->getQuery()->getArrayResult() as $row) {
+            $rank = self::rank($normalizedQuery, $row);
+            if (null !== $rank) {
+                $ranked[] = [$rank, SearchRank::normalize((string) $row['name']), (int) $row['id']];
+            }
+        }
+        usort(
+            $ranked,
+            static fn (array $a, array $b): int => $a[0] <=> $b[0] ?: strnatcmp($a[1], $b[1]) ?: $a[2] <=> $b[2]
+        );
+        $ids = array_column(array_slice($ranked, 0, $limit), 2);
 
-        return $result;
+        $courses = [];
+        foreach ($this->findBy(['id' => $ids]) as $course) {
+            $courses[(int) $course->getId()] = $course;
+        }
+
+        return array_values(array_filter(array_map(static fn (int $id): ?Course => $courses[$id] ?? null, $ids)));
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function rank(string $query, array $row): ?float
+    {
+        $code = SearchRank::normalize((string) $row['code']);
+        $name = SearchRank::normalize((string) $row['name']);
+        $translations = [
+            SearchRank::normalize((string) $row['nameNl']),
+            SearchRank::normalize((string) $row['nameEn']),
+        ];
+
+        $ranks = [SearchRank::of($query, $code), SearchRank::of($query, $name)];
+        foreach ($translations as $title) {
+            $rank = SearchRank::of($query, $title);
+            // The course's own title, the one that is shown, wins over the same match in a translation.
+            $ranks[] = null === $rank ? null : $rank + 0.5;
+        }
+        // Terms spread over the title and the code: "wiskunde H01".
+        $everything = SearchRank::of($query, implode(' ', [$name, ...$translations, $code]));
+        $ranks[] = null === $everything ? null : 5;
+        $ranks = array_filter($ranks, static fn (int|float|null $rank): bool => null !== $rank);
+
+        return [] === $ranks ? null : (float) min($ranks);
     }
 
     /**

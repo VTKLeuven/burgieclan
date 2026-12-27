@@ -1,0 +1,136 @@
+/* The full-screen review page of the Toledo tab (admin/toledo_review.html.twig). It does not load
+   EasyAdmin's styles. Dark around the document, so the document is what stands out. */
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+    margin: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: #1b1e23;
+    color: #f2f4f7;
+    font: 15px/1.4 system-ui, sans-serif;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 16px;
+    background: #262a31;
+}
+
+.what { flex: 1; min-width: 0; }
+h1 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+#details { margin: 2px 0 0; color: #b9c0cb; }
+.note { color: #b9c0cb; white-space: nowrap; }
+nav { display: flex; gap: 8px; }
+
+button, nav a, .message a {
+    padding: 8px 12px;
+    border: 1px solid #4a515d;
+    border-radius: 6px;
+    background: #333842;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+button:hover, nav a:hover, .message a:hover { background: #414754; }
+button:focus-visible, a:focus-visible, .view:focus-visible { outline: 3px solid #7db4ff; outline-offset: -1px; }
+button[aria-pressed="true"] { background: #4d6fa3; }
+button:disabled { opacity: .4; cursor: default; }
+
+kbd {
+    padding: 0 5px;
+    border: 1px solid currentcolor;
+    border-radius: 4px;
+    font: 12px/1.4 system-ui, sans-serif;
+    opacity: .7;
+}
+
+#stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+
+/* Every loaded item has its own view. The next ones wait behind the current one, laid out, so
+   their first pages are drawn by the time they are needed. */
+.view { position: absolute; inset: 0; overflow: auto; padding: 16px; visibility: hidden; }
+.view.current { visibility: visible; }
+
+.message {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+}
+
+.message p { margin: 0; max-width: 60ch; overflow-wrap: anywhere; }
+.message .big { font-size: 20px; }
+.message .url { font-family: ui-monospace, monospace; }
+
+.pages { display: grid; gap: 14px; max-width: 1100px; margin: 0 auto; }
+.pages.grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); max-width: none; align-items: start; }
+/* Grey until it is drawn, so a page still loading is not taken for an empty one. */
+.pdf-page { display: grid; place-items: center; background: #4a515d; overflow: hidden; }
+.pdf-page:empty::after { content: "Loading…"; }
+.pdf-page canvas { display: block; width: 100%; height: 100%; }
+
+.picture { display: block; max-width: 100%; margin: 0 auto; background: #fff; }
+video { display: block; width: 100%; height: 100%; background: #000; }
+
+pre {
+    margin: 0 auto;
+    max-width: 1100px;
+    padding: 16px;
+    background: #fff;
+    color: #16181d;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 14px/1.5 ui-monospace, monospace;
+}
+
+.entries { max-width: 900px; margin: 0 auto; }
+.entries ul { margin: 12px 0; padding: 0; list-style: none; }
+.entries li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; border-bottom: 1px solid #333842; overflow-wrap: anywhere; }
+.entries li button { text-align: left; white-space: normal; padding: 4px 8px; }
+.entries li span:last-child { color: #b9c0cb; white-space: nowrap; }
+.back { position: sticky; top: 0; z-index: 1; margin-bottom: 12px; }
+
+#toast {
+    position: absolute;
+    left: 50%;
+    bottom: 100px;
+    transform: translateX(-50%);
+    max-width: 92vw;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #0d0f12;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, .5);
+    overflow-wrap: anywhere;
+    z-index: 2;
+}
+
+#toast button { margin-left: 8px; }
+
+footer { display: grid; grid-template-columns: 2fr 1fr 2fr; gap: 12px; padding: 12px 16px; background: #262a31; }
+footer button { padding: 16px 8px; font-size: 18px; }
+#delete { background: #a92a2a; border-color: #a92a2a; }
+#delete:hover:enabled { background: #c23434; }
+#approve { background: #1c7a43; border-color: #1c7a43; }
+#approve:hover:enabled { background: #229350; }
+
+@media (max-width: 760px) {
+    header { flex-wrap: wrap; gap: 8px 12px; }
+    .what { flex-basis: 100%; }
+    nav { flex-basis: 100%; }
+    nav > * { flex: 1; text-align: center; }
+    kbd { display: none; }
+    .view { padding: 8px; }
+}

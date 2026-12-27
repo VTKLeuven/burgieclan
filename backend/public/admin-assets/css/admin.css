@@ -477,3 +477,22 @@
     background: #d97706;
     border-radius: 999px;
 }
+
+/* ---- Document lists ---- */
+
+/* These have more columns than fit, so the table scrolls sideways: the buttons stay in view. */
+.ea-index-Document .datagrid td.actions {
+    position: sticky;
+    right: 0;
+    background: var(--content-bg);
+}
+
+/* Actions that post are a <form> each, which would otherwise take a line of its own. */
+.ea-index-Document td.actions {
+    white-space: nowrap;
+}
+
+.ea-index-Document td.actions form {
+    display: inline-block;
+    margin: 0;
+}

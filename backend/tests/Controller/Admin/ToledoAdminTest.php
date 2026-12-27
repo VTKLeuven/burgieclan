@@ -9,7 +9,9 @@ use App\Factory\CourseFactory;
 use App\Factory\DocumentCommentFactory;
 use App\Factory\DocumentFactory;
 use App\Factory\UserFactory;
+use App\Service\DocumentPreview\DocumentPreviewStore;
 use App\Service\PresignedUrlGenerator;
+use App\Service\StorageRangeReader;
 use App\Service\Toledo\ToledoDocumentMover;
 use App\Service\Toledo\ToledoFileStore;
 use DateTimeImmutable;
@@ -123,9 +125,38 @@ class ToledoAdminTest extends WebTestCase
         self::assertSame('Slides les 1', $items[0]->getTitle());
         self::assertSame($course->getId(), $items[0]->getCourse()?->getId());
         self::assertSame('2026-12-24', $items[0]->getCreatedAt()->format('Y-m-d'));
+        // Approved on the regular site is approved here; a pending document still has to be reviewed.
+        self::assertSame(!$underReview, $items[0]->isReviewed());
         self::assertStringEqualsFile($path, 'Les van toledo-test-move.pdf');
         self::assertFileDoesNotExist(self::DOCUMENTS . 'toledo-test-move.pdf');
         self::assertFileExists(self::DOCUMENTS . 'toledo-test-keep.pdf');
+    }
+
+    public function testAPendingDocumentMovesWithItsOwnButton(): void
+    {
+        $client = $this->moderator();
+        $document = $this->document('toledo-test-row.pdf', ['name' => 'Slides les 2', 'under_review' => true]);
+        $id = $document->getId();
+
+        $crawler = $client->request('GET', 'https://localhost/admin/document-pending?sort[createdAt]=DESC');
+        // Icons only, with the name on hover.
+        foreach (['Approve', 'Move to Toledo', 'Edit', 'Delete'] as $name) {
+            self::assertSame('', trim($crawler->filter('td.actions [title="' . $name . '"]')->text()));
+        }
+        $form = $crawler->filter('td.actions button[title="Move to Toledo"]')->form();
+
+        $client->request('POST', $form->getUri(), ['_token' => 'wrong']);
+        self::assertNotNull(static::getContainer()->get(EntityManagerInterface::class)->find(Document::class, $id));
+
+        $client->request('POST', $form->getUri(), $form->getPhpValues(), server: ['HTTP_REFERER' => 'https://localhost/admin/document-pending?page=2']);
+        self::assertResponseRedirects('/admin/document-pending?page=2');
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        self::assertNull($entityManager->find(Document::class, $id));
+        $item = $entityManager->getRepository(ToledoItem::class)->findOneBy(['title' => 'Slides les 2']);
+        self::assertNotNull($item);
+        $this->files[] = self::DOCUMENTS . 'toledo/' . $item->getFileName();
+        self::assertFalse($item->isReviewed());
     }
 
     public function testAFileSharedByTwoDocumentsStays(): void
@@ -205,6 +236,9 @@ class ToledoAdminTest extends WebTestCase
             new UriSigner('test'),
             $this->createStub(UrlGeneratorInterface::class),
             new NullLogger(),
+            static::getContainer()->get(DocumentPreviewStore::class),
+            $this->createStub(FilesystemOperator::class),
+            static::getContainer()->get(StorageRangeReader::class),
         );
 
         $store->copyDocument('origineel.pdf', $item);
@@ -226,7 +260,7 @@ class ToledoAdminTest extends WebTestCase
         $this->files[] = $path;
         [$fileId, $linkId] = [$file->getId(), $link->getId()];
 
-        $crawler = $client->request('GET', 'https://localhost/admin/toledo-item');
+        $crawler = $client->request('GET', 'https://localhost/admin/toledo-item-pending');
         self::assertResponseIsSuccessful();
         self::assertCount(1, $crawler->filter('a[href="https://example.com/map"]'));
         self::assertCount(1, $crawler->filter('a[href="/admin/toledo-file/' . $file->getFileName() . '"]'));
@@ -234,17 +268,48 @@ class ToledoAdminTest extends WebTestCase
         $client->request('GET', 'https://localhost/admin/toledo-file/' . $file->getFileName());
         self::assertResponseIsSuccessful();
 
-        $client->request('GET', 'https://localhost/admin/toledo-item/' . $linkId . '/edit');
+        $client->request('GET', 'https://localhost/admin/toledo-item-pending/' . $linkId . '/edit');
         self::assertResponseIsSuccessful();
         $client->submitForm('Save changes', ['ToledoItem[title]' => 'Nieuwe titel']);
         self::assertResponseRedirects();
 
-        $this->batch($client, '/admin/toledo-item', 'batchDelete', ToledoItem::class, [$fileId]);
+        $this->batch($client, '/admin/toledo-item-pending', 'batchDelete', ToledoItem::class, [$fileId]);
         $entityManager = static::getContainer()->get(EntityManagerInterface::class);
         $entityManager->clear();
         self::assertNull($entityManager->find(ToledoItem::class, $fileId));
         self::assertSame('Nieuwe titel', $entityManager->find(ToledoItem::class, $linkId)?->getTitle());
         self::assertFileDoesNotExist($path);
+    }
+
+    public function testTheTwoListsAndMovingBetweenThem(): void
+    {
+        $client = $this->moderator();
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $course = CourseFactory::createOne();
+        $new = ToledoItem::link($course, 'Nog niet bekeken', 'https://example.com/nieuw');
+        $reviewed = ToledoItem::link($course, 'Al goedgekeurd', 'https://example.com/oud')
+            ->markReviewed(null, new DateTimeImmutable());
+        $entityManager->persist($new);
+        $entityManager->persist($reviewed);
+        $entityManager->flush();
+        [$newId, $reviewedId] = [$new->getId(), $reviewed->getId()];
+
+        $client->request('GET', 'https://localhost/admin/toledo-item-pending');
+        self::assertSelectorTextContains('table.datagrid', 'Nog niet bekeken');
+        self::assertSelectorTextNotContains('table.datagrid', 'Al goedgekeurd');
+        self::assertSelectorExists('a[href$="/admin/toledo-review"]');
+        $client->request('GET', 'https://localhost/admin/toledo-item');
+        self::assertSelectorTextContains('table.datagrid', 'Al goedgekeurd');
+        self::assertSelectorTextNotContains('table.datagrid', 'Nog niet bekeken');
+
+        $this->batch($client, '/admin/toledo-item-pending', 'batchChangeReview', ToledoItem::class, [$newId]);
+        $this->batch($client, '/admin/toledo-item', 'batchChangeReview', ToledoItem::class, [$reviewedId]);
+
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        self::assertTrue($entityManager->find(ToledoItem::class, $newId)?->isReviewed());
+        self::assertNotNull($entityManager->find(ToledoItem::class, $newId)->getReviewer());
+        self::assertFalse($entityManager->find(ToledoItem::class, $reviewedId)?->isReviewed());
     }
 
     public function testTheMenuOpensRecentApprovedDocuments(): void

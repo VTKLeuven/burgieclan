@@ -65,7 +65,7 @@ final class PreviewableFile
      *
      * Mirrored by CONVERTED_EXTENSIONS in `frontend/src/utils/previewableFile.ts`.
      */
-    private const CONVERTED_EXTENSIONS = ['doc', 'docx', 'ppt', 'pptx', 'odt', 'odp', 'rtf'];
+    public const CONVERTED_EXTENSIONS = ['doc', 'docx', 'ppt', 'pptx', 'odt', 'odp', 'rtf'];
 
     /**
      * Whether this file gets a generated PDF copy for its preview.

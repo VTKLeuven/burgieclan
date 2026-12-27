@@ -2067,6 +2067,7 @@
             "link_duplicate": "That link was already on this course.",
             "errors": {
                 "video": "Videos cannot be uploaded",
+                "link": "Links cannot be shared",
                 "file": "This type of file is not accepted",
                 "size": "Too large",
                 "course": "Choose a course",

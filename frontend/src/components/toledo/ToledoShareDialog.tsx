@@ -38,6 +38,7 @@ function ShareForm({ initialCourse, busy, setBusy, onClose }: {
     const { t } = useTranslation();
     const { showToast } = useToast();
     const videosBlocked = useFeature('toledo_block_videos');
+    const linksBlocked = useFeature('toledo_block_links');
     const id = useId();
     const [tab, setTab] = useState<'files' | 'link'>('files');
     const [course, setCourse] = useState<PickedCourse | null>(initialCourse);
@@ -139,24 +140,26 @@ function ShareForm({ initialCourse, busy, setBusy, onClose }: {
     return (
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-8">
-                <div role="tablist" className="mb-5 flex gap-5 border-b border-border">
-                    {(['files', 'link'] as const).map((key) => (
-                        <button
-                            key={key}
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === key}
-                            disabled={busy}
-                            onClick={() => { setTab(key); setProblem(null); }}
-                            className={cn(
-                                '-mb-px h-9 border-b-2 text-body font-medium transition-colors',
-                                tab === key ? 'border-primary text-primary-text' : 'border-transparent text-fg-muted hover:text-fg',
-                            )}
-                        >
-                            {t(`toledo.form.${key}_tab`)}
-                        </button>
-                    ))}
-                </div>
+                {!linksBlocked && (
+                    <div role="tablist" className="mb-5 flex gap-5 border-b border-border">
+                        {(['files', 'link'] as const).map((key) => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === key}
+                                disabled={busy}
+                                onClick={() => { setTab(key); setProblem(null); }}
+                                className={cn(
+                                    '-mb-px h-9 border-b-2 text-body font-medium transition-colors',
+                                    tab === key ? 'border-primary text-primary-text' : 'border-transparent text-fg-muted hover:text-fg',
+                                )}
+                            >
+                                {t(`toledo.form.${key}_tab`)}
+                            </button>
+                        ))}
+                    </div>
+                )}
 
                 <span className="mb-1.5 block text-small font-medium text-fg">{t('toledo.form.course')}</span>
                 <CoursePicker value={course} onChange={(next) => { setCourse(next); setProblem(null); }} disabled={busy} />

@@ -118,8 +118,12 @@ class ToledoTest extends ApiTestCase
             ->fetchFirstColumn("SELECT column_name FROM information_schema.columns WHERE table_name = 'toledo_item'");
         sort($columns);
 
+        // reviewer_id is the moderator who approved it, never who shared it.
         $this->assertSame(
-            ['content_hash', 'course_id', 'created_at', 'file_name', 'file_size', 'id', 'title', 'updated_at', 'url'],
+            [
+                'claimed_until', 'content_hash', 'course_id', 'created_at', 'file_name', 'file_size', 'id',
+                'preview_queued_at', 'preview_status', 'reviewed_at', 'reviewer_id', 'title', 'updated_at', 'url',
+            ],
             $columns
         );
     }
@@ -166,6 +170,20 @@ class ToledoTest extends ApiTestCase
         foreach (['javascript:alert(1)', 'data:text/html,x', 'ftp://example.com/x', '//example.com', 'https://', 'https://kuleuven.be@example.com/', '', null, ['a']] as $url) {
             $this->link($course, $url)->assertStatus(422)->assertJsonMatches('reason', 'url');
         }
+    }
+
+    public function testLinksAreOnlyRefusedWhileBlocked(): void
+    {
+        $course = CourseFactory::createOne();
+        $this->link($course, 'https://example.com/a')->assertStatus(201);
+
+        self::enableFeature(Feature::TOLEDO_BLOCK_LINKS);
+        $this->link($course, 'https://example.com/b')->assertStatus(422)->assertJsonMatches('reason', 'link');
+        $this->upload($course, 'les.txt', 'Les 1')->assertStatus(201);
+        // The link from before stays.
+        $this->browser()->get('/api/toledo/courses/' . $course->getId(), $this->auth())
+            ->assertStatus(200)
+            ->assertJsonMatches('length(items)', 2);
     }
 
     public function testACourseIsRequired(): void

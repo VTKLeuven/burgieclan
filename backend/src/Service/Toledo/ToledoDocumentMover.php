@@ -5,6 +5,7 @@ namespace App\Service\Toledo;
 use App\Entity\Document;
 use App\Entity\ToledoItem;
 use App\Repository\DocumentRepository;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemException;
 use Psr\Log\LoggerInterface;
@@ -12,7 +13,8 @@ use Throwable;
 
 /**
  * Moves regular documents to the Toledo tab: the file, name, course and upload date go along; the
- * uploader, tags, comments and votes do not, since everything there is anonymous.
+ * uploader, tags, comments and votes do not, since everything there is anonymous. Documents that
+ * were approved count as reviewed there too.
  */
 class ToledoDocumentMover
 {
@@ -48,6 +50,10 @@ class ToledoDocumentMover
                 $document->getFileSize(),
                 createdAt: $document->getCreatedAt(),
             );
+            // A moderator let it out of review on the regular site; who it was is not stored there.
+            if (!$document->isUnderReview()) {
+                $item->markReviewed(null, new DateTimeImmutable());
+            }
             try {
                 $this->store->copyDocument($fileName, $item);
             } catch (FilesystemException $exception) {
