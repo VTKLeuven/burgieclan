@@ -159,7 +159,7 @@ export default function NotificationsPage() {
         <>
             <PageHeader crumbs={[{ label: t('notifications.title'), icon: <Bell /> }]} />
 
-            <div className="vtk-shell vtk-shell-narrow">
+            <div className="vtk-shell">
                 <PageBand scene="townHall" title={t('notifications.title')} subtitle={t('notifications.subtitle')} />
 
                 <div className="mt-6 grid gap-8">
