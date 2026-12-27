@@ -56,15 +56,3 @@ export function filterTree(nodes: TreeNode[], ids: ReadonlySet<number>): TreeNod
 }
 
 export const treeKeys = (nodes: TreeNode[]): string[] => nodes.flatMap((node) => [node.key, ...treeKeys(node.children)]);
-
-/** The first group, down to the first courses in it, so the page opens on something to read. */
-export function openAtFirst(nodes: TreeNode[]): string[] {
-    const keys: string[] = [];
-    let node: TreeNode | undefined = nodes.find((candidate) => candidate.count > 0);
-    while (node) {
-        keys.push(node.key);
-        if (node.courses.length > 0) break;
-        node = node.children.find((candidate) => candidate.count > 0);
-    }
-    return keys;
-}

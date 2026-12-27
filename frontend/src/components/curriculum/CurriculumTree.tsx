@@ -2,7 +2,7 @@
 
 import TableFavoriteAllButton from '@/components/courses/TableFavoriteAllButton';
 import ProfessorDiv from '@/components/coursepage/ProfessorDiv';
-import { buildTree, filterTree, openAtFirst, treeKeys, uniqueCourses, type TreeNode } from '@/utils/curriculumTree';
+import { buildTree, filterTree, treeKeys, uniqueCourses, type TreeNode } from '@/utils/curriculumTree';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import Collapse from '@/components/ui/Collapse';
 import DownloadButton from '@/components/ui/DownloadButton';
@@ -62,10 +62,7 @@ export default function CurriculumTree({ page, modules, courses, moduleId }: Cur
     const tree = useMemo(() => buildTree(modules ?? []), [modules]);
     const own = useMemo(() => courses ?? [], [courses]);
 
-    const [view, setView] = useState<View>(() => lastViews.get(page) ?? {
-        open: new Set(own.length > 0 ? [] : openAtFirst(tree)),
-        query: '',
-    });
+    const [view, setView] = useState<View>(() => lastViews.get(page) ?? { open: new Set(), query: '' });
     const show = (next: View) => {
         lastViews.set(page, next);
         setView(next);
