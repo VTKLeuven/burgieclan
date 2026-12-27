@@ -1559,12 +1559,12 @@
             "all": "Alle",
             "search": "Zoek een universiteit, stad of land",
             "only_reports": "Enkel met ervaringen",
+            "choose_program": "Kies je richting om de voorkeursbestemmingen van de faculteit te zien.",
             "program_hint": "Voorkeursbestemmingen van de faculteit voor {{program}}. Andere kunnen ook, in overleg met je uitwisselingscoördinator. Je keuze wordt onthouden.",
             "empty": "Geen bestemmingen voor deze filters.",
             "clear": "Filters wissen",
             "reports_one": "{{count}} ervaring",
             "reports_other": "{{count}} ervaringen",
-            "no_reports": "Nog geen ervaringen",
             "last": "laatst {{year}}",
             "all_programs": "Alle richtingen",
             "pending": "Wacht op nazicht",
@@ -1572,7 +1572,6 @@
             "recent_hint": "Uit de verslagen van studenten die al weg waren",
             "load_failed": "De bestemmingen konden niet geladen worden. Probeer het later opnieuw.",
             "unknown_programs": "Richtingen onbekend",
-            "from_wiki": "uit de oude wiki",
             "region": {
                 "europe": "Europa",
                 "outside": "Buiten Europa"

@@ -12,6 +12,7 @@ import {
     saveProgram,
 } from '@/components/exchange/exchangeData';
 import ExchangeShell from '@/components/exchange/ExchangeShell';
+import { Fold, FoldGroup, ToggleChip, useOpenedGroups } from '@/components/exchange/Folds';
 import { MyStars, StarRow, useStarOverrides } from '@/components/exchange/Stars';
 import { RowsSkeleton } from '@/components/loading/LoadingPage';
 import Collapse from '@/components/ui/Collapse';
@@ -21,8 +22,8 @@ import Select from '@/components/ui/Select';
 import { useAthensOverview } from '@/hooks/useExchange';
 import { cn } from '@/lib/utils';
 import type { AthensCourse, AthensOverview, AthensRecent, AthensUniversity } from '@/types/entities';
-import { ArrowDownUp, CalendarCheck, CalendarDays, ChevronDown, ExternalLink, ListChecks, MessageSquareQuote, Search, SlidersHorizontal, Star } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ArrowDownUp, CalendarCheck, CalendarDays, ExternalLink, ListChecks, MessageSquareQuote, Search, SlidersHorizontal, Star } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** The score of a course from its reviews, or that there are none yet. */
@@ -135,30 +136,6 @@ function Sessions({ overview }: { overview: AthensOverview }) {
     );
 }
 
-/** A heading of the side column with what is under it folded away until someone wants to read it. */
-function Fold({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-    const [open, setOpen] = useState(false);
-    return (
-        <section className="border-b border-border last:border-b-0">
-            <h2 className="m-0">
-                <button
-                    type="button"
-                    className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-small font-semibold text-fg"
-                    aria-expanded={open}
-                    aria-controls={id}
-                    onClick={() => setOpen((before) => !before)}
-                >
-                    {title}
-                    <ChevronDown className={cn('size-4 text-icon transition-transform duration-200', open && 'rotate-180')} aria-hidden="true" />
-                </button>
-            </h2>
-            <Collapse open={open} id={id}>
-                <div className="pt-1 pb-4">{children}</div>
-            </Collapse>
-        </section>
-    );
-}
-
 /** How to apply, the rules and the links. */
 function HowTo({ source }: { source: string }) {
     const { t } = useTranslation();
@@ -248,29 +225,6 @@ function RecentReviews({ recent }: { recent: AthensRecent[] }) {
 
 type RegisterFilter = 'all' | 'on' | 'off';
 
-/** The universities someone opened, for as long as this tab lives: coming back from a course finds them open. */
-let openedBefore: ReadonlySet<number> = new Set();
-
-/** A filter that is on or off, drawn as a chip. */
-function ToggleChip({ active, onClick, title, children }: { active: boolean; onClick: () => void; title?: string; children: ReactNode }) {
-    return (
-        <button
-            type="button"
-            aria-pressed={active}
-            title={title}
-            onClick={onClick}
-            className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-small font-medium transition-colors',
-                active
-                    ? 'border-nav-active bg-nav-active text-on-nav-active'
-                    : 'border-border bg-surface text-fg-secondary hover:border-border-strong hover:bg-surface-hover',
-            )}
-        >
-            {children}
-        </button>
-    );
-}
-
 /**
  * /exchange/athens: the courses of the faculty's ATHENS catalogue that count for the reader's
  * programme, with reviews and their own stars, and how to apply beside them.
@@ -288,13 +242,7 @@ export default function AthensPage() {
     const [onlyReviews, setOnlyReviews] = useState(false);
     const [registerFilter, setRegisterFilter] = useState<RegisterFilter>('all');
     const [filtersOpen, setFiltersOpen] = useState(false);
-    const [opened, setOpened] = useState(openedBefore);
-    const toggle = (id: number) => {
-        const next = new Set(opened);
-        if (!next.delete(id)) next.add(id);
-        setOpened(next);
-    };
-    useEffect(() => { openedBefore = opened; }, [opened]);
+    const [opened, toggle] = useOpenedGroups('athens');
 
     // Remembered in this browser; read after the first render so the server's HTML matches.
     useEffect(() => {
@@ -514,37 +462,24 @@ export default function AthensPage() {
                     ) : sort === 'university' ? (
                         <div className="vtk-list mt-5">
                             {groups.map(({ university, list }) => {
-                                const open = narrowed || opened.has(university.id);
+                                const key = String(university.id);
                                 return (
-                                    <section key={university.id} aria-label={university.name}>
-                                        <h3 className="m-0">
-                                            <button
-                                                type="button"
-                                                className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left transition-colors enabled:hover:bg-surface-hover"
-                                                aria-expanded={open}
-                                                aria-controls={`athens-university-${university.id}`}
-                                                disabled={narrowed}
-                                                onClick={() => toggle(university.id)}
-                                            >
-                                                <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-                                                    <span className="text-body font-semibold text-fg">{university.name}</span>
-                                                    <span className="text-small font-normal text-fg-muted">{university.city}, {countryName(university.country, locale)}</span>
-                                                </span>
-                                                <span className="text-small font-normal text-fg-muted tabular">{list.length}</span>
-                                                {!narrowed && <ChevronDown className={cn('size-4 shrink-0 text-icon transition-transform duration-200', open && 'rotate-180')} aria-hidden="true" />}
-                                            </button>
-                                        </h3>
-                                        <Collapse open={open} id={`athens-university-${university.id}`}>
-                                            <ul className="m-0 list-none border-t border-border p-0">
-                                                {list.map((course) => row(course, false))}
-                                            </ul>
-                                            {university.erasmusDestinationId && (
-                                                <p className="m-0 border-t border-border px-4 py-2.5 text-small">
-                                                    <Link href={`/exchange/${university.erasmusDestinationId}`} className="vtk-link">{t('exchange.athens.erasmus_too')}</Link>
-                                                </p>
-                                            )}
-                                        </Collapse>
-                                    </section>
+                                    <FoldGroup
+                                        key={key}
+                                        id={`athens-university-${key}`}
+                                        title={university.name}
+                                        detail={`${university.city}, ${countryName(university.country, locale)}`}
+                                        count={list.length}
+                                        open={narrowed || opened.has(key)}
+                                        onToggle={narrowed ? undefined : () => toggle(key)}
+                                    >
+                                        <ul className="m-0 list-none p-0">{list.map((course) => row(course, false))}</ul>
+                                        {university.erasmusDestinationId && (
+                                            <p className="m-0 border-t border-border px-4 py-2.5 text-small">
+                                                <Link href={`/exchange/${university.erasmusDestinationId}`} className="vtk-link">{t('exchange.athens.erasmus_too')}</Link>
+                                            </p>
+                                        )}
+                                    </FoldGroup>
                                 );
                             })}
                         </div>
