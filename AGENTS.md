@@ -120,7 +120,7 @@ Other subsystems:
   vtk-website-new (`apps/web/lib/burgieclan/signature.ts`) with a shared test vector
   (`StudyPlannerVtkTest::testSignatureMatchesTheVtkWebsite`): change both together. The full story is
   `docs/burgieclan-planning.md` in vtk-website-new.
-- **The "Blok" calendar** (the Blok tab of the study planner): exams, what to study each day, free days and a
+- **The "Blok" calendar** (the "Examens" tab of the study planner): exams, what to study each day, free days and a
   study timer, all filled in by the student and stored per user (`StudyPlannerExam`, `StudyPlannerTask`,
   `StudyPlannerFreeDay`, `StudyPlannerSession`; `StudyPlannerBlok`), so it works without a timetable. Shown as a month or a list edited cell by cell like a sheet (`BlockSheet.tsx`); its exams and tasks also sit above the hours in the planner's Week tab (`BlokCell` in `WeekCalendar.tsx`). A plan can also be a JSON file (template, export and import: `blokFile.ts`, which also reads a few other field names); the import is one operation, `importBlok`, all or nothing. It also downloads as a PDF roster, drawn in the browser with jsPDF (`blokPdf.ts`). An exam has a length (`duration` in minutes, null for three hours); with an hour it stands in the Week tab's grid for that long. Its operations
   go through `/api/study_planner/operations` like the rest. For accounts that signed in through VTK the timer is
@@ -196,8 +196,16 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   Everything the hash covers must be read in a fixed order: a row moves on disk with every counted download, and a
   hash that changes rebuilds the zip while the page waits. The `zip-worker` container consumes it; `zip_export_job`
   (`ZipExportJobs`, plain SQL) tells a request what the worker is doing. Programs downloaded in the last 30 days
-  are rebuilt the night after a change (`ZipPrewarmListener`, `RebuildProgramZip`). In tests `zips` is `sync://`.
+  are rebuilt the night after a change (`ZipPrewarmListener`, `RebuildProgramZip`); a course's zip is rebuilt five
+  minutes after its documents changed (`RebuildCourseZip`), except when more than five courses change in one save (an
+  import). In tests `zips` is `sync://`.
   Restart `zip-worker` after changing the builder or handler.
+- **Course index**: `GET /api/course-index` (`CourseIndex`) is the whole curriculum in one small answer with an ETag:
+  programmes, modules, courses, which courses are the same, and per course the number and size of its documents. The
+  frontend keeps it in one store and searches courses in it on every letter (`utils/courseIndex.ts`: abbreviations,
+  typos), so the course search, the folders and the tiles on the home page need no request of their own.
+- **Documents made with AI**: `Document::$ai_generated`, ticked on upload or by a moderator. Lists always sort them
+  last, in a group of their own. Names sort with the `natural_sort` collation ("Oefenzitting 2" before "10").
 - **Toledo** (`/toledo`, temporary, while KU Leuven's Toledo is down): files and links students share per course,
   apart from `Document` on purpose, so nothing of it reaches search, zips, course pages or notifications.
   `ToledoItem` stores no uploader and the API only gives the day it was added: sharing is anonymous, also to admins.
@@ -233,6 +241,20 @@ Zenstruck Browser. DAMA rolls the database back between tests.
 - **Styling**: Tailwind v4 with CSS-first config — everything is in `app/globals.css`, there is no
   `tailwind.config.js`. A `vtk-*` component layer lives in that file; Tailwind utilities override those classes
   because `@layer utilities` comes after `@layer components`.
+- **Themes**: four colour themes (VTK, Arenberg, Baksteen, Elixir), each light and dark. The default one is in
+  `globals.css`, the others in `themes.css` as the same tokens under `data-theme`; `components/theme/` sets them from
+  cookies before the first paint. Use the tokens (`bg-surface`, `text-primary-text`, `bg-tag-blue-bg`), never a fixed
+  colour. Theme, light/dark and language are chosen in `components/layout/SettingsDialog.tsx`. The sidebar collapses
+  to a rail of icons.
+- **Colours with a meaning**: a course has a tile with its abbreviation (`CourseTile`, `utils/courseLook.ts`), a
+  folder or file type a tile with its icon (`KindTile`, `utils/documentKinds.ts`). Both are the same everywhere.
+- **Formulas in plain text**: old comments and exam questions hold things like `sigma_xx` or `$x^2$` as plain text.
+  `utils/plainMath.ts` recognises them and `MathText`, `PlainText` and the exam renderer show them with KaTeX; what is
+  stored never changes.
+- **Page width**: every page starts in `.vtk-shell`; `.vtk-shell-narrow` keeps the same left edge with a narrower
+  reading column.
+- **Uploads**: a file dropped anywhere on a page with a `CreateDocumentButton` opens the upload dialog
+  (`hooks/usePageFileDrop.ts`). Something that handles a drop itself calls `preventDefault()`.
 
 ## Conventions
 
