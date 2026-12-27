@@ -34,6 +34,8 @@ export interface Course extends BaseEntity {
     documentCounts?: Record<number, number>;
     /** Bytes per category: how much downloading that folder is. */
     documentSizes?: Record<number, number>;
+    /** Bytes of the whole course; only on the rows of a curriculum tree, and only when it has files. */
+    downloadSize?: number;
     /**
      * Per category, the published documents of the identical and older courses, which the
      * category page lists below this course's own. Only on a full course response.
@@ -134,6 +136,8 @@ export interface Module extends BaseEntity {
 export interface Program extends BaseEntity {
     name?: string;
     language?: string;
+    /** Bytes of the whole programme; only in the list of programmes, a tree adds up its courses. */
+    downloadSize?: number;
     modules?: Module[];
 }
 

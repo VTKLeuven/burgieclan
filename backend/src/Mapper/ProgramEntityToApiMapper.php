@@ -43,6 +43,8 @@ class ProgramEntityToApiMapper extends BaseEntityToApiMapper
             ($context[MappingContext::COLLECTION_OPERATION] ?? false)
             && ($context[MappingContext::OPERATION_NAME] ?? null) !== 'program_tree'
         ) {
+            $to->downloadSize = $context[MappingContext::DOWNLOAD_SIZES][$from->getId()] ?? null;
+
             return $to;
         }
 
@@ -52,7 +54,7 @@ class ProgramEntityToApiMapper extends BaseEntityToApiMapper
             true
         );
         $to->modules = array_map(
-            function (Module $module) use ($includeCurriculumTree) {
+            function (Module $module) use ($includeCurriculumTree, $context) {
                 if (!$includeCurriculumTree) {
                     return $this->microMapper->map(
                         $module,
@@ -67,6 +69,7 @@ class ProgramEntityToApiMapper extends BaseEntityToApiMapper
                     [
                         MicroMapperInterface::MAX_DEPTH => 16,
                         MappingContext::CURRICULUM_TREE => true,
+                        MappingContext::DOWNLOAD_SIZES => $context[MappingContext::DOWNLOAD_SIZES] ?? [],
                     ]
                 );
             },

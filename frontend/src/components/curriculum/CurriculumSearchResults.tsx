@@ -10,7 +10,7 @@ import type { Course, Module, Program } from '@/types/entities';
 import { courseTitle, matchedAlternateTitle } from '@/utils/courseName';
 import { shortProgramName } from '@/utils/curriculumLabels';
 import { rememberBranch } from '@/utils/curriculumBranch';
-import { BookOpen, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -53,7 +53,7 @@ export default function CurriculumSearchResults({ hits, query }: { hits: CourseH
                         key={[program.id, ...modules.map((node) => node.id), course.id].join(":")}
                         className="group/row vtk-list-row vtk-list-row-hover pr-2"
                     >
-                        <BookOpen className="size-4 shrink-0 text-icon" aria-hidden="true" />
+                        <FavoriteButton itemId={course.id} itemType="course" size={16} className="vtk-icon-button -ml-2 size-7" />
 
                         <div className="min-w-0 flex-1">
                             <ApiPrefetchLink
@@ -90,18 +90,17 @@ export default function CurriculumSearchResults({ hits, query }: { hits: CourseH
 
                         <span className="hidden w-20 shrink-0 text-small text-fg-muted tabular sm:block">{course.code}</span>
                         <span className="hidden w-14 shrink-0 text-right text-small text-fg-muted tabular sm:block">{course.credits} SP</span>
-                        <span className="hidden shrink-0 sm:block">
+                        <span className="flex w-4 shrink-0 text-fg-secondary">
                             <SemesterIndicator semesters={course.semesters} size={16} />
                         </span>
-                        <span className="hidden shrink-0 md:flex -space-x-1.5">
+                        <span className="hidden w-20 shrink-0 -space-x-1.5 md:flex">
                             {course.professors?.map((unumber, index) => (
                                 <ProfessorDiv key={unumber} unumber={unumber} index={index} size={26} linkToProfile={false} />
                             ))}
                         </span>
-                        <span className="reveal-on-hover">
-                            <DownloadButton courses={[course]} size={16} />
+                        <span className="flex w-20 shrink-0">
+                            <DownloadButton courses={[course]} size={16} className="size-7" />
                         </span>
-                        <FavoriteButton itemId={course.id} itemType="course" size={16} className="vtk-icon-button" />
                     </div>
                     );
                 })}

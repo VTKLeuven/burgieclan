@@ -49,6 +49,7 @@ class CourseEntityToApiMapper extends BaseEntityToApiMapper
         $to->semesters = $from->getSemesters();
         $to->parts = $from->getParts();
         $to->credits = $from->getCredits();
+        $to->downloadSize = $context[MappingContext::DOWNLOAD_SIZES][$from->getId()] ?? null;
 
         // A course row already has everything it renders. Avoid walking comments, replacement
         // courses and reverse module associations when embedded in a module detail response.

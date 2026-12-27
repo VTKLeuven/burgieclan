@@ -3,6 +3,8 @@
 namespace App\Tests\Api;
 
 use App\Entity\Course;
+use App\Factory\CourseFactory;
+use App\Factory\DocumentFactory;
 use App\Factory\ProgramFactory;
 use App\Factory\ModuleFactory;
 
@@ -189,6 +191,56 @@ class ProgramResourceTest extends ApiTestCase
         $this->assertSame($child->getName(), $moduleBranch['name']);
         $this->assertSame('H01A1A', $moduleBranch['courses'][0]['code']);
         $this->assertSame('H02B2B', $moduleBranch['modules'][0]['courses'][0]['code']);
+    }
+
+    public function testListAndTreesSayHowBigTheDownloadsAre(): void
+    {
+        [$twice, $once, $empty] = CourseFactory::createMany(3);
+        $file = fn (array $with) => DocumentFactory::createOne($with + ['file_name' => 'x.pdf', 'under_review' => false]);
+        $file(['course' => $twice, 'file_size' => 1_000]);
+        $file(['course' => $twice, 'file_size' => 500]);
+        $file(['course' => $twice, 'file_size' => 9_000, 'under_review' => true]);
+        $file(['course' => $once, 'file_size' => 20_000]);
+
+        $program = ProgramFactory::createOne(['name' => 'With files']);
+        $child = ModuleFactory::createOne(['program' => null, 'courses' => [$twice, $once], 'modules' => []]);
+        $parent = ModuleFactory::createOne(['program' => $program, 'courses' => [$twice, $empty], 'modules' => [$child]]);
+        ProgramFactory::createOne(['name' => 'Without']);
+
+        $get = fn (string $url): array => $this->browser()
+            ->get($url, ['headers' => ['Authorization' => 'Bearer ' . $this->token]])
+            ->assertStatus(200)
+            ->json()
+            ->decoded();
+
+        // The course in both groups is in the zip twice.
+        $list = array_column($get('/api/programs?pagination=false')['hydra:member'], null, 'name');
+        $this->assertSame(23_000, $list['With files']['downloadSize']);
+        $this->assertArrayNotHasKey('downloadSize', $list['Without']);
+
+        $expected = [$twice->getId() => 1_500, $once->getId() => 20_000];
+        $sizes = function (array $module) use (&$sizes): array {
+            $found = [];
+            foreach ($module['courses'] as $course) {
+                $id = (int) basename($course['@id']);
+                $found[$id] = $course['downloadSize'] ?? null;
+            }
+            foreach ($module['modules'] as $child) {
+                $found += $sizes($child);
+            }
+
+            return array_filter($found);
+        };
+        foreach (
+            [
+                $get('/api/programs/' . $program->getId() . '/tree')['modules'][0],
+                $get('/api/modules/' . $parent->getId() . '/tree'),
+            ] as $module
+        ) {
+            $found = $sizes($module);
+            ksort($found);
+            $this->assertSame($expected, $found);
+        }
     }
 
     /**

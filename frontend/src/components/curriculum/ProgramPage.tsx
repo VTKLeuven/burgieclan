@@ -80,7 +80,7 @@ export default function ProgramPage({ id }: { id: number }) {
                     ].filter(Boolean).join(' · ')}
                 />
 
-                <CurriculumTree key={program.id} page={`program-${program.id}`} modules={program.modules} />
+                <CurriculumTree key={program.id} modules={program.modules} />
             </div>
         </>
     );

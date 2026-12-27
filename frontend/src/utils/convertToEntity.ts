@@ -161,6 +161,7 @@ export function convertToCourse(course: unknown): Course {
         courseComments: asArray(data.courseComments)?.map(convertToCourseComment),
         documentCounts: asCountMap(data.documentCounts),
         documentSizes: asCountMap(data.documentSizes),
+        downloadSize: typeof data.downloadSize === 'number' ? data.downloadSize : undefined,
         relatedDocumentCounts: asCountMap(data.relatedDocumentCounts),
         documentCount: typeof data.documentCount === 'number' ? data.documentCount : undefined,
         commentCount: typeof data.commentCount === 'number' ? data.commentCount : undefined,
@@ -193,6 +194,7 @@ export function convertToProgram(program: unknown): Program {
         id: parseId(data['@id']),
         name: typeof data.name === 'string' ? data.name : undefined,
         language: typeof data.language === 'string' ? data.language : undefined,
+        downloadSize: typeof data.downloadSize === 'number' ? data.downloadSize : undefined,
         modules: asArray(data.modules)?.map(convertToModule)
     };
 }

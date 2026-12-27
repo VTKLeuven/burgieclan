@@ -57,7 +57,8 @@ export default function ProgramTile({ href, apiEndpoints, title, kicker, drawing
             </ApiPrefetchLink>
             <div className="absolute top-1/2 right-2 -translate-y-1/2">
                 {star}
-                {download && <div className="absolute top-full left-0">{download}</div>}
+                {/* On the tile's own colour, as the size beside the icon can reach over a long name. */}
+                {download && <div className={cn('absolute top-full right-0 rounded-control', colors.tile)}>{download}</div>}
             </div>
         </div>
     );

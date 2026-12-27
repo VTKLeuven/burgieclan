@@ -189,14 +189,14 @@ class DocumentApiProvider implements ProviderInterface
             $documentApi->creator = null; // Remove author in GET-requests if document is anonymous
         }
 
+        // A column of the row itself, so every list has it: a download button says how much it is.
+        $documentApi->fileSize = $document->getFileSize();
+
         // Collection screens only need the document's descriptive fields. Resolving and MIME-sniffing
         // every file is deferred until a user opens or downloads that document.
         if (!($mapperContext[MappingContext::INCLUDE_FILE_METADATA] ?? true)) {
             return $documentApi;
         }
-
-        // Get file size from document entity
-        $documentApi->fileSize = $document->getFileSize();
 
         if ($document->getFileName()) {
             $filename = $document->getFileName();

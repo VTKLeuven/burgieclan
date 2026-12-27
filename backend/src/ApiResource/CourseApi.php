@@ -5,6 +5,7 @@ namespace App\ApiResource;
 use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
 use ApiPlatform\Doctrine\Orm\State\Options;
 use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
@@ -197,6 +198,14 @@ class CourseApi extends BaseEntityApi
      */
     #[Groups([SerializationGroups::COURSE_GET])]
     public array $documentSizes = [];
+
+    /**
+     * How much downloading the whole course is, in bytes: only on the rows of a curriculum tree
+     * (programs/tree, programs/{id}/tree, modules/{id}/tree), and only when it has files.
+     */
+    #[ApiProperty(writable: false)]
+    #[Groups([SerializationGroups::MODULE_GET])]
+    public ?int $downloadSize = null;
 
     /**
      * @var array<int, int> Map of category ID to the number of documents the identical and older

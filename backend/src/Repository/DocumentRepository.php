@@ -262,6 +262,53 @@ class DocumentRepository extends ServiceEntityRepository
     }
 
     /**
+     * How many bytes the zip of each course is, all at once for the rows of a curriculum tree.
+     *
+     * @return array<int, int> Map of courseId => bytes, without courses that have no files
+     */
+    public function downloadSizePerCourse(): array
+    {
+        $rows = $this->getEntityManager()->getConnection()->fetchAllKeyValue(
+            'SELECT course_id, SUM(file_size) FROM document
+             WHERE file_name IS NOT NULL AND under_review = false
+             GROUP BY course_id HAVING SUM(file_size) > 0'
+        );
+
+        return array_map(intval(...), $rows);
+    }
+
+    /**
+     * How many bytes the zip of each programme is. A course that hangs in two of its groups counts
+     * twice, as its files are in the zip twice (ZipExportBuilder).
+     *
+     * @return array<int, int> Map of programId => bytes, without programmes that have no files
+     */
+    public function downloadSizePerProgram(): array
+    {
+        $rows = $this->getEntityManager()->getConnection()->fetchAllKeyValue(
+            'WITH RECURSIVE tree (program_id, module_id) AS (
+                 SELECT program_id, id FROM module WHERE program_id IS NOT NULL
+                 UNION ALL
+                 SELECT tree.program_id, child.module_target
+                 FROM tree JOIN module_module child ON child.module_source = tree.module_id
+             ) CYCLE module_id SET is_cycle USING path,
+             sizes AS (
+                 SELECT course_id, SUM(file_size) AS bytes FROM document
+                 WHERE file_name IS NOT NULL AND under_review = false
+                 GROUP BY course_id
+             )
+             SELECT tree.program_id, SUM(sizes.bytes)
+             FROM tree
+             JOIN module_course ON module_course.module_id = tree.module_id
+             JOIN sizes ON sizes.course_id = module_course.course_id
+             WHERE NOT tree.is_cycle
+             GROUP BY tree.program_id HAVING SUM(sizes.bytes) > 0'
+        );
+
+        return array_map(intval(...), $rows);
+    }
+
+    /**
      * Published documents per category summed over a set of courses, as categoryId => count.
      *
      * @param Course[] $courses

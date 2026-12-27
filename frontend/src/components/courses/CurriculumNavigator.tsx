@@ -255,7 +255,11 @@ export default function CurriculumNavigator() {
                           star={<FavoriteButton itemId={program.id} itemType="program" size={16} colorScheme="tile" />}
                           download={
                             <span className="reveal-on-hover flex">
-                              <DownloadButton programs={[program]} className="size-7! text-current! hover:bg-current/10!" />
+                              {/* Without a mouse the button always stands there, and its size would cover the name. */}
+                              <DownloadButton
+                                programs={[program]}
+                                className="size-7 text-current! hover:bg-current/10! [&>span]:text-current! [@media(hover:none)]:[&>span]:hidden"
+                              />
                             </span>
                           }
                         />

@@ -79,6 +79,14 @@ class ProgramApi extends BaseEntityApi
     public string $language = 'nl';
 
     /**
+     * How much downloading the whole programme is, in bytes: only in the list, and only when it has
+     * files. A tree has the size of every course in it, so there it is their sum.
+     */
+    #[ApiProperty(writable: false)]
+    #[Groups([SerializationGroups::PROGRAM_LIST])]
+    public ?int $downloadSize = null;
+
+    /**
      * @var ModuleApi[]
      */
     #[Groups([SerializationGroups::PROGRAM_GET])]

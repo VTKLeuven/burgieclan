@@ -8,6 +8,7 @@ import Collapse from '@/components/ui/Collapse';
 import DownloadButton from '@/components/ui/DownloadButton';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import Input from '@/components/ui/Input';
+import SemesterIndicator from '@/components/ui/SemesterIndicator';
 import { cn } from '@/lib/utils';
 import type { Course, Module } from '@/types/entities';
 import { curriculumHref } from '@/components/curriculum/curriculumLinks';
@@ -19,8 +20,6 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface CurriculumTreeProps {
-    /** Names this page in the memory below. */
-    page: string;
     modules?: Module[];
     /** The courses this page's own module teaches, above the groups below it. */
     courses?: Course[];
@@ -33,18 +32,12 @@ interface View {
     query: string;
 }
 
-/**
- * What was open on each page, for as long as the tab lives: back from a course, the list stands as
- * it was left. Only ever written from a click or a keystroke, so never on the server, where it
- * would be shared between readers.
- */
-const lastViews = new Map<string, View>();
-
 const CARD = 'overflow-clip rounded-control border border-border bg-surface';
 
-/** The download button beside the title of a programme or module; only its icon on a phone. */
-export const TITLE_DOWNLOAD = 'vtk-button-sm shrink-0 max-sm:[&>span]:sr-only';
+/** The download button beside the title of a programme or module; only its icon and size on a phone. */
+export const TITLE_DOWNLOAD = 'vtk-button-sm shrink-0 max-sm:[&>span:first-of-type]:sr-only';
 
+const NOTHING_OPEN: ReadonlySet<string> = new Set();
 const NOTHING_CLOSED: ReadonlySet<string> = new Set();
 
 const toggled = (keys: ReadonlySet<string>, key: string) => {
@@ -55,18 +48,15 @@ const toggled = (keys: ReadonlySet<string>, key: string) => {
 
 /**
  * Everything below a programme or a module on one page: each group a grey section that opens in
- * place, with white cards for what is inside it and a filter over all of it.
+ * place, with white cards for what is inside it and a filter over all of it. A page always starts
+ * with every group closed: what was open last time is not kept.
  */
-export default function CurriculumTree({ page, modules, courses, moduleId }: CurriculumTreeProps) {
+export default function CurriculumTree({ modules, courses, moduleId }: CurriculumTreeProps) {
     const { t } = useTranslation();
     const tree = useMemo(() => buildTree(modules ?? []), [modules]);
     const own = useMemo(() => courses ?? [], [courses]);
 
-    const [view, setView] = useState<View>(() => lastViews.get(page) ?? { open: new Set(), query: '' });
-    const show = (next: View) => {
-        lastViews.set(page, next);
-        setView(next);
-    };
+    const [view, setView] = useState<View>({ open: NOTHING_OPEN, query: '' });
     // While filtering everything found is open; what the reader closes there is kept apart, so
     // clearing the filter brings the list back as it was.
     const [closedInFilter, setClosedInFilter] = useState(NOTHING_CLOSED);
@@ -86,16 +76,16 @@ export default function CurriculumTree({ page, modules, courses, moduleId }: Cur
 
     const search = (value: string) => {
         setClosedInFilter(NOTHING_CLOSED);
-        show({ ...view, query: value });
+        setView({ ...view, query: value });
     };
     const isOpen = (key: string) => (found ? !closedInFilter.has(key) : view.open.has(key));
     const toggle = (key: string) => {
         if (found) setClosedInFilter(toggled(closedInFilter, key));
-        else show({ ...view, open: toggled(view.open, key) });
+        else setView({ ...view, open: toggled(view.open, key) });
     };
     const setAll = (open: boolean) => {
         if (found) setClosedInFilter(open ? NOTHING_CLOSED : new Set(treeKeys(shownTree)));
-        else show({ ...view, open: new Set(open ? treeKeys(tree) : []) });
+        else setView({ ...view, open: new Set(open ? treeKeys(tree) : []) });
     };
     const shared = { isOpen, toggle, filtered: found !== null };
 
@@ -281,12 +271,13 @@ function CourseTable({ courses, moduleId }: { courses: Course[]; moduleId?: numb
     return (
         <div role="table" aria-label={t('courses')}>
             <div role="row" className="sr-only">
+                <span role="columnheader">{t('shell.my_courses')}</span>
                 <span role="columnheader">{t('curriculum-navigator.course')}</span>
                 <span role="columnheader">{t('curriculum-navigator.code')}</span>
                 <span role="columnheader">{t('curriculum-navigator.credits')}</span>
                 <span role="columnheader">{t('curriculum-navigator.semester')}</span>
                 <span role="columnheader">{t('course-page.teachers')}</span>
-                <span role="columnheader">{t('curriculum-navigator.actions')}</span>
+                <span role="columnheader">{t('download.download')}</span>
             </div>
             <div className="vtk-rows" role="rowgroup">
                 {courses.map((course) => <CourseLine key={course.id} course={course} moduleId={moduleId} />)}
@@ -297,14 +288,15 @@ function CourseTable({ courses, moduleId }: { courses: Course[]; moduleId?: numb
 
 function CourseLine({ course, moduleId }: { course: Course; moduleId?: number }) {
     const { t, i18n } = useTranslation();
-    const semesters = course.semesters ?? [];
-    const when = semesters.length > 1 ? t('curriculum-navigator.whole-year') : semesters[0];
 
     return (
         <div
             role="row"
-            className="relative flex min-h-12 items-center gap-3 py-1.5 pr-1.5 pl-3 transition-colors hover:bg-surface-hover sm:pr-3 sm:pl-5"
+            className="relative flex min-h-12 items-center gap-2 py-1.5 sm:gap-3 pr-1.5 pl-2 transition-colors hover:bg-surface-hover sm:pr-3 sm:pl-3.5"
         >
+            <div role="cell" className="relative z-[1] -mr-1 shrink-0 sm:-mr-1.5">
+                <FavoriteButton itemId={course.id} itemType="course" size={16} className="vtk-icon-button size-7" />
+            </div>
             <div role="cell" className="min-w-0 flex-1">
                 <ApiPrefetchLink
                     href={curriculumHref.course(course)}
@@ -317,7 +309,7 @@ function CourseLine({ course, moduleId }: { course: Course; moduleId?: number })
                     // The branch the reader walked, so the course page's breadcrumb names the
                     // programme they came from rather than whichever one lists the course first.
                     onClick={moduleId === undefined ? undefined : () => rememberBranch(course.id, moduleId)}
-                    className="block text-body font-medium text-fg after:absolute after:inset-0 hover:underline sm:truncate"
+                    className="block text-body font-medium text-fg hyphens-auto [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline sm:truncate"
                 >
                     {courseTitle(course) ?? course.code}
                 </ApiPrefetchLink>
@@ -326,15 +318,18 @@ function CourseLine({ course, moduleId }: { course: Course; moduleId?: number })
             <div role="cell" className="w-10 shrink-0 text-right text-small font-semibold whitespace-nowrap text-primary-text tabular">
                 {course.credits !== undefined && `${course.credits} ${t('curriculum-navigator.credits-short')}`}
             </div>
-            <div role="cell" className="hidden w-20 shrink-0 text-small text-fg-muted md:block">{when}</div>
+            <div role="cell" className="flex w-4 shrink-0 text-fg-secondary">
+                {/* Above the row's link, or its tooltip never shows. */}
+                <SemesterIndicator semesters={course.semesters} className="relative z-[1]" />
+            </div>
             <div role="cell" className="relative z-[1] hidden w-20 shrink-0 -space-x-1 hover:z-50 lg:flex">
                 {course.professors?.map((unumber, index) => (
                     <ProfessorDiv key={unumber} unumber={unumber} index={index} size={24} linkToProfile={false} />
                 ))}
             </div>
-            <div role="cell" className="relative z-[1] flex shrink-0 items-center gap-0.5">
+            {/* As wide as the longest size, so the icons stand below each other. */}
+            <div role="cell" className="relative z-[1] flex w-20 shrink-0 items-center">
                 <DownloadButton courses={[course]} className="size-7" />
-                <FavoriteButton itemId={course.id} itemType="course" size={16} className="vtk-icon-button size-7" />
             </div>
         </div>
     );

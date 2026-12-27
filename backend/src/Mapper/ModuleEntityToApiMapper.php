@@ -45,11 +45,14 @@ class ModuleEntityToApiMapper extends BaseEntityToApiMapper
         $includeCurriculumTree = ($context[MappingContext::CURRICULUM_TREE] ?? false)
             || ($context[MappingContext::OPERATION_NAME] ?? null) === 'module_branch';
         $to->courses = array_map(
-            function (Course $course): object {
+            function (Course $course) use ($context): object {
                 return $this->microMapper->map(
                     $course,
                     CourseApi::class,
-                    [MappingContext::SUMMARY => true]
+                    [
+                        MappingContext::SUMMARY => true,
+                        MappingContext::DOWNLOAD_SIZES => $context[MappingContext::DOWNLOAD_SIZES] ?? [],
+                    ]
                 );
             },
             $from->getCourses()->getValues()
@@ -74,7 +77,7 @@ class ModuleEntityToApiMapper extends BaseEntityToApiMapper
         }
 
         $to->modules = array_map(
-            function (Module $module) use ($includeCurriculumTree, $visited): object {
+            function (Module $module) use ($includeCurriculumTree, $visited, $context): object {
                 if (!$includeCurriculumTree) {
                     return $this->microMapper->map(
                         $module,
@@ -88,6 +91,7 @@ class ModuleEntityToApiMapper extends BaseEntityToApiMapper
                     ModuleApi::class,
                     [
                         MappingContext::CURRICULUM_TREE => true,
+                        MappingContext::DOWNLOAD_SIZES => $context[MappingContext::DOWNLOAD_SIZES] ?? [],
                         'visited_modules' => $visited,
                     ]
                 );

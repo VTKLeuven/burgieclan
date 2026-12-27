@@ -1,55 +1,45 @@
-import React from 'react';
-import { Circle } from 'lucide-react';
+'use client';
+
+import { cn } from '@/lib/utils';
+import { useTranslation } from 'react-i18next';
 
 interface SemesterIndicatorProps {
     semesters?: string[] | string;
     size?: number;
+    className?: string;
+    /** Beside the same thing in words: drawn only, without a name of its own. */
+    decorative?: boolean;
 }
 
 /**
- * Half circle = taught in that semester, full circle = year course, nothing = unknown.
+ * When a course is taught, as KU Leuven's own programme guide draws it: the left half of a disc for
+ * the first semester, the right half for the second, the whole disc for a year course. The halves
+ * keep their side of the middle, so a column of them reads at a glance.
  *
- * The "nothing" case matters: courses whose KU Leuven offerPeriod is neither 1, 2 nor 3 (notably
- * the ones marked "not offered") arrive with an empty semesters array. The previous version tested
- * `!Array.isArray(semesters)` first, so an empty array fell through to the SVG and, because
- * `includes("Semester 1")` was false, took the mirrored transform — drawing the Semester 2 icon for
- * every course with no semester data at all.
+ * Nothing at all when it is unknown: courses whose KU Leuven offerPeriod is neither 1, 2 nor 3
+ * (notably the ones marked "not offered") arrive with an empty semesters array, and claiming a
+ * semester there is worse than an empty cell.
  */
-const SemesterIndicator: React.FC<SemesterIndicatorProps> = ({
-    semesters,
-    size = 24
-}) => {
-    const sizeStyle = { width: `${size}px`, height: `${size}px` };
-
+export default function SemesterIndicator({ semesters, size = 16, className, decorative = false }: SemesterIndicatorProps) {
+    const { t } = useTranslation();
     const list = Array.isArray(semesters) ? semesters : semesters ? [semesters] : [];
-    const first = list.includes("Semester 1");
-    const second = list.includes("Semester 2");
+    const first = list.includes('Semester 1');
+    const second = list.includes('Semester 2');
+    if (!first && !second) return null;
 
-    // Nothing known — say nothing. Claiming a semester here is worse than leaving the cell empty,
-    // and it also keeps the full circle below unambiguous: it now only ever means "year course".
-    if (!first && !second) {
-        return null;
-    }
-
-    if (first && second) {
-        return <Circle style={sizeStyle} />;
-    }
+    const label = first && second
+        ? t('curriculum-navigator.whole-year')
+        : t(first ? 'curriculum-navigator.first-semester' : 'curriculum-navigator.second-semester');
 
     return (
-        <svg
-            width={size}
-            height={size}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        <span
+            className={cn('inline-flex shrink-0', className)}
+            {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label, title: label })}
         >
-            <path d={first ? "M12 2a10 10 0 0 0 0 20" : "M12 2a10 10 0 0 1 0 20"} />
-            <path d="M12 2v20" />
-        </svg>
+            <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                {first && <path d="M8 1a7 7 0 0 0 0 14z" />}
+                {second && <path d="M8 1a7 7 0 0 1 0 14z" />}
+            </svg>
+        </span>
     );
-};
-
-export default SemesterIndicator;
+}

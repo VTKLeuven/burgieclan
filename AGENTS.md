@@ -248,7 +248,11 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   `file-url` is asked for, a link when the browser posts `/opened`.
 - **Programme and module pages** show everything below them on one page (`CurriculumTree.tsx`, `utils/curriculumTree.ts`):
   groups open in place, from one request each (`/api/programs/{id}/tree`, `/api/modules/{id}/tree`; their `@id` ends in
-  `/tree`, which `parseId` strips). What was open is remembered per page for as long as the tab lives.
+  `/tree`, which `parseId` strips). What was open is not remembered on purpose: coming back,
+  every group is closed again.
+- **Download sizes** stand next to every download button. Courses and programmes in lists and trees carry `downloadSize`
+  (`MappingContext::DOWNLOAD_SIZES`, one query for the whole answer: `DocumentRepository::downloadSizePerCourse()` and
+  `downloadSizePerProgram()`); the frontend adds them up in `utils/downloadSize.ts`.
 - **Course notifications**: a favourite course ("Mijn vakken") is a followed course; `User::$mutedCourses` holds
   the exceptions (the bell next to the star). `CourseNotifier` fans out with one DBAL statement per event from
   `CourseNotificationListener` (document out of review, course comment, exam started) and from
@@ -282,8 +286,15 @@ Zenstruck Browser. DAMA rolls the database back between tests.
   module pages, `ui/ColorTile` (courses) and `ui/ProgramTile` (programmes) in a `ui/TileGrid` (which picks the number
   of columns that fills the last row) and `ui/IconTile`. The tiles use the house colours in pastel (`--color-pastel-*`),
   as full navy and yellow are too loud on the white panel. A programme gets its drawing from its name too, by the rules
-  in `scenery/programmes.ts`; one no rule knows gets gears. A course gets its symbol from its title, by the keyword rules in `utils/courseSymbol.ts`; nothing is
+  in `scenery/programmes.ts`; one no rule knows gets gears. A course gets its symbol from its title, by the keyword rules in `utils/courseSymbol.ts` (the first rule that fits wins, so narrow ones stand above broad ones); nothing is
   stored, and a title no rule knows gets an open book.
+- **Snow** falls on Home's drawing of Leuven from 1 December to 20 January, every year (`scenery/snow.ts`, `Snowfall.tsx`).
+  The snow lying on the roofs is generated from the drawing (`snowCaps.ts`): run `npm run snow:caps` after changing it.
+- **Blokken uses the full width of the page**: `blokken/Layout.tsx` has `Columns` (the page on the left, what goes with it on
+  the right) and `Halves`. Below `xl` everything is one column, as in the app.
+- **The planner's "Samen blokken" hours** are asked by the server while it sends the page (`startRead` in
+  `lib/seedApi.server.ts`, not awaited), as vtk.be takes its time; `useVtkStudy` lives once in `StudyPlannerPage`. The tab last
+  chosen is a cookie (`plannerParams.ts`), so the server draws the right one at once.
 - **The sidebar never scrolls**: `Sidebar.tsx` measures how many favourite courses fit and puts the rest behind one row.
 
 ## Conventions

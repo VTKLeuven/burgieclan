@@ -364,6 +364,8 @@
         "expand-all": "Expand all",
         "collapse-all": "Collapse all",
         "whole-year": "Full year",
+        "first-semester": "First semester",
+        "second-semester": "Second semester",
         "code": "Code",
         "actions": "Actions",
         "search-placeholder": "Search for courses, modules, programs...",

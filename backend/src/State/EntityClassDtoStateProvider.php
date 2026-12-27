@@ -11,6 +11,7 @@ use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
 use App\ApiResource\CourseApi;
 use App\Constants\MappingContext;
+use App\Repository\DocumentRepository;
 use ArrayIterator;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -23,6 +24,7 @@ class EntityClassDtoStateProvider implements ProviderInterface
         #[Autowire(service: ItemProvider::class)] private readonly ProviderInterface $itemProvider,
         private readonly MicroMapperInterface $microMapper,
         private readonly RequestStack $requestStack,
+        private readonly DocumentRepository $documentRepository,
     ) {}
 
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null
@@ -36,9 +38,10 @@ class EntityClassDtoStateProvider implements ProviderInterface
 
             $entities = $this->collectionProvider->provide($operation, $uriVariables, $context);
 
+            $downloadSizes = $this->downloadSizes($operation);
             $dtos = [];
             foreach ($entities as $entity) {
-                $dtos[] = $this->mapEntityToDto($entity, $resourceClass, $operation, true);
+                $dtos[] = $this->mapEntityToDto($entity, $resourceClass, $operation, true, $downloadSizes);
             }
 
             // If pagination is disabled, return the raw array of DTOs
@@ -63,14 +66,33 @@ class EntityClassDtoStateProvider implements ProviderInterface
             return null;
         }
 
-        return $this->mapEntityToDto($entity, $resourceClass, $operation, false);
+        return $this->mapEntityToDto($entity, $resourceClass, $operation, false, $this->downloadSizes($operation));
     }
 
+    /**
+     * What the download buttons in a curriculum tree or the list of programmes say. Asked once for
+     * the whole response: a tree holds hundreds of courses.
+     *
+     * @return array<int, int> bytes per course, or per programme for the list
+     */
+    private function downloadSizes(Operation $operation): array
+    {
+        return match ($operation->getName()) {
+            'program_tree', 'program_branch', 'module_branch' => $this->documentRepository->downloadSizePerCourse(),
+            'program_list' => $this->documentRepository->downloadSizePerProgram(),
+            default => [],
+        };
+    }
+
+    /**
+     * @param array<int, int> $downloadSizes
+     */
     private function mapEntityToDto(
         object $entity,
         string $resourceClass,
         Operation $operation,
         bool $collectionOperation,
+        array $downloadSizes,
     ): object {
         $request = $this->requestStack->getCurrentRequest();
         $lang = $request->query->get('lang'); // If the language is given as param, pass it to the mapper
@@ -85,6 +107,7 @@ class EntityClassDtoStateProvider implements ProviderInterface
                 MappingContext::OPERATION_NAME => $operation->getName(),
                 MappingContext::SUMMARY => $summary,
                 MappingContext::WITH_RELATED => $related,
+                MappingContext::DOWNLOAD_SIZES => $downloadSizes,
             ]
         );
     }

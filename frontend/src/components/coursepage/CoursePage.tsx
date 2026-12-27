@@ -128,7 +128,7 @@ export default function CoursePage() {
                                         <div className="-ml-1.5 flex items-center gap-0.5 sm:ml-0">
                                             <FavoriteButton itemId={course.id} itemType="course" size={20} className="vtk-icon-button hover:bg-current/10!" />
                                             <CourseNotificationButton courseId={course.id} size={20} className="vtk-icon-button text-inherit! hover:bg-current/10!" />
-                                            <DownloadButton courses={[course]} size={20} showSize className="text-inherit! hover:bg-current/10!" />
+                                            <DownloadButton courses={[course]} size={20} className="text-inherit! hover:bg-current/10!" />
                                         </div>
                                     </div>
                                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-[var(--scene-muted)]">
@@ -139,7 +139,7 @@ export default function CoursePage() {
                                             <>
                                                 <MetaDot />
                                                 <span className="inline-flex items-center gap-1.5">
-                                                    <SemesterIndicator semesters={course.semesters} size={14} />
+                                                    <SemesterIndicator semesters={course.semesters} size={14} decorative />
                                                     {semesterLabel}
                                                 </span>
                                             </>

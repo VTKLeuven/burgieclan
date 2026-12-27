@@ -71,7 +71,7 @@ function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyT
                     </span>
                 </button>
                 <span className="flex min-w-8 shrink-0 justify-end sm:w-24">
-                    {count > 0 && <DownloadButton courses={[course]} category={category} size={16} showSize />}
+                    {count > 0 && <DownloadButton courses={[course]} category={category} size={16} />}
                 </span>
             </div>
 

@@ -82,7 +82,6 @@ export default function ModulePage({ id }: { id: number }) {
 
                 <CurriculumTree
                     key={module.id}
-                    page={`module-${module.id}`}
                     modules={module.modules}
                     courses={module.courses}
                     moduleId={module.id}
