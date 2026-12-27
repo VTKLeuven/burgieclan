@@ -103,6 +103,21 @@ final class DownloadFilename
     }
 
     /**
+     * A title shown on the site, as the name of a file with this extension (which may be empty).
+     */
+    public static function forTitle(string $title, string $extension): string
+    {
+        $base = self::sanitize($title);
+        if ('' === $base) {
+            $base = 'document';
+        }
+
+        return '' === $extension || str_ends_with(strtolower($base), '.' . $extension)
+            ? $base
+            : $base . '.' . $extension;
+    }
+
+    /**
      * Strips what a filename or folder segment may not contain: path separators, control characters,
      * Windows-forbidden characters, reserved device names, and trailing dots/spaces.
      */

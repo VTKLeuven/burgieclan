@@ -4,6 +4,7 @@ namespace App\MessageHandler;
 
 use App\Entity\Course;
 use App\Entity\Document;
+use App\Entity\DocumentCategory;
 use App\Entity\Module;
 use App\Entity\Program;
 use App\Message\BuildZipExport;
@@ -42,6 +43,7 @@ final class BuildZipExportHandler
             $this->load(Module::class, $message->moduleIds),
             $this->load(Course::class, $message->courseIds),
             $this->load(Document::class, $message->documentIds),
+            $this->load(DocumentCategory::class, $message->categoryIds ?? []),
         );
 
         // The content changed while the message waited: the waiting page's next request asks

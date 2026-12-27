@@ -258,6 +258,13 @@
                 "title": "Delete comment?",
                 "description": "Your comment will be permanently deleted. This cannot be undone.",
                 "submit": "Delete"
+            },
+            "export": {
+                "title": "Download all comments as a text file",
+                "file-name": "course-evaluation",
+                "intro": "Comments by students on Burgieclan (VTK Leuven), downloaded on {{date}}. Every comment is one student's opinion.",
+                "rating": "Rating over all years: {{average}} out of 5 (number of ratings: {{count}})",
+                "error": "Not all comments could be loaded. Please try again."
             }
         },
         "documents": {
@@ -326,11 +333,28 @@
         "download-error": "Failed to download documents.",
         "as-pdf": "PDF",
         "as-pdf-title": "Download as PDF",
-        "zip-preparing": "The zip is being prepared. For a whole programme that takes a few minutes; keep this page open and the download starts by itself.",
         "zip-progress": "Preparing zip… {{percent}}%",
         "zip-queued": "Preparing zip…",
-        "zip-failed": "The zip could not be made. Please try again in a few minutes.",
-        "zip-timeout": "The zip is not ready yet. Try again later; it keeps being prepared meanwhile."
+        "folder": "Download everything in {{name}}",
+        "zip": {
+            "title": "Downloads",
+            "documents": "Selected documents",
+            "queued": "Zip requested, building starts in a moment…",
+            "building": "Making the zip: {{done}} of {{total}} files",
+            "finishing": "Almost there, saving the zip…",
+            "ready": "Done. The download has started.",
+            "hint": "You can keep browsing Burgieclan. The download starts by itself.",
+            "again": "Nothing happening? Download again",
+            "retry": "Try again",
+            "cancel": "Stop waiting for this zip",
+            "close": "Close",
+            "failure": {
+                "failed": "The zip could not be made. Please try again in a few minutes.",
+                "timeout": "The zip is not ready yet. It keeps being made meanwhile, so try again later.",
+                "empty": "There are no files to download here.",
+                "error": "Download failed."
+            }
+        }
     },
     "favorites": {
         "add-favorite": "Add to favorites",
@@ -1980,6 +2004,77 @@
                 "less": "Less"
             },
             "no_reviews": "No reviews yet"
+        }
+    },
+    "toledo": {
+        "nav": "Toledo",
+        "title": "Toledo",
+        "intro": "Toledo is temporarily down. Share the course material you had already downloaded here, and find what others shared for each course. It is kept apart from the summaries and exams on the rest of Burgieclan.",
+        "anonymous": "Sharing is anonymous: Burgieclan does not keep who adds something.",
+        "share": "Share material",
+        "search": "Search a course",
+        "my_courses": "My courses",
+        "all_courses": "All courses with material",
+        "files_one": "1 file",
+        "files_other": "{{count}} files",
+        "links_one": "1 link",
+        "links_other": "{{count}} links",
+        "nothing_yet": "Nothing yet",
+        "empty": "Nothing has been shared yet. Do you still have course material?",
+        "no_match": "No course with material found for \"{{query}}\".",
+        "load_failed": "The material could not be loaded. Try again later.",
+        "course": {
+            "empty": "Nothing has been shared for this course yet.",
+            "search": "Search in this course",
+            "no_match": "Nothing found.",
+            "files": "Files",
+            "links": "Links",
+            "to_course": "Go to the course page",
+            "open_failed": "The file could not be opened.",
+            "added": "Added on {{date}}"
+        },
+        "form": {
+            "title": "Share material",
+            "files_tab": "Files",
+            "link_tab": "Link",
+            "course": "Course",
+            "course_placeholder": "Search by name or course code",
+            "course_hint": "Applies to every file. Does one belong to another course? Click the course next to that file.",
+            "drop": "Drop files or a whole folder here, or",
+            "choose": "choose files",
+            "types": "Up to {{size}} MB per file. Documents, images, archives, code and videos.",
+            "types_no_video": "Up to {{size}} MB per file. Documents, images, archives and code; no videos.",
+            "skipped_one": "1 file skipped: {{names}}",
+            "skipped_other": "{{count}} files skipped: {{names}}",
+            "skipped_hint": "Too large, or a type that is not accepted here.",
+            "skipped_hint_no_video": "Too large, a video, or a type that is not accepted here.",
+            "choose_course": "Choose a course",
+            "remove": "Remove from the list",
+            "url": "Link",
+            "title_label": "Title (optional)",
+            "title_placeholder": "E.g. Google Drive with all slides",
+            "submit_files_one": "Share 1 file",
+            "submit_files_other": "Share {{count}} files",
+            "submit_files_zero": "Share files",
+            "submit_link": "Share link",
+            "uploading": "{{done}} of {{total}} processed",
+            "stop": "Stop",
+            "duplicate": "Already there",
+            "shared_one": "1 file shared. Thank you!",
+            "shared_other": "{{count}} files shared. Thank you!",
+            "all_duplicate": "Everything was already there.",
+            "link_shared": "Link shared. Thank you!",
+            "link_duplicate": "That link was already on this course.",
+            "errors": {
+                "video": "Videos cannot be uploaded",
+                "file": "This type of file is not accepted",
+                "size": "Too large",
+                "course": "Choose a course",
+                "url": "Give a full web address, starting with https://",
+                "rate": "You are sharing a lot at once. Try again later.",
+                "unavailable": "Toledo is switched off at the moment",
+                "other": "Failed, try again"
+            }
         }
     }
 }

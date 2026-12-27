@@ -3,6 +3,7 @@
 import Loading, { RowsSkeleton } from '@/components/loading/LoadingPage';
 import CodeTabs, { codeTabs, defaultTabId, RelatedTabError, RelatedTabNote, tabIdFor, useCourseById } from '@/components/coursepage/CodeTabs';
 import CourseCommentList from '@/components/coursepage/comment/CourseCommentList';
+import ExportEvaluationsButton from '@/components/coursepage/comment/ExportEvaluationsButton';
 import { HydraCollection, useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
 import { CommentCategory, Course, CourseComment, CourseRatingSummary, SectionRating } from '@/types/entities';
@@ -245,21 +246,32 @@ const CommentCategories = ({ comments, courseId, course, onCommentsUpdate }: Com
                 title={t('course-page.comments.title')}
                 count={comments.length}
                 description={t('course-page.comments.description')}
-                action={targetCategoryIds.length > 0 && (
-                    <button
-                        type="button"
-                        onClick={handleToggleExpandAll}
-                        aria-expanded={allExpanded}
-                        className="vtk-button vtk-button-sm vtk-button-ghost"
-                    >
-                        {allExpanded
-                            ? <ChevronsDownUp className="size-3.5" aria-hidden="true" />
-                            : <ChevronsUpDown className="size-3.5" aria-hidden="true" />}
-                        {allExpanded
-                            ? t('course-page.comments.collapse-all')
-                            : t('course-page.comments.expand-all')}
-                    </button>
-                )}
+                action={
+                    <>
+                        {course && (comments.length > 0 || tabbed) && (
+                            <ExportEvaluationsButton
+                                course={course}
+                                relatedIds={tabs.filter((tab) => tab.id !== courseId).map((tab) => tab.id)}
+                                categories={allCategories}
+                            />
+                        )}
+                        {targetCategoryIds.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={handleToggleExpandAll}
+                                aria-expanded={allExpanded}
+                                className="vtk-button vtk-button-sm vtk-button-ghost"
+                            >
+                                {allExpanded
+                                    ? <ChevronsDownUp className="size-3.5" aria-hidden="true" />
+                                    : <ChevronsUpDown className="size-3.5" aria-hidden="true" />}
+                                {allExpanded
+                                    ? t('course-page.comments.collapse-all')
+                                    : t('course-page.comments.expand-all')}
+                            </button>
+                        )}
+                    </>
+                }
             />
             {activeTab ? (
                 <>

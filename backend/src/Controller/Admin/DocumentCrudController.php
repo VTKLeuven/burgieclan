@@ -3,6 +3,7 @@
 namespace App\Controller\Admin;
 
 use App\Constants\AdminActionCsrf;
+use App\Constants\Feature;
 use App\Controller\Admin\Filter\EntityContainsFilter;
 use App\Controller\Admin\Filter\OutdatedFlagsFilter;
 use App\Entity\Course;
@@ -12,6 +13,8 @@ use App\Entity\Tag;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Repository\DocumentOutdatedFlagRepository;
+use App\Service\Feature\FeatureFlags;
+use App\Service\Toledo\ToledoDocumentMover;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -19,6 +22,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\BatchActionDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
@@ -29,6 +33,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGeneratorInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Vich\UploaderBundle\Form\Type\VichFileType;
@@ -54,7 +59,7 @@ class DocumentCrudController extends AbstractCrudController
         // Not on DocumentPendingCrudController, which inherits this: a document under review
         // cannot be flagged.
         if (self::class !== static::class) {
-            return parent::configureActions($actions);
+            return parent::configureActions($actions)->addBatchAction(self::moveToToledoAction());
         }
 
         $showFlags = Action::new('showOutdatedFlags', 'Show outdated flags')
@@ -73,7 +78,67 @@ class DocumentCrudController extends AbstractCrudController
         return parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $showFlags)
             ->add(Crud::PAGE_EDIT, $showFlags)
-            ->add(Crud::PAGE_EDIT, $clearFlags);
+            ->add(Crud::PAGE_EDIT, $clearFlags)
+            ->addBatchAction(self::moveToToledoAction());
+    }
+
+    private static function moveToToledoAction(): Action
+    {
+        return Action::new('batchMoveToToledo', 'Move to Toledo')
+            ->linkToCrudAction('batchMoveToToledo')
+            ->addCssClass('btn btn-secondary')
+            ->setIcon('fa-solid fa-right-left');
+    }
+
+    /**
+     * Moves the selected documents to the temporary Toledo tab, from the documents and the pending
+     * documents alike. They leave the regular site, see ToledoDocumentMover.
+     */
+    #[AdminRoute('/batch-move-to-toledo', name: 'batch_move_to_toledo', options: ['methods' => ['POST']])]
+    public function batchMoveToToledo(
+        AdminContext $adminContext,
+        BatchActionDto $batchActionDto,
+        EntityManagerInterface $entityManager,
+        ToledoDocumentMover $mover,
+        FeatureFlags $features,
+        AdminUrlGenerator $adminUrlGenerator,
+    ): RedirectResponse {
+        // Back to the list as it was filtered, for the next batch. Only its path and query are
+        // used, so a forged Referer cannot lead off the admin.
+        $referer = parse_url((string) $adminContext->getRequest()->headers->get('referer'));
+        $index = is_array($referer) && 1 === preg_match('#^/admin/document(-pending)?$#', $referer['path'] ?? '')
+            ? $referer['path'] . (isset($referer['query']) ? '?' . $referer['query'] : '')
+            : $adminUrlGenerator->unsetAll()->setController(static::class)->setAction(Crud::PAGE_INDEX)->generateUrl();
+        $csrfTokenId = 'ea-batch-action-' . $batchActionDto->getName() . '-' . $batchActionDto->getEntityFqcn();
+        if (!$this->isCsrfTokenValid($csrfTokenId, $batchActionDto->getCsrfToken())) {
+            $this->addFlash('danger', 'Invalid CSRF token, nothing was moved.');
+
+            return $this->redirect($index);
+        }
+        if ($batchActionDto->getEntityFqcn() !== $adminContext->getEntity()->getFqcn()) {
+            throw new BadRequestHttpException();
+        }
+
+        $result = $mover->move(
+            $entityManager->getRepository(Document::class)->findBy(['id' => $batchActionDto->getEntityIds()])
+        );
+        if ($result['moved'] > 0) {
+            $this->addFlash('success', sprintf('%d document(s) moved to Toledo.', $result['moved']));
+            if (!$features->isEnabled(Feature::TOLEDO)) {
+                $this->addFlash('warning', 'The Toledo tab is switched off, so students cannot see them yet (Features).');
+            }
+        }
+        if ([] !== $result['failed']) {
+            $this->addFlash(
+                'warning',
+                sprintf(
+                    'Not moved, because the file is missing or shared with another document: %s.',
+                    implode(', ', array_map(htmlspecialchars(...), $result['failed']))
+                )
+            );
+        }
+
+        return $this->redirect($index);
     }
 
     /**
@@ -229,6 +294,7 @@ class DocumentCrudController extends AbstractCrudController
         return $filters
             ->add('name')
             ->add('year')
+            ->add('createdAt')
             ->add(EntityContainsFilter::new('course', Course::class))
             ->add(EntityContainsFilter::new('category', DocumentCategory::class))
             ->add(EntityContainsFilter::new('tags', Tag::class))

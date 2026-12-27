@@ -1343,6 +1343,20 @@
   to { transform: scaleX(1); opacity: 0; }
 }
 
+/* A bar whose end is not known yet: a zip waiting its turn (ZipDownloads). */
+@keyframes vtk-progress-indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+@utility progress-indeterminate {
+  width: 33%;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--color-primary);
+  animation: vtk-progress-indeterminate 1.4s ease-in-out infinite;
+}
+
 @utility nav-progress-run {
   height: 100%;
   background: var(--color-primary);

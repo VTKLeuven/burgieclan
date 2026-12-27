@@ -9,6 +9,7 @@ use App\Repository\ExchangeDestinationRepository;
 use App\Repository\ExchangeReportRepository;
 use App\Repository\FaqQuestionRepository;
 use App\Repository\LegacySiteClickRepository;
+use DateTimeImmutable;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminDashboard;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Assets;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
@@ -23,6 +24,9 @@ use Symfony\Component\Security\Core\User\UserInterface;
 #[AdminDashboard(routePath: '/admin', routeName: 'admin')]
 class DashboardController extends AbstractDashboardController
 {
+    /** How far back "Move recent documents" looks; the filter in the list can be changed. */
+    private const RECENT_DOCUMENTS = '-14 days midnight';
+
     public function __construct(
         private readonly DocumentRepository $documentRepository,
         private readonly ExchangeReportRepository $exchangeReportRepository,
@@ -131,6 +135,26 @@ class DashboardController extends AbstractDashboardController
             $pendingDocumentsMenu->setBadge($amountPending, 'danger');
         }
         yield $documentsMenu;
+        // Temporary, while Toledo is down: what students shared, and the way to move there what was
+        // approved as a regular document in the meantime (the "Move to Toledo" batch action).
+        yield MenuItem::subMenu('Toledo', 'fa-solid fa-box-open')
+            ->setSubItems(
+                [
+                    MenuItem::linkTo(ToledoItemCrudController::class, 'Files and links', 'fa-solid fa-list'),
+                    MenuItem::linkTo(DocumentCrudController::class, 'Move recent documents', 'fa-solid fa-right-left')
+                        ->setQueryParameter(
+                            'filters',
+                            [
+                                'createdAt' => [
+                                    'comparison' => '>=',
+                                    'value' => (new DateTimeImmutable(self::RECENT_DOCUMENTS))->format('Y-m-d\TH:i'),
+                                ],
+                                'under_review' => '0',
+                            ]
+                        )
+                        ->setQueryParameter('sort', ['createdAt' => 'DESC']),
+                ]
+            );
         // Moderators review what students share about their exchange, and the universities they add.
         $exchangeReportsMenu = MenuItem::linkTo(ExchangeReportCrudController::class, 'Reports', 'fa-solid fa-comment-dots');
         $exchangeDestinationsMenu = MenuItem::linkTo(ExchangeDestinationCrudController::class, 'Destinations', 'fa-solid fa-building-columns');

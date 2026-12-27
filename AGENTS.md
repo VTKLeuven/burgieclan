@@ -190,11 +190,21 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   worker does not reload code: `docker compose restart worker` after changing a handler. Prod: PRODUCTION.md.
 - **Zip downloads**: `POST /api/zip` (`DownloadZipController`) never builds in the request: a whole program
   takes minutes. It answers 200 with a signed link when the zip (cached by content hash, `ZipExportBuilder`) is
-  there, otherwise queues `BuildZipExport` on the `zips` transport and answers 202 with progress; the page asks
-  again every few seconds (`useDownloadContent`). The `zip-worker` container consumes it; `zip_export_job`
+  there, otherwise queues `BuildZipExport` on the `zips` transport and answers 202 with progress; the browser asks
+  again every few seconds (`frontend/src/utils/zipDownloads.ts`, outside any component, so leaving the page does not
+  end the download; `ZipDownloads` is the card that shows it). `documentCategories` limits a zip to some folders.
+  Everything the hash covers must be read in a fixed order: a row moves on disk with every counted download, and a
+  hash that changes rebuilds the zip while the page waits. The `zip-worker` container consumes it; `zip_export_job`
   (`ZipExportJobs`, plain SQL) tells a request what the worker is doing. Programs downloaded in the last 30 days
   are rebuilt the night after a change (`ZipPrewarmListener`, `RebuildProgramZip`). In tests `zips` is `sync://`.
   Restart `zip-worker` after changing the builder or handler.
+- **Toledo** (`/toledo`, temporary, while KU Leuven's Toledo is down): files and links students share per course,
+  apart from `Document` on purpose, so nothing of it reaches search, zips, course pages or notifications.
+  `ToledoItem` stores no uploader and the API only gives the day it was added: sharing is anonymous, also to admins.
+  No review; moderators delete afterwards (admin, Toledo). Files live under `toledo/` in the documents storage
+  (`ToledoFileStore`), deleted with their item (`ToledoFileCleanup`). `ToledoDocumentMover` moves approved
+  documents there (batch action "Move to Toledo"). Two `Feature` switches: `toledo` (the whole tab and its API) and
+  `toledo_block_videos` (refuses video uploads).
 - **Course notifications**: a favourite course ("Mijn vakken") is a followed course; `User::$mutedCourses` holds
   the exceptions (the bell next to the star). `CourseNotifier` fans out with one DBAL statement per event from
   `CourseNotificationListener` (document out of review, course comment, exam started) and from

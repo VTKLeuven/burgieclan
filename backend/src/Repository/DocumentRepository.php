@@ -116,6 +116,9 @@ class DocumentRepository extends ServiceEntityRepository
             ->andWhere('d.file_name IS NOT NULL')
             ->andWhere('d.under_review = false')
             ->setParameter('course', $course)
+            // Always the same order: zips are cached by a hash of this list. Without one Postgres
+            // may answer in the order of the rows on disk, which every counted download changes.
+            ->orderBy('d.id', 'ASC')
             ->getQuery()
             ->getResult();
     }

@@ -131,6 +131,9 @@ export const ALLOWED_FILE_EXTENSIONS = [
     '.mp4'
 ] as const;
 
+/** Mirrors UploadedFileValidator::VIDEO_EXTENSIONS in the backend. Documents take .mp4 only; the Toledo tab all of them. */
+export const VIDEO_EXTENSIONS: readonly string[] = ['.mp4', '.m4v', '.mov', '.webm', '.mkv', '.avi', '.mpg', '.mpeg'];
+
 export const ALLOWED_ACCEPT_STRING = [
     ...ALLOWED_MIME_TYPES,
     ...ALLOWED_FILE_EXTENSIONS

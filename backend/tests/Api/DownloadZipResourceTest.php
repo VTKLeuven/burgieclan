@@ -11,6 +11,7 @@ use App\Factory\ProgramFactory;
 use App\Factory\UserFactory;
 use App\Message\RebuildProgramZip;
 use App\MessageHandler\BuildZipExportHandler;
+use App\Repository\DocumentRepository;
 use App\Service\ZipExport\ZipExportBuilder;
 use App\Service\ZipExport\ZipExportJobs;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
@@ -442,6 +443,67 @@ class DownloadZipResourceTest extends ApiTestCase
         save($fresh);
 
         $this->assertNotSame($first, $this->requestExport($payload), 'A moved document needs a new zip');
+    }
+
+    public function testOneFolderOfACourse(): void
+    {
+        $course = CourseFactory::createOne(['name' => 'Analyse']);
+        $exams = DocumentCategoryFactory::createOne(['name_en' => 'Exams']);
+        $summaries = DocumentCategoryFactory::createOne(['name_en' => 'Summaries']);
+        foreach ([['Examen 2024', $exams], ['Samenvatting', $summaries]] as [$name, $category]) {
+            DocumentFactory::createOne(
+                [
+                'name' => $name,
+                'course' => $course,
+                'category' => $category,
+                'file_name' => $this->storeFile('zip-folder-' . md5($name) . '.pdf', "%PDF-1.7\n$name"),
+                'under_review' => false,
+                ]
+            );
+        }
+        $payload = ['courses' => ['/api/courses/' . $course->getId()]];
+
+        $zip = $this->downloadZip($payload + ['documentCategories' => ['/api/document_categories/' . $exams->getId()]]);
+
+        $this->assertNotFalse($zip->locateName('Analyse/Exams/Examen 2024.pdf'));
+        $this->assertNotContains('Samenvatting.pdf', $this->entryNames($zip));
+        $this->assertStringNotContainsString('Samenvatting', (string) $zip->getFromName('burgieclan-documents-index.html'));
+        $empty = DocumentCategoryFactory::createOne();
+        $this->postZip($payload + ['documentCategories' => ['/api/document_categories/' . $empty->getId()]])->assertStatus(204);
+        // The whole course is still its own zip.
+        $this->assertContains('Samenvatting.pdf', $this->entryNames($this->downloadZip($payload)));
+    }
+
+    /**
+     * Any update of a document, such as counting a download, moves its row in Postgres. The zip
+     * of the same content must keep its name all the same: a new one is built from scratch, which
+     * a page that waits for the old one sees as a zip that never gets ready.
+     */
+    public function testCountingADownloadKeepsTheZip(): void
+    {
+        $course = CourseFactory::createOne();
+        $first = null;
+        foreach (['a', 'b', 'c'] as $name) {
+            $document = DocumentFactory::createOne(
+                [
+                'course' => $course,
+                'file_name' => $this->storeFile("zip-order-$name.pdf", "%PDF-1.7\n$name"),
+                'under_review' => false,
+                ]
+            );
+            $first ??= $document;
+        }
+        // Read in the order the rows lie on disk, which Postgres is free to do at any time.
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        foreach (['enable_indexscan', 'enable_bitmapscan', 'enable_indexonlyscan'] as $setting) {
+            $connection->executeStatement("SET LOCAL $setting = off");
+        }
+        $payload = ['courses' => ['/api/courses/' . $course->getId()]];
+        $zip = $this->requestExport($payload);
+
+        self::getContainer()->get(DocumentRepository::class)->incrementDownloadCount([$first->getId()]);
+
+        $this->assertSame($zip, $this->requestExport($payload));
     }
 
     public function testZipCloseToExpiryIsRebuilt()

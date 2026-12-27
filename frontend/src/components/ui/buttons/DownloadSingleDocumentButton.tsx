@@ -13,7 +13,7 @@ interface DownloadButtonProps {
 }
 
 export default function DownloadSingleDocumentButton({document, fileSize, disabled = false,}: DownloadButtonProps) {
-    const { downloadContent, loading: isDownloading } = useDownloadContent();
+    const { downloadSingleDocument, loading: isDownloading } = useDownloadContent();
     const { t } = useTranslation();
 
     // Use the provided fileSize prop or format the document's fileSize
@@ -23,9 +23,7 @@ export default function DownloadSingleDocumentButton({document, fileSize, disabl
         e.stopPropagation(); // Prevent triggering parent click events (like expanding nodes)
         if (disabled || isDownloading) return;
 
-        downloadContent({
-            documents: [document]
-        });
+        void downloadSingleDocument(document);
     };
 
     return (

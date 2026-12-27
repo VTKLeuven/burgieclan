@@ -83,3 +83,10 @@ framework:
             policy: sliding_window
             limit: 30
             interval: '10 minutes'
+
+        # Sharing files and links on the Toledo tab (ToledoController), one request per file. High,
+        # because sharing a whole year of course material at once is what it is for.
+        toledo_share:
+            policy: sliding_window
+            limit: 500
+            interval: '1 hour'

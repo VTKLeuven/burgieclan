@@ -45,7 +45,7 @@ export default function CurriculumSearchResults({ hits, query }: { hits: CourseH
                     const alt = matchedAlternateTitle(course, query);
                     return (
                     <div
-                        key={`${program.id}:${course.id}`}
+                        key={[program.id, ...modules.map((node) => node.id), course.id].join(":")}
                         className="group/row vtk-list-row vtk-list-row-hover pr-2"
                     >
                         <BookOpen className="size-4 shrink-0 text-icon" aria-hidden="true" />

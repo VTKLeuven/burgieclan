@@ -2,53 +2,76 @@ import React from 'react';
 import { Download, LoaderCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import useDownloadContent from '@/hooks/useDownloadContent';
-import type { Program, Module, Course, Document } from '@/types/entities';
+import type { Program, Module, Course, Document, DocumentCategory } from '@/types/entities';
+import { courseTitle } from '@/utils/courseName';
+import { isZipRunning, startZipDownload, useZipDownload, zipKey, type ZipSelection } from '@/utils/zipDownloads';
 
 interface DownloadButtonProps {
     programs?: Program[];
     modules?: Module[];
     courses?: Course[];
     documents?: Document[];
+    /** Only this folder of the courses. */
+    category?: DocumentCategory;
     size?: number;
     className?: string;
     showText?: boolean;
 }
+
+const ids = (entities: { id: number }[]) => entities.map((entity) => entity.id);
 
 const DownloadButton: React.FC<DownloadButtonProps> = ({
     programs = [],
     modules = [],
     courses = [],
     documents = [],
+    category,
     size = 16,
     className = '',
     showText = false
 }) => {
     const { t } = useTranslation();
-    const { downloadContent, loading, zipProgress } = useDownloadContent();
+    const { downloadSingleDocument, loading: loadingDocument } = useDownloadContent();
 
+    const selection: ZipSelection = {
+        programIds: ids(programs),
+        moduleIds: ids(modules),
+        courseIds: ids(courses),
+        documentIds: ids(documents),
+        categoryIds: category ? [category.id] : [],
+    };
+    // The zip this button started, also when it was drawn anew since.
+    const zip = useZipDownload(zipKey(selection));
+    const loading = loadingDocument || isZipRunning(zip);
+
+    const containers = [...programs, ...modules, ...courses];
+    const hasContent = containers.length > 0 || documents.length > 0;
+    if (!hasContent) return null;
+
+    const name = containers.length === 1 && documents.length === 0
+        ? (courses.length === 1 ? courseTitle(courses[0]) : containers[0].name) || t('download.zip.documents')
+        : t('download.zip.documents');
+    const label = category?.name ? `${name} – ${category.name}` : name;
+
+    const title = category?.name ? t('download.folder', { name: category.name }) : t('download.download');
     // While the backend builds the zip: how far it is, which a whole program needs minutes for.
-    const busyLabel = zipProgress === null
+    const busyLabel = zip === undefined || !isZipRunning(zip)
         ? t('download.downloading')
-        : zipProgress.total > 0 && zipProgress.done > 0
-            ? t('download.zip-progress', { percent: Math.min(99, Math.floor(zipProgress.done / zipProgress.total * 100)) })
+        : zip.total > 0 && zip.done > 0
+            ? t('download.zip-progress', { percent: Math.min(99, Math.floor(zip.done / zip.total * 100)) })
             : t('download.zip-queued');
-
-    const hasContent = programs.length > 0 || modules.length > 0 || courses.length > 0 || documents.length > 0;
 
     const handleDownload = (e: React.MouseEvent) => {
         e.stopPropagation(); // Prevent triggering parent click events (like expanding nodes)
+        if (loading) return;
 
-        if (!hasContent || loading) return;
-
-        downloadContent({
-            programIds: programs.map(p => p.id),
-            moduleIds: modules.map(m => m.id),
-            courseIds: courses.map(c => c.id),
-            documents
-        });
+        // A single document goes straight to its file; only several need a zip.
+        if (containers.length === 0 && documents.length === 1) {
+            void downloadSingleDocument(documents[0]);
+            return;
+        }
+        startZipDownload(selection, label);
     };
-
-    if (!hasContent) return null;
 
     return (
         // Repeated row action, so the compact form is an icon button; the
@@ -57,8 +80,8 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
             type="button"
             onClick={handleDownload}
             disabled={loading}
-            title={showText ? undefined : (loading ? busyLabel : t('download.download'))}
-            aria-label={showText ? undefined : (loading ? busyLabel : t('download.download'))}
+            title={showText ? undefined : (loading ? busyLabel : title)}
+            aria-label={showText ? undefined : (loading ? busyLabel : title)}
             className={`${showText ? 'vtk-button' : 'vtk-icon-button'} ${className}`}
         >
             {loading ? (

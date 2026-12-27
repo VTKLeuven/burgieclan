@@ -5,6 +5,7 @@ namespace App\Controller\Api;
 use App\ApiResource\ZipApi;
 use App\Entity\Course;
 use App\Entity\Document;
+use App\Entity\DocumentCategory;
 use App\Entity\Module;
 use App\Entity\Program;
 use App\Message\BuildZipExport;
@@ -21,7 +22,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use Symfonycasts\MicroMapper\MicroMapperInterface;
 
 /**
- * Hands out a zip of programs, modules, courses and/or documents.
+ * Hands out a zip of programs, modules, courses and/or documents, the first three optionally
+ * limited to some document categories (only the exams of a course).
  *
  *  - 200 {"url": "..."}: the zip is ready; a short-lived link to download it straight from
  *    storage, the same way single documents are served (see DocumentFileUrlGenerator).
@@ -56,13 +58,15 @@ final class DownloadZipController extends AbstractController
             )
         );
 
-        $plan = $this->builder->plan($programs, $modules, $courses, $documents);
+        $categories = $this->mapEntities($zipApi->documentCategories, DocumentCategory::class);
+
+        $plan = $this->builder->plan($programs, $modules, $courses, $documents, $categories);
         if (null === $plan) {
             return new Response('No content to zip', Response::HTTP_NO_CONTENT);
         }
 
         // A whole program: keep its zip ready from now on (ZipPrewarmListener).
-        if (1 === \count($programs) && [] === $modules && [] === $courses && [] === $documents) {
+        if (1 === \count($programs) && [] === $modules && [] === $courses && [] === $documents && [] === $categories) {
             $this->jobs->markProgramWanted((int) $programs[0]->getId());
         }
 
@@ -75,6 +79,7 @@ final class DownloadZipController extends AbstractController
                         array_map(fn (Course $course) => (int) $course->getId(), $plan->courses),
                         array_map(fn (Document $document) => (int) $document->getId(), $plan->documents),
                         $plan->hash,
+                        array_map(fn (DocumentCategory $category) => (int) $category->getId(), $plan->categories),
                     )
                 );
             }

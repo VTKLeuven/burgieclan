@@ -58,7 +58,10 @@ import {
     type VtkPolls,
     type AppNotification,
     type AppNotificationType,
-    type NotificationFeed
+    type NotificationFeed,
+    type ToledoCourse,
+    type ToledoCourseCount,
+    type ToledoCourseDetail
 } from '@/types/entities';
 
 type ApiRecord = Record<string, unknown>;
@@ -1099,5 +1102,40 @@ export function convertToAthensCourseDetail(value: unknown): AthensCourseDetail 
             };
         }),
         register: convertToAthensRegisterInfo(data.register),
+    };
+}
+
+function convertToToledoCourse(value: unknown): ToledoCourse {
+    const data = toRecord(value, 'ToledoCourse');
+    return {
+        id: num(data.id),
+        code: str(data.code),
+        name: str(data.name),
+        nameNl: str(data.nameNl),
+        nameEn: str(data.nameEn),
+    };
+}
+
+export function convertToToledoOverview(value: unknown): ToledoCourseCount[] {
+    const data = toRecord(value, 'ToledoOverview');
+    return records(data.courses).map((course) => ({
+        ...convertToToledoCourse(course),
+        files: num(course.files),
+        links: num(course.links),
+    }));
+}
+
+export function convertToToledoCourseDetail(value: unknown): ToledoCourseDetail {
+    const data = toRecord(value, 'ToledoCourseDetail');
+    return {
+        course: convertToToledoCourse(data.course),
+        items: records(data.items).map((item) => ({
+            id: num(item.id),
+            title: str(item.title),
+            url: typeof item.url === 'string' ? item.url : null,
+            extension: typeof item.extension === 'string' ? item.extension : null,
+            size: numOrNull(item.size),
+            addedOn: str(item.addedOn),
+        })),
     };
 }

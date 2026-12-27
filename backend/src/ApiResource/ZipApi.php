@@ -86,6 +86,12 @@ use ArrayObject;
                                             'format' => 'iri-reference',
                                             'example' => ['/api/documents/1']
                                         ],
+                                        'documentCategories' => [
+                                            'type' => 'array',
+                                            'format' => 'iri-reference',
+                                            'description' => 'Only these folders of the programs, modules and courses',
+                                            'example' => ['/api/document_categories/1']
+                                        ],
                                     ],
                                 ],
                             ],
@@ -118,4 +124,11 @@ class ZipApi
      * @var DocumentApi[]
      */
     public array $documents = [];
+
+    /**
+     * Limits the programs, modules and courses to these folders; empty for everything.
+     *
+     * @var DocumentCategoryApi[]
+     */
+    public array $documentCategories = [];
 }

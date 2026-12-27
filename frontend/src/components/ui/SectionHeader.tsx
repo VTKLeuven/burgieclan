@@ -26,7 +26,8 @@ export default function SectionHeader({
 }) {
     return (
         <div className={cn('mb-3', className)}>
-            <div className="flex min-h-8 items-center justify-between gap-3">
+            {/* On a phone the actions move below a title they would otherwise squeeze to nothing. */}
+            <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <div className="flex min-w-0 items-center gap-2 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon">
                     {icon}
                     <Heading id={id} className="m-0 truncate text-body font-semibold text-fg">
@@ -34,7 +35,7 @@ export default function SectionHeader({
                     </Heading>
                     {count !== undefined && <span className="text-body text-fg-muted tabular">{count}</span>}
                 </div>
-                {action && <div className="flex shrink-0 items-center gap-1.5">{action}</div>}
+                {action && <div className="ml-auto flex shrink-0 items-center gap-1.5">{action}</div>}
             </div>
             {description && <p className="m-0 max-w-[68ch] text-small text-fg-muted">{description}</p>}
         </div>

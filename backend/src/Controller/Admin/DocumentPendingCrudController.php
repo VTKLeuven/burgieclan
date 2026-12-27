@@ -102,6 +102,7 @@ class DocumentPendingCrudController extends DocumentCrudController
                 'batchApprove',
                 'batchDownload',
                 'batchMerge',
+                'batchMoveToToledo',
                 Action::BATCH_DELETE,
                 ]
             )

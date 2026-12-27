@@ -258,6 +258,13 @@
                 "title": "Opmerking verwijderen?",
                 "description": "Je opmerking wordt definitief verwijderd. Dit kan je niet ongedaan maken.",
                 "submit": "Verwijderen"
+            },
+            "export": {
+                "title": "Download alle opmerkingen als tekstbestand",
+                "file-name": "vakevaluatie",
+                "intro": "Opmerkingen van studenten op Burgieclan (VTK Leuven), gedownload op {{date}}. Elke opmerking is de mening van één student.",
+                "rating": "Beoordeling over alle jaren: {{average}} op 5 (aantal beoordelingen: {{count}})",
+                "error": "De opmerkingen konden niet allemaal geladen worden. Probeer het opnieuw."
             }
         },
         "documents": {
@@ -326,11 +333,28 @@
         "download-error": "Downloaden mislukt.",
         "as-pdf": "PDF",
         "as-pdf-title": "Download als PDF",
-        "zip-preparing": "De zip wordt klaargemaakt. Voor een hele richting duurt dat een paar minuten; laat deze pagina open, de download start vanzelf.",
         "zip-progress": "Zip klaarmaken… {{percent}}%",
         "zip-queued": "Zip klaarmaken…",
-        "zip-failed": "De zip kon niet gemaakt worden. Probeer het over een paar minuten opnieuw.",
-        "zip-timeout": "De zip is nog niet klaar. Probeer het later opnieuw; hij wordt intussen verder gemaakt."
+        "folder": "Download alles in {{name}}",
+        "zip": {
+            "title": "Downloads",
+            "documents": "Geselecteerde documenten",
+            "queued": "Zip aangevraagd, het bouwen begint zo…",
+            "building": "Zip maken: {{done}} van {{total}} bestanden",
+            "finishing": "Bijna klaar, de zip wordt opgeslagen…",
+            "ready": "Klaar. De download is gestart.",
+            "hint": "Je kan verder surfen op Burgieclan. De download start vanzelf.",
+            "again": "Start er niets? Download opnieuw",
+            "retry": "Probeer opnieuw",
+            "cancel": "Niet meer op deze zip wachten",
+            "close": "Sluiten",
+            "failure": {
+                "failed": "De zip kon niet gemaakt worden. Probeer het over een paar minuten opnieuw.",
+                "timeout": "De zip is nog niet klaar. Hij wordt intussen verder gemaakt, probeer het later opnieuw.",
+                "empty": "Er zijn hier geen bestanden om te downloaden.",
+                "error": "Downloaden mislukt."
+            }
+        }
     },
     "favorites": {
         "add-favorite": "Voeg toe aan favorieten",
@@ -1980,6 +2004,77 @@
                 "less": "Minder"
             },
             "no_reviews": "Nog geen reviews"
+        }
+    },
+    "toledo": {
+        "nav": "Toledo",
+        "title": "Toledo",
+        "intro": "Toledo ligt tijdelijk plat. Deel hier het lesmateriaal dat je al gedownload had, en vind per vak terug wat anderen deelden. Dit staat los van de samenvattingen en examens op de rest van Burgieclan.",
+        "anonymous": "Delen is anoniem: Burgieclan bewaart niet wie iets toevoegt.",
+        "share": "Materiaal delen",
+        "search": "Zoek een vak",
+        "my_courses": "Mijn vakken",
+        "all_courses": "Alle vakken met materiaal",
+        "files_one": "1 bestand",
+        "files_other": "{{count}} bestanden",
+        "links_one": "1 link",
+        "links_other": "{{count}} links",
+        "nothing_yet": "Nog niets",
+        "empty": "Er is nog niets gedeeld. Heb jij nog lesmateriaal staan?",
+        "no_match": "Geen vak met materiaal gevonden voor \"{{query}}\".",
+        "load_failed": "Het materiaal kon niet geladen worden. Probeer het later opnieuw.",
+        "course": {
+            "empty": "Voor dit vak is nog niets gedeeld.",
+            "search": "Zoek in dit vak",
+            "no_match": "Niets gevonden.",
+            "files": "Bestanden",
+            "links": "Links",
+            "to_course": "Naar de vakpagina",
+            "open_failed": "Het bestand kon niet geopend worden.",
+            "added": "Toegevoegd op {{date}}"
+        },
+        "form": {
+            "title": "Materiaal delen",
+            "files_tab": "Bestanden",
+            "link_tab": "Link",
+            "course": "Vak",
+            "course_placeholder": "Zoek op naam of vakcode",
+            "course_hint": "Geldt voor alle bestanden. Hoort er een bij een ander vak? Klik dan op het vak naast dat bestand.",
+            "drop": "Sleep bestanden of een hele map hierheen, of",
+            "choose": "kies bestanden",
+            "types": "Max. {{size}} MB per bestand. Documenten, afbeeldingen, archieven, code en video's.",
+            "types_no_video": "Max. {{size}} MB per bestand. Documenten, afbeeldingen, archieven en code; geen video's.",
+            "skipped_one": "1 bestand overgeslagen: {{names}}",
+            "skipped_other": "{{count}} bestanden overgeslagen: {{names}}",
+            "skipped_hint": "Te groot of een type dat hier niet kan.",
+            "skipped_hint_no_video": "Te groot, een video of een type dat hier niet kan.",
+            "choose_course": "Kies een vak",
+            "remove": "Verwijderen uit de lijst",
+            "url": "Link",
+            "title_label": "Titel (niet verplicht)",
+            "title_placeholder": "Bv. Google Drive met alle slides",
+            "submit_files_one": "1 bestand delen",
+            "submit_files_other": "{{count}} bestanden delen",
+            "submit_files_zero": "Bestanden delen",
+            "submit_link": "Link delen",
+            "uploading": "{{done}} van {{total}} verwerkt",
+            "stop": "Stoppen",
+            "duplicate": "Stond er al",
+            "shared_one": "1 bestand gedeeld. Bedankt!",
+            "shared_other": "{{count}} bestanden gedeeld. Bedankt!",
+            "all_duplicate": "Alles stond er al.",
+            "link_shared": "Link gedeeld. Bedankt!",
+            "link_duplicate": "Die link stond al bij dit vak.",
+            "errors": {
+                "video": "Video's kunnen niet geüpload worden",
+                "file": "Dit type bestand kan niet",
+                "size": "Te groot",
+                "course": "Kies een vak",
+                "url": "Geef een volledig webadres dat begint met https://",
+                "rate": "Je deelt heel veel tegelijk. Probeer het later opnieuw.",
+                "unavailable": "Toledo staat momenteel uit",
+                "other": "Mislukt, probeer opnieuw"
+            }
         }
     }
 }

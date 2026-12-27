@@ -31,6 +31,10 @@ class FeatureGateListener
         Feature::EXCHANGE->value => [
             'api_exchange_',
         ],
+        Feature::TOLEDO->value => [
+            'api_toledo_',
+            'toledo_file_signed',
+        ],
     ];
 
     public function __construct(private readonly FeatureFlags $flags) {}
