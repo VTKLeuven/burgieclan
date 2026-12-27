@@ -5,13 +5,13 @@ import { UploadField } from '@/components/upload/UploadField';
 import UploadTagFilter from '@/components/upload/UploadTagFilter';
 import { useUser } from '@/components/UserContext';
 import { useFormFields } from '@/hooks/useFormFields';
-import { COURSE_SEARCH_MIN_LENGTH, useCourseSearch } from '@/hooks/useCourseSearch';
+import { loadCourseIndex, useCourseIndex, useCourseSearch } from '@/hooks/useCourseSearch';
 import { useYearOptions } from '@/hooks/useYearOptions';
 import { Course, DocumentCategory } from '@/types/entities';
 import { UploadFormData } from '@/types/upload';
 import { getSuggestedNameFromFilename } from '@/utils/documentNameSuggestion';
 import { documentSchema } from '@/utils/validation/documentSchema';
-import { courseTitle } from '@/utils/courseName';
+import { courseTitle, sortCoursesByName } from '@/utils/courseName';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useForm, useWatch, type FieldError } from 'react-hook-form';
@@ -61,31 +61,32 @@ export default function UploadForm({
     const {
         courses,
         isSearching: isSearchingCourses,
-        error: courseSearchError,
+        failed: courseSearchFailed,
     } = useCourseSearch(courseQuery);
+    const { courses: allCourses } = useCourseIndex();
+    useEffect(loadCourseIndex, []);
     const yearOptions = useYearOptions();
     const initialCourse = initialData?.course;
 
-    const availableCourses = useMemo(
-        () => (initialCourse && !courses.some(course => course.id === initialCourse.id)
-            ? [initialCourse, ...courses]
-            : courses),
-        [courses, initialCourse],
-    );
+    // Before anything is typed: the course the form was opened from and the reader's own ones.
+    const availableCourses = useMemo(() => {
+        if (courseQuery.trim() !== '') return courses;
+        const own = sortCoursesByName(user?.favoriteCourses ?? [], i18n.language);
+        return initialCourse ? [initialCourse, ...own.filter(course => course.id !== initialCourse.id)] : own;
+    }, [courseQuery, courses, initialCourse, user?.favoriteCourses, i18n.language]);
 
-    // Sort the small result set by its localized display label, including accents.
+    // In the order of the search: the best match first.
     const courseOptions = useMemo(() => {
-        return availableCourses
-            .map(course => ({
+        return availableCourses.map(course => {
+            const title = courseTitle(course) || course.name;
+            return {
                 id: course.id,
-                name: (() => {
-                    const title = courseTitle(course) || course.name;
-                    if (title && course.code) return `${title} (${course.code})`;
-                    return title || course.code || `${t('upload.form.course.label')} #${course.id}`;
-                })(),
-            }))
-            .sort((a, b) => a.name.localeCompare(b.name, i18n.language));
-    }, [availableCourses, i18n.language, t]);
+                name: title && course.code
+                    ? `${title} (${course.code})`
+                    : title || course.code || `${t('upload.form.course.label')} #${course.id}`,
+            };
+        });
+    }, [availableCourses, t]);
 
     const categoryOptions = useMemo(() => {
         return categories.map(cat => ({
@@ -102,9 +103,10 @@ export default function UploadForm({
     const selectedParts = useMemo(() => watchedParts ?? [], [watchedParts]);
 
     const selectedCourseParts = useMemo(() => {
-        const matched = availableCourses.find(course => course.id === watchedCourseId);
+        const matched = allCourses?.find(course => course.id === watchedCourseId)
+            ?? (initialCourse?.id === watchedCourseId ? initialCourse : undefined);
         return matched?.parts ?? [];
-    }, [availableCourses, watchedCourseId]);
+    }, [allCourses, initialCourse, watchedCourseId]);
 
     const allPartsSelected = selectedCourseParts.length > 0
         && selectedCourseParts.every(part => selectedParts.includes(part));
@@ -170,7 +172,7 @@ export default function UploadForm({
 
     return (
         <form id="upload-form" onSubmit={handleSubmit(onSubmit)}>
-            {(error || courseSearchError) && (
+            {(error || courseSearchFailed) && (
                 <div className="mb-4">
                     <Text className="vtk-error-text">{error || t('form.errors.fetch_failed')}</Text>
                 </div>
@@ -197,9 +199,8 @@ export default function UploadForm({
                         name="course"
                         control={control}
                         disabled={isLoading}
-                        placeholder={t('upload.form.course.placeholder', { count: COURSE_SEARCH_MIN_LENGTH })}
+                        placeholder={t('upload.form.course.placeholder')}
                         onQueryChange={setCourseQuery}
-                        minimumQueryLength={COURSE_SEARCH_MIN_LENGTH}
                         optionsLoading={isSearchingCourses}
                     />
                 </div>

@@ -196,8 +196,17 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   Everything the hash covers must be read in a fixed order: a row moves on disk with every counted download, and a
   hash that changes rebuilds the zip while the page waits. The `zip-worker` container consumes it; `zip_export_job`
   (`ZipExportJobs`, plain SQL) tells a request what the worker is doing. Programs downloaded in the last 30 days
-  are rebuilt the night after a change (`ZipPrewarmListener`, `RebuildProgramZip`). In tests `zips` is `sync://`.
+  are rebuilt the night after a change (`ZipPrewarmListener`, `RebuildProgramZip`). A course is rebuilt a minute after
+  someone changed its documents through the site (`RebuildCourseZip`), on the `zip_prewarm` queue, which the same
+  worker only reads when `zips` is empty; `ZipExportJobs::courseZipReady()` has the zip before the previous one deleted.
+  In tests `zips` is `sync://` and both kinds of rebuild are in memory.
   Restart `zip-worker` after changing the builder or handler.
+- **Searching courses** happens in the browser, on every letter: `/api/course_index` (`CourseIndexController`) is every
+  course with only its titles, code and parts, fetched once per tab (`useCourseSearch.ts`) and searched by
+  `utils/courseSearch.ts`, which ranks like `SearchRank` and adds initials ("E&P") and typing mistakes. Change the two
+  together. The palette asks `/api/search` for everything else, from three letters.
+- **Feedback** is Dopl's public form in an iframe (`FeedbackDialog`, opened with `openFeedback()`). Closing hides the
+  iframe instead of removing it, because what was typed only exists in there.
 - **Toledo** (`/toledo`, temporary, while KU Leuven's Toledo is down): files and links students share per course,
   apart from `Document` on purpose, so nothing of it reaches search, zips, course pages or notifications.
   `ToledoItem` stores no uploader and the API only gives the day it was added: sharing is anonymous, also to admins.

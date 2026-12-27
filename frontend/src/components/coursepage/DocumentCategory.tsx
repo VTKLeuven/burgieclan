@@ -72,8 +72,8 @@ function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyT
                         {countLabel}
                     </span>
                 </button>
-                <span className="grid size-8 shrink-0 place-items-center">
-                    {count > 0 && <DownloadButton courses={[course]} category={category} size={16} />}
+                <span className="flex min-w-8 shrink-0 justify-end sm:w-24">
+                    {count > 0 && <DownloadButton courses={[course]} category={category} size={16} showSize />}
                 </span>
             </div>
 

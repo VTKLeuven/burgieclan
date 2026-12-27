@@ -1,6 +1,7 @@
 'use client';
 
 import CurriculumPanel from '@/components/curriculum/CurriculumPanel';
+import FeedbackDialog from '@/components/header/FeedbackDialog';
 import GlobalSearch from '@/components/layout/GlobalSearch';
 import MobileNav from '@/components/layout/MobileNav';
 import NavigationProgress from '@/components/layout/NavigationProgress';
@@ -64,6 +65,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </div>
             <MobileNav />
             <GlobalSearch />
+            <FeedbackDialog />
         </div>
     );
 }

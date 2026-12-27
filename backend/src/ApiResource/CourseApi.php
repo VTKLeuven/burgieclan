@@ -192,6 +192,13 @@ class CourseApi extends BaseEntityApi
     public array $documentCounts = [];
 
     /**
+     * @var array<int, int> Map of category ID to the size of its files in bytes: what
+     *                      downloading that folder comes down to, and all of them the course
+     */
+    #[Groups([SerializationGroups::COURSE_GET])]
+    public array $documentSizes = [];
+
+    /**
      * @var array<int, int> Map of category ID to the number of documents the identical and older
      *                      courses hold there, which the category page lists below this course's own
      */

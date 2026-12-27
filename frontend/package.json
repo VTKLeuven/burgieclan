@@ -31,7 +31,6 @@
     "@tiptap/y-tiptap": "^3.0.9",
     "clsx": "^2.1.1",
     "file-type": "^22.0.0",
-    "fuse.js": "^7.1.0",
     "i18next": "^26.0.0",
     "i18next-resources-to-backend": "^1.2.1",
     "jspdf": "^4.2.1",

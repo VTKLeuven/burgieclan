@@ -2,7 +2,7 @@
 
 import ComboboxController from '@/components/ui/ComboboxController';
 import { useUser } from '@/components/UserContext';
-import { COURSE_SEARCH_MIN_LENGTH, useCourseSearch } from '@/hooks/useCourseSearch';
+import { useCourseSearch } from '@/hooks/useCourseSearch';
 import type { Course } from '@/types/entities';
 import { courseTitle, sortCoursesByName } from '@/utils/courseName';
 import { useMemo, useState } from 'react';
@@ -25,15 +25,13 @@ export default function CoursePicker({ value, onChange, disabled }: {
     const { user } = useUser();
     const [query, setQuery] = useState('');
     const { courses: found, isSearching } = useCourseSearch(query);
-    const searching = query.trim().length >= COURSE_SEARCH_MIN_LENGTH;
+    const searching = query.trim() !== '';
 
     const courses = useMemo<PickedCourse[]>(() => {
         if (searching) return found;
         const own = sortCoursesByName(user?.favoriteCourses ?? [], i18n.language);
-        const all = value && !own.some((course) => course.id === value.id) ? [value, ...own] : own;
-        const needle = query.trim().toLowerCase();
-        return needle ? all.filter((course) => courseLabel(course).toLowerCase().includes(needle)) : all;
-    }, [searching, found, user?.favoriteCourses, i18n.language, value, query]);
+        return value && !own.some((course) => course.id === value.id) ? [value, ...own] : own;
+    }, [searching, found, user?.favoriteCourses, i18n.language, value]);
 
     const options = useMemo(() => courses.map((course) => ({ id: course.id, name: courseLabel(course) })), [courses]);
 
@@ -44,7 +42,7 @@ export default function CoursePicker({ value, onChange, disabled }: {
             value={value?.id}
             options={options}
             onQueryChange={setQuery}
-            optionsLoading={searching && isSearching}
+            optionsLoading={isSearching}
             onChange={(id) => onChange(courses.find((course) => course.id === id) ?? null)}
             onBlur={() => {}}
             disabled={disabled}

@@ -79,7 +79,7 @@
             },
             "course": {
                 "label": "Course",
-                "placeholder": "Search by course name or code (min. {{count}} characters)"
+                "placeholder": "Search by course name, initials or code"
             },
             "category": {
                 "label": "Category"
@@ -335,6 +335,7 @@
         "as-pdf-title": "Download as PDF",
         "zip-progress": "Preparing zip… {{percent}}%",
         "zip-queued": "Preparing zip…",
+        "size": "{{action}} ({{size}})",
         "folder": "Download everything in {{name}}",
         "zip": {
             "title": "Downloads",
@@ -964,6 +965,7 @@
         }
     },
     "shell": {
+        "settings": "Settings",
         "theme": "Theme",
         "theme_light": "Light",
         "theme_dark": "Dark",

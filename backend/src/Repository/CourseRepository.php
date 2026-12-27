@@ -93,6 +93,26 @@ class CourseRepository extends ServiceEntityRepository
     }
 
     /**
+     * Every course, by title, with empty fields left out to keep the list small.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function findIndex(): array
+    {
+        $rows = $this->createQueryBuilder('c')
+            ->select('c.id, c.code, c.name, c.nameNl, c.nameEn, c.language, c.parts')
+            ->orderBy('c.name', 'ASC')
+            ->addOrderBy('c.id', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(
+            static fn (array $row): array => array_filter($row, static fn (mixed $value): bool => null !== $value && '' !== $value && [] !== $value),
+            $rows
+        );
+    }
+
+    /**
      * @param array<string, mixed> $row
      */
     private static function rank(string $query, array $row): ?float

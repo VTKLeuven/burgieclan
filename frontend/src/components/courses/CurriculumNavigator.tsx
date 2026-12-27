@@ -15,10 +15,9 @@ import { HydraCollection, useApi } from '@/hooks/useApi';
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Course, Module, Program } from '@/types/entities';
 import { convertToProgram } from "@/utils/convertToEntity";
-import { matchedAlternateTitle } from '@/utils/courseName';
+import { searchCourses } from '@/utils/courseSearch';
 import { filtersFromParams, isEmptySearch, paramsFromFilters } from '@/utils/courseSearchParams';
 import { programQualifier, shortProgramName } from '@/utils/curriculumLabels';
-import { courseMatchesFilters, initializeFuseInstances } from '@/utils/curriculumSearchUtils';
 import { ChevronRight, GraduationCap } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -45,18 +44,27 @@ function flatten(programs: Program[]): CourseHit[] {
   return hits;
 }
 
-/** The courses that match, those only found by their other-language title last. */
+const passesFilters = (course: Course, filters: SearchFilters, favorites: Course[]): boolean => {
+  const { semester, minCredits, maxCredits, showOnlyFavorites } = filters;
+  if (minCredits && course.credits && course.credits < minCredits) return false;
+  if (maxCredits && course.credits && course.credits > maxCredits) return false;
+  if (semester && !course.semesters?.some((name) => name.toLowerCase() === `semester ${semester}`)) return false;
+  return !showOnlyFavorites || favorites.some((favorite) => favorite.id === course.id);
+};
+
+/** The courses that match, the best first, each with every branch it is found in. */
 function search(hits: CourseHit[], filters: SearchFilters, favorites: Course[]): CourseHit[] {
-  const filtered = hits.filter((hit) => courseMatchesFilters(hit.course, filters, favorites));
-  const query = filters.query;
-  if (query) {
-    filtered.sort((a, b) => {
-      const aAlt = matchedAlternateTitle(a.course, query) ? 1 : 0;
-      const bAlt = matchedAlternateTitle(b.course, query) ? 1 : 0;
-      return aAlt - bAlt;
-    });
+  const filtered = hits.filter((hit) => passesFilters(hit.course, filters, favorites));
+  if (!filters.query) return filtered;
+
+  const branches = new Map<number, CourseHit[]>();
+  for (const hit of filtered) {
+    const known = branches.get(hit.course.id);
+    if (known) known.push(hit);
+    else branches.set(hit.course.id, [hit]);
   }
-  return filtered;
+  const courses = [...branches.values()].map(([first]) => first.course);
+  return searchCourses(courses, filters.query).flatMap((course) => branches.get(course.id) ?? []);
 }
 
 /**
@@ -120,10 +128,7 @@ export default function CurriculumNavigator() {
   }, [address]);
 
   useEffect(() => {
-    if (programs.length > 0) {
-      initializeFuseInstances([], [], programs);
-      return;
-    }
+    if (programs.length > 0) return;
 
     let cancelled = false;
 
@@ -202,6 +207,8 @@ export default function CurriculumNavigator() {
             initialFilters={initialFilters}
             onSearch={handleSearch}
             clearSearch={clearSearch}
+            // On its way while someone reaches for the field, so the first letter has an answer.
+            onFocus={() => { void loadCurriculum(); }}
             loading={searching}
           />
         </div>
@@ -215,7 +222,7 @@ export default function CurriculumNavigator() {
         )}
 
         {!programError && (results
-          ? <CurriculumSearchResults hits={results} query={activeQuery} />
+          ? <CurriculumSearchResults key={activeQuery} hits={results} query={activeQuery} />
           // Opened on a search: its results are on their way, so not the programmes first.
           : searching && address !== '' ? <RowsSkeleton rows={6} className="mt-5" /> : (
             // grid-cols-1 is minmax(0, 1fr): an implicit column grows to the longest programme name,

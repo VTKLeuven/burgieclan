@@ -2,11 +2,10 @@
 
 import { recordOldBurgieclanClick } from '@/actions/analytics';
 import { logOut } from '@/actions/auth';
-import FeedbackDialog from '@/components/header/FeedbackDialog';
 import LanguageSwitcher from '@/components/header/LanguageSwitcher';
-import ThemeSwitcher from '@/components/theme/ThemeSwitcher';
 import { useCurriculumLocation } from '@/components/curriculum/CurriculumLocationContext';
-import { openSearch } from '@/components/layout/navEvents';
+import { openFeedback, openSearch } from '@/components/layout/navEvents';
+import SettingsMenu from '@/components/layout/SettingsMenu';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,6 +16,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useUser } from '@/components/UserContext';
 import { useFeature } from '@/components/FeaturesContext';
+import { loadCourseIndex } from '@/hooks/useCourseSearch';
+import { useIsMac } from '@/hooks/useIsMac';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useVtkPolls } from '@/hooks/useVtkPolls';
 import { useBlokkenAvailable } from '@/components/blokken/useAvailable';
@@ -35,11 +36,9 @@ import {
     FolderDown,
     GraduationCap,
     House,
-    Languages,
     LogOut,
     MessageSquareText,
     PanelLeftClose,
-    Palette,
     Search,
     Shield,
     UserRound,
@@ -179,10 +178,10 @@ export default function Sidebar({ onNavigate, onCollapse }: {
     const exchangeOn = useFeature('exchange');
     const toledoOn = useFeature('toledo');
     const blokkenOn = useBlokkenAvailable();
+    const isMac = useIsMac();
     const router = useRouter();
     const path = stripLocale(usePathname());
     const { course: currentCourse } = useCurriculumLocation();
-    const [feedbackOpen, setFeedbackOpen] = useState(false);
     // The tab only exists while vtk.be has a poll open for this member.
     const vtkPolls = useVtkPolls();
     const polls = vtkPolls?.polls ?? [];
@@ -270,12 +269,14 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                         onNavigate?.();
                         openSearch();
                     }}
+                    // The list it searches, on its way before the first letter is typed.
+                    onPointerEnter={loadCourseIndex}
                     className="mt-3 flex h-8 w-full items-center gap-2 rounded-control border border-border-field bg-surface px-2.5 text-left text-small text-fg-placeholder shadow-xs transition-colors hover:border-fg-placeholder dark:border-transparent dark:bg-surface-raised dark:shadow-none dark:hover:border-transparent dark:hover:bg-surface-hover"
                 >
                     <Search className="size-4 text-icon" aria-hidden="true" />
                     <span className="flex-1 truncate">{t('search.placeholder')}</span>
                     <span className="flex items-center gap-0.5" aria-hidden="true">
-                        <kbd className="vtk-kbd">⌘</kbd>
+                        <kbd className="vtk-kbd">{isMac ? '⌘' : 'Ctrl'}</kbd>
                         <kbd className="vtk-kbd">K</kbd>
                     </span>
                 </button>
@@ -397,14 +398,11 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                                                 href={`/course/${course.id}`}
                                                 icon={<span className="size-4 shrink-0" aria-hidden="true" />}
                                                 label={name}
-                                                title={name}
+                                                // The code only here: beside the name it took room
+                                                // from names that did not fit already.
+                                                title={course.code && course.code !== name ? `${name} (${course.code})` : name}
                                                 active={active}
                                                 onNavigate={follow(`/course/${course.id}`)}
-                                                trailing={
-                                                    <span className="text-caption font-medium text-fg-muted tabular opacity-0 transition-opacity group-hover:opacity-100 group-aria-[current=page]:text-on-nav-active/70">
-                                                        {course.code}
-                                                    </span>
-                                                }
                                             />
                                             <FavoriteButton
                                                 itemId={course.id}
@@ -436,28 +434,17 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                 {user && (
                     <button
                         type="button"
-                        onClick={() => setFeedbackOpen(true)}
+                        onClick={() => {
+                            onNavigate?.();
+                            openFeedback();
+                        }}
                         className="flex h-7 items-center gap-2.5 rounded-control px-2.5 text-left text-small font-medium text-fg-nav transition-colors hover:bg-sidebar-hover [&_svg]:size-4 [&_svg]:text-icon-strong"
                     >
                         <MessageSquareText aria-hidden="true" />
                         <span className="truncate">{t('shell.feedback')}</span>
                     </button>
                 )}
-                {/* Logged out, the switcher sits next to "Inloggen" below instead. */}
-                {user && (
-                    <div className="flex h-8 items-center gap-2.5 pr-0.5 pl-2.5 text-small font-medium text-fg-nav [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon-strong">
-                        <Languages aria-hidden="true" />
-                        <span className="min-w-0 flex-1 truncate">{t('language')}</span>
-                        <Suspense fallback={null}>
-                            <LanguageSwitcher />
-                        </Suspense>
-                    </div>
-                )}
-                <div className="flex h-8 items-center gap-2.5 pr-0.5 pl-2.5 text-small font-medium text-fg-nav [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon-strong">
-                    <Palette aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{t('shell.theme')}</span>
-                    <ThemeSwitcher />
-                </div>
+                <SettingsMenu />
             </div>
 
             {user ? (
@@ -522,8 +509,6 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                     </Suspense>
                 </div>
             )}
-
-            <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} user={user} />
         </nav>
     );
 }

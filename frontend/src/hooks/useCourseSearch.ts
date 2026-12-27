@@ -1,76 +1,72 @@
 'use client';
 
-import { useApi } from '@/hooks/useApi';
+import { apiGet, isErrorResponse } from '@/hooks/useApi';
 import type { Course } from '@/types/entities';
-import { convertToCourse } from '@/utils/convertToEntity';
-import { useEffect, useState } from 'react';
+import { searchCourses } from '@/utils/courseSearch';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
-type SearchApiResponse = {
-    courses?: unknown[];
+/** Every course with only what it is searched by (CourseIndexController in the backend). */
+const ENDPOINT = '/api/course_index';
+/** Courses change when an admin imports them, a few times a year. */
+const MAX_AGE_MS = 30 * 60_000;
+const MAX_RESULTS = 30;
+
+type CourseIndex = { courses: Course[] | null; failed: boolean };
+
+// One list for the whole tab, outside React: the palette and every course picker share it, and a
+// write elsewhere (which clears the API cache) does not make it any older.
+let index: CourseIndex = { courses: null, failed: false };
+let loadedAt = 0;
+let pending: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+
+const setIndex = (next: CourseIndex) => {
+    index = next;
+    listeners.forEach((listener) => listener());
 };
 
-export const COURSE_SEARCH_MIN_LENGTH = 3;
+/** Fetches the list unless it is there already; after a failure the next call tries again. */
+export function loadCourseIndex(): void {
+    if (pending || (index.courses && Date.now() - loadedAt < MAX_AGE_MS)) return;
+    pending = apiGet(ENDPOINT)
+        .then((response) => {
+            const courses = response !== null && !isErrorResponse(response)
+                ? (response as { courses?: Course[] }).courses
+                : undefined;
+            if (!courses) throw new Error('No courses in the response');
+            loadedAt = Date.now();
+            setIndex({ courses, failed: false });
+        })
+        // An older list still beats none.
+        .catch(() => setIndex({ courses: index.courses, failed: index.courses === null }))
+        .finally(() => { pending = null; });
+}
 
-type CourseSearchState = {
-    query: string;
-    courses: Course[];
-    status: 'idle' | 'loading' | 'done';
+const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
 };
+const NOT_LOADED: CourseIndex = { courses: null, failed: false };
+
+export const useCourseIndex = (): CourseIndex => useSyncExternalStore(subscribe, () => index, () => NOT_LOADED);
 
 /**
- * Search courses through the global search endpoint instead of downloading the full catalogue.
- * This deliberately shares the website search semantics for translated names and course codes.
+ * Searches all courses, by title in either language, code or initials. The list comes in once;
+ * after that every letter is answered at once, without a request.
  */
-export function useCourseSearch(query: string) {
-    const [search, setSearch] = useState<CourseSearchState>({
-        query: '',
-        courses: [],
-        status: 'idle',
-    });
-    const { request, error } = useApi<SearchApiResponse>();
+export function useCourseSearch(query: string, limit = MAX_RESULTS) {
+    const { courses: all, failed } = useCourseIndex();
+    const search = query.trim();
 
     useEffect(() => {
-        const searchQuery = query.trim();
+        if (search) loadCourseIndex();
+    }, [search]);
 
-        if (searchQuery.length < COURSE_SEARCH_MIN_LENGTH) {
-            return;
-        }
-
-        let active = true;
-
-        const timer = window.setTimeout(async () => {
-            setSearch({ query: searchQuery, courses: [], status: 'loading' });
-            const result = await request(
-                'GET',
-                `/api/search?searchText=${encodeURIComponent(searchQuery)}`,
-            );
-
-            if (!active) return;
-
-            setSearch({
-                query: searchQuery,
-                courses: result?.courses?.map(convertToCourse) ?? [],
-                status: 'done',
-            });
-        }, 300);
-
-        return () => {
-            active = false;
-            window.clearTimeout(timer);
-        };
-    }, [query, request]);
-
-    const searchQuery = query.trim();
-    const meetsMinimumLength = searchQuery.length >= COURSE_SEARCH_MIN_LENGTH;
-    const isCurrentSearch = search.query === searchQuery;
+    const courses = useMemo(() => (all && search ? searchCourses(all, search, limit) : []), [all, search, limit]);
 
     return {
-        // Keep the last result available while the input is closed so the selected option
-        // retains its label. The combobox itself hides these until three characters are typed.
-        courses: meetsMinimumLength
-            ? (isCurrentSearch && search.status === 'done' ? search.courses : [])
-            : search.courses,
-        isSearching: meetsMinimumLength && (!isCurrentSearch || search.status !== 'done'),
-        error: isCurrentSearch ? error : null,
+        courses,
+        isSearching: search !== '' && all === null && !failed,
+        failed: search !== '' && failed,
     };
 }

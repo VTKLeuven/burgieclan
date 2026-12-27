@@ -128,7 +128,7 @@ export default function CoursePage() {
                                     <div className="-ml-1.5 flex items-center gap-0.5 sm:ml-0">
                                         <FavoriteButton itemId={course.id} itemType="course" size={20} className="vtk-icon-button" />
                                         <CourseNotificationButton courseId={course.id} size={20} className="vtk-icon-button" />
-                                        <DownloadButton courses={[course]} size={20} />
+                                        <DownloadButton courses={[course]} size={20} showSize />
                                     </div>
                                 </div>
                                 <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-fg-muted">

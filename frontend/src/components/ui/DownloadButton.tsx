@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import useDownloadContent from '@/hooks/useDownloadContent';
 import type { Program, Module, Course, Document, DocumentCategory } from '@/types/entities';
 import { courseTitle } from '@/utils/courseName';
+import { formatFileSize } from '@/utils/fileSize';
 import { isZipRunning, startZipDownload, useZipDownload, zipKey, type ZipSelection } from '@/utils/zipDownloads';
 
 interface DownloadButtonProps {
@@ -16,6 +17,8 @@ interface DownloadButtonProps {
     size?: number;
     className?: string;
     showText?: boolean;
+    /** Shows how much the download is beside the icon, for a course that came with its sizes. */
+    showSize?: boolean;
 }
 
 const ids = (entities: { id: number }[]) => entities.map((entity) => entity.id);
@@ -28,7 +31,8 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
     category,
     size = 16,
     className = '',
-    showText = false
+    showText = false,
+    showSize = false
 }) => {
     const { t } = useTranslation();
     const { downloadSingleDocument, loading: loadingDocument } = useDownloadContent();
@@ -53,7 +57,14 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
         : t('download.zip.documents');
     const label = category?.name ? `${name} – ${category.name}` : name;
 
-    const title = category?.name ? t('download.folder', { name: category.name }) : t('download.download');
+    const action = category?.name ? t('download.folder', { name: category.name }) : t('download.download');
+    const sizes = courses.length === 1 ? courses[0].documentSizes : undefined;
+    const bytes = category
+        ? sizes?.[category.id] ?? 0
+        : Object.values(sizes ?? {}).reduce((sum, value) => sum + value, 0);
+    const fileSize = bytes > 0 ? formatFileSize(bytes, bytes < 1_000_000 ? 0 : 1) : null;
+    const title = fileSize ? t('download.size', { action, size: fileSize }) : action;
+    const withSize = showSize && fileSize !== null && !showText;
     // While the backend builds the zip: how far it is, which a whole program needs minutes for.
     const busyLabel = zip === undefined || !isZipRunning(zip)
         ? t('download.downloading')
@@ -82,13 +93,14 @@ const DownloadButton: React.FC<DownloadButtonProps> = ({
             disabled={loading}
             title={showText ? undefined : (loading ? busyLabel : title)}
             aria-label={showText ? undefined : (loading ? busyLabel : title)}
-            className={`${showText ? 'vtk-button' : 'vtk-icon-button'} ${className}`}
+            className={`${showText ? 'vtk-button' : 'vtk-icon-button'} ${withSize ? 'inline-flex! w-auto! items-center gap-1.5 px-1.5!' : ''} ${className}`}
         >
             {loading ? (
                 <LoaderCircle size={size} className="animate-spin" />
             ) : (
                 <Download size={size} />
             )}
+            {withSize && <span className="text-small font-medium whitespace-nowrap text-fg-muted tabular">{fileSize}</span>}
             {showText && (
                 <span>{loading ? busyLabel : t('download.download')}</span>
             )}

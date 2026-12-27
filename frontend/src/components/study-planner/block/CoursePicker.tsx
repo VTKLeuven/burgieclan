@@ -1,6 +1,6 @@
 'use client';
 
-import { COURSE_SEARCH_MIN_LENGTH, useCourseSearch } from '@/hooks/useCourseSearch';
+import { useCourseSearch } from '@/hooks/useCourseSearch';
 import { cn } from '@/lib/utils';
 import { courseTitle } from '@/utils/courseName';
 import { Plus, X } from 'lucide-react';
@@ -155,7 +155,7 @@ export default function CoursePicker({
                             </button>
                         </li>
                     ))}
-                    {typed.length >= COURSE_SEARCH_MIN_LENGTH && isSearching && (
+                    {isSearching && (
                         <li className="px-3 py-2 text-small text-fg-muted">{t('study_planner.block.picker.searching')}</li>
                     )}
                     {typed && (

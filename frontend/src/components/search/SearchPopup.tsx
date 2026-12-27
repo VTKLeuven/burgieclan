@@ -7,6 +7,7 @@ import {
     ProgramSearchResult
 } from "@/components/search/SearchResult";
 import { useApi } from '@/hooks/useApi';
+import { loadCourseIndex, useCourseSearch } from '@/hooks/useCourseSearch';
 import type { Course, Document, ExamQuestionSearchHit, Module, Program } from '@/types/entities';
 import {
     convertToCourse,
@@ -16,7 +17,7 @@ import {
     convertToProgram,
 } from '@/utils/convertToEntity';
 import { Combobox, ComboboxInput, ComboboxOptions, Dialog, DialogBackdrop, DialogPanel, } from '@headlessui/react';
-import { Frown, Globe, Search as SearchIcon } from 'lucide-react';
+import { Frown, Globe, LoaderCircle, Search as SearchIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +42,10 @@ const NO_RESULTS: SearchResults = { courses: [], modules: [], programs: [], docu
 
 type SearchApiResponse = Partial<Record<keyof SearchResults, unknown[]>>;
 
+/** From how many letters on documents, modules and the rest are searched too; courses from one. */
+const SERVER_MIN_LENGTH = 3;
+const MAX_COURSES = 20;
+
 const LOCALE_PREFIX = new RegExp(`^/(?:${i18nConfig.locales.join('|')})(?=/|$)`);
 
 /**
@@ -55,9 +60,10 @@ function isOnThisPage(redirect: string): boolean {
 
 export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
     const [query, setQuery] = useState('');
-    const [debouncedQuery, setDebouncedQuery] = useState('');
-    const [items, setItems] = useState<SearchResults>(NO_RESULTS);
-    const { error, loading, isRedirecting, request } = useApi<SearchApiResponse | null>();
+    // What the server found, and for which search: until the next answer is there, the last one
+    // stays, so the list does not blink with every letter.
+    const [answer, setAnswer] = useState<{ query: string; items: SearchResults }>({ query: '', items: NO_RESULTS });
+    const { error, isRedirecting, request } = useApi<SearchApiResponse | null>();
     const { t, i18n } = useTranslation();
     const examsEnabled = useFeature('exam_reconstructions');
     const router = useRouter();
@@ -82,36 +88,34 @@ export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
         return items;
     }
 
-    // Setup debouncing for query
+    const search = query.trim();
+    const asksServer = search.length >= SERVER_MIN_LENGTH;
+
+    // Courses are what most people look for: found in the browser, on every letter.
+    const { courses: found, failed: indexFailed } = useCourseSearch(open ? search : '', MAX_COURSES);
     useEffect(() => {
-        // Wait 300ms after typing stops before executing search
-        const timer = setTimeout(() => {
-            setDebouncedQuery(query);
-        }, 300);
+        if (open) loadCourseIndex();
+    }, [open]);
 
-        // Clean up timeout if query changes before timer completes
-        return () => clearTimeout(timer);
-    }, [query]);
-
-    // Fetch data when debounced query changes
     useEffect(() => {
-        const fetchData = async () => {
-            if (debouncedQuery.length <= 2) {
-                setItems(NO_RESULTS);
-                return;
-            }
+        if (!asksServer) return;
+        let active = true;
+        const timer = setTimeout(async () => {
+            const result = await request('GET', `/api/search?searchText=${encodeURIComponent(search)}`);
+            // An answer to a search that was typed over since would put back old results.
+            if (active) setAnswer({ query: search, items: result ? convertToObjects(result) : NO_RESULTS });
+        }, 150);
 
-            const result = await request('GET', `/api/search?searchText=${encodeURIComponent(debouncedQuery)}`);
-            if (!result) {
-                setItems(NO_RESULTS);
-                return;
-            }
-
-            setItems(convertToObjects(result));
+        return () => {
+            active = false;
+            clearTimeout(timer);
         };
+    }, [search, asksServer, request]);
 
-        fetchData();
-    }, [debouncedQuery, request]);
+    const searching = asksServer && answer.query !== search;
+    const items: SearchResults = asksServer ? { ...answer.items } : { ...NO_RESULTS };
+    if (!indexFailed) items.courses = found;
+    const hasResults = Object.values(items).some((list) => list.length > 0);
 
     return (
         <Dialog
@@ -158,23 +162,17 @@ export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
                                 />
                                 <ComboboxInput
                                     autoFocus
-                                    className="h-[52px] w-full border-0 bg-transparent pl-11 pr-4 text-nav text-fg placeholder:text-fg-placeholder focus:ring-0"
+                                    className="h-[52px] w-full border-0 bg-transparent pl-11 pr-11 text-nav text-fg placeholder:text-fg-placeholder focus:ring-0"
                                     placeholder={t('search.placeholder')}
                                     onChange={(event) => setQuery(event.target.value)}
                                 />
+                                {searching && (
+                                    <LoaderCircle
+                                        className="absolute right-4 top-[17px] size-[18px] animate-spin text-icon"
+                                        aria-hidden="true"
+                                    />
+                                )}
                             </div>
-
-                            {loading && (
-                                <div className="flex justify-center border-t border-border py-10">
-                                    <svg className="animate-spin size-5 text-icon" xmlns="http://www.w3.org/2000/svg"
-                                        fill="none" viewBox="0 0 24 24">
-                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
-                                            strokeWidth="4"></circle>
-                                        <path className="opacity-75" fill="currentColor"
-                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                                    </svg>
-                                </div>
-                            )}
 
                             {/* Show redirecting state */}
                             {isRedirecting && (
@@ -191,7 +189,7 @@ export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
                                 </div>
                             )}
 
-                            {error && !isRedirecting && (
+                            {error && !searching && !hasResults && search !== '' && !isRedirecting && (
                                 <div className="border-t border-border px-6 py-12 text-center text-body sm:px-14">
                                     <Frown className="mx-auto size-5 text-icon" aria-hidden="true" />
                                     <p className="m-0 mt-3 font-semibold text-fg">{t('unexpected')}</p>
@@ -199,7 +197,7 @@ export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
                                 </div>
                             )}
 
-                            {!error && !isRedirecting && query.length <= 2 && (
+                            {!isRedirecting && search === '' && (
                                 <div className="border-t border-border px-6 py-12 text-center text-body sm:px-14">
                                     <Globe className="mx-auto size-5 text-icon" aria-hidden="true" />
                                     <p className="m-0 mt-3 font-semibold text-fg">
@@ -209,7 +207,7 @@ export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
                                 </div>
                             )}
 
-                            {!error && !isRedirecting && query.length > 2 && Object.values(items).some(value => Array.isArray(value) && value.length > 0) && (
+                            {!isRedirecting && search !== '' && hasResults && (
                                 <div>
                                     <ComboboxOptions
                                         static
@@ -223,7 +221,7 @@ export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
                                                         className="m-0 mt-1 p-0 text-body text-fg"
                                                     >
                                                         {items.courses.map((course) => (
-                                                            <CourseSearchResult key={course.id} course={course} query={debouncedQuery} />
+                                                            <CourseSearchResult key={course.id} course={course} query={search} />
                                                         ))}
                                                     </ul>
                                                 </li>
@@ -275,7 +273,7 @@ export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
                                                         className="m-0 mt-1 p-0 text-body text-fg"
                                                     >
                                                         {items.examQuestions.map((hit) => (
-                                                            <ExamQuestionSearchResult key={`${hit.examId}-${hit.uid}`} hit={hit} query={debouncedQuery} />
+                                                            <ExamQuestionSearchResult key={`${hit.examId}-${hit.uid}`} hit={hit} query={search} />
                                                         ))}
                                                     </ul>
                                                 </li>
@@ -285,7 +283,7 @@ export default function SearchPopup({ open, setOpen }: SearchPopupProps) {
                                 </div>
                             )}
 
-                            {!error && !loading && !isRedirecting && query.length > 2 && Object.values(items).every(value => Array.isArray(value) && value.length === 0) && (
+                            {!error && !searching && !isRedirecting && search !== '' && !hasResults && (
                                 <div className="border-t border-border px-6 py-12 text-center text-body sm:px-14">
                                     <Frown className="mx-auto size-5 text-icon" aria-hidden="true" />
                                     <p className="m-0 mt-3 font-semibold text-fg">{t('search.no_results')}</p>

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 interface SearchProps {
     onSearch: (filters: SearchFilters) => void | Promise<void>;
     clearSearch: () => void;
+    onFocus?: () => void;
     loading?: boolean;
     /** What to start with: the search in the address. */
     initialFilters: SearchFilters;
@@ -21,10 +22,10 @@ export interface SearchFilters {
 
 /**
  * The toolbar above the curriculum: a search field that answers as you type, and a filter chip
- * for semester, credits and favourites. Searching is client-side once the tree is loaded, so a
- * short pause after typing is enough; Enter searches straight away.
+ * for semester, credits and favourites. Searching is client-side once the tree is loaded, so the
+ * results follow every letter.
  */
-export default function CurriculumSearchBar({ onSearch, clearSearch, loading = false, initialFilters }: SearchProps) {
+export default function CurriculumSearchBar({ onSearch, clearSearch, onFocus, loading = false, initialFilters }: SearchProps) {
     const { t } = useTranslation();
     const [query, setQuery] = useState(initialFilters.query);
     const [showFilters, setShowFilters] = useState(false);
@@ -55,7 +56,7 @@ export default function CurriculumSearchBar({ onSearch, clearSearch, loading = f
             clearRef.current();
             return;
         }
-        const timer = window.setTimeout(() => { void onSearchRef.current(filters()); }, 250);
+        const timer = window.setTimeout(() => { void onSearchRef.current(filters()); }, 60);
         return () => window.clearTimeout(timer);
     }, [filters, hasInput]);
 
@@ -86,6 +87,7 @@ export default function CurriculumSearchBar({ onSearch, clearSearch, loading = f
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         onKeyDown={handleKeyDown}
+                        onFocus={onFocus}
                         icon={Search}
                     />
                     <div className="absolute inset-y-0 right-2 flex items-center gap-1">

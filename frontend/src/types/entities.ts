@@ -32,6 +32,8 @@ export interface Course extends BaseEntity {
     /** Courses teaching the same subject under another code, e.g. a sister-faculty variant. */
     identicalCourses?: Course[];
     documentCounts?: Record<number, number>;
+    /** Bytes per category: how much downloading that folder is. */
+    documentSizes?: Record<number, number>;
     /**
      * Per category, the published documents of the identical and older courses, which the
      * category page lists below this course's own. Only on a full course response.

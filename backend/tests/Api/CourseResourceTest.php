@@ -50,6 +50,7 @@ class CourseResourceTest extends ApiTestCase
                 'modules',
                 'courseComments',
                 'documentCounts',
+                'documentSizes',
                 'relatedDocumentCounts',
                 'createdAt',
                 'updatedAt',
@@ -260,6 +261,54 @@ class CourseResourceTest extends ApiTestCase
 
         $this->assertSame(2, $json['oldCourses'][0]['documentCount'], 'documents under review are not counted');
         $this->assertSame(3, $json['oldCourses'][0]['commentCount']);
+    }
+
+    public function testCourseSaysHowBigItsFoldersAre(): void
+    {
+        $course = CourseFactory::createOne();
+        [$exams, $summaries] = DocumentCategoryFactory::createMany(2);
+        $file = fn (array $with) => DocumentFactory::createOne($with + ['course' => $course, 'category' => $exams, 'file_name' => 'x.pdf', 'under_review' => false]);
+        $file(['file_size' => 1_000]);
+        $file(['file_size' => 2_500]);
+        $file(['file_size' => 40_000, 'category' => $summaries]);
+        $file(['file_size' => 9_000, 'under_review' => true]);
+        $file(['file_size' => 9_000, 'course' => CourseFactory::createOne()]);
+
+        foreach (['', '?summary=true&related=true'] as $query) {
+            $sizes = $this->browser()
+                ->get('/api/courses/' . $course->getId() . $query, ['headers' => ['Authorization' => 'Bearer ' . $this->token]])
+                ->assertStatus(200)
+                ->json()->decoded()['documentSizes'];
+            ksort($sizes);
+            $this->assertSame([$exams->getId() => 3_500, $summaries->getId() => 40_000], $sizes);
+        }
+    }
+
+    public function testCourseIndexListsEveryCourseInOneGo(): void
+    {
+        CourseFactory::createMany(40);
+        $course = CourseFactory::createOne(
+            ['name' => 'Elasticiteitsleer', 'nameNl' => 'Elasticiteitsleer', 'nameEn' => null, 'language' => 'nl', 'parts' => ['Deel 1']]
+        );
+
+        $this->browser()->get('/api/course_index')->assertStatus(401);
+        $courses = $this->browser()
+            ->get('/api/course_index', ['headers' => ['Authorization' => 'Bearer ' . $this->token]])
+            ->assertStatus(200)
+            ->json()->decoded()['courses'];
+
+        $this->assertCount(41, $courses);
+        $this->assertContains(
+            [
+                'id' => $course->getId(),
+                'code' => $course->getCode(),
+                'name' => 'Elasticiteitsleer',
+                'nameNl' => 'Elasticiteitsleer',
+                'language' => 'nl',
+                'parts' => ['Deel 1'],
+            ],
+            $courses
+        );
     }
 
     public function testGetCourseSummarySkipsExpensiveRelationsAndDocumentCounts(): void

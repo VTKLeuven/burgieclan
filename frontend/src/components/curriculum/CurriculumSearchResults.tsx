@@ -11,7 +11,11 @@ import { courseTitle, matchedAlternateTitle } from '@/utils/courseName';
 import { shortProgramName } from '@/utils/curriculumLabels';
 import { rememberBranch } from '@/utils/curriculumBranch';
 import { BookOpen, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+/** How many rows at first: one letter finds hundreds, and drawing them all makes typing stutter. */
+const FIRST_ROWS = 40;
 
 /** A course together with the one branch this result found it under. */
 export interface CourseHit {
@@ -30,6 +34,7 @@ export interface CourseHit {
  */
 export default function CurriculumSearchResults({ hits, query }: { hits: CourseHit[]; query?: string }) {
     const { t, i18n } = useTranslation();
+    const [showAll, setShowAll] = useState(false);
 
     if (hits.length === 0) {
         return <div className="vtk-panel vtk-empty mt-5">{t('curriculum-navigator.no-search-results')}</div>;
@@ -41,7 +46,7 @@ export default function CurriculumSearchResults({ hits, query }: { hits: CourseH
                 {t('curriculum-navigator.result-count', { count: hits.length })}
             </p>
             <div className="vtk-list">
-                {hits.map(({ course, program, modules }) => {
+                {(showAll ? hits : hits.slice(0, FIRST_ROWS)).map(({ course, program, modules }) => {
                     const alt = matchedAlternateTitle(course, query);
                     return (
                     <div
@@ -101,6 +106,11 @@ export default function CurriculumSearchResults({ hits, query }: { hits: CourseH
                     );
                 })}
             </div>
+            {!showAll && hits.length > FIRST_ROWS && (
+                <button type="button" onClick={() => setShowAll(true)} className="vtk-button mt-3">
+                    {t('shell.show_all', { count: hits.length })}
+                </button>
+            )}
         </div>
     );
 }

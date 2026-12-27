@@ -160,6 +160,7 @@ export function convertToCourse(course: unknown): Course {
         modules: asArray(data.modules)?.map(convertToModule),
         courseComments: asArray(data.courseComments)?.map(convertToCourseComment),
         documentCounts: asCountMap(data.documentCounts),
+        documentSizes: asCountMap(data.documentSizes),
         relatedDocumentCounts: asCountMap(data.relatedDocumentCounts),
         documentCount: typeof data.documentCount === 'number' ? data.documentCount : undefined,
         commentCount: typeof data.commentCount === 'number' ? data.commentCount : undefined,

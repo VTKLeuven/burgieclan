@@ -79,7 +79,7 @@
             },
             "course": {
                 "label": "Vak",
-                "placeholder": "Zoek op vaknaam of vakcode (min. {{count}} tekens)"
+                "placeholder": "Zoek op vaknaam, afkorting of vakcode"
             },
             "category": {
                 "label": "Categorie"
@@ -335,6 +335,7 @@
         "as-pdf-title": "Download als PDF",
         "zip-progress": "Zip klaarmaken… {{percent}}%",
         "zip-queued": "Zip klaarmaken…",
+        "size": "{{action}} ({{size}})",
         "folder": "Download alles in {{name}}",
         "zip": {
             "title": "Downloads",
@@ -964,6 +965,7 @@
         }
     },
     "shell": {
+        "settings": "Instellingen",
         "theme": "Thema",
         "theme_light": "Licht",
         "theme_dark": "Donker",
