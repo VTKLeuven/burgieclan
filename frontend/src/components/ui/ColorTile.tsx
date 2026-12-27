@@ -58,7 +58,8 @@ export default function ColorTile({ href, apiEndpoints, title, kicker, icon: Ico
                 className={cn(
                     'relative flex rounded-card pl-4 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-focus',
                     symbolFirst
-                        ? 'min-w-0 flex-1 items-center gap-3 py-3 pr-[68px] @[19rem]:gap-3.5'
+                        // Room for the star; a second button that shows under the mouse covers the end of a long line.
+                        ? 'min-w-0 flex-1 items-center gap-3 py-3 pr-11 @[19rem]:gap-3.5 [@media(hover:none)]:pr-[68px]'
                         // Clear of the symbol beside it, or on a narrow tile only of the buttons above it.
                         : cn('h-full min-h-[120px] flex-col py-3.5 @[14rem]:min-h-0', actions ? 'pr-10 @[14rem]:pr-16 [@media(hover:none)]:pr-6' : 'pr-6 @[14rem]:pr-16'),
                 )}
@@ -79,7 +80,7 @@ export default function ColorTile({ href, apiEndpoints, title, kicker, icon: Ico
                 <div
                     className={cn(
                         'absolute right-2 flex items-center gap-0.5',
-                        symbolFirst ? 'top-1/2 -translate-y-1/2' : 'top-2',
+                        symbolFirst ? 'top-1/2 -translate-y-1/2 rounded-[8px] group-focus-within/row:bg-inherit group-hover/row:bg-inherit' : 'top-2',
                         mouseOnly && '[@media(hover:none)]:hidden',
                     )}
                 >
