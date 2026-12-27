@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next';
 /** The evaluations of one code of the course. */
 export interface EvaluatedCourse {
     course: Course;
-    ratings: CourseRatingSummary | null;
+    ratings: CourseRatingSummary;
 }
 
 /** Newest academic year first, comments without one last. */
@@ -45,7 +45,7 @@ export function evaluationsAsText(
 
         for (const category of categories) {
             const own = comments.filter((comment) => comment.commentCategory?.id === category.id);
-            const score = ratings?.sections.find((section) => section.categoryId === category.id)?.allTime;
+            const score = ratings.sections.find((section) => section.categoryId === category.id)?.allTime;
             const hasScore = score !== undefined && score.average !== null;
             if (own.length === 0 && !hasScore) continue;
 

@@ -24,7 +24,7 @@ use Symfony\Component\Routing\Attribute\Route;
  */
 class ToledoFileController extends AbstractController
 {
-    private const FILE_NAME = '[0-9a-f-]{36}\.[a-z0-9]{1,16}';
+    private const FILE_NAME = '[0-9a-f-]{36}(?:\.[a-z0-9]{1,16})?';
 
     public function __construct(
         private readonly ToledoItemRepository $items,

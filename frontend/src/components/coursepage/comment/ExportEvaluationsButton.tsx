@@ -32,10 +32,10 @@ export default function ExportEvaluationsButton({ course, relatedIds, categories
             id === course.id ? null : request('GET', apiEndpoints.course(id)),
             request('GET', apiEndpoints.courseRatings(id)),
         ]);
-        if (id !== course.id && !data) return null;
+        if (!ratings || (id !== course.id && !data)) return null;
         return {
             course: data ? convertToCourse(data) : course,
-            ratings: ratings ? convertToCourseRatingSummary(ratings) : null,
+            ratings: convertToCourseRatingSummary(ratings),
         };
     };
 
@@ -44,7 +44,7 @@ export default function ExportEvaluationsButton({ course, relatedIds, categories
         const evaluated = await Promise.all([course.id, ...relatedIds].map(evaluationsOf));
         setLoading(false);
 
-        // A file that misses a code would pass for complete.
+        // A file that misses a code, or its scores, would pass for complete.
         const complete = evaluated.filter((entry) => entry !== null);
         if (complete.length < evaluated.length) {
             showToast(t('course-page.comments.export.error'), 'error');

@@ -8,6 +8,7 @@ use App\Service\DocumentFileUrlGenerator;
 use App\Service\PresignedUrlGenerator;
 use App\Utils\DownloadFilename;
 use DateInterval;
+use League\Flysystem\Config;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
 use Psr\Log\LoggerInterface;
@@ -60,7 +61,9 @@ class ToledoFileStore
      */
     public function copyDocument(string $documentFileName, ToledoItem $item): void
     {
-        $this->storage->copy($documentFileName, self::path($item));
+        // Not retaining visibility spares the bucket a GetObjectAcl call, which not every
+        // S3-compatible store implements; the copy stays private either way.
+        $this->storage->copy($documentFileName, self::path($item), [Config::OPTION_RETAIN_VISIBILITY => false]);
     }
 
     /**

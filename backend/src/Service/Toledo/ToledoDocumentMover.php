@@ -68,10 +68,32 @@ class ToledoDocumentMover
         try {
             $this->entityManager->flush();
         } catch (Throwable $exception) {
-            array_walk($copied, $this->store->delete(...));
-            throw $exception;
+            // The original files are deleted after the commit, and an error there comes out of the
+            // flush as well. The documents are gone by then, so the copies are all that is left.
+            if (!$this->isSaved($copied)) {
+                array_walk($copied, $this->store->delete(...));
+                throw $exception;
+            }
+            $this->logger->error(
+                'Documents moved to Toledo, but not all their original files were deleted: {message}',
+                ['message' => $exception->getMessage(), 'exception' => $exception]
+            );
         }
 
         return ['moved' => count($copied), 'failed' => $failed];
+    }
+
+    /**
+     * Whether the flush was committed: it saves all of the items or none. Asked of the database,
+     * and when that does not answer either, its exception leaves the copies in place.
+     *
+     * @param list<string> $fileNames
+     */
+    private function isSaved(array $fileNames): bool
+    {
+        return [] !== $fileNames && false !== $this->entityManager->getConnection()->fetchOne(
+            'SELECT 1 FROM toledo_item WHERE file_name = :fileName',
+            ['fileName' => $fileNames[0]]
+        );
     }
 }

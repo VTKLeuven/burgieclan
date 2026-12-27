@@ -9,11 +9,22 @@ use App\Factory\CourseFactory;
 use App\Factory\DocumentCommentFactory;
 use App\Factory\DocumentFactory;
 use App\Factory\UserFactory;
+use App\Service\PresignedUrlGenerator;
+use App\Service\Toledo\ToledoDocumentMover;
+use App\Service\Toledo\ToledoFileStore;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Events;
+use League\Flysystem\Config;
+use League\Flysystem\FilesystemOperator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use Psr\Log\NullLogger;
+use RuntimeException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\UriSigner;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
 
@@ -128,6 +139,75 @@ class ToledoAdminTest extends WebTestCase
 
         self::assertNotNull(static::getContainer()->get(EntityManagerInterface::class)->find(Document::class, $id));
         self::assertFileExists(self::DOCUMENTS . 'toledo-test-shared.pdf');
+    }
+
+    /**
+     * The originals are deleted after the commit, and storage can fail there: by then the copies
+     * are the only files left.
+     */
+    public function testAFailureAfterTheCommitKeepsTheCopies(): void
+    {
+        $document = $this->document('toledo-test-late-failure.pdf');
+        $id = $document->getId();
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $failing = new class {
+            public function postFlush(): void
+            {
+                throw new RuntimeException('Storage is down');
+            }
+        };
+        $entityManager->getEventManager()->addEventListener(Events::postFlush, $failing);
+
+        try {
+            $result = static::getContainer()->get(ToledoDocumentMover::class)->move([$entityManager->find(Document::class, $id)]);
+        } finally {
+            $entityManager->getEventManager()->removeEventListener(Events::postFlush, $failing);
+        }
+
+        $entityManager->clear();
+        self::assertSame(['moved' => 1, 'failed' => []], $result);
+        self::assertNull($entityManager->find(Document::class, $id));
+        $item = $entityManager->getRepository(ToledoItem::class)->findOneBy([]);
+        $this->files[] = $path = self::DOCUMENTS . 'toledo/' . $item->getFileName();
+        self::assertStringEqualsFile($path, 'Les van toledo-test-late-failure.pdf');
+    }
+
+    /** The admin accepts any file, so a document's stored name can end in anything, or nothing. */
+    #[TestWith(['toledo-test-none', null, 'Notities'])]
+    #[TestWith(['toledo-test-odd.c++', 'c', 'Notities.c'])]
+    public function testAnOddExtensionStillOpens(string $fileName, ?string $extension, string $downloadName): void
+    {
+        $client = $this->moderator();
+        $document = $this->document($fileName, ['name' => 'Notities']);
+
+        $this->batch($client, '/admin/document', 'batchMoveToToledo', Document::class, [$document->getId()]);
+
+        $item = static::getContainer()->get(EntityManagerInterface::class)->getRepository(ToledoItem::class)->findOneBy([]);
+        $this->files[] = self::DOCUMENTS . 'toledo/' . $item->getFileName();
+        self::assertSame($extension, $item->getExtension());
+        self::assertSame($downloadName, ToledoFileStore::downloadName($item));
+        $client->request('GET', 'https://localhost/admin/toledo-item');
+        self::assertResponseIsSuccessful();
+        $client->request('GET', 'https://localhost/admin/toledo-file/' . $item->getFileName());
+        self::assertResponseIsSuccessful();
+    }
+
+    /** Reading the ACL of the original first fails on S3-compatible stores without GetObjectAcl. */
+    public function testCopyingDoesNotReadTheVisibility(): void
+    {
+        $item = ToledoItem::file(CourseFactory::createOne(), 'Slides', 'pdf', 5);
+        $storage = $this->createMock(FilesystemOperator::class);
+        $storage->expects(self::once())->method('copy')
+            ->with('origineel.pdf', 'toledo/' . $item->getFileName(), [Config::OPTION_RETAIN_VISIBILITY => false]);
+        $store = new ToledoFileStore(
+            $storage,
+            static::getContainer()->get(PresignedUrlGenerator::class),
+            new UriSigner('test'),
+            $this->createStub(UrlGeneratorInterface::class),
+            new NullLogger(),
+        );
+
+        $store->copyDocument('origineel.pdf', $item);
     }
 
     public function testModeratorsListOpenEditAndDeleteItems(): void

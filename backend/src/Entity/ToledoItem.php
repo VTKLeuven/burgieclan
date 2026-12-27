@@ -40,7 +40,7 @@ class ToledoItem extends BaseEntity
     #[ORM\Column(length: 2048, nullable: true)]
     private ?string $url = null;
 
-    /** Only for files: a UUID and the extension. */
+    /** Only for files: a UUID and the extension, if it has one. */
     #[ORM\Column(length: 64, unique: true, nullable: true)]
     private ?string $fileName = null;
 
@@ -70,7 +70,10 @@ class ToledoItem extends BaseEntity
         ?DateTimeImmutable $createdAt = null,
     ): self {
         $item = new self($course, $title);
-        $item->fileName = Uuid::v4()->toRfc4122() . '.' . strtolower($extension);
+        // A document moved here can have any extension, or none: the admin accepts every file.
+        // Only what ToledoFileController's routes match is kept.
+        $extension = substr((string) preg_replace('/[^a-z0-9]+/', '', strtolower($extension)), 0, 16);
+        $item->fileName = Uuid::v4()->toRfc4122() . ('' !== $extension ? '.' . $extension : '');
         $item->fileSize = $size;
         $item->contentHash = $contentHash;
         if (null !== $createdAt) {
@@ -131,7 +134,7 @@ class ToledoItem extends BaseEntity
 
     public function getExtension(): ?string
     {
-        return null === $this->fileName ? null : pathinfo($this->fileName, PATHINFO_EXTENSION);
+        return pathinfo((string) $this->fileName, PATHINFO_EXTENSION) ?: null;
     }
 
     public function getFileSize(): ?int

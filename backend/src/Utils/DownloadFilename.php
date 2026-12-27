@@ -103,7 +103,7 @@ final class DownloadFilename
     }
 
     /**
-     * A title shown on the site, as the name of a file with this extension.
+     * A title shown on the site, as the name of a file with this extension (which may be empty).
      */
     public static function forTitle(string $title, string $extension): string
     {
@@ -112,7 +112,9 @@ final class DownloadFilename
             $base = 'document';
         }
 
-        return str_ends_with(strtolower($base), '.' . $extension) ? $base : $base . '.' . $extension;
+        return '' === $extension || str_ends_with(strtolower($base), '.' . $extension)
+            ? $base
+            : $base . '.' . $extension;
     }
 
     /**
