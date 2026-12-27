@@ -9,7 +9,7 @@ use Doctrine\DBAL\Connection;
  * The zip_export_job rows (see App\Entity\ZipExportJob): which zips are queued or being built,
  * and which program zips are scheduled to be built again.
  *
- * Keys are a zip's content hash, "rebuild:program:{id}" for a scheduled rebuild and
+ * Keys are a zip's content hash, "rebuild:program:{id}" or "rebuild:course:{id}" for a scheduled rebuild and
  * "wanted:program:{id}" for when that program's zip was last downloaded.
  *
  * A key is claimed with one INSERT .. ON CONFLICT, so of two requests at the same moment only one
@@ -170,6 +170,11 @@ final class ZipExportJobs
     public static function scheduleKey(int $programId): string
     {
         return 'rebuild:program:' . $programId;
+    }
+
+    public static function courseScheduleKey(int $courseId): string
+    {
+        return 'rebuild:course:' . $courseId;
     }
 
     private static function wantedKey(int $programId): string

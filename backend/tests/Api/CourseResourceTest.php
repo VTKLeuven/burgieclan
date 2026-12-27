@@ -50,6 +50,7 @@ class CourseResourceTest extends ApiTestCase
                 'modules',
                 'courseComments',
                 'documentCounts',
+                'documentSizes',
                 'relatedDocumentCounts',
                 'createdAt',
                 'updatedAt',

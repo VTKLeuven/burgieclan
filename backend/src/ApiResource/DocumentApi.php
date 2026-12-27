@@ -94,6 +94,10 @@ use Symfony\Component\Validator\Constraints as Assert;
                                             'type' => 'boolean',
                                             'example' => false
                                         ],
+                                        'aiGenerated' => [
+                                            'type' => 'boolean',
+                                            'example' => false
+                                        ],
                                         'tags[]' => [
                                             'type' => 'array',
                                             'items' => [
@@ -155,6 +159,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     properties: [
         'id',
         'name',
+        'ai_generated',
         'year' => ['nulls_comparison' => OrderFilterInterface::NULLS_ALWAYS_LAST],
         'author',
         'createdAt',
@@ -196,7 +201,8 @@ class DocumentApi extends NodeApi
             SerializationGroups::SEARCH,
             SerializationGroups::USER,
             SerializationGroups::DOCUMENT_GET,
-            SerializationGroups::DOCUMENT_CREATE
+            SerializationGroups::DOCUMENT_CREATE,
+            SerializationGroups::USER_DOCUMENT_VIEWS
         ]
     )]
     public ?DocumentCategoryApi $category = null;
@@ -218,6 +224,11 @@ class DocumentApi extends NodeApi
     #[ApiFilter(BooleanFilter::class)]
     #[Groups([SerializationGroups::DOCUMENT_GET])]
     public bool $anonymous = false;
+
+    /** Made with AI: listed apart, after everything else, with a label (see Document). */
+    #[ApiFilter(BooleanFilter::class)]
+    #[Groups([SerializationGroups::SEARCH, SerializationGroups::DOCUMENT_GET, SerializationGroups::DOCUMENT_CREATE])]
+    public bool $ai_generated = false;
 
     /**
      * The old Seafile file this document was migrated from, or null for an upload on the new site.

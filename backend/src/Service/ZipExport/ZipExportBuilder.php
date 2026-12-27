@@ -227,7 +227,7 @@ final class ZipExportBuilder
     /**
      * The name the browser saves the zip under.
      */
-    public function downloadName(ZipExportPlan $plan): string
+    public function downloadName(ZipExportPlan $plan, ?string $lang = null): string
     {
         return $this->generateDescriptiveFilename(
             $plan->programs,
@@ -235,6 +235,7 @@ final class ZipExportBuilder
             $plan->courses,
             $plan->documents,
             $plan->categories,
+            null !== $lang && isset(DocumentCategory::$AVAILABLE_LANGUAGES[$lang]) ? $lang : DocumentCategory::$DEFAULT_LANGUAGE,
         );
     }
 
@@ -1331,12 +1332,15 @@ final class ZipExportBuilder
         array $courses,
         array $documents,
         array $categories,
+        string $lang,
     ): string {
+        $dutch = 'nl' === $lang;
+
         // Create the timestamp part
         $timestamp = (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d');
 
         // Default base name
-        $baseName = 'documents';
+        $baseName = $dutch ? 'documenten' : 'documents';
 
         // Use the name of the top-level entity
         if (!empty($programs)) {
@@ -1345,7 +1349,7 @@ final class ZipExportBuilder
                 $baseName = $this->sanitizeFilename($programs[0]->getName());
             } else {
                 // Multiple programs - use a collective name
-                $baseName = 'program-collection';
+                $baseName = $dutch ? 'opleidingen' : 'programs';
             }
         } elseif (!empty($modules)) {
             if (count($modules) === 1) {
@@ -1353,7 +1357,7 @@ final class ZipExportBuilder
                 $baseName = $this->sanitizeFilename($modules[0]->getName());
             } else {
                 // Multiple modules - use a collective name
-                $baseName = 'module-collection';
+                $baseName = 'modules';
             }
         } elseif (!empty($courses)) {
             if (count($courses) === 1) {
@@ -1361,16 +1365,23 @@ final class ZipExportBuilder
                 $baseName = $this->sanitizeFilename($courses[0]->getName());
             } else {
                 // Multiple courses - use a collective name
-                $baseName = 'course-collection';
+                $baseName = $dutch ? 'vakken' : 'courses';
             }
         } elseif (!empty($documents)) {
-            // Only standalone documents
-            $baseName = 'document-collection';
+            // Only standalone documents: named after the course, and the folder, they all come from.
+            $courseIds = array_unique(array_map(fn (Document $document) => $document->getCourse()->getId(), $documents));
+            $categoryIds = array_unique(array_map(fn (Document $document) => $document->getCategory()->getId(), $documents));
+            if (1 === count($courseIds)) {
+                $baseName = $this->sanitizeFilename((string) $documents[0]->getCourse()->getName());
+                if (1 === count($categoryIds)) {
+                    $categories = [$documents[0]->getCategory()];
+                }
+            }
         }
 
-        // One folder of it: "Analyse-1-Exams-2026-01-05.zip"
+        // One folder of it: "Analyse-1-Examens-2026-01-05.zip"
         if (1 === count($categories)) {
-            $category = $this->sanitizeFilename($this->categoryName($categories[0]));
+            $category = $this->sanitizeFilename((string) $categories[0]->getName($lang));
             $baseName .= '' !== $category ? '-' . $category : '';
         }
 

@@ -254,6 +254,10 @@ class DocumentCrudController extends AbstractCrudController
         yield BooleanField::new('anonymous')
             ->setLabel('Anonymous')
             ->renderAsSwitch(false);
+        yield BooleanField::new('ai_generated')
+            ->setLabel('Made with AI')
+            ->setHelp('Listed apart, below the other documents, with a clear label.')
+            ->renderAsSwitch(false);
         yield TextField::new('file')
             ->setFormType(VichFileType::class)
             ->setFormTypeOptions(

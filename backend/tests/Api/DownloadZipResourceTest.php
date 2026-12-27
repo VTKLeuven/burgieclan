@@ -9,11 +9,13 @@ use App\Factory\DocumentFactory;
 use App\Factory\ModuleFactory;
 use App\Factory\ProgramFactory;
 use App\Factory\UserFactory;
+use App\Message\RebuildCourseZip;
 use App\Message\RebuildProgramZip;
 use App\MessageHandler\BuildZipExportHandler;
 use App\Repository\DocumentRepository;
 use App\Service\ZipExport\ZipExportBuilder;
 use App\Service\ZipExport\ZipExportJobs;
+use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use ZipArchive;
@@ -474,6 +476,41 @@ class DownloadZipResourceTest extends ApiTestCase
         $this->assertContains('Samenvatting.pdf', $this->entryNames($this->downloadZip($payload)));
     }
 
+    /** The name says what is in it, in the language of the page it was asked from. */
+    public function testDownloadNames(): void
+    {
+        $course = CourseFactory::createOne(['name' => 'Analyse']);
+        $exams = DocumentCategoryFactory::createOne(['name_nl' => 'Examens', 'name_en' => 'Exams']);
+        $summaries = DocumentCategoryFactory::createOne(['name_nl' => 'Samenvattingen', 'name_en' => 'Summaries']);
+        $document = fn (string $name, object $of, object $category) => DocumentFactory::createOne(
+            [
+            'name' => $name,
+            'course' => $of,
+            'category' => $category,
+            'file_name' => $this->storeFile('zip-name-' . md5($name) . '.pdf', "%PDF-1.7\n$name"),
+            'under_review' => false,
+            ]
+        );
+        $first = $document('Examen 2024', $course, $exams);
+        $second = $document('Examen 2025', $course, $exams);
+        $summary = $document('Samenvatting', $course, $summaries);
+        $other = $document('Examen elders', CourseFactory::createOne(['name' => 'Algebra']), $exams);
+
+        $builder = self::getContainer()->get(ZipExportBuilder::class);
+        $name = function (array $courses, array $documents, array $categories, ?string $lang) use ($builder): string {
+            $plan = $builder->plan([], [], $courses, $documents, $categories);
+            $this->assertNotNull($plan);
+
+            return (string) preg_replace('/-\d{4}-\d\d-\d\d\.zip$/', '', $builder->downloadName($plan, $lang));
+        };
+        $this->assertSame('Analyse-Examens', $name([$course], [], [$exams], null));
+        $this->assertSame('Analyse-Exams', $name([$course], [], [$exams], 'en'));
+        $this->assertSame('Analyse-Examens', $name([], [$first, $second], [], 'nl'));
+        $this->assertSame('Analyse', $name([], [$first, $summary], [], 'nl'));
+        $this->assertSame('documenten', $name([], [$first, $other], [], 'nl'));
+        $this->assertSame('documents', $name([], [$first, $other], [], 'en'));
+    }
+
     /**
      * Any update of a document, such as counting a download, moves its row in Postgres. The zip
      * of the same content must keep its name all the same: a new one is built from scratch, which
@@ -638,7 +675,7 @@ class DownloadZipResourceTest extends ApiTestCase
         }
 
         // Once, however often it changed, and only for the downloaded program that holds it.
-        $sent = $this->rebuilds()->getSent();
+        $sent = $this->sent(RebuildProgramZip::class);
         $this->assertCount(1, $sent);
         $message = $sent[0]->getMessage();
         $this->assertInstanceOf(RebuildProgramZip::class, $message);
@@ -653,6 +690,47 @@ class DownloadZipResourceTest extends ApiTestCase
         $this->assertNotSame($first, $rebuilt);
         $this->assertFileExists($this->exportPath($rebuilt));
         $this->assertNull(self::getContainer()->get(ZipExportJobs::class)->find(ZipExportJobs::scheduleKey($program->getId())));
+    }
+
+    public function testACourseZipIsMadeAgainAfterAnUpload()
+    {
+        $course = CourseFactory::createOne();
+        $documents = fn (string $name) => DocumentFactory::createOne(
+            [
+            'course' => $course,
+            'file_name' => $this->storeFile("zip-course-$name.pdf", "%PDF-1.7\n$name"),
+            'under_review' => false,
+            ]
+        );
+        $documents('a');
+        $documents('b');
+
+        // Once for both, a few minutes later.
+        $sent = $this->sent(RebuildCourseZip::class);
+        $this->assertCount(1, $sent);
+        $message = $sent[0]->getMessage();
+        $this->assertInstanceOf(RebuildCourseZip::class, $message);
+        $this->assertSame($course->getId(), $message->courseId);
+        $this->assertGreaterThan(0, $sent[0]->last(DelayStamp::class)?->getDelay());
+
+        self::getContainer()->get(BuildZipExportHandler::class)->rebuildCourse($message);
+        $plan = self::getContainer()->get(ZipExportBuilder::class)->plan([], [], [$course], []);
+        $this->assertNotNull($plan);
+        $this->createdFiles[] = $this->exportPath($plan->exportName());
+        $this->assertTrue(self::getContainer()->get(ZipExportBuilder::class)->isBuilt($plan));
+        $this->assertNull(self::getContainer()->get(ZipExportJobs::class)->find(ZipExportJobs::courseScheduleKey($course->getId())));
+    }
+
+    /**
+     * @param class-string $message
+     *
+     * @return list<Envelope>
+     */
+    private function sent(string $message): array
+    {
+        return array_values(
+            array_filter($this->rebuilds()->getSent(), static fn (Envelope $envelope): bool => $envelope->getMessage() instanceof $message)
+        );
     }
 
     private function rebuilds(): InMemoryTransport

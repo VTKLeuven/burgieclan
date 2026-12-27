@@ -146,6 +146,28 @@ class DocumentRepository extends ServiceEntityRepository
     }
 
     /**
+     * @return array<int, int> Map of categoryId => size of its published documents, in bytes
+     */
+    public function sizeByCategoryForCourse(Course $course): array
+    {
+        $rows = $this->createQueryBuilder('d')
+            ->select('IDENTITY(d.category) AS categoryId, SUM(d.file_size) AS size')
+            ->andWhere('d.course = :course')
+            ->andWhere('d.under_review = false')
+            ->setParameter('course', $course)
+            ->groupBy('d.category')
+            ->getQuery()
+            ->getArrayResult();
+
+        $sizes = [];
+        foreach ($rows as $row) {
+            $sizes[(int) $row['categoryId']] = (int) $row['size'];
+        }
+
+        return $sizes;
+    }
+
+    /**
      * Published documents per category summed over a set of courses, as categoryId => count.
      *
      * @param Course[] $courses

@@ -67,6 +67,7 @@ class DocumentApiToEntityMapper implements MapperInterface
         $to->setAuthor($from->author);
         $to->setUnderReview($from->under_review);
         $to->setAnonymous($from->anonymous);
+        $to->setAiGenerated($from->ai_generated);
         $to->setParts($from->parts);
 
         $allowedParts = $to->getCourse()->getParts();

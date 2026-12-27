@@ -1,7 +1,16 @@
-when@dev: &dev
+when@dev:
     # See full configuration: https://symfony.com/bundles/ZenstruckFoundryBundle/current/index.html#full-default-bundle-configuration
     zenstruck_foundry:
         persistence:
             flush_once: true
 
-when@test: *dev
+when@test:
+    zenstruck_foundry:
+        persistence:
+            flush_once: true
+        orm:
+            reset:
+                # Through the migrations, as in production, rather than from the entities: only the
+                # migrations create the collation documents are sorted with.
+                mode: migrate
+

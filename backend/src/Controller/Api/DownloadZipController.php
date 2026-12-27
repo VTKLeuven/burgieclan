@@ -17,6 +17,7 @@ use App\Service\ZipExport\ZipExportJobs;
 use App\Service\ZipExport\ZipExportPlan;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfonycasts\MicroMapper\MicroMapperInterface;
@@ -32,6 +33,8 @@ use Symfonycasts\MicroMapper\MicroMapperInterface;
  *  - 503 {"reason": "ZIP_FAILED"}: building it failed a moment ago (see ZipExportJobs).
  *  - 204: nothing to zip.
  *
+ * `?lang=en` only names the download ("Analyse-1-Exams"); the zip itself is the same in every language.
+ *
  * Building is never done here: copying every file of a whole program out of storage takes
  * minutes, far longer than the proxies in front wait for a response (see ZipExportBuilder).
  */
@@ -46,7 +49,7 @@ final class DownloadZipController extends AbstractController
         private readonly MessageBusInterface $bus,
     ) {}
 
-    public function __invoke(ZipApi $zipApi): Response
+    public function __invoke(ZipApi $zipApi, Request $request): Response
     {
         $programs = $this->mapEntities($zipApi->programs, Program::class);
         $modules = $this->mapEntities($zipApi->modules, Module::class);
@@ -92,7 +95,7 @@ final class DownloadZipController extends AbstractController
 
         $response = new JsonResponse(
             [
-            'url' => $this->fileUrlGenerator->generateForExport($plan->exportName(), $this->builder->downloadName($plan)),
+            'url' => $this->fileUrlGenerator->generateForExport($plan->exportName(), $this->builder->downloadName($plan, $request->query->get('lang'))),
             ]
         );
         // Every response is a fresh credential; nothing may keep or share it.

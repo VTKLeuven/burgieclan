@@ -38,6 +38,13 @@ class DocumentCategoryApi extends BaseEntityApi
             ]
         ]
     )]
-    #[Groups([SerializationGroups::DOCUMENT_CATEGORY_GET, SerializationGroups::DOCUMENT_GET])]
+    #[Groups(
+        [
+            SerializationGroups::DOCUMENT_CATEGORY_GET,
+            SerializationGroups::DOCUMENT_GET,
+            SerializationGroups::SEARCH,
+            SerializationGroups::USER_DOCUMENT_VIEWS,
+        ]
+    )]
     public ?string $name = null;
 }

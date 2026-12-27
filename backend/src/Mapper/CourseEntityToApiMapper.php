@@ -57,6 +57,8 @@ class CourseEntityToApiMapper extends BaseEntityToApiMapper
         if ($context[MappingContext::SUMMARY] ?? false) {
             if ($context[MappingContext::WITH_RELATED] ?? false) {
                 $this->mapAllRelatedCourses($from, $to);
+                // What downloading the folder takes, said on its button.
+                $to->documentSizes = $this->documentRepository->sizeByCategoryForCourse($from);
             }
 
             return $to;
@@ -91,6 +93,7 @@ class CourseEntityToApiMapper extends BaseEntityToApiMapper
         );
 
         $to->documentCounts = $this->documentRepository->countByCategoryForCourse($from);
+        $to->documentSizes = $this->documentRepository->sizeByCategoryForCourse($from);
 
         // What the category pages also show from identical and older courses. Without it a
         // category that only the predecessor has files in would read as empty and be hidden

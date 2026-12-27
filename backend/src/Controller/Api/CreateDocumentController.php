@@ -53,6 +53,8 @@ class CreateDocumentController extends AbstractController
         $anonymous = $request->request->get('anonymous') === 'true';
         $dto->anonymous = $anonymous;
 
+        $dto->ai_generated = $request->request->get('aiGenerated') === 'true';
+
         $dto->tags = [];
         // Get all tags from the request (Symfony collects multiple 'tags' parameters as an array)
         $tagsArray = $request->request->all('tags');

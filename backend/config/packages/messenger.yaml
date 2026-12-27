@@ -37,6 +37,7 @@ framework:
         routing:
             'App\Message\GenerateDocumentPreview': async
             'App\Message\BuildZipExport': zips
+            'App\Message\RebuildCourseZip': zips
             'App\Message\RebuildProgramZip': zips
 
 when@test:
@@ -47,7 +48,8 @@ when@test:
                 failed: 'in-memory://'
                 # Built during the request, so a test gets its link at once.
                 zips: 'sync://'
-                # Not run: every document a test creates would build its programs' zips.
+                # Not run: every document a test creates would build its course's and programs' zips.
                 zip_rebuilds: 'in-memory://'
             routing:
+                'App\Message\RebuildCourseZip': zip_rebuilds
                 'App\Message\RebuildProgramZip': zip_rebuilds

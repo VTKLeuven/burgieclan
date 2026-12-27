@@ -61,6 +61,9 @@ class DocumentEntityToApiMapper extends BaseEntityToApiMapper
         $to->author = $from->getAuthor();
         $to->under_review = $from->isUnderReview();
         $to->anonymous = $from->isAnonymous();
+        $to->ai_generated = $from->isAiGenerated();
+        // A column, so also without the metadata a list leaves out.
+        $to->fileSize = $from->getFileSize();
         $to->seafileFileId = $from->getSeafileFileId();
         $to->parts = $from->getParts();
         $to->downloadCount = $from->getDownloadCount();

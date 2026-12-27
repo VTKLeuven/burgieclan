@@ -48,6 +48,7 @@ class DocumentResourceTest extends ApiTestCase
                 'year',
                 'under_review',
                 'anonymous',
+                'ai_generated',
                 'canDelete',
                 'outdated',
                 'contentUrl',
@@ -62,6 +63,34 @@ class DocumentResourceTest extends ApiTestCase
             ],
             array_keys($json->decoded()['hydra:member'][0])
         );
+    }
+
+    public function testNamesSortTheWayPeopleCount(): void
+    {
+        foreach (['Oefenzitting 10', 'Oefenzitting 2', 'Oefenzitting 1', 'Oefenzitting 11'] as $name) {
+            DocumentFactory::createOne(['name' => $name, 'under_review' => false]);
+        }
+
+        $documents = $this->browser()
+            ->get('/api/documents?order[name]=asc', ['headers' => ['Authorization' => 'Bearer ' . $this->token]])
+            ->assertSuccessful()
+            ->json()->decoded()['hydra:member'];
+
+        $this->assertSame(['Oefenzitting 1', 'Oefenzitting 2', 'Oefenzitting 10', 'Oefenzitting 11'], array_column($documents, 'name'));
+    }
+
+    public function testDocumentsMadeWithAiCanBeListedLast(): void
+    {
+        DocumentFactory::createOne(['name' => 'A voorbeeldexamen', 'ai_generated' => true, 'under_review' => false]);
+        DocumentFactory::createOne(['name' => 'B januari 2024', 'under_review' => false]);
+
+        $documents = $this->browser()
+            ->get('/api/documents?order[ai_generated]=asc&order[name]=asc', ['headers' => ['Authorization' => 'Bearer ' . $this->token]])
+            ->assertSuccessful()
+            ->json()->decoded()['hydra:member'];
+
+        $this->assertSame([false, true], array_column($documents, 'ai_generated'));
+        $this->assertSame('B januari 2024', $documents[0]['name']);
     }
 
     public function testGetCollectionOfAnonymousDocuments(): void
@@ -95,6 +124,7 @@ class DocumentResourceTest extends ApiTestCase
                 'year',
                 'under_review',
                 'anonymous',
+                'ai_generated',
                 'canDelete',
                 'outdated',
                 'contentUrl',

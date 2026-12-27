@@ -8,6 +8,7 @@ use App\Entity\DocumentCategory;
 use App\Entity\Module;
 use App\Entity\Program;
 use App\Message\BuildZipExport;
+use App\Message\RebuildCourseZip;
 use App\Message\RebuildProgramZip;
 use App\Service\ZipExport\ZipExportBuilder;
 use App\Service\ZipExport\ZipExportJobs;
@@ -62,6 +63,14 @@ final class BuildZipExportHandler
         $this->jobs->finish($message->scheduleKey);
 
         $this->buildIfMissing($this->builder->plan($this->load(Program::class, [$message->programId]), [], [], []));
+    }
+
+    #[AsMessageHandler]
+    public function rebuildCourse(RebuildCourseZip $message): void
+    {
+        $this->jobs->finish($message->scheduleKey);
+
+        $this->buildIfMissing($this->builder->plan([], [], $this->load(Course::class, [$message->courseId]), []));
     }
 
     private function buildIfMissing(?ZipExportPlan $plan): void

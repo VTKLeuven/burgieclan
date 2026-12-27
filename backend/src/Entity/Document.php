@@ -25,7 +25,8 @@ class Document extends Node implements VotableInterface
     /** The converter gave up: corrupt, password-protected, too large, or kept timing out. */
     public const PREVIEW_FAILED = 'failed';
 
-    #[ORM\Column(length: 255)]
+    /** Sorted the way people count: "Oefenzitting 2" before "Oefenzitting 10". */
+    #[ORM\Column(length: 255, options: ['collation' => 'natural_sort'])]
     private string $name;
 
     #[ORM\ManyToOne]
@@ -41,6 +42,13 @@ class Document extends Node implements VotableInterface
 
     #[ORM\Column]
     private bool $anonymous;
+
+    /**
+     * Made with AI, like a generated example exam. Listed apart from what students and professors
+     * wrote, with a clear label, because it can be wrong in ways that are hard to see.
+     */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $ai_generated = false;
 
     #[Vich\UploadableField(mapping: 'document_object', fileNameProperty: 'file_name', size: 'file_size')]
     private ?File $file = null;
@@ -213,6 +221,18 @@ class Document extends Node implements VotableInterface
     public function setFileName(?string $file_name): static
     {
         $this->file_name = $file_name;
+
+        return $this;
+    }
+
+    public function isAiGenerated(): bool
+    {
+        return $this->ai_generated;
+    }
+
+    public function setAiGenerated(bool $ai_generated): static
+    {
+        $this->ai_generated = $ai_generated;
 
         return $this;
     }
