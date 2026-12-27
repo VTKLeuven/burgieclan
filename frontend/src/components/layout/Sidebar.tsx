@@ -5,6 +5,7 @@ import { logOut } from '@/actions/auth';
 import LanguageSwitcher from '@/components/header/LanguageSwitcher';
 import { useCurriculumLocation } from '@/components/curriculum/CurriculumLocationContext';
 import { openFeedback, openSearch } from '@/components/layout/navEvents';
+import SettingsSubmenu from '@/components/layout/SettingsSubmenu';
 import SettingsMenu, { SIDEBAR_ROW_HEIGHT } from '@/components/layout/SettingsMenu';
 import {
     DropdownMenu,
@@ -35,6 +36,7 @@ import {
     ExternalLink,
     FolderDown,
     GraduationCap,
+    History,
     House,
     LogOut,
     MessageSquareText,
@@ -49,6 +51,8 @@ import Link from '@/components/ui/Link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+
+const OLD_BURGIECLAN = 'https://burgieclan-backup.vtk.be';
 
 function stripLocale(pathname: string) {
     return pathname.replace(/^\/(?:en|nl)(?=\/|$)/, '') || '/';
@@ -424,14 +428,6 @@ export default function Sidebar({ onNavigate, onCollapse }: {
             </div>
 
             <div className="mt-2 flex flex-col gap-0.5 border-t border-border pt-2">
-                <NavItem
-                    href="https://burgieclan-backup.vtk.be"
-                    icon={<ArrowUpRight />}
-                    label={t('header.old_burgieclan')}
-                    external
-                    onClick={() => { void recordOldBurgieclanClick(); }}
-                    onNavigate={onNavigate}
-                />
                 {user && (
                     <button
                         type="button"
@@ -445,7 +441,20 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                         <span className="truncate">{t('shell.feedback')}</span>
                     </button>
                 )}
-                <SettingsMenu />
+                {/* Signed in, these two are in the account menu below. */}
+                {!user && (
+                    <>
+                        <NavItem
+                            href={OLD_BURGIECLAN}
+                            icon={<ArrowUpRight />}
+                            label={t('header.old_burgieclan')}
+                            external
+                            onClick={() => { void recordOldBurgieclanClick(); }}
+                            onNavigate={onNavigate}
+                        />
+                        <SettingsMenu />
+                    </>
+                )}
             </div>
 
             {user ? (
@@ -477,6 +486,7 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                             <UserRound />
                             {t('shell.my_account')}
                         </DropdownMenuItem>
+                        <SettingsSubmenu />
                         {isAdmin && (
                             <DropdownMenuItem asChild>
                                 <a href={adminUrl} target="_blank" rel="noopener noreferrer">
@@ -490,6 +500,13 @@ export default function Sidebar({ onNavigate, onCollapse }: {
                             <a href="https://vtk.be/account/" target="_blank" rel="noopener noreferrer">
                                 <ArrowUpRight />
                                 <span className="flex-1">{t('header.my_vtk')}</span>
+                                <ExternalLink className="size-3.5!" />
+                            </a>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild onSelect={() => { void recordOldBurgieclanClick(); }}>
+                            <a href={OLD_BURGIECLAN} target="_blank" rel="noopener noreferrer">
+                                <History />
+                                <span className="flex-1">{t('header.old_burgieclan')}</span>
                                 <ExternalLink className="size-3.5!" />
                             </a>
                         </DropdownMenuItem>

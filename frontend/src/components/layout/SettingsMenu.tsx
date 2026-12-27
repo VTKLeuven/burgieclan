@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 /** Every row of the sidebar; a little lower in a short window, so Mijn vakken keeps some room. */
 export const SIDEBAR_ROW_HEIGHT = 'h-8 [@media(max-height:760px)]:h-7';
 
-/** What you set once and then leave alone, language and theme, behind one row of the sidebar. */
+/** Language and theme behind one row of the sidebar, for who is not signed in (SettingsSubmenu otherwise). */
 export default function SettingsMenu() {
     const { t } = useTranslation();
 
