@@ -2014,6 +2014,7 @@
         "share": "Materiaal delen",
         "search": "Zoek een vak",
         "my_courses": "Mijn vakken",
+        "favorite_hint": "Klik op de ster naast een vak om het hier bovenaan te zetten.",
         "all_courses": "Alle vakken met materiaal",
         "files_one": "1 bestand",
         "files_other": "{{count}} bestanden",

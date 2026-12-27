@@ -3,6 +3,7 @@
 import PageHeader from '@/components/layout/PageHeader';
 import { RowsSkeleton } from '@/components/loading/LoadingPage';
 import ToledoShareDialog from '@/components/toledo/ToledoShareDialog';
+import FavoriteButton from '@/components/ui/FavoriteButton';
 import Link from '@/components/ui/Link';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useToast } from '@/components/ui/Toast';
@@ -129,7 +130,10 @@ export default function ToledoCoursePage() {
                     <RowsSkeleton rows={6} />
                 ) : (
                     <>
-                        <h1 className="vtk-page-title">{name}</h1>
+                        <div className="flex items-center gap-2.5">
+                            <h1 className="vtk-page-title min-w-0">{name}</h1>
+                            <FavoriteButton itemId={detail.course.id} itemType="course" size={20} className="vtk-icon-button shrink-0" />
+                        </div>
                         <p className="vtk-page-subtitle m-0">
                             {detail.course.code} ·{' '}
                             <Link href={`/course/${detail.course.id}`} className="vtk-link">{t('toledo.course.to_course')}</Link>

@@ -3,6 +3,7 @@
 import PageHeader from '@/components/layout/PageHeader';
 import { RowsSkeleton } from '@/components/loading/LoadingPage';
 import ToledoShareDialog from '@/components/toledo/ToledoShareDialog';
+import FavoriteButton from '@/components/ui/FavoriteButton';
 import Link from '@/components/ui/Link';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useUser } from '@/components/UserContext';
@@ -25,8 +26,9 @@ function CourseList({ courses }: { courses: Row[] }) {
                     course.links > 0 && t('toledo.links', { count: course.links }),
                 ].filter(Boolean).join(' · ');
                 return (
-                    <li key={course.id}>
-                        <Link href={`/toledo/${course.id}`} className="vtk-list-row group">
+                    <li key={course.id} className="vtk-list-row vtk-list-row-hover gap-2 py-0 pl-2">
+                        <FavoriteButton itemId={course.id} itemType="course" size={16} className="vtk-icon-button shrink-0" />
+                        <Link href={`/toledo/${course.id}`} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2">
                             <span className="flex min-w-0 flex-1 flex-col">
                                 <span className="truncate text-body font-medium text-fg">{courseTitle(course) || course.code}</span>
                                 <span className="text-caption text-fg-muted tabular">{course.code}</span>
@@ -110,6 +112,12 @@ export default function ToledoPage() {
                         </label>
 
                         <div className="mt-6 grid gap-8">
+                            {!user?.favoriteCourses?.length && others.length > 0 && (
+                                <p className="m-0 flex items-center gap-2 text-small text-fg-muted">
+                                    <Star className="size-4 shrink-0 text-icon" aria-hidden="true" />
+                                    {t('toledo.favorite_hint')}
+                                </p>
+                            )}
                             {own.length > 0 && (
                                 <section>
                                     <SectionHeader icon={<Star />} title={t('toledo.my_courses')} />

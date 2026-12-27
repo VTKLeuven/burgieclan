@@ -2014,6 +2014,7 @@
         "share": "Share material",
         "search": "Search a course",
         "my_courses": "My courses",
+        "favorite_hint": "Click the star next to a course to keep it at the top here.",
         "all_courses": "All courses with material",
         "files_one": "1 file",
         "files_other": "{{count}} files",
