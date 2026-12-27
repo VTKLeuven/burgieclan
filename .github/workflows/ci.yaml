@@ -282,6 +282,9 @@ jobs:
           php-version: "8.4"
           coverage: none
 
+      - name: Install poppler-utils
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+
       - name: Install dependencies
         if: steps.composer-cache.outputs.cache-hit != 'true'
         run: composer install --no-scripts --no-interaction --prefer-dist
