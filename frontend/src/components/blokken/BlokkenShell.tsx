@@ -2,6 +2,7 @@
 
 import PageHeader, { type Crumb } from '@/components/layout/PageHeader';
 import LoadingPage from '@/components/loading/LoadingPage';
+import PageBand from '@/components/scenery/PageBand';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { Building2 } from 'lucide-react';
@@ -254,9 +255,19 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
     return (
         <>
             <PageHeader crumbs={crumbs} />
-            <div className="vtk-shell vtk-shell-narrow">
-                {overview ? (
-                    <nav aria-label="Blokken" className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1">
+            <div className="vtk-shell">
+                {/* On the tabs only; deeper pages (a member, your figure) start right away. Not on a phone: the
+                    clock has to be on the first screen there. */}
+                {(!overview || (place === tab && !sub)) && (
+                    <PageBand
+                        scene="townHall"
+                        title="Blokken"
+                        subtitle={t('Studeer, bouw Leuven op en zie wie er mee aan het blokken is.', 'Study, build up Leuven and see who is studying along.')}
+                        className="mb-3 max-sm:hidden"
+                    />
+                )}
+                {overview && (
+                    <nav aria-label="Blokken" className="mb-6 flex items-center gap-5 overflow-x-auto border-b border-border">
                         {tabs.map((item) => {
                             const active = item.place === tab;
                             return (
@@ -265,8 +276,8 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
                                     href={item.href}
                                     aria-current={active ? 'page' : undefined}
                                     className={cn(
-                                        'shrink-0 rounded-full px-3.5 py-1.5 text-small font-semibold transition-colors',
-                                        active ? 'bg-nav-active text-on-nav-active' : 'bg-surface-muted text-fg-secondary hover:bg-surface-hover',
+                                        'inline-flex h-10 shrink-0 items-center border-b-[3px] text-body font-medium whitespace-nowrap transition-colors',
+                                        active ? 'border-accent-line text-primary-text' : 'border-transparent text-fg-muted hover:text-fg',
                                     )}
                                 >
                                     {names[item.place]}
@@ -274,10 +285,9 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
                             );
                         })}
                     </nav>
-                ) : (
-                    <h1 className="vtk-page-title mb-6">Blokken</h1>
                 )}
-                {children}
+                {/* The pages themselves are made for one reading column, as in the app. */}
+                <div className="mx-auto max-w-[816px]">{children}</div>
             </div>
         </>
     );
