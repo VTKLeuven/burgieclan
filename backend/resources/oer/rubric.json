@@ -1,5 +1,5 @@
 {
-  "version": "2026-2027.1",
+  "version": "2026-2027.2",
   "academic_year": "2026 - 2027",
   "effective_from": "2026-09-01",
   "description": "KU Leuven OER (Onderwijs- en Examenreglement), FIRW aanvullingen, Belgisch auteursrecht (WER Boek XI), GDPR en VTK Onderwijs-moderatiebeleid voor Burgieclan-documenten.",
@@ -7,7 +7,7 @@
     {
       "id": "ALLOW-STUDENT-SUMMARY",
       "title": "Zelfgeschreven samenvattingen, lesnotities en formularia",
-      "description": "Door studenten in eigen woorden geschreven samenvattingen, lesnotities, formuleschema's, eigen uitgewerkte voorbeelden of code/LaTeX-scripts zijn toegelaten, ook wanneer zij hoofdstuktitels, formules, stellingen, de naam van het vak/de docent of beperkte citaten/verwijzingen naar het handboek vermelden."
+      "description": "Door studenten in eigen woorden geschreven samenvattingen, lesnotities, formuleschema's, eigen uitgewerkte voorbeelden of code/LaTeX-scripts zijn toegelaten, ook wanneer zij hoofdstuktitels, formules, stellingen, de naam van het vak/de docent of beperkte citaten/verwijzingen naar het handboek vermelden. Een letterlijke transcriptie van een les valt hier niet onder."
     },
     {
       "id": "ALLOW-EXAM-RECONSTRUCTION",
@@ -50,6 +50,21 @@
         "Bundel met onbewerkte gsm-foto's van een projectiescherm/auditorium of lesopname-screenshots (bv. Kaltura/Panopto-speler met docent zichtbaar)"
       ],
       "what_is_allowed": "Foto's of scans van eigen handgeschreven notities, eigen kladpapier of zelf getekende schema's."
+    },
+    {
+      "id": "OER-99-TRANSCRIPT",
+      "title": "Letterlijke transcriptie van een les",
+      "category": "oer_recording",
+      "source": "KU Leuven OER Art. 99 §5 (Verspreiden van notities en door studenten gemaakte opnames)",
+      "source_url": "https://www.kuleuven.be/onderwijs/oer/",
+      "default_severity": "medium",
+      "what_is_forbidden": "Het verspreiden van letterlijke transcripties van lessen, op basis van notities of van een opname, ook wanneer ze automatisch zijn uitgeschreven.",
+      "signals": [
+        "Doorlopende gesproken taal in de ik-vorm van de docent, met aansprekingen van het auditorium, stopwoorden of verwijzingen zoals 'zoals jullie hier op de slide zien'",
+        "Tijdcodes of sprekerlabels (bv. '00:14:32', 'Spreker 1:'), of een vermelding van transcriptiesoftware zoals Whisper, Otter of Teams/Kaltura-ondertiteling",
+        "Titel of kop zoals 'Transcript les 3' of 'Uitgeschreven lesopname'"
+      ],
+      "what_is_allowed": "Persoonlijke lesnotities in eigen woorden, ook uitgebreide, en een los citaat van de docent in een samenvatting."
     },
     {
       "id": "OER-99-COMMERCIAL",

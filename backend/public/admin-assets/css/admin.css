@@ -517,7 +517,8 @@
     color: #fff;
 }
 
-.bc-oer-badge--low {
+.bc-oer-badge--low,
+.bc-oer-badge--partial {
     background: #fef3c7;
     color: #92400e;
     border: 1px solid #f59e0b;
@@ -565,7 +566,8 @@
     border: 1px solid #fca5a5;
 }
 
-.ea-dark-scheme .bc-oer-badge--low {
+.ea-dark-scheme .bc-oer-badge--low,
+.ea-dark-scheme .bc-oer-badge--partial {
     background: rgba(245, 158, 11, 0.18);
     color: #fcd34d;
     border-color: rgba(245, 158, 11, 0.45);
@@ -670,11 +672,6 @@
 
 .ea-dark-scheme .bc-oer-review-box {
     background: var(--gray-900, #0f172a);
-}
-
-.bc-oer-note-input {
-    flex: 1 1 260px;
-    min-width: 200px;
 }
 
 .bc-oer-description-box {

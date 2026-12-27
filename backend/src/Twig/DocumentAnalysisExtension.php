@@ -38,6 +38,7 @@ class DocumentAnalysisExtension extends AbstractExtension
         'preview_missing' => 'Generated PDF preview could not be opened from storage.',
         'file_unreadable' => 'Stored file could not be read from storage.',
         'image_unreadable' => 'Image file could not be decoded for vision screening.',
+        'image_too_large' => 'Image has too many pixels to screen. Review it manually.',
         'empty_file' => 'File contains no readable text.',
         'kenny_not_configured' => 'Kenny (AI_API_URL) is not configured.',
     ];

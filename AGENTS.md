@@ -189,17 +189,23 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   mirrored in `frontend/src/utils/previewableFile.ts`. Older documents: `app:documents:generate-previews`. The
   worker does not reload code: `docker compose restart worker` after changing a handler. Prod: PRODUCTION.md.
 - **Kenny OER compliance screening, AI descriptions & embeddings**: uploaded `Document` files (never `ToledoItem`,
-  which has a separate exception) can be screened asynchronously on **Kenny** (`oer_screening` Messenger queue,
-  consumed by `oer-worker`) against a versioned policy rubric (`backend/resources/oer/rubric.json`, covering KU Leuven
+  which has a separate exception) can be screened asynchronously on **Kenny** (Messenger queues `oer_screening` and, after it,
+  `oer_backfill` for bulk runs, both consumed by `oer-worker`) against a versioned policy rubric (`backend/resources/oer/rubric.json`, covering KU Leuven
   OER Art. 84/98/99, FIRW exam-copy rules, copyright, GDPR, and explicit allowed exceptions). Uses the same
   OpenAI-compatible `AI_API_URL` / `AI_API_KEY` / `AI_MODEL` (`kenny-active`) conventions as `vtk-website-new`
   (`KennyClient`, `DocumentAnalyzer`). PDFs (native or Gotenberg-converted for Office files, dispatched from
   `GenerateDocumentPreviewHandler` once `PREVIEW_READY`) are extracted page-by-page with `poppler-utils`
   (`pdftotext` + `pdftoppm` for scanned pages) and analyzed in multi-page map-reduce chunks + batched VLM calls to
   produce cited compliance findings, a concise AI description/topics, and an optional semantic embedding vector
-  (`AI_EMBEDDING_MODEL`, stored as JSONB in `DocumentAnalysis`). Strictly human-in-the-loop: never deletes documents
-  or blocks approval; surfaced as moderator-only badges, filters, evidence + page-jump panel, and dismiss/confirm/re-screen
-  actions in EasyAdmin (`DocumentPendingCrudController` / `DocumentCrudController`). Automatic queueing requires both
+  (`AI_EMBEDDING_MODEL`, stored as JSONB in `DocumentAnalysis`). "Clean" means Kenny gave a usable answer about every
+  page: with pages left out (more scans than `AI_MAX_VISION_PAGES`) it is `partial`, with a finding under an unknown rule
+  `error`. The status is written with `DocumentRepository::updateOerState()`, never through the entity: that would move
+  `updatedAt` and with it make every zip stale. Quotes are looked up in the text (`quote_verified`). Nothing reads the
+  embeddings yet. Setup and statuses: PRODUCTION.md. Strictly human-in-the-loop: never deletes documents
+  or blocks approval. In the admin it is one tab and nothing else, "Flagged files" (`DocumentFlaggedCrudController`):
+  what is online and that Kenny flagged, or whose title is that of a textbook or solution manual
+  (`DocumentRepository::onlyFlaggedOnline()`, works without Kenny). "Allow" keeps a file, "Take offline" puts it, and
+  every other document with the same stored file, back under review. Automatic queueing requires both
   `AI_API_URL` and `Feature::DOCUMENT_OER_SCREENING`; backfill/manual runs use `app:documents:screen-oer`.
 - **Zip downloads**: `POST /api/zip` (`DownloadZipController`) never builds in the request: a whole program
   takes minutes. It answers 200 with a signed link when the zip (cached by content hash, `ZipExportBuilder`) is

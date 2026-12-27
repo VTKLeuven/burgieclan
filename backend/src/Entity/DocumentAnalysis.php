@@ -71,6 +71,7 @@ class DocumentAnalysis extends BaseEntity
      *     severity: string,
      *     page: ?int,
      *     quote: string,
+     *     quote_verified?: ?bool,
      *     rationale: string
      * }>
      */
@@ -214,6 +215,7 @@ class DocumentAnalysis extends BaseEntity
      *     severity: string,
      *     page: ?int,
      *     quote: string,
+     *     quote_verified?: ?bool,
      *     rationale: string
      * }>
      */
@@ -231,6 +233,7 @@ class DocumentAnalysis extends BaseEntity
      *     severity: string,
      *     page: ?int,
      *     quote: string,
+     *     quote_verified?: ?bool,
      *     rationale: string
      * }> $findings
      */

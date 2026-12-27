@@ -25,6 +25,7 @@ class KennyClientAndRubricTest extends TestCase
         $examRule = $rubric->getRule('OER-98-EXAM-COPY');
         $this->assertNotNull($examRule);
         $this->assertNotNull($rubric->getRule('OER-99-COMMERCIAL'));
+        $this->assertNotNull($rubric->getRule('OER-99-TRANSCRIPT'));
         $this->assertNotNull($rubric->getRule('COPYRIGHT-TEXTBOOK'));
         $this->assertNotNull($rubric->getRule('COPYRIGHT-COURSE-MATERIAL'));
         $this->assertNotNull($rubric->getRule('PRIVACY-GDPR'));

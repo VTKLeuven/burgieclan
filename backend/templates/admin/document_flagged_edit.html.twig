@@ -1,0 +1,6 @@
+{% extends 'admin/document_edit_with_preview.html.twig' %}
+
+{# What Kenny found, right above the preview so its page buttons sit next to the PDF. #}
+{% block document_notes %}
+    {% include 'admin/_document_oer_panel.html.twig' with { document: ea.entity.instance } %}
+{% endblock %}

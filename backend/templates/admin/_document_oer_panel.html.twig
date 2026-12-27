@@ -1,14 +1,14 @@
-{# Advisory Kenny OER compliance + AI description + embedding card shown on document edit pages. #}
+{# Advisory Kenny OER compliance + AI description + embedding card shown on a file's page under "Flagged files". #}
 {# @var document \App\Entity\Document #}
 
-{% if document.id is not null and document.fileName %}
-    {% set analysis = latest_document_analysis(document) %}
+{# Nothing at all as long as Kenny did not look at this document. #}
+{% set analysis = document.id is not null and document.fileName ? latest_document_analysis(document) : null %}
+{% if analysis %}
     {% set currentRubric = oer_current_rubric_version() %}
     {% set kennyEnabled = kenny_configured() %}
-    {% set status = analysis ? analysis.status.value : document.oerStatus %}
-    {% set risk = analysis ? analysis.riskLevel.value : document.oerRiskLevel %}
+    {% set status = document.oerStatus == 'pending' ? 'pending' : analysis.status.value %}
+    {% set risk = analysis.riskLevel.value %}
     {% set rescreenUrl = ea_url().setAction('rescreenOer').setEntityId(document.id).generateUrl() %}
-    {% set reviewUrl = ea_url().setAction('reviewOer').setEntityId(document.id).generateUrl() %}
     {% set csrfToken = csrf_token(constant('App\\Constants\\AdminActionCsrf::INTENTION')) %}
 
     <div class="card mb-4 shadow-sm bc-oer-card bc-oer-card--{{ status ?? 'none' }}">
@@ -28,6 +28,10 @@
                     <span class="badge bc-oer-badge bc-oer-badge--clean">
                         <i class="fa-solid fa-check me-1"></i>Clean
                     </span>
+                {% elseif status == 'partial' %}
+                    <span class="badge bc-oer-badge bc-oer-badge--partial">
+                        <i class="fa-solid fa-circle-half-stroke me-1"></i>Partial
+                    </span>
                 {% elseif status == 'pending' %}
                     <span class="badge bc-oer-badge bc-oer-badge--pending">
                         <i class="fa-solid fa-clock me-1"></i>Pending
@@ -38,11 +42,9 @@
                     </span>
                 {% elseif status == 'skipped' %}
                     <span class="badge bc-oer-badge bc-oer-badge--skipped">Skipped</span>
-                {% else %}
-                    <span class="badge bc-oer-badge bc-oer-badge--skipped">Not screened</span>
                 {% endif %}
 
-                {% if analysis and analysis.moderatorDisposition %}
+                {% if analysis.moderatorDisposition %}
                     <span class="badge bc-oer-badge bc-oer-badge--disposition-{{ analysis.moderatorDisposition.value }}">
                         {{ analysis.moderatorDisposition.label }}
                     </span>
@@ -55,7 +57,7 @@
                         <input type="hidden" name="_token" value="{{ csrfToken }}">
                         <button type="submit" class="btn btn-sm btn-outline-secondary">
                             <i class="fa-solid fa-rotate me-1"></i>
-                            {{ analysis ? 'Re-screen with Kenny' : 'Screen with Kenny' }}
+                            Re-screen with Kenny
                         </button>
                     </form>
                 {% else %}
@@ -67,184 +69,164 @@
         </div>
 
         <div class="card-body bc-oer-body">
-            {% if analysis %}
-                <div class="bc-oer-meta mb-3">
+            <div class="bc-oer-meta mb-3">
+                <span class="bc-oer-meta-item">
+                    Rubric: <strong>{{ analysis.rubricVersion }}</strong>
+                    {% if currentRubric and analysis.rubricVersion != currentRubric %}
+                        <span class="badge bc-oer-badge bc-oer-badge--low ms-1">Outdated (current: {{ currentRubric }})</span>
+                    {% endif %}
+                </span>
+                {% if analysis.modelUsed %}
+                    <span class="bc-oer-meta-item">Model: <code>{{ analysis.modelUsed }}</code></span>
+                {% endif %}
+                {% if analysis.extractionMethod and analysis.extractionMethod != 'none' %}
+                    <span class="bc-oer-meta-item">Method: <code>{{ analysis.extractionMethod }}</code></span>
+                {% endif %}
+                {% if analysis.pageCount %}
                     <span class="bc-oer-meta-item">
-                        Rubric: <strong>{{ analysis.rubricVersion }}</strong>
-                        {% if currentRubric and analysis.rubricVersion != currentRubric %}
-                            <span class="badge bc-oer-badge bc-oer-badge--low ms-1">Outdated (current: {{ currentRubric }})</span>
+                        Pages: <strong>{{ analysis.pagesAnalyzed ?? 0 }} / {{ analysis.pageCount }}</strong>
+                        {% if analysis.pagesAnalyzed is not null and analysis.pagesAnalyzed < analysis.pageCount %}
+                            <span class="badge bc-oer-badge bc-oer-badge--medium ms-1">Sampled</span>
                         {% endif %}
                     </span>
-                    {% if analysis.modelUsed %}
-                        <span class="bc-oer-meta-item">Model: <code>{{ analysis.modelUsed }}</code></span>
-                    {% endif %}
-                    {% if analysis.extractionMethod and analysis.extractionMethod != 'none' %}
-                        <span class="bc-oer-meta-item">Method: <code>{{ analysis.extractionMethod }}</code></span>
-                    {% endif %}
-                    {% if analysis.pageCount %}
-                        <span class="bc-oer-meta-item">
-                            Pages: <strong>{{ analysis.pagesAnalyzed ?? 0 }} / {{ analysis.pageCount }}</strong>
-                            {% if analysis.pagesAnalyzed is not null and analysis.pagesAnalyzed < analysis.pageCount %}
-                                <span class="badge bc-oer-badge bc-oer-badge--medium ms-1">Sampled</span>
-                            {% endif %}
+                {% endif %}
+                {% if analysis.embeddingStatus == 'ready' %}
+                    <span class="bc-oer-meta-item">
+                        <span class="badge bc-oer-badge bc-oer-badge--clean">
+                            <i class="fa-solid fa-vector-square me-1"></i>
+                            Embedding ({{ analysis.embeddingDimensions }}d{% if analysis.embeddingModel %} · {{ analysis.embeddingModel }}{% endif %})
                         </span>
-                    {% endif %}
-                    {% if analysis.embeddingStatus == 'ready' %}
-                        <span class="bc-oer-meta-item">
-                            <span class="badge bc-oer-badge bc-oer-badge--clean">
-                                <i class="fa-solid fa-vector-square me-1"></i>
-                                Embedding ({{ analysis.embeddingDimensions }}d{% if analysis.embeddingModel %} · {{ analysis.embeddingModel }}{% endif %})
-                            </span>
-                        </span>
-                    {% elseif analysis.embeddingStatus == 'failed' %}
-                        <span class="bc-oer-meta-item">
-                            <span class="badge bc-oer-badge bc-oer-badge--error">Embedding failed</span>
-                        </span>
-                    {% elseif analysis.embeddingStatus == 'skipped' %}
-                        <span class="bc-oer-meta-item">
-                            <span class="badge bc-oer-badge bc-oer-badge--skipped">No embedding</span>
-                        </span>
-                    {% endif %}
-                    {% if analysis.analyzedAt %}
-                        <span class="bc-oer-meta-item">Screened: {{ analysis.analyzedAt|date('d/m/Y H:i') }}</span>
-                    {% endif %}
+                    </span>
+                {% elseif analysis.embeddingStatus == 'failed' %}
+                    <span class="bc-oer-meta-item">
+                        <span class="badge bc-oer-badge bc-oer-badge--error">Embedding failed</span>
+                    </span>
+                {% elseif analysis.embeddingStatus == 'skipped' %}
+                    <span class="bc-oer-meta-item">
+                        <span class="badge bc-oer-badge bc-oer-badge--skipped">No embedding</span>
+                    </span>
+                {% endif %}
+                {% if analysis.analyzedAt %}
+                    <span class="bc-oer-meta-item">Screened: {{ analysis.analyzedAt|date('d/m/Y H:i') }}</span>
+                {% endif %}
+            </div>
+
+            {% if analysis.status.value == 'error' %}
+                <div class="alert alert-warning mb-3" role="alert">
+                    <strong>Automated screening did not complete:</strong>
+                    {{ analysis.errorMessage ?: 'Unknown Kenny error.' }}
+                    Please review the document manually below.
                 </div>
+            {% elseif analysis.status.value == 'partial' %}
+                <div class="alert alert-warning mb-3" role="alert">
+                    Nothing found so far, but Kenny inspected only {{ analysis.pagesAnalyzed ?? 0 }} of
+                    {{ analysis.pageCount }} pages. Please check the other pages yourself.
+                </div>
+            {% elseif analysis.status.value == 'skipped' %}
+                <div class="alert alert-secondary mb-3" role="alert">
+                    {{ oer_skip_reason_label(analysis.skipReason) }}
+                </div>
+            {% endif %}
 
-                {% if analysis.status.value == 'error' %}
-                    <div class="alert alert-warning mb-3" role="alert">
-                        <strong>Automated screening did not complete:</strong>
-                        {{ analysis.errorMessage ?: 'Unknown Kenny error.' }}
-                        Please review the document manually below.
-                    </div>
-                {% elseif analysis.status.value == 'skipped' %}
-                    <div class="alert alert-secondary mb-3" role="alert">
-                        {{ oer_skip_reason_label(analysis.skipReason) }}
-                    </div>
-                {% endif %}
-
-                {% if analysis.complianceSummary %}
-                    <p class="mb-2">
-                        <strong>OER assessment:</strong> {{ analysis.complianceSummary }}
-                    </p>
-                {% endif %}
-
-                <p class="small text-muted mb-3">
-                    Advisory check only — Kenny never deletes documents or blocks manual approval.
+            {% if analysis.complianceSummary %}
+                <p class="mb-2">
+                    <strong>OER assessment:</strong> {{ analysis.complianceSummary }}
                 </p>
+            {% endif %}
 
-                {% if analysis.findings is not empty %}
-                    <div class="bc-oer-findings mb-3">
-                        {% for finding in analysis.findings %}
-                            <div class="bc-oer-finding bc-oer-finding--{{ finding.severity }}">
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-                                    <div class="d-flex flex-wrap align-items-center gap-2">
-                                        <span class="badge bc-oer-badge bc-oer-badge--{{ finding.severity }}">
-                                            {{ finding.severity|upper }}
-                                        </span>
-                                        <code class="bc-oer-rule-id">{{ finding.rule_id }}</code>
-                                        <strong class="small">{{ finding.rule_title }}</strong>
-                                    </div>
-                                    <div class="d-flex align-items-center gap-2">
-                                        {% if finding.page %}
-                                            <button type="button"
-                                                    class="btn btn-xs btn-outline-primary bc-oer-page-jump"
-                                                    data-bc-jump-page="{{ finding.page }}"
-                                                    title="Jump preview below to page {{ finding.page }}">
-                                                <i class="fa-solid fa-file-lines me-1"></i>Page {{ finding.page }}
-                                            </button>
-                                        {% endif %}
-                                    </div>
+            <p class="small text-muted mb-3">
+                Advisory check only — Kenny never deletes documents or blocks manual approval.
+            </p>
+
+            {% if analysis.findings is not empty %}
+                <div class="bc-oer-findings mb-3">
+                    {% for finding in analysis.findings %}
+                        <div class="bc-oer-finding bc-oer-finding--{{ finding.severity }}">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="badge bc-oer-badge bc-oer-badge--{{ finding.severity }}">
+                                        {{ finding.severity|upper }}
+                                    </span>
+                                    <code class="bc-oer-rule-id">{{ finding.rule_id }}</code>
+                                    <strong class="small">{{ finding.rule_title }}</strong>
                                 </div>
-
-                                <div class="small text-muted mb-2">
-                                    Source:
-                                    {% if finding.source_url and finding.source_url starts with 'https://' %}
-                                        <a href="{{ finding.source_url }}" target="_blank" rel="noopener noreferrer">{{ finding.source }}</a>
-                                    {% else %}
-                                        {{ finding.source }}
+                                <div class="d-flex align-items-center gap-2">
+                                    {% if finding.page %}
+                                        <button type="button"
+                                                class="btn btn-xs btn-outline-primary bc-oer-page-jump"
+                                                data-bc-jump-page="{{ finding.page }}"
+                                                title="Jump preview below to page {{ finding.page }}">
+                                            <i class="fa-solid fa-file-lines me-1"></i>Page {{ finding.page }}
+                                        </button>
                                     {% endif %}
                                 </div>
+                            </div>
 
-                                {% if finding.quote %}
-                                    <blockquote class="bc-oer-quote mb-2">{{ finding.quote }}</blockquote>
+                            <div class="small text-muted mb-2">
+                                Source:
+                                {% if finding.source_url and finding.source_url starts with 'https://' %}
+                                    <a href="{{ finding.source_url }}" target="_blank" rel="noopener noreferrer">{{ finding.source }}</a>
+                                {% else %}
+                                    {{ finding.source }}
                                 {% endif %}
-
-                                <div class="small">{{ finding.rationale }}</div>
                             </div>
-                        {% endfor %}
-                    </div>
 
-                    <div class="bc-oer-review-box mb-3">
-                        {% if analysis.moderatorDisposition %}
-                            <div class="small mb-2">
-                                <strong>Moderator review:</strong> {{ analysis.moderatorDisposition.label }}
-                                {% if analysis.reviewedBy %} by {{ analysis.reviewedBy }}{% endif %}
-                                {% if analysis.reviewedAt %} on {{ analysis.reviewedAt|date('d/m/Y H:i') }}{% endif %}
-                                {% if analysis.moderatorNote %} — “{{ analysis.moderatorNote }}”{% endif %}
-                            </div>
-                        {% endif %}
-
-                        <form action="{{ reviewUrl }}" method="POST" class="d-flex flex-wrap align-items-center gap-2">
-                            <input type="hidden" name="_token" value="{{ csrfToken }}">
-                            <input type="hidden" name="analysis_id" value="{{ analysis.id }}">
-                            <input type="text"
-                                   name="moderator_note"
-                                   value="{{ analysis.moderatorNote ?? '' }}"
-                                   maxlength="500"
-                                   class="form-control form-control-sm bc-oer-note-input"
-                                   placeholder="Optional moderator note (e.g. professor gave permission)...">
-                            <button type="submit" name="disposition" value="dismissed" class="btn btn-sm btn-outline-success">
-                                <i class="fa-solid fa-check me-1"></i>Dismiss flag (allowed)
-                            </button>
-                            <button type="submit" name="disposition" value="confirmed" class="btn btn-sm btn-outline-danger">
-                                <i class="fa-solid fa-ban me-1"></i>Confirm violation
-                            </button>
-                        </form>
-                    </div>
-                {% endif %}
-
-                {% if analysis.description or analysis.topics is not empty or analysis.detectedType %}
-                    <div class="bc-oer-description-box">
-                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                            <span class="small fw-semibold">
-                                <i class="fa-solid fa-sparkles me-1"></i>AI Document Description
-                            </span>
-                            {% set typeLabel = oer_detected_type_label(analysis.detectedType) %}
-                            {% if typeLabel %}
-                                <span class="badge bc-oer-badge bc-oer-badge--topic">{{ typeLabel }}</span>
+                            {% if finding.quote %}
+                                <blockquote class="bc-oer-quote mb-2">{{ finding.quote }}</blockquote>
                             {% endif %}
-                            {% if analysis.detectedLanguage %}
-                                <span class="badge bc-oer-badge bc-oer-badge--skipped">{{ analysis.detectedLanguage|upper }}</span>
+                            {% if finding.quote_verified is defined and finding.quote_verified is same as(false) %}
+                                <div class="small mb-2">
+                                    <span class="badge bc-oer-badge bc-oer-badge--error">
+                                        <i class="fa-solid fa-magnifying-glass me-1"></i>{{ finding.quote ? 'Quote not found in the document' : 'No quote given' }}
+                                    </span>
+                                    Kenny may have made this up. Check it before you act on it.
+                                </div>
                             {% endif %}
+
+                            <div class="small">{{ finding.rationale }}</div>
                         </div>
+                    {% endfor %}
+                </div>
 
-                        {% if analysis.description %}
-                            <p class="small mb-2">{{ analysis.description }}</p>
-                        {% endif %}
-
-                        {% if analysis.topics is not empty %}
-                            <div class="d-flex flex-wrap gap-1">
-                                {% for topic in analysis.topics %}
-                                    <span class="badge bc-oer-badge bc-oer-badge--topic">{{ topic }}</span>
-                                {% endfor %}
-                            </div>
-                        {% endif %}
+                {% if analysis.moderatorDisposition %}
+                    <div class="bc-oer-review-box mb-3">
+                        <div class="small">
+                            <strong>Moderator review:</strong> {{ analysis.moderatorDisposition.label }}
+                            {% if analysis.reviewedBy %} by {{ analysis.reviewedBy }}{% endif %}
+                            {% if analysis.reviewedAt %} on {{ analysis.reviewedAt|date('d/m/Y H:i') }}{% endif %}
+                            {% if analysis.moderatorNote %} — “{{ analysis.moderatorNote }}”{% endif %}
+                        </div>
                     </div>
                 {% endif %}
-            {% elseif document.oerStatus == 'pending' %}
-                <p class="small text-muted mb-0">
-                    <i class="fa-solid fa-clock me-1"></i>
-                    Queued for Kenny OER screening &amp; AI description — reload in a moment.
-                    Moderators can still review and approve or delete manually right away.
-                </p>
-            {% elseif document.oerStatus == 'skipped' %}
-                <p class="small text-muted mb-0">
-                    Automated screening was skipped for this file type. Review manually below.
-                </p>
-            {% else %}
-                <p class="small text-muted mb-0">
-                    This document has not been screened by Kenny yet.
-                </p>
+            {% endif %}
+
+            {% if analysis.description or analysis.topics is not empty or analysis.detectedType %}
+                <div class="bc-oer-description-box">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span class="small fw-semibold">
+                            <i class="fa-solid fa-sparkles me-1"></i>AI Document Description
+                        </span>
+                        {% set typeLabel = oer_detected_type_label(analysis.detectedType) %}
+                        {% if typeLabel %}
+                            <span class="badge bc-oer-badge bc-oer-badge--topic">{{ typeLabel }}</span>
+                        {% endif %}
+                        {% if analysis.detectedLanguage %}
+                            <span class="badge bc-oer-badge bc-oer-badge--skipped">{{ analysis.detectedLanguage|upper }}</span>
+                        {% endif %}
+                    </div>
+
+                    {% if analysis.description %}
+                        <p class="small mb-2">{{ analysis.description }}</p>
+                    {% endif %}
+
+                    {% if analysis.topics is not empty %}
+                        <div class="d-flex flex-wrap gap-1">
+                            {% for topic in analysis.topics %}
+                                <span class="badge bc-oer-badge bc-oer-badge--topic">{{ topic }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
             {% endif %}
         </div>
     </div>

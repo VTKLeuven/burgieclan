@@ -11,11 +11,14 @@
 
 namespace App\Repository;
 
+use App\Constants\DocumentOerRiskLevel;
+use App\Constants\DocumentOerStatus;
 use App\Entity\Course;
 use App\Entity\Document;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\NoResultException;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Log\LoggerInterface;
 
@@ -82,6 +85,91 @@ class DocumentRepository extends ServiceEntityRepository
             ->setParameter('ids', $documentIds)
             ->getQuery()
             ->execute();
+    }
+
+    /**
+     * Marks a document as waiting for its PDF copy again, without touching updatedAt.
+     */
+    public function markPreviewPending(int $documentId, string $fileName): void
+    {
+        $this->getEntityManager()->createQueryBuilder()
+            ->update(Document::class, 'd')
+            ->set('d.preview_status', ':pending')
+            ->where('d.id = :id')
+            ->andWhere('d.file_name = :fileName')
+            ->setParameter('pending', Document::PREVIEW_PENDING)
+            ->setParameter('id', $documentId)
+            ->setParameter('fileName', $fileName)
+            ->getQuery()
+            ->execute();
+    }
+
+    /**
+     * Narrows a query to the documents students can download now and that may not belong there:
+     * Kenny flagged them, or their title says they are a published textbook or its solution manual.
+     * Titles count until Kenny found the file clean or a moderator allowed it. Someone's summary of
+     * a textbook is no textbook.
+     */
+    public static function onlyFlaggedOnline(QueryBuilder $queryBuilder, string $alias): QueryBuilder
+    {
+        $titleHas = static fn(string $word): string => sprintf("LOWER(%s.name) LIKE '%%%s%%'", $alias, $word);
+        $textbook = implode(
+            ' OR ',
+            array_map($titleHas, ['handboek', 'textbook', 'solution manual', 'solutions manual', 'instructor', ' edition']),
+        );
+        $ownWork = implode(' OR ', array_map($titleHas, ['samenvatting', 'summary', 'notities', 'notes']));
+
+        return $queryBuilder
+            ->andWhere(sprintf('%s.under_review = false', $alias))
+            ->andWhere(
+                sprintf(
+                    '%1$s.oer_status = :flagged OR ((%2$s) AND NOT (%3$s)'
+                    . ' AND (%1$s.oer_status IS NULL OR %1$s.oer_status NOT IN (:settled)))',
+                    $alias,
+                    $textbook,
+                    $ownWork,
+                )
+            )
+            ->setParameter('flagged', DocumentOerStatus::FLAGGED->value)
+            ->setParameter('settled', [DocumentOerStatus::CLEAN->value, DocumentOerStatus::DISMISSED->value]);
+    }
+
+    public function countFlaggedOnline(): int
+    {
+        return (int) self::onlyFlaggedOnline($this->createQueryBuilder('d')->select('COUNT(d.id)'), 'd')
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
+     * Records where Kenny's screening of this file stands. A DQL update for the same reason as
+     * incrementDownloadCount(): screening is no edit, so it must not touch updatedAt (which orders
+     * lists and is part of every zip's hash) nor have ZipPrewarmListener rebuild zips.
+     *
+     * The entity in memory keeps its old values; refresh() it to read the new ones.
+     *
+     * @return bool false when the document is gone or has been given another file since
+     */
+    public function updateOerState(
+        int $documentId,
+        string $fileName,
+        DocumentOerStatus $status,
+        DocumentOerRiskLevel $riskLevel = DocumentOerRiskLevel::NONE,
+    ): bool {
+        $updated = $this->getEntityManager()->createQueryBuilder()
+            ->update(Document::class, 'd')
+            ->set('d.oer_status', ':status')
+            ->set('d.oer_risk_level', ':riskLevel')
+            ->where('d.id = :id')
+            ->andWhere('d.file_name = :fileName')
+            ->setParameter('status', $status->value)
+            ->setParameter('riskLevel', $riskLevel->value)
+            ->setParameter('id', $documentId)
+            ->setParameter('fileName', $fileName)
+            ->getQuery()
+            ->execute();
+
+        return $updated > 0;
     }
 
     /**

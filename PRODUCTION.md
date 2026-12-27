@@ -31,7 +31,8 @@ Internet → External Reverse Proxy (HTTPS)
      │   ↓                     │
      │ db (5432) ←── worker    │
      │    ↑                    │
-     │    └── zip-worker       │
+     │    ├── zip-worker       │
+     │    └── oer-worker       │
      └──────────────────│──────┘
        load/store,      ↓ `converter` network (internal: no internet)
        signed      gotenberg (3000)
@@ -39,7 +40,8 @@ Internet → External Reverse Proxy (HTTPS)
 
 `worker` and `gotenberg` make the PDF previews of office documents; see
 [Document previews (worker + Gotenberg)](#document-previews-worker--gotenberg). `zip-worker` builds
-zip downloads (see `POST /api/zip` under the S3 notes below).
+zip downloads (see `POST /api/zip` under the S3 notes below). `oer-worker` screens documents on Kenny
+(see [Document screening on Kenny](#document-screening-on-kenny-oer-worker)).
 
 ### Port Mappings
 
@@ -247,7 +249,7 @@ unreachable for about two minutes. `.docker/deploy.sh` keeps it up:
    container is stopped and removed.
 3. **frontend**: the same, with its health check on `/favicon.ico` (served by Next without going
    through the proxy, so it needs no backend and no login).
-4. **db, gotenberg, worker, zip-worker, collab, nginx**: `up --no-deps`, which only recreates a service whose
+4. **db, gotenberg, worker, zip-worker, oer-worker, collab, nginx**: `up --no-deps`, which only recreates a service whose
    image or settings changed. The database is no longer restarted on every deploy. When collab's
    image changes it stores every open document before it stops, and editors reconnect by themselves.
    `nginx.conf` resolves `collab` dynamically through Docker's DNS (`127.0.0.11`, 10s TTL), and
@@ -466,6 +468,7 @@ These variables **must** be set in the `.env` file. The application will fail to
 | `JWT_PASSPHRASE` | JWT passphrase | Empty |
 | `SENTRY_DSN` | Sentry error tracking URL | Empty (disabled) |
 | `CORS_ALLOW_ORIGIN` | CORS origin pattern | Localhost only |
+| `AI_*` | Kenny, for screening documents: see [Document screening on Kenny](#document-screening-on-kenny-oer-worker) | Empty (disabled) |
 | `VTK_URL` | The VTK website, read for the VTK events in the study planner | `https://vtk.be` |
 | `VTK_SERVICE_SECRET` | Shared with `BURGIECLAN_SERVICE_SECRET` on the VTK website: it signs the calls through which the VTK app reads and changes the study planner (`/api/study_planner`) and reads courses and documents and stars courses (`/api/vtk_app`, VtkAppController). The rest of the API does not accept it. At least 32 bytes; empty switches the app off | Empty |
 
@@ -661,6 +664,62 @@ Its own outbound requests are refused as well (`--libreoffice-deny-*-ips`), macr
 default), the download-from, webhook and PDF-manipulation features are off, and the container runs
 read-only as a non-root user. The generated PDFs are drawn by the same pdf.js viewer as uploaded
 PDFs. Keep the image on Renovate: it is LibreOffice that parses the files.
+
+#### Document screening on Kenny (oer-worker)
+
+Uploaded documents can be checked against the KU Leuven OER, copyright and privacy by Kenny, VTK's own
+AI server. The result is advice for moderators in the admin: it never deletes a document and never
+blocks an approval, and students do not see it. What Kenny checks is in
+`backend/resources/oer/rubric.json` (its README says how to update it every year).
+
+**Switching it on** takes both steps:
+
+1. Put these in the server's `.env` and deploy (or `up -d` the backend, `worker` and `oer-worker`):
+
+   | Variable | Description | Default |
+   |----------|-------------|---------|
+   | `AI_API_URL` | Kenny's OpenAI-compatible API: `https://llm.vtk.be/api` (Open WebUI) or `http://kenny:8000/v1` (vLLM over Tailscale) | Empty (off) |
+   | `AI_API_KEY` | API key, needed for `llm.vtk.be` | Empty |
+   | `AI_MODEL` | Model for text; `kenny-active` is whichever is loaded | `kenny-active` |
+   | `AI_VISION_MODEL` | Model for scans and photos; it has to accept images | `AI_MODEL` |
+   | `AI_MAX_VISION_PAGES` | Most scanned pages looked at per document; more makes the result "Partial" | `40` |
+   | `AI_CHUNK_MAX_CHARS` | How much text goes into one request | `16000` |
+   | `AI_EMBEDDING_API_URL`, `AI_EMBEDDING_MODEL` | For embeddings, see below | Empty (none made) |
+
+2. Turn on "Kenny OER document screening" under the feature switches in the admin. Without it, only
+   the "Screen with Kenny" button and the command below queue documents.
+
+**Try it on a few documents first**, and read the results in the admin:
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend console app:documents:screen-oer --pending-only --limit=20
+docker compose -f docker-compose.prod.yml logs -f oer-worker
+```
+
+Without options the command queues documents that were never screened. `--failed`, `--pending` and
+`--outdated-rubric` select those documents instead, `--dry-run` only counts. New uploads
+(`oer_screening`) always go before documents queued by the command (`oer_backfill`).
+
+| Status | Meaning |
+|--------|---------|
+| Clean | Nothing found, and Kenny gave a usable answer about every page |
+| Partial | Nothing found, but some pages were not inspected |
+| Flagged | Something found; a quote that is not in the document's text is marked as such |
+| Dismissed | Flagged, and a moderator decided that it is allowed |
+| Error | No usable result, so check by hand; the document's page says why |
+| Skipped | A file type or size Kenny cannot check |
+
+In the admin this is one tab, "Flagged files": what is online and that Kenny flagged, or whose title is
+that of a textbook or solution manual (this part works without Kenny). "Allow" keeps a file and takes it
+off the list. "Take offline" puts it back under review: students no longer see it, nothing is deleted, and
+approving it brings it back (and notifies the course's followers, like any approval).
+
+**Failures**: when Kenny is away, a document is tried again after 2, 6 and 18 minutes and then marked
+"Error". `--failed` queues those again. An unusable answer is asked for once more right away.
+
+**Embeddings** are stored with the analysis, but nothing on the site reads them yet. Leave
+`AI_EMBEDDING_MODEL` empty until something does; `--missing-embedding` makes them afterwards, without
+screening anything again.
 
 #### Database Scaling
 

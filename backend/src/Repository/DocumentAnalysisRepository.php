@@ -2,7 +2,6 @@
 
 namespace App\Repository;
 
-use App\Constants\DocumentAnalysisDisposition;
 use App\Constants\DocumentOerStatus;
 use App\Entity\Document;
 use App\Entity\DocumentAnalysis;
@@ -52,38 +51,10 @@ class DocumentAnalysisRepository extends ServiceEntityRepository
             ->andWhere('a.status IN (:statuses)')
             ->setParameter('fileName', $fileName)
             ->setParameter('rubricVersion', $rubricVersion)
-            ->setParameter('statuses', [DocumentOerStatus::CLEAN, DocumentOerStatus::FLAGGED])
+            ->setParameter('statuses', [DocumentOerStatus::CLEAN, DocumentOerStatus::PARTIAL, DocumentOerStatus::FLAGGED])
             ->orderBy('a.id', 'DESC')
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();
-    }
-
-    /**
-     * Pending (under_review) documents currently flagged by Kenny whose latest analysis has not
-     * been dismissed by a moderator, for the admin sidebar badge.
-     */
-    public function countPendingFlagged(): int
-    {
-        $count = $this->getEntityManager()->getConnection()->fetchOne(
-            'SELECT COUNT(*)
-             FROM document d
-             WHERE d.under_review = TRUE
-               AND d.oer_status = :flagged
-               AND COALESCE(
-                   (SELECT a.moderator_disposition
-                    FROM document_analysis a
-                    WHERE a.document_id = d.id AND a.file_name = d.file_name
-                    ORDER BY a.id DESC
-                    LIMIT 1),
-                   \'\'
-               ) <> :dismissed',
-            [
-                'flagged' => DocumentOerStatus::FLAGGED->value,
-                'dismissed' => DocumentAnalysisDisposition::DISMISSED->value,
-            ]
-        );
-
-        return (int) $count;
     }
 }

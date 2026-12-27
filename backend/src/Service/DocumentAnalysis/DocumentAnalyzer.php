@@ -7,6 +7,7 @@ use App\Constants\DocumentOerStatus;
 use App\Entity\Document;
 use App\Entity\DocumentAnalysis;
 use App\Repository\DocumentAnalysisRepository;
+use App\Repository\DocumentRepository;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -16,8 +17,9 @@ use Psr\Log\LoggerInterface;
  *  1. Extracts text per page (text files or PDFs via pdftotext) and identifies scanned/image pages.
  *  2. Runs single-pass screening for compact text docs, or multi-page chunked map-reduce + batched
  *     vision analysis for long PDFs, scanned exams, and uploaded photos.
- *  3. Validates every finding against the loaded OER rubric (discarding hallucinated rule IDs and
- *     attaching authoritative rule titles & OER sources).
+ *  3. Validates every finding against the loaded OER rubric (attaching authoritative rule titles &
+ *     OER sources). "Clean" means Kenny gave a usable answer about every page: pages it did not
+ *     inspect make the result partial, and a finding under a rule that does not exist an error.
  *  4. Captures the AI document description, detected type, language, and topic tags.
  *  5. Optionally computes and stores a semantic embedding vector via Kenny's `/embeddings` endpoint
  *     (non-fatal if embeddings are unconfigured or unavailable).
@@ -34,6 +36,7 @@ class DocumentAnalyzer
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly DocumentAnalysisRepository $analysisRepository,
+        private readonly DocumentRepository $documentRepository,
         private readonly DocumentContentExtractor $extractor,
         private readonly OerRubricLoader $rubricLoader,
         private readonly KennyClient $kennyClient,
@@ -72,7 +75,19 @@ class DocumentAnalyzer
             }
         }
 
-        $extracted = $this->extractor->extract($document);
+        try {
+            $extracted = $this->extractor->extract($document);
+        } catch (KennyRequestException $e) {
+            // A damaged or password-protected PDF stays that way, so no retries.
+            return $this->persistError(
+                $document,
+                $fileName,
+                $rubric->version,
+                $e->getMessage(),
+                null,
+                DocumentAnalysis::EXTRACTION_NONE,
+            );
+        }
 
         try {
             if ($extracted->waitingForPreview) {
@@ -103,14 +118,16 @@ class DocumentAnalyzer
 
             $modelsUsed = [];
             $chunksAnalyzed = 0;
-            $pagesAnalyzed = count($extracted->textPages);
+            // page => true; a page whose image matters as well only counts once that was looked at.
+            $inspectedPages = [];
+            $failedPages = [];
             $excerptParts = [];
             $visionSkippedNote = null;
 
             // Fast path: compact text-only document fits inside one single Kenny call.
             if ($hasText && !$hasVisual && 1 === count($textChunks)) {
                 $chunk = $textChunks[0];
-                $response = $this->kennyClient->chatJson(
+                $response = $this->ask(
                     $this->prompts->buildSinglePassMessages($document, $rubric, $chunk['text'], $pageCount),
                     vision: false,
                 );
@@ -119,6 +136,10 @@ class DocumentAnalyzer
                 $excerptParts[] = $chunk['text'];
 
                 $finalPayload = $response['data'];
+                if (!self::hasUsableFindings($finalPayload)) {
+                    throw new KennyRequestException('Kenny did not give a usable answer, also not when asked a second time.');
+                }
+                $inspectedPages = array_fill_keys($chunk['pages'], true);
                 $extractionMethod = 'text' === $extracted->sourceKind
                     ? DocumentAnalysis::EXTRACTION_TEXT
                     : DocumentAnalysis::EXTRACTION_PDFTOTEXT;
@@ -131,7 +152,7 @@ class DocumentAnalyzer
 
                 $totalTextChunks = count($textChunks);
                 foreach ($textChunks as $idx => $chunk) {
-                    $response = $this->kennyClient->chatJson(
+                    $response = $this->ask(
                         $this->prompts->buildTextChunkMessages(
                             $document,
                             $rubric,
@@ -148,6 +169,13 @@ class DocumentAnalyzer
                     $chunksAnalyzed++;
                     if (count($excerptParts) < 2) {
                         $excerptParts[] = mb_substr($chunk['text'], 0, 1500);
+                    }
+
+                    $textOnlyPages = array_diff($chunk['pages'], $extracted->visualPageNumbers);
+                    if (self::hasUsableFindings($response['data'])) {
+                        $inspectedPages += array_fill_keys($textOnlyPages, true);
+                    } else {
+                        $failedPages += array_fill_keys($chunk['pages'], true);
                     }
 
                     $sectionResults[] = $this->extractSectionSummary(
@@ -175,7 +203,7 @@ class DocumentAnalyzer
                 $totalVisionBatches = count($visionBatches);
                 foreach ($visionBatches as $idx => $batchImages) {
                     try {
-                        $response = $this->kennyClient->chatJson(
+                        $response = $this->ask(
                             $this->prompts->buildVisionBatchMessages(
                                 $document,
                                 $rubric,
@@ -189,7 +217,12 @@ class DocumentAnalyzer
                         $modelsUsed[] = $response['model'];
                         $chunksAnalyzed++;
                         $visualPagesSucceeded += count($batchImages);
-                        $pagesAnalyzed += count($batchImages);
+                        $batchPages = array_column($batchImages, 'page');
+                        if (self::hasUsableFindings($response['data'])) {
+                            $inspectedPages += array_fill_keys($batchPages, true);
+                        } else {
+                            $failedPages += array_fill_keys($batchPages, true);
+                        }
 
                         $visibleExcerpt = isset($response['data']['visible_excerpt'])
                             && is_string($response['data']['visible_excerpt'])
@@ -247,6 +280,18 @@ class DocumentAnalyzer
                     );
                 }
 
+                $inspectedPages = array_diff_key($inspectedPages, $failedPages);
+                if ([] === $inspectedPages && [] === $candidateFindings) {
+                    return $this->persistError(
+                        $document,
+                        $fileName,
+                        $rubric->version,
+                        $visionSkippedNote ?? 'Kenny did not give a usable answer about any page of this file.',
+                        $pageCount,
+                        DocumentAnalysis::EXTRACTION_NONE,
+                    );
+                }
+
                 // If only a single vision batch ran (e.g. a 1-4 page photo/scan), consolidate directly or via synthesis.
                 if (1 === count($sectionResults) && !$hasText) {
                     $single = $sectionResults[0];
@@ -261,19 +306,22 @@ class DocumentAnalyzer
                         'topics' => $single['topics'],
                     ];
                 } else {
-                    $synthesis = $this->kennyClient->chatJson(
+                    $synthesis = $this->ask(
                         $this->prompts->buildSynthesisMessages(
                             $document,
                             $rubric,
                             $sectionResults,
                             $candidateFindings,
                             $pageCount,
-                            $pagesAnalyzed,
+                            count($inspectedPages),
                         ),
                         vision: false,
                     );
                     $modelsUsed[] = $synthesis['model'];
                     $finalPayload = $synthesis['data'];
+                    if (!self::hasUsableFindings($finalPayload)) {
+                        $finalPayload['findings'] = $candidateFindings;
+                    }
                 }
 
                 if ($hasText && $visualPagesSucceeded > 0) {
@@ -285,7 +333,11 @@ class DocumentAnalyzer
                 }
             }
 
-            $validatedFindings = $this->validateFindings($finalPayload['findings'] ?? [], $rubric);
+            ['findings' => $validatedFindings, 'unresolved' => $unresolvedFindings] = $this->validateFindings(
+                $finalPayload['findings'],
+                $rubric,
+                $extracted,
+            );
             $riskLevel = DocumentOerRiskLevel::NONE;
             foreach ($validatedFindings as $finding) {
                 $riskLevel = DocumentOerRiskLevel::max(
@@ -294,16 +346,24 @@ class DocumentAnalyzer
                 );
             }
 
-            // Mixed PDF where text pages had no findings, yet a substantial share of pages were
-            // unreadable scans due to a text-only model: mark error rather than falsely clean.
-            $uninspectedVisualCount = count($extracted->visualPageNumbers) - ($pagesAnalyzed - count($extracted->textPages));
-            $incompleteScanCoverage = null !== $visionSkippedNote
-                && [] === $validatedFindings
-                && ($uninspectedVisualCount / $pageCount) >= 0.3;
-
-            $status = [] !== $validatedFindings
-                ? DocumentOerStatus::FLAGGED
-                : ($incompleteScanCoverage ? DocumentOerStatus::ERROR : DocumentOerStatus::CLEAN);
+            // Without findings, "clean" needs an answer about every page. A text-only model on a file
+            // that is largely scans is a setup problem rather than a partial result.
+            $uninspectedCount = $pageCount - count($inspectedPages);
+            $errorMessage = null;
+            if ([] !== $validatedFindings) {
+                $status = DocumentOerStatus::FLAGGED;
+            } elseif ([] !== $unresolvedFindings) {
+                $status = DocumentOerStatus::ERROR;
+                $errorMessage = 'Kenny reported a concern, but not under a rule of the rubric: '
+                    . implode('; ', array_slice($unresolvedFindings, 0, 3));
+            } elseif (null !== $visionSkippedNote && ($uninspectedCount / $pageCount) >= 0.3) {
+                $status = DocumentOerStatus::ERROR;
+                $errorMessage = $visionSkippedNote;
+            } elseif ($uninspectedCount > 0) {
+                $status = DocumentOerStatus::PARTIAL;
+            } else {
+                $status = DocumentOerStatus::CLEAN;
+            }
 
             $complianceSummary = $this->stringOrNull($finalPayload['compliance_summary'] ?? null, 1000);
             if (null !== $visionSkippedNote) {
@@ -331,15 +391,12 @@ class DocumentAnalyzer
                 ->setDetectedType($detectedType)
                 ->setDetectedLanguage($detectedLanguage)
                 ->setTopics($topics)
-                ->setModelUsed(implode(', ', array_values(array_unique($modelsUsed))))
+                ->setModelUsed(implode(', ', array_values(array_unique(array_filter($modelsUsed)))))
                 ->setExtractionMethod($extractionMethod)
-                ->setPagesAnalyzed(min($pageCount, max(1, $pagesAnalyzed)))
+                ->setPagesAnalyzed(count($inspectedPages))
                 ->setChunksAnalyzed($chunksAnalyzed)
+                ->setErrorMessage($errorMessage)
                 ->setAnalyzedAt(new DateTimeImmutable('now'));
-
-            if ($incompleteScanCoverage) {
-                $analysis->setErrorMessage($visionSkippedNote);
-            }
 
             $this->populateEmbedding(
                 $analysis,
@@ -372,6 +429,74 @@ class DocumentAnalyzer
         }
     }
 
+    /**
+     * Asks Kenny, and once more when its answer is not usable: a model that writes broken JSON or
+     * leaves out the findings usually gets it right the second time, a little less deterministic.
+     * After that the data comes back without findings, and the caller decides what it is worth.
+     *
+     * @param list<array<string, mixed>> $messages
+     *
+     * @return array{data: array<string, mixed>, model: ?string}
+     */
+    private function ask(array $messages, bool $vision): array
+    {
+        $last = ['data' => [], 'model' => null];
+        foreach ([0.1, 0.4] as $temperature) {
+            try {
+                $last = $this->kennyClient->chatJson($messages, $vision, $temperature);
+            } catch (KennyRequestException $e) {
+                if (!$e->malformedAnswer) {
+                    throw $e;
+                }
+                continue;
+            }
+            if (self::hasUsableFindings($last['data'])) {
+                break;
+            }
+        }
+
+        return $last;
+    }
+
+    /**
+     * Only the embedding of a document that was screened before, without screening it again: the
+     * verdict and what a moderator decided about it stay as they are.
+     *
+     * @return DocumentAnalysis|null null when there is no finished screening of the current file
+     *
+     * @throws KennyUnavailableException when Kenny is offline/busy/rate-limited (for Messenger retry)
+     */
+    public function embed(Document $document): ?DocumentAnalysis
+    {
+        $analysis = $this->analysisRepository->findLatestForDocument($document);
+        $finished = [DocumentOerStatus::CLEAN, DocumentOerStatus::PARTIAL, DocumentOerStatus::FLAGGED];
+        if (null === $analysis || !in_array($analysis->getStatus(), $finished, true)) {
+            return null;
+        }
+
+        $excerpt = '';
+        try {
+            $extracted = $this->extractor->extract($document);
+            $excerpt = mb_substr(implode("\n\n", $extracted->textPages), 0, 3000);
+            $extracted->cleanup();
+        } catch (KennyRequestException) {
+            // The description and topics are enough to go on.
+        }
+
+        try {
+            $this->storeEmbedding($analysis, $document, $excerpt);
+        } catch (KennyRequestException $e) {
+            $this->logger->warning(
+                'Kenny refused to embed document {id}: {error}',
+                ['id' => $document->getId(), 'error' => $e->getMessage()],
+            );
+            $analysis->setEmbeddingStatus(DocumentAnalysis::EMBEDDING_FAILED);
+        }
+        $this->entityManager->flush();
+
+        return $analysis;
+    }
+
     private function populateEmbedding(
         DocumentAnalysis $analysis,
         Document $document,
@@ -383,21 +508,8 @@ class DocumentAnalyzer
             return;
         }
 
-        $input = $this->embeddingTextBuilder->build(
-            $document,
-            $analysis->getDescription(),
-            $analysis->getDetectedType(),
-            $analysis->getTopics(),
-            $representativeExcerpt,
-        );
-
         try {
-            $result = $this->kennyClient->embed($input);
-            $analysis
-                ->setEmbedding($result['vector'])
-                ->setEmbeddingModel($result['model'])
-                ->setEmbeddingDimensions($result['dimensions'])
-                ->setEmbeddingStatus(DocumentAnalysis::EMBEDDING_READY);
+            $this->storeEmbedding($analysis, $document, $representativeExcerpt);
         } catch (\Throwable $e) {
             // Embeddings must never cause OER screening or description persistence to fail.
             $this->logger->warning(
@@ -411,10 +523,81 @@ class DocumentAnalyzer
         }
     }
 
+    private function storeEmbedding(DocumentAnalysis $analysis, Document $document, string $excerpt): void
+    {
+        $result = $this->kennyClient->embed(
+            $this->embeddingTextBuilder->build(
+                $document,
+                $analysis->getDescription(),
+                $analysis->getDetectedType(),
+                $analysis->getTopics(),
+                $excerpt,
+            )
+        );
+        $analysis
+            ->setEmbedding($result['vector'])
+            ->setEmbeddingModel($result['model'])
+            ->setEmbeddingDimensions($result['dimensions'])
+            ->setEmbeddingStatus(DocumentAnalysis::EMBEDDING_READY);
+    }
+
     /**
-     * @param mixed $rawFindings
+     * Looks a quote up in the text of the document, on the page Kenny named first.
      *
-     * @return list<array{
+     * @return array{page: ?int, verified: ?bool} the page it is really on; verified is null when it
+     *                                            may be on a page that is an image
+     */
+    private static function locateQuote(string $quote, ?int $page, ExtractedDocument $extracted): array
+    {
+        $pageCount = max(1, $extracted->pageCount ?? 1);
+        if (null !== $page && $page > $pageCount) {
+            $page = null;
+        }
+
+        // Letters and digits only: line breaks, hyphens and quotation marks never match exactly.
+        // A quote may skip a part ("..."); then every piece has to be there.
+        $reduce = static fn(string $text): string => preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($text)) ?? '';
+        $pieces = array_filter(array_map($reduce, preg_split('/\.{3,}|…/u', $quote) ?: []), static fn(string $piece): bool => '' !== $piece);
+
+        if ([] !== $pieces) {
+            $pages = $extracted->textPages;
+            if (null !== $page && isset($pages[$page])) {
+                $pages = [$page => $pages[$page]] + $pages;
+            }
+            foreach ($pages as $number => $text) {
+                $reduced = $reduce($text);
+                foreach ($pieces as $piece) {
+                    if (!str_contains($reduced, $piece)) {
+                        continue 2;
+                    }
+                }
+
+                return ['page' => $number, 'verified' => true];
+            }
+        }
+
+        $maybeOnImage = [] !== $extracted->directImages
+            || (null === $page ? [] !== $extracted->visualPageNumbers : in_array($page, $extracted->visualPageNumbers, true));
+
+        return ['page' => $page, 'verified' => $maybeOnImage && [] !== $pieces ? null : false];
+    }
+
+    /**
+     * An answer without a list of findings says nothing about the pages, so it is not "no findings".
+     *
+     * @param array<string, mixed> $data
+     */
+    private static function hasUsableFindings(array $data): bool
+    {
+        return is_array($data['findings'] ?? null) && array_is_list($data['findings']);
+    }
+
+    /**
+     * Splits findings into those under a rule of the rubric and a description of each of the others.
+     *
+     * @param list<mixed> $rawFindings
+     *
+     * @return array{findings: list<array{
      *     rule_id: string,
      *     rule_title: string,
      *     source: string,
@@ -422,25 +605,29 @@ class DocumentAnalyzer
      *     severity: string,
      *     page: ?int,
      *     quote: string,
+     *     quote_verified: ?bool,
      *     rationale: string
-     * }>
+     * }>, unresolved: list<string>}
      */
-    private function validateFindings(mixed $rawFindings, OerRubric $rubric): array
+    private function validateFindings(array $rawFindings, OerRubric $rubric, ExtractedDocument $extracted): array
     {
-        if (!is_array($rawFindings)) {
-            return [];
-        }
-
         $validated = [];
+        $unresolved = [];
         $seen = [];
 
         foreach ($rawFindings as $item) {
             if (!is_array($item)) {
+                $unresolved[] = mb_substr(is_string($item) ? trim($item) : 'unreadable finding', 0, 300);
                 continue;
             }
             $ruleId = trim((string) ($item['rule_id'] ?? ''));
-            $rule = $rubric->getRule($ruleId);
+            $rule = $rubric->resolveRule($ruleId);
             if (null === $rule) {
+                $unresolved[] = mb_substr(
+                    sprintf('%s (%s)', trim((string) ($item['rationale'] ?? '')), '' !== $ruleId ? $ruleId : 'no rule'),
+                    0,
+                    300,
+                );
                 continue;
             }
 
@@ -465,6 +652,7 @@ class DocumentAnalyzer
             if ('' === $rationale) {
                 $rationale = $rule->whatIsForbidden;
             }
+            ['page' => $page, 'verified' => $quoteVerified] = self::locateQuote($quote, $page, $extracted);
 
             $dedupeKey = sprintf(
                 '%s|%s|%s',
@@ -485,6 +673,7 @@ class DocumentAnalyzer
                 'severity' => $severity->value,
                 'page' => $page,
                 'quote' => $quote,
+                'quote_verified' => $quoteVerified,
                 'rationale' => $rationale,
             ];
 
@@ -499,7 +688,7 @@ class DocumentAnalyzer
                 <=> DocumentOerRiskLevel::fromStringOrDefault($a['severity'])->rank()
         );
 
-        return $validated;
+        return ['findings' => $validated, 'unresolved' => $unresolved];
     }
 
     /**
@@ -537,20 +726,17 @@ class DocumentAnalyzer
      */
     private function extractRawFindings(array $data, int $fallbackPage): array
     {
-        $raw = $data['findings'] ?? [];
-        if (!is_array($raw)) {
+        if (!self::hasUsableFindings($data)) {
             return [];
         }
 
         $out = [];
-        foreach ($raw as $item) {
+        foreach ($data['findings'] as $item) {
+            // Kept even without a rule: validateFindings() decides, and must not lose a concern.
             if (!is_array($item)) {
-                continue;
+                $item = ['rationale' => is_string($item) ? $item : 'unreadable finding'];
             }
             $ruleId = trim((string) ($item['rule_id'] ?? ''));
-            if ('' === $ruleId) {
-                continue;
-            }
             $page = isset($item['page']) && is_numeric($item['page']) && (int) $item['page'] > 0
                 ? (int) $item['page']
                 : $fallbackPage;
@@ -610,18 +796,21 @@ class DocumentAnalyzer
 
     private function saveAndSyncDocument(Document $document, DocumentAnalysis $analysis, string $expectedFileName): void
     {
-        // Guard against the file being replaced while Kenny was running.
-        if (null !== $document->getId()) {
-            $this->entityManager->refresh($document);
-            if (($document->getFileName() ?? '') !== $expectedFileName) {
-                return;
+        $this->entityManager->wrapInTransaction(
+            function () use ($document, $analysis, $expectedFileName): void {
+                // Matches nothing when the file was replaced while Kenny was running.
+                $isCurrent = $this->documentRepository->updateOerState(
+                    (int) $document->getId(),
+                    $expectedFileName,
+                    $analysis->getStatus(),
+                    $analysis->getRiskLevel(),
+                );
+                if ($isCurrent) {
+                    $this->entityManager->persist($analysis);
+                }
             }
-        }
-
-        $this->entityManager->persist($analysis);
-        $document->setOerStatus($analysis->getStatus()->value);
-        $document->setOerRiskLevel($analysis->getRiskLevel()->value);
-        $this->entityManager->flush();
+        );
+        $this->entityManager->refresh($document);
     }
 
     private function stringOrNull(mixed $value, int $maxLength): ?string

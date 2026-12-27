@@ -7,6 +7,7 @@ use App\Constants\DocumentOerStatus;
 use App\Constants\PreviewableFile;
 use App\Entity\Document;
 use App\Entity\DocumentAnalysis;
+use App\Message\EmbedDocument;
 use App\Message\ScreenDocumentForOer;
 use App\Repository\DocumentRepository;
 use App\Service\DocumentAnalysis\DocumentAnalyzer;
@@ -14,6 +15,7 @@ use App\Service\DocumentAnalysis\DocumentContentExtractor;
 use App\Service\DocumentAnalysis\KennyConfig;
 use App\Service\DocumentAnalysis\KennyUnavailableException;
 use App\Service\DocumentAnalysis\OerRubricLoader;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -22,6 +24,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 
 /**
  * Queues (or synchronously runs) Kenny OER compliance screening, AI descriptions, and optional
@@ -55,14 +58,14 @@ final class ScreenDocumentsForOerCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addOption('pending-only', null, InputOption::VALUE_NONE, 'Only include documents currently under review')
-            ->addOption('failed', null, InputOption::VALUE_NONE, 'Also include documents whose previous screening errored')
-            ->addOption('pending', null, InputOption::VALUE_NONE, 'Also include documents currently stuck in pending')
-            ->addOption('outdated-rubric', null, InputOption::VALUE_NONE, 'Also re-screen documents checked under an older rubric version')
-            ->addOption('missing-embedding', null, InputOption::VALUE_NONE, 'Also re-screen documents without a ready semantic embedding')
+            ->addOption('pending-only', null, InputOption::VALUE_NONE, 'Only documents currently under review')
+            ->addOption('failed', null, InputOption::VALUE_NONE, 'Documents whose previous screening errored, instead of unscreened ones')
+            ->addOption('pending', null, InputOption::VALUE_NONE, 'Documents stuck in pending, instead of unscreened ones')
+            ->addOption('outdated-rubric', null, InputOption::VALUE_NONE, 'Documents checked under an older rubric version, instead of unscreened ones')
+            ->addOption('missing-embedding', null, InputOption::VALUE_NONE, 'Only make the embedding of screened documents that have none; does not screen them again')
             ->addOption('document', null, InputOption::VALUE_REQUIRED, 'Screen a single document by ID')
             ->addOption('limit', null, InputOption::VALUE_REQUIRED, 'Queue or screen at most this many documents')
-            ->addOption('force', null, InputOption::VALUE_NONE, 'Re-screen even if a matching analysis already exists')
+            ->addOption('force', null, InputOption::VALUE_NONE, 'Screen every document again (or every one the other options select), also when another document with the same file was screened')
             ->addOption('sync', null, InputOption::VALUE_NONE, 'Run screening synchronously in this process instead of queueing')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Only count and list what would be processed');
     }
@@ -87,46 +90,60 @@ final class ScreenDocumentsForOerCommand extends Command
             return $this->runForSingleDocument($io, (int) $documentIdOption, $dryRun, $sync, $force);
         }
 
-        $pendingOnly = (bool) $input->getOption('pending-only');
-        $includeFailed = (bool) $input->getOption('failed');
-        $includePending = (bool) $input->getOption('pending');
-        $includeOutdatedRubric = (bool) $input->getOption('outdated-rubric');
-        $includeMissingEmbedding = (bool) $input->getOption('missing-embedding');
+        $embedOnly = (bool) $input->getOption('missing-embedding');
+        $selections = array_filter(
+            ['failed', 'pending', 'outdated-rubric'],
+            static fn(string $option): bool => (bool) $input->getOption($option),
+        );
+        if ($embedOnly && ([] !== $selections || $force)) {
+            $io->error('--missing-embedding screens nothing, so it does not go with --failed, --pending, --outdated-rubric or --force.');
 
-        $orClauses = ['d.oer_status IS NULL'];
-        $params = [];
+            return Command::INVALID;
+        }
+        if ($embedOnly && !$dryRun && !$this->kennyConfig->isEmbeddingConfigured()) {
+            $io->error('Embeddings are not configured (AI_EMBEDDING_MODEL is empty).');
 
-        if ($force) {
-            $orClauses = ['TRUE'];
-        } else {
-            if ($includeFailed) {
-                $orClauses[] = 'd.oer_status = :errStatus';
-                $params['errStatus'] = DocumentOerStatus::ERROR->value;
-            }
-            if ($includePending) {
-                $orClauses[] = 'd.oer_status = :pendingStatus';
-                $params['pendingStatus'] = DocumentOerStatus::PENDING->value;
-            }
-            if ($includeOutdatedRubric) {
-                $orClauses[] = '(d.oer_status IN (:cleanStatus, :flaggedStatus) AND COALESCE('
-                    . '(SELECT a.rubric_version FROM document_analysis a '
-                    . 'WHERE a.document_id = d.id AND a.file_name = d.file_name ORDER BY a.id DESC LIMIT 1), \'\') <> :rubricVersion)';
-                $params['cleanStatus'] = DocumentOerStatus::CLEAN->value;
-                $params['flaggedStatus'] = DocumentOerStatus::FLAGGED->value;
-                $params['rubricVersion'] = $rubric->version;
-            }
-            if ($includeMissingEmbedding) {
-                $orClauses[] = '(d.oer_status IN (:cleanStatus, :flaggedStatus) AND COALESCE('
-                    . '(SELECT a.embedding_status FROM document_analysis a '
-                    . 'WHERE a.document_id = d.id AND a.file_name = d.file_name ORDER BY a.id DESC LIMIT 1), \'\') <> :embeddingReady)';
-                $params['cleanStatus'] = DocumentOerStatus::CLEAN->value;
-                $params['flaggedStatus'] = DocumentOerStatus::FLAGGED->value;
-                $params['embeddingReady'] = DocumentAnalysis::EMBEDDING_READY;
-            }
+            return Command::FAILURE;
         }
 
-        $where = ['d.file_name IS NOT NULL', '(' . implode(' OR ', $orClauses) . ')'];
-        if ($pendingOnly) {
+        // Every selection stands for exactly what it says; several together add up.
+        $screened = 'd.oer_status IN (:screenedStatuses)';
+        $latest = '(SELECT a.%s FROM document_analysis a WHERE a.document_id = d.id AND a.file_name = d.file_name'
+            . ' ORDER BY a.id DESC LIMIT 1)';
+        $orClauses = [];
+        $params = [];
+        $types = [];
+        if ($embedOnly) {
+            $orClauses[] = $screened . ' AND ' . sprintf($latest, 'embedding_status') . ' <> :embeddingReady';
+            $params['embeddingReady'] = DocumentAnalysis::EMBEDDING_READY;
+        }
+        if (in_array('failed', $selections, true)) {
+            $orClauses[] = 'd.oer_status = :errStatus';
+            $params['errStatus'] = DocumentOerStatus::ERROR->value;
+        }
+        if (in_array('pending', $selections, true)) {
+            $orClauses[] = 'd.oer_status = :pendingStatus';
+            $params['pendingStatus'] = DocumentOerStatus::PENDING->value;
+        }
+        if (in_array('outdated-rubric', $selections, true)) {
+            $orClauses[] = $screened . ' AND ' . sprintf($latest, 'rubric_version') . ' <> :rubricVersion';
+            $params['rubricVersion'] = $rubric->version;
+        }
+        if ($embedOnly || in_array('outdated-rubric', $selections, true)) {
+            $params['screenedStatuses'] = [
+                DocumentOerStatus::CLEAN->value,
+                DocumentOerStatus::PARTIAL->value,
+                DocumentOerStatus::FLAGGED->value,
+                DocumentOerStatus::DISMISSED->value,
+            ];
+            $types['screenedStatuses'] = ArrayParameterType::STRING;
+        }
+        if ([] === $orClauses) {
+            $orClauses[] = $force ? 'TRUE' : 'd.oer_status IS NULL';
+        }
+
+        $where = ['d.file_name IS NOT NULL', '((' . implode(') OR (', $orClauses) . '))'];
+        if ($input->getOption('pending-only')) {
             $where[] = 'd.under_review = TRUE';
         }
 
@@ -140,6 +157,7 @@ final class ScreenDocumentsForOerCommand extends Command
                 implode(' AND ', $where),
             ),
             $params,
+            $types,
         );
 
         $skippedUnsupported = 0;
@@ -167,9 +185,10 @@ final class ScreenDocumentsForOerCommand extends Command
         if ($dryRun) {
             $io->success(
                 sprintf(
-                    '%d document(s) would be %s (rubric %s). Skipped %d unsupported and %d office file(s) without PDF preview.',
+                    '%d document(s) would be %s%s (rubric %s). Skipped %d unsupported and %d office file(s) without PDF preview.',
                     count($candidates),
-                    $sync ? 'screened synchronously' : 'queued',
+                    $sync ? 'processed synchronously' : 'queued',
+                    $embedOnly ? ' for an embedding only' : '',
                     $rubric->version,
                     $skippedUnsupported,
                     $skippedNoPreview,
@@ -188,10 +207,17 @@ final class ScreenDocumentsForOerCommand extends Command
             );
         }
 
-        $reScreenForce = $force || $includeOutdatedRubric || $includeMissingEmbedding;
-
         if ($sync) {
-            return $this->runSynchronously($io, $candidates, $reScreenForce);
+            return $embedOnly ? $this->embedSynchronously($io, $candidates) : $this->runSynchronously($io, $candidates, $force);
+        }
+
+        if ($embedOnly) {
+            foreach ($candidates as $row) {
+                $this->bus->dispatch(new EmbedDocument((int) $row['id']));
+            }
+            $io->success(sprintf('%d document(s) queued for an embedding on oer_backfill.', count($candidates)));
+
+            return Command::SUCCESS;
         }
 
         foreach ($candidates as $row) {
@@ -203,12 +229,16 @@ final class ScreenDocumentsForOerCommand extends Command
                     'id' => $row['id'],
                 ],
             );
-            $this->bus->dispatch(new ScreenDocumentForOer((int) $row['id'], $row['file_name'], $reScreenForce));
+            // Not the queue of new uploads: those go first.
+            $this->bus->dispatch(
+                new ScreenDocumentForOer((int) $row['id'], $row['file_name'], $force),
+                [new TransportNamesStamp(['oer_backfill'])],
+            );
         }
 
         $io->success(
             sprintf(
-                '%d document(s) queued on oer_screening (rubric %s). Follow progress with `docker compose logs -f oer-worker`.',
+                '%d document(s) queued on oer_backfill (rubric %s). Follow progress with `docker compose logs -f oer-worker`.',
                 count($candidates),
                 $rubric->version,
             )
@@ -293,9 +323,34 @@ final class ScreenDocumentsForOerCommand extends Command
     /**
      * @param list<array{id: int|string, file_name: string, preview_status: ?string}> $candidates
      */
+    private function embedSynchronously(SymfonyStyle $io, array $candidates): int
+    {
+        $ready = 0;
+        foreach ($candidates as $row) {
+            $document = $this->documentRepository->find((int) $row['id']);
+            try {
+                $analysis = null !== $document ? $this->analyzer->embed($document) : null;
+            } catch (KennyUnavailableException $e) {
+                $io->warning(sprintf('Document #%d failed (Kenny unavailable): %s', (int) $row['id'], $e->getMessage()));
+                continue;
+            }
+            if (DocumentAnalysis::EMBEDDING_READY === $analysis?->getEmbeddingStatus()) {
+                $ready++;
+            }
+        }
+
+        $io->success(sprintf('Made the embedding of %d of %d document(s).', $ready, count($candidates)));
+
+        return $ready < count($candidates) ? Command::FAILURE : Command::SUCCESS;
+    }
+
+    /**
+     * @param list<array{id: int|string, file_name: string, preview_status: ?string}> $candidates
+     */
     private function runSynchronously(SymfonyStyle $io, array $candidates, bool $force): int
     {
         $clean = 0;
+        $partial = 0;
         $flagged = 0;
         $errors = 0;
         $skipped = 0;
@@ -321,6 +376,7 @@ final class ScreenDocumentsForOerCommand extends Command
 
             match ($analysis->getStatus()) {
                 DocumentOerStatus::CLEAN => $clean++,
+                DocumentOerStatus::PARTIAL => $partial++,
                 DocumentOerStatus::FLAGGED => $flagged++,
                 DocumentOerStatus::ERROR => $errors++,
                 default => $skipped++,
@@ -329,9 +385,10 @@ final class ScreenDocumentsForOerCommand extends Command
 
         $io->success(
             sprintf(
-                'Screened %d document(s): %d clean, %d flagged, %d skipped, %d error(s).',
+                'Screened %d document(s): %d clean, %d partly inspected, %d flagged, %d skipped, %d error(s).',
                 count($candidates),
                 $clean,
+                $partial,
                 $flagged,
                 $skipped,
                 $errors,

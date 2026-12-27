@@ -233,9 +233,11 @@ services:
         compress: "true"
 
   oer-worker:
-    # Consumes the low-priority `oer_screening` queue (Kenny OER compliance screening, AI
-    # descriptions, and semantic embeddings). Kept separate from `worker` so long multi-page or
+    # Consumes the `oer_screening` queue (Kenny OER compliance screening, AI descriptions, and
+    # semantic embeddings), and `oer_backfill` when that is empty. Kept separate from `worker` so long multi-page or
     # vision calls to Kenny never stall Gotenberg PDF previews.
+    # More PHP memory than the 256M of production.ini: decoding a 48 MP phone photo alone takes 200 MB.
+    # That needs php itself, so this does what the `console` wrapper does (drop to www-data) by hand.
     image: ghcr.io/vtkleuven/burgieclan/backend:${IMAGE_TAG:-dev}
     container_name: burgieclan-oer-worker
     restart: unless-stopped
@@ -244,7 +246,7 @@ services:
       - -c
       - >-
         until console doctrine:migrations:up-to-date >/dev/null 2>&1; do sleep 5; done;
-        exec console messenger:consume oer_screening --time-limit=3600 --memory-limit=256M
+        exec su-exec www-data php -d memory_limit=512M /app/bin/console messenger:consume oer_screening oer_backfill --time-limit=3600 --memory-limit=256M
     environment:
       <<: *backend-environment
     volumes: *backend-volumes

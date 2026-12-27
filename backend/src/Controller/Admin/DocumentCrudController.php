@@ -3,25 +3,17 @@
 namespace App\Controller\Admin;
 
 use App\Constants\AdminActionCsrf;
-use App\Constants\DocumentAnalysisDisposition;
-use App\Constants\DocumentOerRiskLevel;
-use App\Constants\DocumentOerStatus;
 use App\Constants\Feature;
 use App\Controller\Admin\Filter\EntityContainsFilter;
 use App\Controller\Admin\Filter\OutdatedFlagsFilter;
 use App\Entity\Course;
 use App\Entity\Document;
-use App\Entity\DocumentAnalysis;
 use App\Entity\DocumentCategory;
 use App\Entity\Tag;
 use App\Entity\User;
-use App\Message\ScreenDocumentForOer;
-use App\Repository\DocumentAnalysisRepository;
 use App\Repository\DocumentOutdatedFlagRepository;
-use App\Service\DocumentAnalysis\KennyConfig;
 use App\Service\Feature\FeatureFlags;
 use App\Service\Toledo\ToledoDocumentMover;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -38,12 +30,10 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
-use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGeneratorInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
-use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Vich\UploaderBundle\Form\Type\VichFileType;
@@ -141,7 +131,7 @@ class DocumentCrudController extends AbstractCrudController
     {
         $referer = parse_url((string) $adminContext->getRequest()->headers->get('referer'));
 
-        return is_array($referer) && 1 === preg_match('#^/admin/document(-pending)?$#', $referer['path'] ?? '')
+        return is_array($referer) && 1 === preg_match('#^/admin/document(-pending|-flagged)?$#', $referer['path'] ?? '')
             ? $referer['path'] . (isset($referer['query']) ? '?' . $referer['query'] : '')
             : $adminUrlGenerator->unsetAll()->setController(static::class)->setAction(Crud::PAGE_INDEX)->generateUrl();
     }
@@ -207,131 +197,6 @@ class DocumentCrudController extends AbstractCrudController
 
         $cleared = $flags->clearForDocument($document);
         $this->addFlash('success', sprintf('Cleared %d outdated flag(s).', $cleared));
-
-        return $this->redirect($editUrl);
-    }
-
-    /**
-     * Queues a fresh Kenny OER screening + description + embedding pass for this document.
-     * Inherited by DocumentPendingCrudController; works even if automatic screening is off.
-     */
-    #[AdminRoute('/oer/rescreen', name: 'rescreenOer', options: ['methods' => ['POST']])]
-    public function rescreenOer(
-        AdminContext $context,
-        EntityManagerInterface $entityManager,
-        KennyConfig $kennyConfig,
-        MessageBusInterface $bus,
-        AdminUrlGenerator $adminUrlGenerator,
-    ): RedirectResponse {
-        $entityId = $context->getRequest()->query->get('entityId');
-        $document = $entityId ? $entityManager->getRepository(Document::class)->find($entityId) : null;
-        if (!$document instanceof Document) {
-            $this->addFlash('danger', 'That document no longer exists.');
-
-            return $this->redirect(
-                $adminUrlGenerator->setController(static::class)->setAction(Crud::PAGE_INDEX)->generateUrl()
-            );
-        }
-
-        $editUrl = $adminUrlGenerator
-            ->setController(static::class)
-            ->setAction(Crud::PAGE_EDIT)
-            ->setEntityId($document->getId())
-            ->generateUrl();
-
-        $token = (string) $context->getRequest()->request->get('_token');
-        if (!$this->isCsrfTokenValid(AdminActionCsrf::INTENTION, $token)) {
-            $this->addFlash('danger', 'Invalid CSRF token, nothing was queued.');
-
-            return $this->redirect($editUrl);
-        }
-
-        if (!$kennyConfig->isConfigured()) {
-            $this->addFlash('warning', 'Kenny (AI_API_URL) is not configured.');
-
-            return $this->redirect($editUrl);
-        }
-
-        $fileName = $document->getFileName();
-        if (null === $fileName || '' === trim($fileName)) {
-            $this->addFlash('warning', 'This document has no uploaded file to screen.');
-
-            return $this->redirect($editUrl);
-        }
-
-        $document->setOerStatus(DocumentOerStatus::PENDING->value);
-        $document->setOerRiskLevel(DocumentOerRiskLevel::NONE->value);
-        $entityManager->flush();
-
-        $bus->dispatch(new ScreenDocumentForOer((int) $document->getId(), $fileName, true));
-        $this->addFlash('success', 'Queued for Kenny OER screening & AI analysis.');
-
-        return $this->redirect($editUrl);
-    }
-
-    /**
-     * Records a human moderator's disposition (dismissed / confirmed) on a Kenny OER flag.
-     * Strictly advisory: never deletes the document or blocks manual approval.
-     */
-    #[AdminRoute('/oer/review', name: 'reviewOer', options: ['methods' => ['POST']])]
-    public function reviewOer(
-        AdminContext $context,
-        EntityManagerInterface $entityManager,
-        DocumentAnalysisRepository $analyses,
-        AdminUrlGenerator $adminUrlGenerator,
-    ): RedirectResponse {
-        $entityId = $context->getRequest()->query->get('entityId');
-        $document = $entityId ? $entityManager->getRepository(Document::class)->find($entityId) : null;
-        if (!$document instanceof Document) {
-            $this->addFlash('danger', 'That document no longer exists.');
-
-            return $this->redirect(
-                $adminUrlGenerator->setController(static::class)->setAction(Crud::PAGE_INDEX)->generateUrl()
-            );
-        }
-
-        $editUrl = $adminUrlGenerator
-            ->setController(static::class)
-            ->setAction(Crud::PAGE_EDIT)
-            ->setEntityId($document->getId())
-            ->generateUrl();
-
-        $request = $context->getRequest();
-        $token = (string) $request->request->get('_token');
-        if (!$this->isCsrfTokenValid(AdminActionCsrf::INTENTION, $token)) {
-            $this->addFlash('danger', 'Invalid CSRF token, nothing was saved.');
-
-            return $this->redirect($editUrl);
-        }
-
-        $disposition = DocumentAnalysisDisposition::tryFrom((string) $request->request->get('disposition'));
-        if (null === $disposition) {
-            $this->addFlash('danger', 'Invalid review disposition.');
-
-            return $this->redirect($editUrl);
-        }
-
-        $analysisId = $request->request->getInt('analysis_id');
-        $analysis = $analysisId > 0
-            ? $analyses->find($analysisId)
-            : $analyses->findLatestForDocument($document);
-
-        if (!$analysis instanceof DocumentAnalysis || $analysis->getDocument()->getId() !== $document->getId()) {
-            $this->addFlash('warning', 'No matching Kenny analysis found for this document.');
-
-            return $this->redirect($editUrl);
-        }
-
-        $moderator = $this->getUser();
-        $analysis
-            ->setModeratorDisposition($disposition)
-            ->setReviewedBy($moderator instanceof User ? $moderator : null)
-            ->setReviewedAt(new DateTimeImmutable('now'))
-            ->setModeratorNote((string) $request->request->get('moderator_note', ''));
-
-        $entityManager->flush();
-
-        $this->addFlash('success', sprintf('Saved OER review: %s.', $disposition->label()));
 
         return $this->redirect($editUrl);
     }
@@ -432,9 +297,6 @@ class DocumentCrudController extends AbstractCrudController
         // A count; the site shows a red flag from DocumentOutdatedFlag::THRESHOLD on.
         yield AssociationField::new('outdatedFlags', 'Outdated flags')
             ->onlyOnIndex();
-        yield TextField::new('oer_status', 'OER')
-            ->setTemplatePath('admin/field/oer_status.html.twig')
-            ->onlyOnIndex();
         yield TextField::new('file_name', 'File Name')
             ->onlyOnIndex();
         // Raised only by downloads (DocumentRepository::incrementDownloadCount), never by hand.
@@ -456,8 +318,6 @@ class DocumentCrudController extends AbstractCrudController
             ->add(EntityContainsFilter::new('tags', Tag::class))
             ->add('under_review')
             ->add('anonymous')
-            ->add(ChoiceFilter::new('oer_status', 'OER status')->setChoices(DocumentOerStatus::choices()))
-            ->add(ChoiceFilter::new('oer_risk_level', 'OER risk')->setChoices(DocumentOerRiskLevel::choices()))
             ->add(OutdatedFlagsFilter::new());
     }
 }

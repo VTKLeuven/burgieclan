@@ -6,8 +6,9 @@
 #
 # backend and frontend roll: a new container starts beside the old one, and only once it is healthy
 # (and, for the backend, has migrated the database) does nginx send requests to it. The old one then
-# finishes what it was doing and goes. Everything else (db, nginx, collab, worker, zip-worker, gotenberg) is only
-# recreated when its image or settings changed, which for the database is hardly ever.
+# finishes what it was doing and goes. Everything else (db, nginx, collab, worker, zip-worker,
+# oer-worker, gotenberg) is only recreated when its image or settings changed, which for the database
+# is hardly ever. A new service has to be added to both `compose up` lists below, or it never starts.
 #
 # Anything that fails before nginx is switched leaves the old containers serving as they were.
 
@@ -145,14 +146,14 @@ else
     # reload while `collab` does not resolve: then no later deploy got past the backend either
     # (22 December 2026). So first start what is not running; what runs is left alone.
     echo "▶ Starting services that are not running..."
-    compose up -d --no-deps --no-recreate --wait --wait-timeout "$HEALTH_TIMEOUT" db gotenberg worker zip-worker collab
+    compose up -d --no-deps --no-recreate --wait --wait-timeout "$HEALTH_TIMEOUT" db gotenberg worker zip-worker oer-worker collab
     roll backend 8080
     roll frontend 3000
     # The rest only changes when its image or settings did. collab stores every open document before
     # it stops, and the editors reconnect to the new one by themselves.
     old_collab=$(compose ps -q collab)
     echo "▶ Updating the other services where they changed..."
-    compose up -d --no-deps --wait --wait-timeout "$HEALTH_TIMEOUT" db gotenberg worker zip-worker collab nginx
+    compose up -d --no-deps --wait --wait-timeout "$HEALTH_TIMEOUT" db gotenberg worker zip-worker oer-worker collab nginx
     # nginx.conf re-resolves collab via Docker DNS every 10s, so reload immediately if collab was
     # recreated rather than waiting for the cached entry to expire.
     if [ "$old_collab" != "$(compose ps -q collab)" ]; then

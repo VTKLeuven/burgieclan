@@ -165,7 +165,7 @@ services:
     build:
       context: .
       dockerfile: ./backend/.docker/dev/Dockerfile
-    command: ["php", "bin/console", "messenger:consume", "oer_screening", "-vv", "--time-limit=3600", "--memory-limit=256M"]
+    command: ["php", "-d", "memory_limit=512M", "bin/console", "messenger:consume", "oer_screening", "oer_backfill", "-vv", "--time-limit=3600", "--memory-limit=256M"]
     restart: unless-stopped
     volumes:
       - .:/app

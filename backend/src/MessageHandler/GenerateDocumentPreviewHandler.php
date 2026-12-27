@@ -140,13 +140,7 @@ final class GenerateDocumentPreviewHandler
 
     private function queueOerScreeningIfEnabled(Document $document, string $fileName): void
     {
-        if (
-            null === $this->bus
-            || null === $this->kennyConfig
-            || null === $this->features
-            || !$this->kennyConfig->isConfigured()
-            || !$this->features->isEnabled(Feature::DOCUMENT_OER_SCREENING)
-        ) {
+        if (null === $this->bus || null === $this->kennyConfig || null === $this->features) {
             return;
         }
 
@@ -155,12 +149,19 @@ final class GenerateDocumentPreviewHandler
             return;
         }
 
-        if (null === $document->getOerStatus()) {
-            $document->setOerStatus(DocumentOerStatus::PENDING->value);
-            $document->setOerRiskLevel(DocumentOerRiskLevel::NONE->value);
-            $this->entityManager->flush();
+        // Skipped is what an earlier failed conversion left behind; now there is something to screen.
+        $isNew = in_array($document->getOerStatus(), [null, DocumentOerStatus::SKIPPED->value], true);
+        if (
+            $isNew
+            && $this->kennyConfig->isConfigured()
+            && $this->features->isEnabled(Feature::DOCUMENT_OER_SCREENING)
+        ) {
+            $this->documentRepository->updateOerState($id, $fileName, DocumentOerStatus::PENDING);
+            $this->entityManager->refresh($document);
         }
 
+        // Pending was asked for (an upload, or a moderator who works without the automatic
+        // screening) and is waiting for this, so whatever the switch says now.
         if (DocumentOerStatus::PENDING->value === $document->getOerStatus()) {
             $this->bus->dispatch(new ScreenDocumentForOer($id, $fileName));
         }

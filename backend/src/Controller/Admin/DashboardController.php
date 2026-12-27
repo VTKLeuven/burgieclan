@@ -2,10 +2,8 @@
 
 namespace App\Controller\Admin;
 
-use App\Constants\DocumentOerStatus;
 use App\Entity\User;
 use App\Repository\AthensReviewRepository;
-use App\Repository\DocumentAnalysisRepository;
 use App\Repository\DocumentRepository;
 use App\Repository\ExchangeDestinationRepository;
 use App\Repository\ExchangeReportRepository;
@@ -32,7 +30,6 @@ class DashboardController extends AbstractDashboardController
 
     public function __construct(
         private readonly DocumentRepository $documentRepository,
-        private readonly DocumentAnalysisRepository $documentAnalysisRepository,
         private readonly ExchangeReportRepository $exchangeReportRepository,
         private readonly ExchangeDestinationRepository $exchangeDestinationRepository,
         private readonly AthensReviewRepository $athensReviewRepository,
@@ -118,29 +115,17 @@ class DashboardController extends AbstractDashboardController
             'Pending Documents',
             'fa-regular fa-file'
         );
-        $oerFlaggedMenu = MenuItem::linkTo(
-            DocumentPendingCrudController::class,
-            'OER Flagged',
-            'fa-solid fa-shield-halved'
-        )->setQueryParameter(
-            'filters',
-            [
-                'oer_status' => [
-                    'comparison' => '=',
-                    'value' => DocumentOerStatus::FLAGGED->value,
-                ],
-            ]
-        );
-        $amountPendingFlagged = $this->documentAnalysisRepository->countPendingFlagged();
-        if ($amountPendingFlagged > 0) {
-            $oerFlaggedMenu->setBadge($amountPendingFlagged, 'warning');
+        $flaggedFilesMenu = MenuItem::linkTo(DocumentFlaggedCrudController::class, 'Flagged files', 'fa-solid fa-triangle-exclamation');
+        $amountFlagged = $this->documentRepository->countFlaggedOnline();
+        if ($amountFlagged > 0) {
+            $flaggedFilesMenu->setBadge($amountFlagged, 'warning');
         }
         $documentsMenu = MenuItem::subMenu('Documents', 'fa-solid fa-file')
             ->setSubItems(
                 [
                     MenuItem::linkTo(DocumentCrudController::class, 'Documents', 'fa fa-file'),
                     $pendingDocumentsMenu,
-                    $oerFlaggedMenu,
+                    $flaggedFilesMenu,
                     MenuItem::linkTo(DocumentOutdatedFlagCrudController::class, 'Outdated flags', 'fa-solid fa-flag'),
                     MenuItem::linkToRoute('Bulk Upload', 'fa fa-upload', 'admin_bulk_upload_index'),
                     MenuItem::linkTo(DocumentCategoryCrudController::class, 'Categories', 'fa fa-tags')

@@ -20,6 +20,8 @@ use Symfony\Component\Process\Process;
  *  - PDFs (native or Gotenberg-converted PDFs from `previews.storage`): inspected page-by-page with
  *    `pdfinfo` + `pdftotext -layout` (`poppler-utils`). Pages with enough text go to the fast text
  *    chunk pipeline; low-text / scanned pages are rendered on demand in batches with `pdftoppm`.
+ *    A page that is mostly an image with a little text on it (a scan with a watermark or footer, a
+ *    photo with a caption) goes to both, because its text says nothing about the image.
  *  - Archives, binaries, CAD, videos, spreadsheets: marked `unsupported_type` (never falsely clean).
  *
  * Process calls use argument arrays with strict timeouts (zero shell interpolation) and clean up
@@ -30,10 +32,15 @@ class DocumentContentExtractor
     public const MAX_SOURCE_BYTES = 100 * 1024 * 1024;
     public const MAX_TEXT_BYTES = 2 * 1024 * 1024;
     public const MIN_PAGE_TEXT_CHARS = 40;
+    /** Below this much text (without whitespace), a page that is mostly an image is looked at too. */
+    public const SPARSE_PAGE_TEXT_CHARS = 300;
+    /** The share of the page its images have to cover for that. */
+    public const MIN_IMAGE_COVERAGE = 0.4;
     public const MAX_IMAGE_DIMENSION = 1400;
     public const PDF_RENDER_DPI = 140;
 
     private const PDFINFO_TIMEOUT_SECONDS = 20;
+    private const PDFIMAGES_TIMEOUT_SECONDS = 45;
     private const PDFTOTEXT_TIMEOUT_SECONDS = 45;
     private const PDFTOPPM_TIMEOUT_SECONDS = 45;
 
@@ -122,7 +129,12 @@ class DocumentContentExtractor
                     ]
                 );
                 $process->setTimeout(self::PDFTOPPM_TIMEOUT_SECONDS);
-                $this->runPopplerProcess($process, 'pdftoppm');
+                try {
+                    $this->runPopplerProcess($process, 'pdftoppm');
+                } catch (KennyRequestException) {
+                    // One broken page: the others still count, and this one stays "not inspected".
+                    continue;
+                }
 
                 $pngPath = $prefix . '.png';
                 if (!is_file($pngPath)) {
@@ -329,15 +341,21 @@ class DocumentContentExtractor
 
             $textPages = [];
             $visualPages = [];
+            $sparsePages = [];
             for ($page = 1; $page <= $pageCount; $page++) {
                 $pageText = $this->normalizeText($splitPages[$page - 1] ?? '');
                 $nonWhitespaceLen = mb_strlen(preg_replace('/\s+/u', '', $pageText) ?? '');
                 if ($nonWhitespaceLen >= self::MIN_PAGE_TEXT_CHARS) {
                     $textPages[$page] = $pageText;
+                    if ($nonWhitespaceLen < self::SPARSE_PAGE_TEXT_CHARS) {
+                        $sparsePages[] = $page;
+                    }
                 } else {
                     $visualPages[] = $page;
                 }
             }
+            $visualPages = [...$visualPages, ...$this->pagesCoveredByImages($pdfPath, $sparsePages)];
+            sort($visualPages);
 
             return new ExtractedDocument(
                 sourceKind: $sourceKind,
@@ -367,6 +385,10 @@ class DocumentContentExtractor
             $bytes = $this->documentStorage->read($fileName);
         } catch (FilesystemException) {
             return ExtractedDocument::skipped('file_unreadable');
+        }
+
+        if (!self::fitsInMemory($bytes)) {
+            return ExtractedDocument::skipped('image_too_large');
         }
 
         $mime = PreviewableFile::contentTypeFor($fileName) ?? 'image/jpeg';
@@ -426,6 +448,64 @@ class DocumentContentExtractor
         return null;
     }
 
+    /**
+     * Which of these pages are mostly covered by images. When that cannot be found out, all of
+     * them: looking at a page for nothing is cheaper than calling an unseen one clean.
+     *
+     * @param list<int> $pages
+     *
+     * @return list<int>
+     */
+    private function pagesCoveredByImages(string $pdfPath, array $pages): array
+    {
+        if ([] === $pages) {
+            return [];
+        }
+
+        $range = ['-f', (string) min($pages), '-l', (string) max($pages)];
+        $info = new Process(['pdfinfo', ...$range, $pdfPath]);
+        $info->setTimeout(self::PDFINFO_TIMEOUT_SECONDS);
+        $list = new Process(['pdfimages', '-list', ...$range, $pdfPath]);
+        $list->setTimeout(self::PDFIMAGES_TIMEOUT_SECONDS);
+        try {
+            $info->mustRun();
+            $list->mustRun();
+        } catch (ProcessFailedException | ProcessRuntimeException) {
+            return $pages;
+        }
+
+        // "Page    3 size:  595.28 x 841.89 pts (A4)", at 72 points to the inch.
+        $pageAreas = [];
+        preg_match_all('/^Page\s+(\d+)\s+size:\s*([\d.]+) x ([\d.]+)/m', $info->getOutput(), $sizes, PREG_SET_ORDER);
+        foreach ($sizes as [, $page, $width, $height]) {
+            $pageAreas[(int) $page] = ((float) $width / 72) * ((float) $height / 72);
+        }
+
+        // page num type width height ... x-ppi y-ppi size ratio. An inline image has fewer columns
+        // in between, so the resolution is counted from the end.
+        $imageAreas = [];
+        foreach (explode("\n", $list->getOutput()) as $line) {
+            $columns = preg_split('/\s+/', trim($line)) ?: [];
+            if (count($columns) < 9 || !ctype_digit($columns[0]) || in_array($columns[2], ['mask', 'smask'], true)) {
+                continue;
+            }
+            [$xPpi, $yPpi] = array_map('floatval', array_slice($columns, -4, 2));
+            if ($xPpi > 0 && $yPpi > 0) {
+                $page = (int) $columns[0];
+                $imageAreas[$page] = ($imageAreas[$page] ?? 0.0)
+                    + ((float) $columns[3] / $xPpi) * ((float) $columns[4] / $yPpi);
+            }
+        }
+
+        return array_values(
+            array_filter(
+                $pages,
+                static fn(int $page): bool => ($imageAreas[$page] ?? 0.0) >= self::MIN_IMAGE_COVERAGE * ($pageAreas[$page] ?? 0.0)
+                    && ($imageAreas[$page] ?? 0.0) > 0.0,
+            )
+        );
+    }
+
     private function runPdftotext(string $pdfPath): string
     {
         $process = new Process(['pdftotext', '-layout', '-enc', 'UTF-8', $pdfPath, '-']);
@@ -444,25 +524,38 @@ class DocumentContentExtractor
             if (str_contains(strtolower($err), 'not found') || 127 === $process->getExitCode()) {
                 throw new KennyRequestException(
                     sprintf('poppler-utils (%s) is not installed in the backend/worker container.', $binary),
-                    null,
-                    false,
-                    $e,
+                    previous: $e,
                 );
             }
             throw new KennyRequestException(
                 sprintf('%s failed while reading PDF: %s', $binary, mb_substr($err ?: $e->getMessage(), 0, 240)),
-                null,
-                false,
-                $e,
+                previous: $e,
             );
         } catch (ProcessRuntimeException $e) {
             throw new KennyRequestException(
                 sprintf('%s failed or timed out: %s', $binary, mb_substr($e->getMessage(), 0, 240)),
-                null,
-                false,
-                $e,
+                previous: $e,
             );
         }
+    }
+
+    /**
+     * Whether GD can decode this image within PHP's memory limit. Running out of memory cannot be
+     * caught: it kills the worker, and Messenger hands it the same photo again an hour later.
+     */
+    private static function fitsInMemory(string $bytes): bool
+    {
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        $size = @getimagesizefromstring($bytes);
+        if ($limit <= 0 || false === $size) {
+            return true;
+        }
+
+        // GD keeps 4 bytes a pixel; for anything but JPEG the decoder holds a second copy meanwhile.
+        $bytesPerPixel = IMAGETYPE_JPEG === $size[2] ? 5 : 9;
+        $needed = $size[0] * $size[1] * $bytesPerPixel + 32 * 1024 * 1024;
+
+        return memory_get_usage(true) + $needed <= $limit;
     }
 
     /**

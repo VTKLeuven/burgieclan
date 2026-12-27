@@ -1,0 +1,11 @@
+{# @var entity \EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto #}
+{# Why a document is under "Flagged files": what Kenny found (stored with the worst first), or its title. #}
+{% set document = entity.instance %}
+{% if document.oerStatus == 'flagged' %}
+    {% set findings = latest_document_analysis(document).findings|default([]) %}
+    <span class="badge bc-oer-badge bc-oer-badge--{{ document.oerRiskLevel ?: 'medium' }}">{{ (document.oerRiskLevel ?: 'medium')|capitalize }}</span>
+    {{ findings is empty ? 'Flagged by Kenny' : findings|first.rule_title }}
+    {% if findings|length > 1 %}<span class="text-muted small">+{{ findings|length - 1 }}</span>{% endif %}
+{% else %}
+    Title of a textbook or solution manual
+{% endif %}

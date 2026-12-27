@@ -9,9 +9,8 @@
     {% set document = entity.instance %}
     {% set filename = document.fileName %}
 
-    {# Kenny OER compliance + AI description card — right above the inline preview so findings and
-       page jump buttons sit next to the PDF viewer. #}
-    {% include 'admin/_document_oer_panel.html.twig' with { document: document } %}
+    {# Room for what a page has to say about the file (document_flagged_edit.html.twig). #}
+    {% block document_notes %}{% endblock %}
 
     {# Which extensions count lives in App\Constants\PreviewableFile, not here. #}
     {% set kind = preview_kind(filename) %}

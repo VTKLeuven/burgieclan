@@ -27,6 +27,31 @@ final readonly class OerRubric
     }
 
     /**
+     * The rule a model meant: ignores case and the brackets the prompt puts around an id, and
+     * accepts a shortened id ("OER-98") as long as only one rule starts with it.
+     */
+    public function resolveRule(string $ruleId): ?OerRubricRule
+    {
+        $wanted = strtoupper(trim($ruleId, " \t\n\r[]`\"'"));
+        if ('' === $wanted) {
+            return null;
+        }
+
+        $startingWith = [];
+        foreach ($this->rulesById as $id => $rule) {
+            $candidate = strtoupper($id);
+            if ($candidate === $wanted) {
+                return $rule;
+            }
+            if (str_starts_with($candidate, $wanted . '-')) {
+                $startingWith[] = $rule;
+            }
+        }
+
+        return 1 === count($startingWith) ? $startingWith[0] : null;
+    }
+
+    /**
      * @return list<OerRubricRule>
      */
     public function getRules(): array

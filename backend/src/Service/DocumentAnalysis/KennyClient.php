@@ -66,12 +66,12 @@ class KennyClient
 
         $choices = $decoded['choices'] ?? null;
         if (!is_array($choices) || !isset($choices[0]) || !is_array($choices[0])) {
-            throw new KennyRequestException('Kenny response did not include any choices.');
+            throw new KennyRequestException('Kenny response did not include any choices.', malformedAnswer: true);
         }
 
         $content = $choices[0]['message']['content'] ?? null;
         if (!is_string($content) || '' === trim($content)) {
-            throw new KennyRequestException('Kenny returned an empty completion.');
+            throw new KennyRequestException('Kenny returned an empty completion.', malformedAnswer: true);
         }
 
         $modelUsed = isset($decoded['model']) && is_string($decoded['model']) && '' !== trim($decoded['model'])
@@ -153,11 +153,11 @@ class KennyClient
             $start = strpos($cleaned, '{');
             $end = strrpos($cleaned, '}');
             if (false === $start || false === $end || $end <= $start) {
-                throw new KennyRequestException('Kenny response did not contain a valid JSON object.');
+                throw new KennyRequestException('Kenny response did not contain a valid JSON object.', malformedAnswer: true);
             }
             $decoded = json_decode(substr($cleaned, $start, $end - $start + 1), true);
             if (!is_array($decoded) || array_is_list($decoded)) {
-                throw new KennyRequestException('Kenny response contained malformed JSON.');
+                throw new KennyRequestException('Kenny response contained malformed JSON.', malformedAnswer: true);
             }
         }
 
