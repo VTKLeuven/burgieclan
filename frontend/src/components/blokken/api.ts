@@ -2,6 +2,7 @@
 
 import { ApiClient } from '@/actions/api';
 import { isErrorResponse } from '@/hooks/useApi';
+import { apiEndpoints } from '@/utils/apiEndpoints';
 import { captureException } from '@sentry/nextjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { blokLanguage, t } from './lib/lang';
@@ -89,7 +90,7 @@ export function messageFor(error: unknown): string {
 // ── Can this account use it at all ─────────────────────────────────────────
 
 export async function fetchAvailable(): Promise<boolean> {
-    const result: unknown = await ApiClient('GET', '/api/vtk_blokken/available');
+    const result: unknown = await ApiClient('GET', apiEndpoints.blokkenAvailable());
     return !isErrorResponse(result) && Boolean((result as { available?: boolean } | null)?.available);
 }
 
