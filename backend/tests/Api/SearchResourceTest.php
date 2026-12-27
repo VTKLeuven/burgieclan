@@ -2,6 +2,7 @@
 
 namespace App\Tests\Api;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use App\Constants\ExamPeriod;
 use App\Constants\Feature;
 use App\Entity\Exam;
@@ -347,6 +348,73 @@ class SearchResourceTest extends ApiTestCase
         $this->assertCount(2, $bilingualHits);
         $this->assertSame('/api/courses/' . $englishCourse->getId(), $bilingualHits[0]['@id']);
         $this->assertSame('/api/courses/' . $dutchCourse->getId(), $bilingualHits[1]['@id']);
+    }
+
+    /**
+     * What someone is typing comes first, not what comes first in the alphabet.
+     *
+     * @param list<string> $courses  names, in the catalogue
+     * @param list<string> $expected names, in this order
+     */
+    #[DataProvider('courseRankings')]
+    public function testTheBestCourseMatchComesFirst(string $query, array $courses, array $expected): void
+    {
+        foreach ($courses as $index => $name) {
+            CourseFactory::createOne(
+                ['name' => $name, 'nameNl' => null, 'nameEn' => null, 'code' => sprintf('X%02dZ', $index)]
+            );
+        }
+
+        $found = $this->browser()
+            ->get(
+                '/api/search?searchText=' . rawurlencode($query),
+                ['headers' => ['Authorization' => 'Bearer ' . $this->token]]
+            )
+            ->assertStatus(200)
+            ->json()
+            ->decoded()['courses'];
+
+        $this->assertSame($expected, array_column($found, 'name'));
+    }
+
+    /** @return iterable<string, array{string, list<string>, list<string>}> */
+    public static function courseRankings(): iterable
+    {
+        yield 'the title that starts with it' => [
+            'mechanical dr',
+            [
+                'Bedrijfsstage: Werktuigkunde / Industrial Internship: Mechanical Engineering, Drives',
+                'Dredging Technology for Mechanical Engineers',
+                'Mechanical Drive Systems',
+                'Continuum Modelling of the Mechanical Response of Materials',
+            ],
+            [
+                'Mechanical Drive Systems',
+                'Bedrijfsstage: Werktuigkunde / Industrial Internship: Mechanical Engineering, Drives',
+                'Dredging Technology for Mechanical Engineers',
+            ],
+        ];
+        yield 'a single letter counts, at the start of a word' => [
+            'numerical m',
+            ['Numerical Linear Algebra', 'Numerical Modelling in Biomedical Engineering', 'Numerical Methods in Energy Sciences'],
+            ['Numerical Methods in Energy Sciences', 'Numerical Modelling in Biomedical Engineering'],
+        ];
+        yield 'a word at the start before one further on' => [
+            'nucl',
+            ['Introductory Nuclear Physics', 'Nuclear Energy', 'Thermonuclear Fusion'],
+            ['Nuclear Energy', 'Introductory Nuclear Physics', 'Thermonuclear Fusion'],
+        ];
+        yield 'words next to each other before words apart' => [
+            'power s',
+            ['Design and Management of Electric Power Systems', 'Power Electronics', 'Power Electronics for Solar', 'Power Systems', 'Power System Calculations'],
+            ['Power System Calculations', 'Power Systems', 'Design and Management of Electric Power Systems', 'Power Electronics for Solar'],
+        ];
+        yield 'ranked before the list is cut off' => [
+            'systems',
+            [...array_map(static fn (int $i): string => sprintf('Advanced Systems %02d', $i), range(1, 25)), 'Systems Theory'],
+            ['Systems Theory', ...array_map(static fn (int $i): string => sprintf('Advanced Systems %02d', $i), range(1, 19))],
+        ];
+        yield 'a percent sign is only itself' => ['100%', ['100% Energy', '1000 Watt'], ['100% Energy']];
     }
 
     /**
