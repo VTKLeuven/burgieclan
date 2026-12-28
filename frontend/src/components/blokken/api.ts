@@ -355,6 +355,9 @@ export const fetchStudyExamsSoon = () => call<AppStudyExamsSoon>('GET', '/examen
 export const fetchExamRecall = (id: string, courseId: number | null) =>
     call<AppStudyExamRecall>('GET', `/examens/vragen/${encodeURIComponent(id)}`, undefined, { vak: courseId ?? undefined });
 
+/** "I do not remember anything": nothing asks about this exam again, in the app neither. */
+export const skipExamRecall = (id: string) => call<{ ok: true }>('DELETE', `/examens/vragen/${encodeURIComponent(id)}`);
+
 /** The questions you still remember; vtk.be decides about the bricks, and keeps them when it cannot add them yet. */
 export const sendExamRecall = (id: string, input: AppStudyExamRecallInput) =>
     call<AppStudyExamRecallResult>('POST', `/examens/vragen/${encodeURIComponent(id)}`, input);

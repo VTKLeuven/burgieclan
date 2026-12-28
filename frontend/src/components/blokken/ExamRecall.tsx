@@ -1,17 +1,19 @@
 'use client';
 
-import Link from '@/components/ui/Link';
+import Link, { localizedHref } from '@/components/ui/Link';
 import { useCourseSearch } from '@/hooks/useCourseSearch';
 import { cn } from '@/lib/utils';
 import { courseTitle } from '@/utils/courseName';
 import { Check, ChevronDown, ChevronRight, Hourglass, X } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BlokError, fetchExamRecall, fetchStudyExamsSoon, forget, messageFor, sendExamRecall, useBlokResource } from './api';
+import { BlokError, fetchExamRecall, fetchStudyExamsSoon, forget, messageFor, sendExamRecall, skipExamRecall, useBlokResource } from './api';
 import { Card, CardTitle, Coins, Hint } from './Art';
 import { useBlokken } from './BlokkenShell';
 import { BrickWall } from './BrickWall';
-import { setBlokLanguage, shortDay, t } from './lib/lang';
+import { blokLanguage, setBlokLanguage, shortDay, t } from './lib/lang';
 import {
     STUDY_EXAM_QUESTION_MAX,
     STUDY_EXAM_RECALL_QUESTIONS,
@@ -31,7 +33,8 @@ import {
  * What you type stays in this browser with every key, until it is sent.
  */
 
-const OTHERS_SHOWN = 3;
+const QuestionText = dynamic(() => import('./QuestionText'), { ssr: false });
+
 const SOON_KEY = 'examens-straks';
 
 // -----------------------------------------------------------------------------
@@ -46,7 +49,21 @@ type Draft = {
 };
 
 const draftKey = (id: string) => `blokken:examenvragen:${id}`;
-const goneKey = (id: string) => `blokken:examenvragen-weg:${id}`;
+/** With the day: an exam that moved is a new exam. And that it did not work, you still get to read. */
+const goneKey = (exam: AppStudyExamRecallAsk) => `blokken:examenvragen-weg:${exam.id}:${exam.date}${exam.refused ? ':refused' : ''}`;
+
+/** Here at once; vtk.be hears it as soon as that works, and then the app does not ask either. */
+function dismiss(exam: AppStudyExamRecallAsk): void {
+    write(goneKey(exam), '1');
+    forget(SOON_KEY);
+    skipExamRecall(exam.id).catch(() => {});
+}
+
+/** How many characters a question is too long; 0 when it fits. */
+const tooLong = (text: string) => Math.max(0, text.trim().length - STUDY_EXAM_QUESTION_MAX);
+
+const refusedText = () =>
+    t('Je vragen konden er niet meer bij. Jammer, toch bedankt.', 'Your questions could no longer be added. A pity, but thank you.');
 
 function read(key: string): string | null {
     try {
@@ -92,7 +109,8 @@ function problemOf(error: unknown): string {
         EARLY: t('Je examen is nog bezig. Kom daarna terug.', 'Your exam is still going. Come back afterwards.'),
         CLOSED: t('Dit examen is te lang geleden.', 'This exam was too long ago.'),
         NO_COURSE: t('Dit vak staat niet op Burgieclan. Kies een ander.', 'This course is not on Burgieclan. Choose another one.'),
-        NO_QUESTION: t('Er zit iets bij dat geen vraag lijkt. Schrijf ze wat voller uit.', 'Something in there does not look like a question. Write it out a bit more.'),
+        NO_QUESTION: t('Er zit iets bij dat geen vraag lijkt.', 'Something in there does not look like a question.'),
+        TOO_LONG: t('Een van je vragen is te lang. Splits ze in twee.', 'One of your questions is too long. Split it in two.'),
         LOCKED: t('De examenvragen van deze periode zijn afgesloten.', 'The exam questions of this period are closed.'),
     } satisfies Record<AppStudyExamRecallErrorCode, string>;
     // A 404 arrives without its code (`handleError` in lib/backendApi.server.ts).
@@ -109,17 +127,16 @@ type Sent = AppStudyExamRecallResult & {
     subject: string;
     /** What was added now. */
     bricks: number;
-    /** With `waiting`: whether bricks are still to come. */
-    promised: boolean;
 };
 
 export function ExamRecallPage({ id }: { id: string }) {
     const { reload } = useBlokken();
+    const router = useRouter();
     // Only mounted in the browser, once the overview is there, so storage can be read on the first render.
     const [draft, setDraft] = useState<Draft>(() => readDraft(id));
     const [sending, setSending] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
-    const [short, setShort] = useState<number[]>([]);
+    const [empty, setEmpty] = useState<number[]>([]);
     const [done, setDone] = useState<Sent | null>(null);
     const courseId = draft.course?.id ?? null;
     const resource = useBlokResource(`examenvragen:${id}:${courseId ?? ''}`, () => fetchExamRecall(id, courseId));
@@ -132,7 +149,7 @@ export function ExamRecallPage({ id }: { id: string }) {
 
     if (done) return <Thanks result={done} />;
 
-    if (!data || data.state === 'early' || data.state === 'closed') {
+    if (!data || data.state === 'early' || data.state === 'closed' || data.state === 'refused') {
         return (
             <Column>
                 <Card className="grid gap-2 p-5">
@@ -153,7 +170,9 @@ export function ExamRecallPage({ id }: { id: string }) {
                             <p className="m-0 text-body text-fg-secondary">
                                 {data.state === 'early'
                                     ? t('Je examen is nog bezig. Kom daarna terug, dan staat dit voor je klaar. Succes!', 'Your exam is still going. Come back afterwards and this will be ready for you. Good luck!')
-                                    : t('Dit kan tot een week na je examen. Bij het vak zelf kan je er nog bij schrijven.', 'You can do this until a week after your exam. On the course itself you can still add to it.')}
+                                    : data.state === 'refused'
+                                      ? refusedText()
+                                      : t('Dit kan tot een week na je examen. Bij het vak zelf kan je er nog bij schrijven.', 'You can do this until a week after your exam. On the course itself you can still add to it.')}
                             </p>
                         </>
                     )}
@@ -172,17 +191,17 @@ export function ExamRecallPage({ id }: { id: string }) {
         const room = questions.filter((entry) => entry.trim() !== '').length < STUDY_EXAM_RECALL_QUESTIONS;
         if (questions[questions.length - 1].trim() !== '' && room) questions.push('');
         update({ ...draft, questions });
-        setShort((previous) => previous.filter((at) => at !== index));
+        setEmpty((previous) => previous.filter((at) => at !== index));
         setProblem(null);
     };
 
     const send = async () => {
         if (sending) return;
         const tidy = withEmptyLast(draft.questions);
-        const tooShort = tidy.flatMap((text, index) => (text.trim() !== '' && !looksLikeExamQuestion(text) ? [index] : []));
+        const saysNothing = tidy.flatMap((text, index) => (text.trim() !== '' && !looksLikeExamQuestion(text) ? [index] : []));
         update({ ...draft, questions: tidy });
-        setShort(tooShort);
-        if (tooShort.length > 0) return;
+        setEmpty(saysNothing);
+        if (saysNothing.length > 0 || tidy.some(tooLong)) return;
         setProblem(null);
         setSending(true);
         try {
@@ -198,7 +217,6 @@ export function ExamRecallPage({ id }: { id: string }) {
                 subject: exam.subject,
                 // `coins` is what this exam gave in total; for a later question that is what you already had.
                 bricks: Math.max(0, result.coins - data.earned),
-                promised: exam.coins > 0,
             });
             void reload();
         } catch (error) {
@@ -232,8 +250,6 @@ export function ExamRecallPage({ id }: { id: string }) {
 
             {needsCourse || draft.course ? <PickCourse chosen={draft.course} onChoose={(course) => update({ ...draft, course })} /> : null}
 
-            {data.others && data.others.total > 0 ? <Others questions={data.others.questions} total={data.others.total} /> : null}
-
             <form
                 className="grid gap-3"
                 onSubmit={(event) => {
@@ -242,7 +258,7 @@ export function ExamRecallPage({ id }: { id: string }) {
                 }}
             >
                 {draft.questions.map((text, index) => (
-                    <Question key={index} number={index + 1} value={text} short={short.includes(index)} onChange={(next) => typed(index, next)} />
+                    <Question key={index} number={index + 1} value={text} empty={empty.includes(index)} onChange={(next) => typed(index, next)} />
                 ))}
                 {problem ? (
                     <p role="alert" className="m-0 text-body text-danger-text">
@@ -252,7 +268,20 @@ export function ExamRecallPage({ id }: { id: string }) {
                 <button type="submit" className="vtk-button vtk-button-primary w-full justify-center" disabled={sending || filled.length === 0 || (needsCourse && !draft.course)}>
                     {sending ? t('Versturen...', 'Sending...') : t('Verstuur', 'Send')}
                 </button>
+                {data.state === 'open' && filled.length === 0 ? (
+                    <button
+                        type="button"
+                        className="justify-self-center px-4 py-2 text-body text-fg-muted underline underline-offset-3 hover:text-fg"
+                        onClick={() => {
+                            dismiss(exam);
+                            router.push(localizedHref('/blokken', blokLanguage()));
+                        }}
+                    >
+                        {t('Ik weet niets meer', 'I do not remember anything')}
+                    </button>
+                ) : null}
             </form>
+            {data.others && data.others.total > 0 ? <Others questions={data.others.questions} total={data.others.total} /> : null}
             <Hint className="text-center">
                 {t(
                     'Iedereen ziet ze bij het vak, zonder je naam. Een formule zet je tussen dollartekens: $x^2$.',
@@ -267,7 +296,7 @@ function Column({ children }: { children: React.ReactNode }) {
     return <div className="mx-auto grid w-full max-w-2xl gap-4">{children}</div>;
 }
 
-function Question({ number, value, short, onChange }: { number: number; value: string; short: boolean; onChange: (text: string) => void }) {
+function Question({ number, value, empty, onChange }: { number: number; value: string; empty: boolean; onChange: (text: string) => void }) {
     const area = useRef<HTMLTextAreaElement>(null);
     // As tall as what is in it.
     useLayoutEffect(() => {
@@ -278,8 +307,15 @@ function Question({ number, value, short, onChange }: { number: number; value: s
     }, [value]);
     const label = t(`Vraag ${number}`, `Question ${number}`);
     const hint = `examenvraag-${number}`;
+    // Too long is said while you type or paste; cutting it off would silently drop what you wrote.
+    const over = tooLong(value);
+    const wrong = over
+        ? t(`${over} ${over === 1 ? 'teken' : 'tekens'} te lang. Splits dit in twee vragen.`, `${over} ${over === 1 ? 'character' : 'characters'} too long. Split this in two questions.`)
+        : empty
+          ? t('Hier kan een ander niets mee. Typ wat er gevraagd werd, of laat dit leeg.', 'This does not help anyone else. Type what was asked, or leave this empty.')
+          : null;
     return (
-        <label className={cn('vtk-panel flex cursor-text gap-3 p-4 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary', short && 'border-danger')}>
+        <label className={cn('vtk-panel flex cursor-text gap-3 p-4 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary', wrong && 'border-danger')}>
             <span
                 aria-hidden="true"
                 className={cn(
@@ -295,16 +331,15 @@ function Question({ number, value, short, onChange }: { number: number; value: s
                     rows={1}
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
-                    maxLength={STUDY_EXAM_QUESTION_MAX}
                     aria-label={label}
-                    aria-invalid={short || undefined}
-                    aria-describedby={short ? hint : undefined}
+                    aria-invalid={wrong !== null || undefined}
+                    aria-describedby={wrong ? hint : undefined}
                     placeholder={number === 1 ? t('Welke vraag weet je nog?', 'Which question do you remember?') : t('Nog een vraag', 'Another question')}
                     className="block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-title leading-6 text-fg placeholder:text-fg-muted focus:ring-0 focus:outline-none"
                 />
-                {short ? (
-                    <span id={hint} className="mt-1 block text-small text-danger-text">
-                        {t('Schrijf dit wat voller uit, zodat een ander weet wat er gevraagd werd.', 'Write this out a bit more, so someone else knows what was asked.')}
+                {wrong ? (
+                    <span id={hint} role="status" className="mt-1 block text-small text-danger-text">
+                        {wrong}
                     </span>
                 ) : null}
             </span>
@@ -312,28 +347,24 @@ function Question({ number, value, short, onChange }: { number: number; value: s
     );
 }
 
-/** What is already there, so not everyone types the same: three lines, and the rest behind a click. */
+/** What is already there, below the fields and closed: first you type yourself, then you can see what is missing. */
 function Others({ questions, total }: { questions: string[]; total: number }) {
     const [open, setOpen] = useState(false);
-    const more = questions.length > OTHERS_SHOWN || questions.some((text) => text.length > 70);
-    const title = total === 1 ? t('Er staat al 1 vraag', '1 question is already in') : t(`Er staan al ${total} vragen`, `${total} questions are already in`);
     return (
-        <section className="rounded-card bg-surface-muted px-4 py-3">
-            {more ? (
-                <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center justify-between text-left text-body font-semibold text-fg">
-                    {title}
-                    <ChevronDown className={cn('size-4 text-fg-muted transition-transform', open && 'rotate-180')} aria-hidden="true" />
-                </button>
-            ) : (
-                <p className="m-0 text-body font-semibold text-fg">{title}</p>
-            )}
-            <ul className="m-0 mt-1.5 grid list-none gap-1 p-0">
-                {(open ? questions : questions.slice(0, OTHERS_SHOWN)).map((text, index) => (
-                    <li key={index} className={cn('text-small text-fg-secondary', open ? 'break-words' : 'truncate')}>
-                        {text}
-                    </li>
-                ))}
-            </ul>
+        <section className="rounded-card bg-surface-muted px-4">
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center justify-between text-left text-body font-semibold text-fg">
+                {total === 1 ? t('Er staat al 1 vraag', '1 question is already in') : t(`Er staan al ${total} vragen`, `${total} questions are already in`)}
+                <ChevronDown className={cn('size-4 text-fg-muted transition-transform', open && 'rotate-180')} aria-hidden="true" />
+            </button>
+            {open ? (
+                <ul className="m-0 list-none divide-y divide-border p-0 pb-1">
+                    {questions.map((text, index) => (
+                        <li key={index} className="py-2 text-small break-words text-fg-secondary">
+                            <QuestionText text={text} />
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
         </section>
     );
 }
@@ -395,6 +426,9 @@ function Thanks({ result }: { result: Sent }) {
     const you = overview.groups.flatMap((group) => group.members).find((member) => member.isYou) ?? null;
     const waiting = result.state === 'waiting';
     const { count, subject } = result;
+    // Nobody goes anywhere, so a screen reader only notices this page when the focus moves to it.
+    const title = useRef<HTMLHeadingElement>(null);
+    useEffect(() => title.current?.focus(), []);
     return (
         <div className="mx-auto grid w-full max-w-md justify-items-center gap-6 overflow-x-clip py-2 text-center">
             {!waiting && result.bricks > 0 ? (
@@ -404,16 +438,19 @@ function Thanks({ result }: { result: Sent }) {
                     {waiting ? <Hourglass className="size-8" aria-hidden="true" /> : <Check className="size-9" aria-hidden="true" />}
                 </span>
             )}
-            <div role="status" className="grid gap-2">
-                <h1 className="m-0 text-title-lg font-semibold text-page-title">{waiting ? t('We houden ze bij', 'We are keeping them') : t('Bedankt!', 'Thank you!')}</h1>
-                <p className="m-0 text-body text-fg-secondary">
+            <div className="grid gap-2">
+                <h1 ref={title} tabIndex={-1} aria-describedby="examenvragen-bedankt" className="focus:outline-none m-0 text-title-lg font-semibold text-page-title">{waiting ? t('We houden ze bij', 'We are keeping them') : t('Bedankt!', 'Thank you!')}</h1>
+                <p id="examenvragen-bedankt" className="m-0 text-body text-fg-secondary">
+                    {!waiting && result.bricks > 0 ? <span className="sr-only">{t(`Je kreeg ${result.bricks} bakstenen. `, `You got ${result.bricks} bricks. `)}</span> : null}
                     {waiting
-                        ? result.promised
-                            ? t(
-                                  'Ze toevoegen lukt nu even niet. Dat gebeurt straks vanzelf, en dan krijg je je bakstenen.',
-                                  'Adding them does not work right now. That will happen by itself later, and then you get your bricks.',
-                              )
-                            : t('Ze toevoegen lukt nu even niet. Dat gebeurt straks vanzelf.', 'Adding them does not work right now. That will happen by itself later.')
+                        ? `${t('Ze toevoegen lukt nu even niet. We proberen het vanzelf opnieuw.', 'Adding them does not work right now. We will try again by ourselves.')} ${
+                              result.coming > 0
+                                  ? t(
+                                        `Lukt het, dan krijg je ${result.coming} bakstenen. Lukt het niet, dan zeggen we het in je planning.`,
+                                        `If it works, you get ${result.coming} bricks. If not, we will tell you in your planner.`,
+                                    )
+                                  : t('Lukt het niet, dan zeggen we het in je planning.', 'If it does not work, we will tell you in your planner.')
+                          }`
                         : count === 1
                           ? t(`Je vraag staat nu bij ${subject}. Volgend jaar is iemand je dankbaar.`, `Your question is now with ${subject}. Someone will thank you next year.`)
                           : t(`Je ${count} vragen staan nu bij ${subject}. Volgend jaar is iemand je dankbaar.`, `Your ${count} questions are now with ${subject}. Someone will thank you next year.`)}
@@ -437,6 +474,12 @@ function Thanks({ result }: { result: Sent }) {
 // The quiet place: where your exams are
 // -----------------------------------------------------------------------------
 
+/** Two exams of one course on a day (theory and exercises) are told apart by their hour. */
+function hourOf(exam: AppStudyExamRecallAsk, all: AppStudyExamRecallAsk[]): string {
+    const twin = all.some((other) => other.id !== exam.id && other.date === exam.date && other.subject === exam.subject);
+    return twin && exam.time ? `, ${exam.time.replace(/^0(\d)/, '$1')}` : '';
+}
+
 /**
  * In the Blok tab of the study planner, for a week after an exam you did not send anything for yet
  * (`recall`). The cross puts it away in this browser. Nothing to ask, nothing here.
@@ -449,7 +492,7 @@ export function ExamRecallCard({ className }: { className?: string }) {
     useEffect(() => {
         let live = true;
         fetchStudyExamsSoon().then(
-            (soon) => live && setExams((soon.recall ?? []).filter((exam) => read(goneKey(exam.id)) === null)),
+            (soon) => live && setExams((soon.recall ?? []).filter((exam) => read(goneKey(exam)) === null)),
             () => {},
         );
         return () => {
@@ -461,20 +504,27 @@ export function ExamRecallCard({ className }: { className?: string }) {
         <section aria-label={t('Wat vroegen ze?', 'What did they ask?')} className={cn('vtk-panel divide-y divide-border', className)}>
             {exams.map((exam) => (
                 <div key={exam.id} className="flex items-center gap-2 pr-3">
-                    <Link href={`/blokken/examenvragen/${encodeURIComponent(exam.id)}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 no-underline hover:bg-surface-hover">
-                        <span className="min-w-0 flex-1">
-                            <span className="block text-body font-semibold text-fg">{t(`Wat vroegen ze op ${exam.subject}?`, `What did they ask on ${exam.subject}?`)}</span>
-                            <span className="block text-small text-fg-muted">{t('Typ wat je nog weet, dan heeft iedereen er volgend jaar iets aan.', 'Type what you still remember, so everyone can use it next year.')}</span>
-                        </span>
-                        {exam.coins > 0 ? <Coins amount={exam.coins} prefix="+" /> : null}
-                        <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-                    </Link>
+                    {exam.refused ? (
+                        <p className="m-0 min-w-0 flex-1 px-4 py-3">
+                            <span className="block text-body font-semibold text-fg">{exam.subject}</span>
+                            <span className="block text-small text-fg-muted">{refusedText()}</span>
+                        </p>
+                    ) : (
+                        <Link href={`/blokken/examenvragen/${encodeURIComponent(exam.id)}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 no-underline hover:bg-surface-hover">
+                            <span className="min-w-0 flex-1">
+                                <span className="block text-body font-semibold text-fg">{t(`Wat vroegen ze op ${exam.subject}${hourOf(exam, exams)}?`, `What did they ask on ${exam.subject}${hourOf(exam, exams)}?`)}</span>
+                                <span className="block text-small text-fg-muted">{t('Typ wat je nog weet, dan heeft iedereen er volgend jaar iets aan.', 'Type what you still remember, so everyone can use it next year.')}</span>
+                            </span>
+                            {exam.coins > 0 ? <Coins amount={exam.coins} prefix="+" /> : null}
+                            <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                        </Link>
+                    )}
                     <button
                         type="button"
-                        aria-label={t(`Niet voor ${exam.subject}`, `Not for ${exam.subject}`)}
+                        aria-label={exam.refused ? t('Begrepen', 'Got it') : t(`Niet voor ${exam.subject}${hourOf(exam, exams)}`, `Not for ${exam.subject}${hourOf(exam, exams)}`)}
                         className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg"
                         onClick={() => {
-                            write(goneKey(exam.id), '1');
+                            dismiss(exam);
                             setExams((previous) => previous.filter((entry) => entry.id !== exam.id));
                         }}
                     >

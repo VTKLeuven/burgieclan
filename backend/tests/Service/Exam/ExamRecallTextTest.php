@@ -52,6 +52,14 @@ class ExamRecallTextTest extends TestCase
         $this->assertSame('', ExamRecallText::clean(" \n\t\u{200B} "));
     }
 
+    public function testShortenNeverCutsAFormula(): void
+    {
+        $this->assertSame('kort $x$', ExamRecallText::shorten('kort $x$', 20));
+        $this->assertSame('Bewijs dat é…', ExamRecallText::shorten('Bewijs dat é geldt', 13));
+        $this->assertSame('Bewijs dat é…', ExamRecallText::shorten('Bewijs dat é $\\int_0^1 x\\,dx$ bestaat', 20));
+        $this->assertSame('a $x$ en…', ExamRecallText::shorten('a $x$ en nog veel meer', 9));
+    }
+
     public function testKeyIgnoresCaseSpacesAndTheClosingMark(): void
     {
         $this->assertSame(ExamRecallText::key('Leg  de wet van Ohm uit.'), ExamRecallText::key("leg de wet\nvan ohm uit"));

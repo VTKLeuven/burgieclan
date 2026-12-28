@@ -119,6 +119,7 @@ Other subsystems:
   `ExamRecallText`, whose formula rules are those of `latexMath.ts` in the frontend. The page is
   `/blokken/examenvragen/[id]` (`ExamRecall.tsx`, a port of the app's screen, with `BrickWall.tsx` for the
   bricks); for a week the Blok tab of the planner links to it. It sends through vtk.be too, never straight here.
+  What others wrote stays closed below the fields, so you type first; `QuestionText.tsx` draws its formulas.
 
 - **Study planner and the VTK website**: `StudyPlanner` (one per user) holds the TimeEdit timetable
   (`StudyPlannerSync`), the marks and deadlines, and the VTK events someone added (`StudyPlannerVtkEvent`,

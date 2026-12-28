@@ -28,6 +28,22 @@ final class ExamRecallText
         return trim((string) preg_replace('/\n{3,}/', "\n\n", $text));
     }
 
+    /** At most $max characters, and never half a formula: that reads as raw LaTeX. */
+    public static function shorten(string $text, int $max): string
+    {
+        if (mb_strlen($text) <= $max) {
+            return $text;
+        }
+        $short = mb_substr($text, 0, $max - 1);
+        foreach (self::formulas($text) as $formula) {
+            if ($formula['index'] < strlen($short) && $formula['index'] + $formula['length'] > strlen($short)) {
+                $short = substr($text, 0, $formula['index']);
+            }
+        }
+
+        return rtrim($short) . '…';
+    }
+
     /** What makes two questions the same one: case, spaces and the closing dot do not count. */
     public static function key(string $text): string
     {

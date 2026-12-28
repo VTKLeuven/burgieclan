@@ -94,8 +94,7 @@ final class ExamRecall
 
         $texts = [];
         foreach ($this->current($exam) as $question) {
-            $text = $question->getText();
-            $texts[] = mb_strlen($text) > self::SHOWN_LENGTH ? mb_substr($text, 0, self::SHOWN_LENGTH - 1) . '…' : $text;
+            $texts[] = ExamRecallText::shorten($question->getText(), self::SHOWN_LENGTH);
         }
 
         return ['exam' => ['id' => (int) $exam->getId()], 'questions' => array_slice($texts, 0, self::SHOWN), 'total' => count($texts)];
