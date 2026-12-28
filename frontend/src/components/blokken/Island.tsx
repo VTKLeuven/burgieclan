@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Pixel } from './Art';
 import { Feest } from './Feest';
 import { Fireworks, Glow } from './Fireworks';
@@ -70,6 +70,10 @@ const HEADINGS: Heading[] = ['x+', 'y+', 'x-', 'y-'];
 const CAR_HEADINGS: CarHeading[] = ['x+', 'x+y+', 'y+', 'x-y+', 'x-', 'x-y-', 'y-', 'x+y-'];
 /** On New Year's Eve this much more sky, as a share of the width, for the fireworks (`Fireworks.tsx`). */
 const FIREWORKS_ROOM = 0.32;
+/** A pixel of the fireworks is never larger than this on your screen, in CSS pixels. */
+const FIREWORKS_PIXEL = 4;
+/** Full screen the island is drawn larger and shown `fit` as big, in a window this high (`IslandViewer.tsx`). */
+export const IslandViewerContext = createContext<{ fit: number; height: number } | null>(null);
 /** Up to this many buildings the city lights up with a burst. */
 const LIT_BUILDINGS = 60;
 /** At most this many avatars walk along in the parade; more becomes a queue. */
@@ -249,7 +253,11 @@ function LoadedIsland({
     // New Year's Eve: fireworks above every city with life in it, also when this page was already open.
     const newYear = useNewYear();
     const fireworks = alive && newYear.phase !== 'off';
-    const extra = fireworks ? width * FIREWORKS_ROOM : 0;
+    // The sky and the pixels follow the height too: on a wide screen it fell out of view, in coarse blocks.
+    // Full screen, `IslandViewer` fits the city and its sky together in the window.
+    const viewer = useContext(IslandViewerContext);
+    const extra = fireworks ? Math.min(width * FIREWORKS_ROOM, viewer ? Infinity : window.innerHeight * 0.3) : 0;
+    const shown = viewer ? Math.min(viewer.fit, viewer.height / (extra + height)) : 1;
     const lit = fireworks && !still && plots.length <= LIT_BUILDINGS ? islandLayout(plots, landmarks, lookAt(look.theme, 0), plan.plots) : null;
 
     // The same list as long as nothing changes, so the traffic does not restart on every render.
@@ -282,7 +290,9 @@ function LoadedIsland({
         festivity && venue ? t(`Vandaag staat ${festivity.title} in de stad.`, `${festivity.title} is in town today.`) : null,
     ]
         .filter(Boolean)
-        .join(' ');
+        // The label is no sentence; a screen reader only pauses at a full stop.
+        .join('. ')
+        .replaceAll('.. ', '. ');
 
     const onClick = onPlot
         ? (event: React.MouseEvent<HTMLDivElement>) => {
@@ -413,7 +423,7 @@ function LoadedIsland({
                     width={width}
                     sky={extra + headroom * scale + width * 0.1}
                     floor={extra + (headroom + ground.h * 0.45) * scale}
-                    pixel={width / 170}
+                    pixel={Math.min(width / 170, FIREWORKS_PIXEL / shown)}
                     still={still}
                 />
             ) : null}

@@ -664,6 +664,9 @@ function feesthoed(k: HatKit) {
   for (let x = H.hx0 - 1; x <= H.hx1; x++) v.p(x, y, H.hz0 - 1, '#E6E8EE');
 }
 
+const AMBER = '#E89A12';
+const VONK = '#DD6A1B';
+
 /**
  * De vuurwerkhoed (31 december 2026), voor wie om middernacht zat te blokken: de nacht als puntmuts,
  * met gouden sterren en een gouden rand, en uit de top een knal van het vuurwerk boven de stad.
@@ -695,7 +698,8 @@ function vuurwerkhoed(k: HatKit) {
   ] as const)
     voorsteVerf(k, cx + dx, z0 + dz, c);
   // De knal: een wit hart en stralen met een losse vonk aan het eind. Hij staat in de twee
-  // schuine vlakken, zodat hij van elke kant open is.
+  // schuine vlakken, zodat hij van elke kant open is. Buiten het hart geen wit of lichtgeel: dat verdween
+  // op de lichtblauwe tegel van je avatar.
   const my = Math.round(ym);
   const mz = r0 + hoog + 8;
   v.box(cx - 1, my - 1, r0 + 3 + hoog, cx + 1, my + 1, mz - 3, GOUD);
@@ -705,31 +709,31 @@ function vuurwerkhoed(k: HatKit) {
   };
   for (const [a, dz, c] of [
     [0, 0, WIT],
-    [0, 1, WIT],
-    [0, -1, WIT],
-    [1, 0, WIT],
-    [-1, 0, WIT],
-    [0, 3, GEEL],
-    [0, 4, GEEL],
+    [0, 1, GEEL],
+    [0, -1, GEEL],
+    [1, 0, GEEL],
+    [-1, 0, GEEL],
+    [0, 3, AMBER],
+    [0, 4, AMBER],
     [0, 6, ROOD],
-    [1, 2, GEEL],
-    [-1, 2, GEEL],
-    [2, 4, GOUD],
-    [-2, 4, GOUD],
-    [3, 6, WIT],
-    [-3, 6, WIT],
-    [2, 0, GEEL],
-    [-2, 0, GEEL],
-    [3, 1, GEEL],
-    [-3, 1, GEEL],
+    [1, 2, AMBER],
+    [-1, 2, AMBER],
+    [2, 4, AMBER],
+    [-2, 4, AMBER],
+    [3, 6, VONK],
+    [-3, 6, VONK],
+    [2, 0, AMBER],
+    [-2, 0, AMBER],
+    [3, 1, AMBER],
+    [-3, 1, AMBER],
     [5, 1, ROOD],
     [-5, 1, ROOD],
-    [4, 3, '#5B8DEF'],
-    [-4, 3, '#5B8DEF'],
-    [2, -2, GOUD],
-    [-2, -2, GOUD],
-    [4, -3, WIT],
-    [-4, -3, WIT],
+    [4, 3, '#2F63D6'],
+    [-4, 3, '#2F63D6'],
+    [2, -2, AMBER],
+    [-2, -2, AMBER],
+    [4, -3, VONK],
+    [-4, -3, VONK],
   ] as const)
     vonk(a, dz, c);
 }
