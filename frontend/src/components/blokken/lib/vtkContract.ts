@@ -2400,6 +2400,7 @@ export const STUDY_LOOK_ITEMS = {
     lint_farmaceutica: "kring",
     lint_lbk: "kring",
     lint_industria: "kring",
+    lint_apolloon: "kring",
     // December 2026: overgenomen uit de eerste versie van de figuur.
     oor_groot: 0,
     oor_flap: 0,

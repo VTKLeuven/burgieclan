@@ -1749,9 +1749,9 @@ type Lint = {
   kleur: Record<string, string>;
 };
 /**
- * Het lint van het praesidium (blauw, wit, blauw), en als easter egg dat van drie andere
+ * Het lint van het praesidium (blauw, wit, blauw), en als easter egg dat van vier andere
  * kringen voor hun praeses (`"kring"` in het contract): Farmaceutica wit en groen,
- * LBK groen, geel, groen, en Industria blauw, rood, blauw.
+ * LBK groen, geel, groen, Industria blauw, rood, blauw, en Apolloon lichtblauw, wit, lichtblauw.
  */
 const LINTEN: Record<string, Lint> = {
   lint: {
@@ -1781,6 +1781,13 @@ const LINTEN: Record<string, Lint> = {
     einde: ['#2C46A8', '#D0333A', '#2C46A8'],
     schild: ['www', 'wgw', 'wrw', ' ww'],
     kleur: { w: K.wit, g: K.goud, r: '#2C46A8' },
+  },
+  lint_apolloon: {
+    strook: ['#6FB4DC', '#86C6E8', K.wit, K.wit, '#86C6E8', '#6FB4DC'],
+    knoop: '#86C6E8',
+    einde: ['#86C6E8', K.wit, '#86C6E8'],
+    schild: ['bbb', 'wbz', 'zbb', ' bb'],
+    kleur: { w: K.wit, b: '#1C7FC4', z: '#1B1F2A' },
   },
 };
 function lint(v: Grid, R: Body, L: Lint) {
