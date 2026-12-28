@@ -4,7 +4,7 @@ import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ChevronRight, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
-import { BlokError, deleteStudySitting, editStudySitting, messageFor, setStudySittingSubject } from './api';
+import { addForgottenBreak, BlokError, deleteStudySitting, editStudySitting, messageFor, setStudySittingSubject } from './api';
 import { useBlokken } from './BlokkenShell';
 import { SubjectPicker, useTimetable } from './Subjects';
 import { Card, CardTitle, Confirm, Hint, SectionHeading, Sheet } from './Art';
@@ -256,8 +256,8 @@ function rangeLine(sitting: { startedAt: string; endedAt: string | null }): stri
 }
 
 /**
- * Every sitting, per day. Click a finished one to change its start and end or delete it; a running one you
- * stop first. Under it are its work blocks and breaks (`SittingPieces`), unfolded with `pieces`.
+ * Every sitting, per day. Click a finished one to change its start and end or delete it; in a running one you
+ * add a break you forgot (`ForgottenBreakSheet`). Under it are its work blocks and breaks (`SittingPieces`), unfolded with `pieces`.
  */
 export function SittingList({ sittings, onChanged, pieces = false }: { sittings: AppStudySitting[]; onChanged: () => void; pieces?: boolean }) {
     const [open, setOpen] = useState<AppStudySitting | null>(null);
@@ -285,10 +285,13 @@ export function SittingList({ sittings, onChanged, pieces = false }: { sittings:
                                     <div key={sitting.id} className="vtk-list-row vtk-list-row-hover flex-wrap">
                                     <button
                                         type="button"
-                                        disabled={!sitting.endedAt}
-                                        title={sitting.endedAt ? t('Vak, begin en einde aanpassen of verwijderen', 'Change the course, start and end, or delete') : undefined}
+                                        title={
+                                            sitting.endedAt
+                                                ? t('Vak, begin en einde aanpassen of verwijderen', 'Change the course, start and end, or delete')
+                                                : t('Een vergeten pauze toevoegen', 'Add a break you forgot')
+                                        }
                                         onClick={() => setOpen(sitting)}
-                                        className="flex w-full items-center gap-3 text-left disabled:cursor-default"
+                                        className="flex w-full items-center gap-3 text-left"
                                     >
                                         <span className="min-w-0 flex-1">
                                             <span className="block text-body font-semibold text-fg">{rangeLine(sitting)}</span>
@@ -296,7 +299,7 @@ export function SittingList({ sittings, onChanged, pieces = false }: { sittings:
                                         </span>
                                         {sitting.lockedSeconds > 0 ? <LockKeyhole className="size-3.5 text-success-text" aria-label={t('Met slot', 'Locked')} /> : null}
                                         <span className="text-small font-semibold tabular-nums text-fg-secondary">{sitting.building ? buildingSpan(sitting.building, sitting.seconds) : formatSpan(sitting.seconds)}</span>
-                                        {sitting.endedAt ? <ChevronRight className="size-4 text-fg-muted" aria-hidden="true" /> : null}
+                                        <ChevronRight className="size-4 text-fg-muted" aria-hidden="true" />
                                     </button>
                                     <SittingPieces sitting={sitting} open={pieces} />
                                     </div>
@@ -307,11 +310,21 @@ export function SittingList({ sittings, onChanged, pieces = false }: { sittings:
             ))}
             <Hint>
                 {t(
-                    'Een timer vergeten starten of stoppen, of geen vak gekozen? Klik op die keer om het vak, het begin en het einde aan te passen, of om ze weg te gooien.',
-                    'Forgot to start or stop a timer, or to pick a course? Click that session to change its course, when it started and ended, or to delete it.',
+                    'Een timer vergeten starten of stoppen, of geen vak gekozen? Klik op die keer om het vak, het begin en het einde aan te passen, of om ze weg te gooien. In een keer die nog loopt, zet je zo een pauze die je vergat.',
+                    'Forgot to start or stop a timer, or to pick a course? Click that session to change its course, when it started and ended, or to delete it. In one that is still running, you add a break you forgot.',
                 )}
             </Hint>
-            {open ? (
+            {open && !open.endedAt ? (
+                <ForgottenBreakSheet
+                    sitting={open}
+                    onClose={() => setOpen(null)}
+                    onChanged={() => {
+                        setOpen(null);
+                        onChanged();
+                    }}
+                />
+            ) : null}
+            {open?.endedAt ? (
                 <SittingSheet
                     sitting={open}
                     onClose={() => setOpen(null)}
@@ -531,5 +544,121 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
                 }}
             />
         </>
+    );
+}
+
+const MINUTE_MS = 60_000;
+
+/** The last moment with this Brussels time between `since` and `until`, or `null` if there is none. */
+function momentWithin(minutes: number, since: number, until: number): number | null {
+    const days = new Set([until, since].map((at) => brussels(new Date(at)).date));
+    for (const day of days) {
+        const at = brusselsInstant(day, minutes).getTime();
+        // A sitting rarely starts on the second: its own first minute may be chosen too.
+        if (at > since - MINUTE_MS && at <= until) return Math.max(since, at);
+    }
+    return null;
+}
+
+/**
+ * A break you forgot in a sitting that is still running (28 December 2026, intake #74 of vtk-app;
+ * `ForgottenBreakSheet` there). It only takes time away; your building and your rounds keep going.
+ */
+function ForgottenBreakSheet({ sitting, onClose, onChanged }: { sitting: AppStudySitting; onClose: () => void; onChanged: () => void }) {
+    const { showToast } = useToast();
+    const { apply } = useBlokken();
+    const [openedAt] = useState(() => Date.now());
+    const since = Date.parse(sitting.startedAt);
+    const [start, setStart] = useState(() => brussels(new Date(Math.max(since, openedAt - 15 * MINUTE_MS))).minutes);
+    const [end, setEnd] = useState(() => brussels(new Date(openedAt)).minutes);
+    const [busy, setBusy] = useState(false);
+
+    const last = momentWithin(end, since, openedAt);
+    // This very minute means "until now", otherwise a few seconds would be left over.
+    const to = last !== null && openedAt - last < MINUTE_MS ? openedAt : last;
+    const from = to === null ? null : momentWithin(start, since, to);
+    const valid = from !== null && to !== null && to - from >= MINUTE_MS;
+    const removed = valid
+        ? piecesOf(sitting, openedAt)
+              .filter((piece) => !piece.rest)
+              .reduce((total, piece) => total + Math.max(0, Math.min(to, piece.to) - Math.max(from, piece.from)), 0) / 1000
+        : 0;
+    const nothing = valid && removed < 1;
+
+    const save = async () => {
+        if (!valid) return;
+        setBusy(true);
+        try {
+            apply(await addForgottenBreak(new Date(from).toISOString(), new Date(to).toISOString()));
+            showToast(t('Pauze toegevoegd', 'Break added'), 'success');
+            onChanged();
+        } catch (error) {
+            const code = error instanceof BlokError ? error.code : null;
+            showToast(
+                code === 'AWAY'
+                    ? t('Antwoord eerst op Blokken of je je timer vergat.', 'First answer on the study page whether you forgot your timer.')
+                    : code === 'NOT_FOUND'
+                      ? t('Deze keer loopt niet meer. Herlaad de pagina.', 'This session is no longer running. Reload the page.')
+                      : sittingError(error),
+                'error',
+            );
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const field = (label: string, minutes: number, set: (next: number) => void) => (
+        <label className="vtk-list-row justify-between gap-3">
+            <span className="text-body text-fg">{label}</span>
+            <input
+                type="time"
+                step={60}
+                required
+                value={hhmm(minutes)}
+                onChange={(event) => {
+                    const next = minutesOf(event.target.value);
+                    if (next !== null) set(next);
+                }}
+                className="vtk-input w-auto! tabular-nums"
+            />
+        </label>
+    );
+
+    return (
+        <Sheet open title={t('Pauze vergeten?', 'Forgot a break?')} onClose={onClose} size="sm">
+            <Hint>
+                {t(
+                    'Liep je teller door terwijl je pauze nam? Kies van wanneer tot wanneer. Je gebouw bouwt gewoon verder.',
+                    'Did your timer keep running while you took a break? Pick from when until when. Your building keeps growing.',
+                )}
+            </Hint>
+            <div className="text-center" aria-live="polite">
+                <div className="text-display font-bold tabular-nums text-page-title">{formatSpan(Math.max(0, sitting.seconds - removed))}</div>
+                <div className="text-small text-fg-muted">
+                    {removed >= 1
+                        ? t(`ongeveer, in plaats van ${formatSpan(sitting.seconds)}`, `about, instead of ${formatSpan(sitting.seconds)}`)
+                        : t('gestudeerd', 'studied')}
+                </div>
+            </div>
+            <div className="vtk-list">
+                {field(t('Pauze van', 'Break from'), start, setStart)}
+                {field(t('Tot', 'Until'), end, setEnd)}
+            </div>
+            {!valid ? (
+                <p className="m-0 text-small text-danger-text">
+                    {t(
+                        `Kies een begin en een einde tussen ${formatTime(sitting.startedAt)} en nu.`,
+                        `Pick a start and an end between ${formatTime(sitting.startedAt)} and now.`,
+                    )}
+                </p>
+            ) : nothing ? (
+                <Hint>{t('Toen stond je teller al stil.', 'Your timer was already paused then.')}</Hint>
+            ) : null}
+            <div className="flex justify-end">
+                <button type="button" className="vtk-button vtk-button-primary" disabled={busy || !valid || nothing} onClick={() => void save()}>
+                    {t('Pauze toevoegen', 'Add break')}
+                </button>
+            </div>
+        </Sheet>
     );
 }

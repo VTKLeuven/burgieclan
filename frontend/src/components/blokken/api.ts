@@ -9,6 +9,7 @@ import { blokLanguage, t } from './lib/lang';
 import type {
     AppStudyBuildChanged,
     AppStudyExamWishResult,
+    AppStudyForgottenBreak,
     AppStudyGroupExams,
     AppStudyBreakRequest,
     AppStudyCity,
@@ -120,6 +121,10 @@ export const updateStudySession = (input: {
     at?: string;
     build?: string;
 }) => call<AppStudyOverview>('PATCH', '/sessie', input);
+
+/** A break you forgot in the session that is running (intake #74 of vtk-app); the time in between no longer counts. */
+export const addForgottenBreak = (from: string, to: string) =>
+    call<AppStudyOverview>('PATCH', '/sessie', { action: 'forgotBreak', from, to } satisfies AppStudyForgottenBreak);
 
 /** `at` and `build`: stop at that moment, after `countAway` with the same `at` (intake #44 of vtk-app). */
 export const stopStudySession = (when: { at?: string; build?: string } = {}) =>

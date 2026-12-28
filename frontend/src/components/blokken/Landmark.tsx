@@ -29,6 +29,11 @@ export function canChooseLandmark(overview: AppStudyOverview): boolean {
     return overview.landmarks?.some((landmark) => !landmark.completed) ?? false;
 }
 
+/** Your landmark got finished and you have not chosen the next one yet (28 December 2026, intake #75 of vtk-app). */
+export function finishedLandmark(overview: AppStudyOverview): boolean {
+    return !currentLandmark(overview) && canChooseLandmark(overview) && Boolean(overview.landmarks?.some((landmark) => landmark.completed));
+}
+
 export function LandmarkPicker({ overview, onChange, onDone }: { overview: AppStudyOverview; onChange: (next: AppStudyOverview) => void; onDone: () => void }) {
     const { showToast } = useToast();
     const [busy, setBusy] = useState(false);

@@ -29,7 +29,7 @@ import { useBlokken } from './BlokkenShell';
 import { currentGroup, getPref, liveLine, presentMembers, setPref, shopErrorText } from './groups';
 import { Island } from './Island';
 import { Columns } from './Layout';
-import { canChooseLandmark, currentLandmark, LandmarkPicker, landmarkTitle } from './Landmark';
+import { canChooseLandmark, currentLandmark, finishedLandmark, LandmarkPicker, landmarkTitle } from './Landmark';
 import { AvatarStack } from './Members';
 import { SubjectPicker, SubjectsEditor, TaskList, useTimetable } from './Subjects';
 import { Door, ShowcaseTiles } from './Tiles';
@@ -174,6 +174,8 @@ export default function StartPage() {
                         {!session && exams ? <NextExamCard exams={exams} /> : null}
                         {/* Whoever builds a landmark sees it here, under the tiles; without one the question is above, in `Start`. */}
                         {!session && landmark ? <LandmarkPill landmark={landmark} onClick={() => setLandmarkOpen(true)} /> : null}
+                        {/* It got finished while the timer runs: choose the next one without stopping. */}
+                        {session && finishedLandmark(overview) ? <LandmarkPill landmark={null} onClick={() => setLandmarkOpen(true)} /> : null}
                     </>
                 }
             >
