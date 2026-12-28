@@ -116,6 +116,19 @@ class VtkBlokkenTest extends ApiTestCase
         $this->assertSame('{"buy":"avatar:raket"}', $this->vtkRequests[0]['body']);
     }
 
+    public function testPassesTheQuestionsOfAnExam(): void
+    {
+        $token = $this->token();
+        $browser = $this->browserWithVtk();
+        $this->vtk = fn (): MockResponse => new MockResponse('{}');
+
+        $this->call($browser, $token, 'GET', '/examens/vragen/e1');
+        $this->call($browser, $token, 'POST', '/examens/vragen/e1', ['questions' => ['Bewijs de stelling']]);
+        $this->call($browser, $token, 'GET', '/examens/vragen/e1/meer', null, 404);
+        $this->assertSame('{"questions":["Bewijs de stelling"]}', $this->vtkRequests[1]['body']);
+        $this->assertCount(2, $this->vtkRequests);
+    }
+
     public function testOnlyTheRoutesOfSamenBlokken(): void
     {
         $token = $this->token();
