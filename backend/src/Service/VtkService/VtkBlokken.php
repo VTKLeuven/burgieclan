@@ -30,7 +30,7 @@ class VtkBlokken
 
     /** What may follow BASE: the routes of Samen blokken, nothing else on vtk.be. */
     private const PATH = '~^(?:'
-        . '|/sessie|/doel|/vakken|/taken|/stad|/statistieken|/verzameling|/winkel|/bouwwerk|/bezoeker|/vrije-dag|/feest'
+        . '|/sessie|/doel|/vakken|/taken|/stad|/statistieken|/verzameling|/winkel|/bouwwerk|/bezoeker|/vrije-dag|/feest|/wrapped'
         . '|/examens|/examens/succes|/examens/kopie'
         . '|/groepen|/groepen/deelnemen|/groepen/praesidium'
         . '|/groepen/[A-Za-z0-9_-]{1,64}(?:/bericht|/stand|/eiland|/examens|/leden/[A-Za-z0-9_-]{1,64}(?:/eiland|/bezoek)?)?'
