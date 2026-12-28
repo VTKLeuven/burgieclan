@@ -126,8 +126,8 @@ export default function ShopPage() {
                 <Coins amount={shop.coins} size={36} />
                 <Hint className="flex-1">
                     {t(
-                        `1 baksteen per ${STUDY_COIN_MINUTES} minuten met je apps op slot, in de VTK-app of in Blokken voor Mac en Windows.`,
-                        `1 brick per ${STUDY_COIN_MINUTES} minutes with your apps locked, in the VTK app or in Blokken for Mac and Windows.`,
+                        `1 baksteen per ${STUDY_COIN_MINUTES} minuten met je apps op slot, in de VTK-app of in Blokken voor Mac, Windows en Linux.`,
+                        `1 brick per ${STUDY_COIN_MINUTES} minutes with your apps locked, in the VTK app or in Blokken for Mac, Windows and Linux.`,
                     )}
                 </Hint>
             </div>

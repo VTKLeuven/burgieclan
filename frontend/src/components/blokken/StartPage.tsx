@@ -1114,7 +1114,7 @@ function Done({
                 </p>
             ) : reward && reward.total === 0 ? (
                 <p className="m-0 text-center text-small text-fg-muted">
-                    {t('Bakstenen krijg je voor tijd met je andere apps op slot, in de VTK-app of in Blokken voor Mac en Windows.', 'You earn bricks for time with your other apps locked, in the VTK app or in Blokken for Mac and Windows.')}
+                    {t('Bakstenen krijg je voor tijd met je andere apps op slot, in de VTK-app of in Blokken voor Mac, Windows en Linux.', 'You earn bricks for time with your other apps locked, in the VTK app or in Blokken for Mac, Windows and Linux.')}
                 </p>
             ) : null}
             {landmark && landmark.added > 0 ? (
