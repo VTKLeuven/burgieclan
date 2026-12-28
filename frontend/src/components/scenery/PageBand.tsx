@@ -93,15 +93,15 @@ export default function PageBand({ title, subtitle, scene, children, className }
                     className={cn(
                         'relative flex min-w-0 flex-col px-5 pt-5 @[44rem]:px-6 print:p-0',
                         home
-                            ? 'pb-[126px] @[54rem]:max-w-[calc(100%-38rem)] @[54rem]:pt-6 @[54rem]:pb-6'
+                            ? 'pb-[126px] @[54rem]:max-w-[calc(100%-33rem)] @[54rem]:pt-6 @[54rem]:pb-6'
                             // The street at the back is 44 high: a long subtitle makes the band higher rather than run over it.
                             : 'pb-[96px] @[44rem]:min-h-[140px] @[44rem]:pb-11',
                         !home && TEXT_WIDTHS[scene],
                     )}
                 >
-                    <h1 className="vtk-page-title text-inherit!" suppressHydrationWarning={home}>{title}</h1>
+                    <h1 className="vtk-page-title text-[26px] leading-[1.18] text-inherit! @[44rem]:text-[28px]" suppressHydrationWarning={home}>{title}</h1>
                     {subtitle && (
-                        <p className="m-0 mt-1 max-w-[78ch] text-pretty text-body text-[var(--scene-muted)]" suppressHydrationWarning={home}>{subtitle}</p>
+                        <p className="m-0 mt-1 max-w-[78ch] text-pretty text-[15px] leading-[1.42] text-[var(--scene-muted)] @[44rem]:text-[16px]" suppressHydrationWarning={home}>{subtitle}</p>
                     )}
                     {children}
                 </div>

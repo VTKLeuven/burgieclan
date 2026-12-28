@@ -17,7 +17,12 @@ const range = (length: number) => Array.from({ length }, (_, index) => index);
 
 const shape = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/>`;
 const dot = (x: number, y: number, radius: number, fill: string) => `<circle cx="${r(x)}" cy="${r(y)}" r="${radius}" fill="${fill}"/>`;
-const line = (d: string) => `<path d="${d}"/>`;
+const line = (d: string, width?: number) => `<path d="${d}"${width ? ` stroke-width="${width}"` : ''}/>`;
+const box = (x: number, y: number, width: number, height: number, fill: string, radius = 0) =>
+    `<rect x="${r(x)}" y="${r(y)}" width="${r(width)}" height="${r(height)}"${radius ? ` rx="${radius}"` : ''} fill="${fill}"/>`;
+/** A band with an outline: a wide line with a narrower one in `fill` over it. */
+const ribbon = (d: string, fill: string, width: number) =>
+    `<path d="${d}" stroke-width="${width}" stroke-linecap="butt"/><path d="${d}" stroke="${fill}" stroke-width="${r(width - 3.2)}" stroke-linecap="butt"/>`;
 
 const gear = (x: number, y: number, radius: number, teeth: number, fill: string) => {
     const step = Math.PI * 2 / teeth;
@@ -40,65 +45,82 @@ const turbine = (x: number, y: number, blade: number, turn: number) =>
     }).join('')
     + dot(x, y, 2, SHADE);
 
-const pylon = (x: number, height: number) => {
-    const y = 100 - height;
-    const w = height * 0.17;
-    return line([
-        `M${r(x - w)} 100L${r(x - w * 0.25)} ${r(y + height * 0.3)}L${x} ${y}L${r(x + w * 0.25)} ${r(y + height * 0.3)}L${r(x + w)} 100`,
-        `M${r(x - w * 0.8)} ${r(100 - height * 0.15)}L${r(x + w * 0.45)} ${r(100 - height * 0.45)}`,
-        `M${r(x + w * 0.8)} ${r(100 - height * 0.15)}L${r(x - w * 0.45)} ${r(100 - height * 0.45)}`,
-        `M${r(x - w * 1.5)} ${r(y + height * 0.2)}h${r(w * 3)}`,
-        `M${r(x - w * 1.9)} ${r(y + height * 0.36)}h${r(w * 3.8)}`,
-    ].join(''));
-};
-
 const DRAWINGS = {
     turbines: () => dot(94, 34, 10, LIGHT) + line('M74 101Q104 84 136 90T206 88') + turbine(118, 50, 24, 20) + turbine(168, 34, 32, 75),
-    pylons: () => dot(98, 32, 10, LIGHT)
-        + line('M80 74Q104 84 124 62M124 62Q152 70 178 34M80 80Q104 92 124 70M124 70Q152 82 178 48')
-        + pylon(80, 34) + pylon(122, 54) + pylon(178, 88),
     gears: () => gear(148, 60, 28, 12, SHADE) + dot(148, 60, 16, PAPER) + dot(148, 60, 5.5, LIGHT)
         + gear(101, 80, 14, 9, PAPER) + dot(101, 80, 5, LIGHT)
         + gear(187, 26, 11, 8, PAPER) + dot(187, 26, 4, LIGHT),
-    network: () => {
-        const nodes: [x: number, y: number, radius: number, fill: string][] = [
-            [92, 86, 6, SHADE], [114, 54, 8, PAPER], [140, 84, 6, LIGHT], [150, 34, 9, SHADE], [176, 62, 10, LIGHT], [192, 24, 6, PAPER], [196, 90, 7, SHADE],
+    /** A house in two shifted blocks, with a tree. */
+    villa: () => line('M85 100V58') + dot(85, 56, 13, PAPER) + line('M85 72l7 -8M85 66l-6 -6')
+        + box(102, 62, 62, 39, PAPER) + box(108, 70, 28, 20, LIGHT) + line('M122 70V90') + box(144, 72, 12, 29, SHADE)
+        + box(112, 26, 90, 36, SHADE) + box(120, 34, 50, 20, LIGHT) + line('M136.7 34V54M153.3 34V54') + box(180, 34, 13, 12, PAPER)
+        + line('M194 62V100M72 100.5H208'),
+    /** A hard hat on a pile of course books. */
+    helmet: () => box(92, 85, 96, 16, SHADE, 2) + box(100, 91, 26, 4, PAPER) + box(100, 71, 82, 14, PAPER, 2) + box(108, 76, 20, 4, SHADE)
+        + shape('M107 64C107 36 122 22 141 22S175 36 175 64z', LIGHT) + line('M121 62V44M161 62V44')
+        + shape('M133 62V24q8 -6 16 0V62z', PAPER) + box(97, 62, 94, 9, LIGHT, 4),
+    /** The layers of a neural network. */
+    layers: () => {
+        const layers: [x: number, fill: string, ys: number[]][] = [
+            [90, PAPER, [22, 52, 82]], [140, SHADE, [12, 38.7, 65.3, 92]], [190, PAPER, [36, 68]],
         ];
-        const links = [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [3, 5], [4, 5], [4, 6], [2, 6], [0, 2]];
-        return line(links.map(([from, to]) => `M${nodes[from][0]} ${nodes[from][1]}L${nodes[to][0]} ${nodes[to][1]}`).join(''))
-            + nodes.map((node) => dot(...node)).join('');
+        const links = layers.slice(1).flatMap(([x, , ys], i) => {
+            const [fromX, , fromYs] = layers[i];
+            return fromYs.flatMap((from) => ys.map((y) => `M${fromX} ${from}L${x} ${y}`));
+        });
+        return line(links.join(''), 1.1)
+            // The answer it settles on is lit.
+            + layers.flatMap(([x, fill, ys], i) => ys.map((y, j) => dot(x, y, 8, i === 2 && j === 0 ? LIGHT : fill))).join('');
     },
-    /** A processor with its traces. */
-    chip: () => line(range(4).map((i) => `M${134 + i * 11} 34V${16 - i * 2}M${134 + i * 11} 78V101M128 ${40 + i * 10}H${108 - i * 8}M174 ${40 + i * 10}H206`).join(''))
-        + range(4).map((i) => dot(104 - i * 8, 40 + i * 10, 3, LIGHT)).join('')
-        + shape('M131 32h40a4 4 0 0 1 4 4v40a4 4 0 0 1 -4 4h-40a4 4 0 0 1 -4 -4v-40a4 4 0 0 1 4 -4z', SHADE)
-        + shape('M139 44h24v24h-24z', LIGHT),
-    pulse: () => line('M78 60H206') + shape('M148 94C110 68 102 47 116 33C128 22 142 27 148 39C154 27 168 22 180 33C194 47 186 68 148 94z', LIGHT)
-        // Always navy: the light lines of dark mode are lost on the yellow.
-        + '<path d="M111 60H130L138 44L149 76L158 54L163 60H185" stroke="#3f5189"/>',
+    excavator: () => shape('M160 101Q184 72 208 101z', PAPER) + shape('M138 62L160 16L170 18L150 72z', SHADE)
+        + shape('M160 14L169 12L193 48L185 53z', PAPER) + shape('M180 48L196 45Q204 62 190 70L176 66Q186 60 180 48z', SHADE)
+        + shape('M86 58H112V80H86z', LIGHT) + shape('M112 80V36H134L142 58V80z', PAPER) + shape('M118 42H131L136 58H118z', SHADE)
+        + box(82, 74, 66, 9, LIGHT, 2) + box(80, 84, 70, 17, SHADE, 8.5) + [90, 115, 140].map((x) => dot(x, 92.5, 4.5, PAPER)).join(''),
+    /** A car on a cable-stayed bridge. */
+    cableBridge: () => dot(92, 22, 9, LIGHT)
+        + line(range(5).map((i) => `M140 ${12 + i * 6}L${76 + i * 13} 70M140 ${12 + i * 6}L${204 - i * 13} 70`).join(''), 1.3)
+        + box(72, 70, 136, 6, PAPER) + shape('M134 100L138 6h4L146 100z', SHADE)
+        + shape('M160 62l4 -6h12l5 5l5 1v6h-28v-4z', LIGHT) + dot(165, 68.5, 3, PAPER) + dot(180, 68.5, 3, PAPER)
+        + line([78, 104, 160, 186].map((x) => `M${x} 90q4 -4 8 0t8 0`).join('')),
+    dna: () => {
+        const x = (turn: number, side: number) => r(140 + side * 27 * Math.cos(turn));
+        const y = (turn: number) => r(7 + turn * 13.8);
+        // Half a turn of one strand, and a little over it, so that the halves join.
+        const strand = (half: number, side: number) => ribbon(
+            `M${range(15).map((i) => Math.PI * (half + (i - 1) / 12)).map((turn) => `${x(turn, side)} ${y(turn)}`).join('L')}`,
+            side > 0 ? SHADE : PAPER,
+            8.5,
+        );
+        const back = strand(0, -1) + strand(1, 1);
+        const rungs = [0.35, 0.95, 2.2, 2.8, 3.5, 4.1, 5.3, 5.95]
+            .map((turn, i) => ribbon(`M${x(turn, 1)} ${y(turn)}H${x(turn, -1)}`, i % 3 === 1 ? LIGHT : PAPER, 6));
+        return rungs.join('') + back + strand(0, 1) + strand(1, -1);
+    },
+    oscilloscope: () => box(92, 92, 12, 8, PAPER, 2) + box(176, 92, 12, 8, PAPER, 2) + box(80, 14, 120, 80, SHADE, 9) + box(89, 23, 76, 54, LIGHT, 4)
+        // Always navy, like the wave: the light lines of dark mode are lost on the yellow.
+        + '<g stroke="#3f5189"><path d="M89 50H165M127 23V77M108 23V77M146 23V77" stroke-width="0.7"/>'
+        + '<path d="M89 50C96 22 102 22 108 50S121 78 127 50S140 22 146 50S159 78 165 50" stroke-width="2.6"/></g>'
+        + dot(183, 32, 8, PAPER) + line('M183 32V25') + dot(183, 54, 8, PAPER) + line('M183 54L188 49') + dot(183, 74, 4, LIGHT)
+        + dot(100, 85.5, 3, PAPER) + dot(114, 85.5, 3, PAPER) + line('M126 85.5H160'),
+    /** Two windows, the one in front a terminal. */
+    terminal: () => box(80, 8, 88, 62, SHADE, 6) + line('M80 20H168') + dot(88, 14, 2, PAPER) + dot(95, 14, 2, PAPER)
+        + box(102, 28, 100, 70, PAPER, 6) + shape('M102 41V34a6 6 0 0 1 6 -6H196a6 6 0 0 1 6 6V41z', LIGHT)
+        + [111, 119, 127].map((x) => dot(x, 34.5, 2.2, PAPER)).join('')
+        + line('M112 52L120 59L112 66M126 66H140', 2.8) + line('M112 77H150M156 77H172M112 87H134M140 87H184'),
+    containerShip: () => {
+        const stacks: [row: number, fills: string[]][] = [
+            [0, [PAPER, SHADE, SHADE, PAPER, LIGHT]], [1, [PAPER, LIGHT, PAPER, SHADE, SHADE]], [2, [PAPER, LIGHT, PAPER]],
+        ];
+        return stacks.flatMap(([row, fills]) => fills.map((fill, i) => box(84 + i * 18, 58 - row * 12, 18, 12, fill)
+            + line(`M${90 + i * 18} ${61 - row * 12}v6M${96 + i * 18} ${61 - row * 12}v6`, 1))).join('')
+            + box(180, 32, 18, 38, PAPER) + box(176, 26, 26, 9, SHADE) + shape('M184 42h10v5h-10zM184 53h10v5h-10z', LIGHT) + line('M189 26V14')
+            + shape('M72 70H208L200 92H84z', SHADE) + line('M76 77H205') + line(range(8).map((i) => `M${74 + i * 16} 98q4 -4 8 0t8 0`).join(''));
+    },
     flasks: () => shape('M134 24h18v24l24 44a5 5 0 0 1 -5 8h-56a5 5 0 0 1 -5 -8l24 -44z', PAPER)
         + shape('M121 72h44l11 20a5 5 0 0 1 -5 8h-56a5 5 0 0 1 -5 -8z', SHADE)
         + dot(137, 85, 4, LIGHT) + dot(150, 79, 3, PAPER) + dot(146, 91, 2.5, LIGHT)
         + shape('M130 19h26v6h-26z', PAPER)
         + shape('M186 46h14v47a7 7 0 0 1 -14 0z', PAPER) + shape('M186 68h14v25a7 7 0 0 1 -14 0z', LIGHT) + line('M183 46h20'),
-    facade: () => shape('M96 100V52l12 -14l12 14v48z', PAPER)
-        + shape('M118 100V44h6v-6h6v-6h6v-7h10v7h6v6h6v6h6v56z', SHADE)
-        + shape('M164 100V56q0 -16 18 -20q18 4 18 20v44z', SHADE)
-        + shape('M126 54h7v11h-7zM139 54h7v11h-7zM151 54h7v11h-7zM126 72h7v11h-7zM151 72h7v11h-7zM172 60h7v11h-7zM185 60h7v11h-7z', LIGHT)
-        + shape('M137 100V80q5 -7 10 0v20zM104 60h8v10h-8z', PAPER),
-    crane: () => shape('M146 100V50h42v50z', SHADE)
-        + shape(range(9).map((i) => `M${152 + Math.floor(i / 3) * 12} ${57 + (i % 3) * 14}h7v8h-7z`).join(''), LIGHT)
-        + line('M116 100V14M108 100h16M92 22H190M116 8L190 22M116 8L92 22M168 22V40')
-        + shape('M162 40h12v7h-12z', LIGHT),
-    viaduct: () => shape('M76 46H206V58H200V101H188V80a14 14 0 0 0 -28 0V101H148V80a14 14 0 0 0 -28 0V101H108V80a14 14 0 0 0 -28 0V101H76z', PAPER)
-        + line('M76 53H206')
-        + shape('M112 34h24l8 7v5h-34v-10a2 2 0 0 1 2 -2z', LIGHT) + dot(118, 46, 3.6, PAPER) + dot(136, 46, 3.6, PAPER),
-    /** A train on a suspension bridge. */
-    bridge: () => line('M74 80H206M116 100V24M174 100V24M74 76Q100 66 116 26Q145 92 174 26Q188 62 206 72')
-        + line([126, 136, 145, 154, 164].map((x) => `M${x} 80V${r(64 - Math.abs(145 - x) * 0.9)}`).join(''))
-        + shape('M124 67h40a4 4 0 0 1 4 4v9h-48v-9a4 4 0 0 1 4 -4z', LIGHT)
-        + shape('M126 71h8v4h-8zM140 71h8v4h-8zM154 71h8v4h-8z', PAPER)
-        + line('M80 94q6 -4 12 0t12 0M184 94q5 -4 10 0t10 0'),
     /** The unit cell of a crystal. */
     crystal: () => {
         const atoms: [x: number, y: number, fill: string][] = [
@@ -141,17 +163,17 @@ export type ProgramDrawingName = keyof typeof DRAWINGS;
 
 /** The first that matches wins, as in `utils/courseSymbol`; over the subject in lower case and without accents. */
 const RULES: [ProgramDrawingName, RegExp][] = [
-    ['facade', /architect|\barchi\b/],
-    ['gears', /^bachelor|\bburgie\b/],
+    ['villa', /architect|\barchi\b/],
+    ['helmet', /^bachelor|\bburgie\b/],
     ['nano', /nano/],
-    ['network', /artifici|\bai\b/],
-    ['pulse', /biomed|medisch/],
+    ['layers', /artifici|\bai\b/],
+    ['dna', /biomed|medisch/],
     ['flasks', /chem|scheik/],
-    ['bridge', /mobilit|logist|supply|verkeer|traffic/],
-    ['viaduct', /civil/],
-    ['crane', /bouwk|construct/],
-    ['chip', /comput|informati/],
-    ['pylons', /elektr|electr/],
+    ['containerShip', /mobilit|logist|supply|verkeer|traffic/],
+    ['cableBridge', /civil/],
+    ['excavator', /bouwk|construct/],
+    ['terminal', /comput|informati/],
+    ['oscilloscope', /elektr|electr/],
     ['turbines', /energ/],
     ['crystal', /materia/],
     ['integral', /wiskund|mathem/],
