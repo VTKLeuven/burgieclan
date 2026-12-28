@@ -6,6 +6,7 @@ import { apiEndpoints } from '@/utils/apiEndpoints';
 import { captureException } from '@sentry/nextjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { blokLanguage, t } from './lib/lang';
+import { noteServerTime } from './lib/nieuwjaar';
 import type {
     AppStudyBuildChanged,
     AppStudyExamWishResult,
@@ -65,7 +66,9 @@ async function call<T>(method: string, path: string, body?: unknown, query: Quer
     for (const [key, value] of Object.entries({ ...query, locale: blokLanguage(), vrienden: 1 })) {
         if (value !== undefined) params.set(key, String(value));
     }
+    const sentAt = Date.now();
     const result: unknown = await ApiClient(method, `/api/vtk_blokken${path}?${params.toString()}`, body);
+    noteServerTime((result as { now?: unknown } | null)?.now, sentAt, Date.now());
     if (isErrorResponse(result)) {
         const error = result.error as { reason?: string; status?: number; message?: string };
         throw new BlokError(error.reason ?? null, error.status ?? 500, error.message ?? 'Unexpected error.');

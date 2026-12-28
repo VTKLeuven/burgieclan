@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { isChristmas } from './kerst';
+import { useNewYear } from './nieuwjaar';
 import { PIXEL, SCHEMER } from './pixel';
 
 /**
@@ -76,7 +77,8 @@ export function useDarkness(): number {
       document.removeEventListener('visibilitychange', visible);
     };
   }, []);
-  return value;
+  // Het vuurwerk staat in een donkere lucht, ook nagespeeld op de middag of met een klok die fout staat.
+  return useNewYear().phase === 'off' ? value : 1;
 }
 
 /**

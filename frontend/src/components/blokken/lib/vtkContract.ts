@@ -1921,7 +1921,8 @@ export type AppStudyThemeKey = (typeof STUDY_THEMES)[number]["key"];
  * `look:top.labojas`), en `"praesidium"` is van wie op een post van het praesidium
  * staat of stond, en is niet te koop. `"kring"` is evenmin te koop: dat kreeg één
  * persoon van een andere kring (het lint van zijn kring, december 2026); wie, staat
- * enkel op de site, en de winkel zegt het in `granted`. Hoe een stuk eruitziet, staat in de app
+ * enkel op de site, en de winkel zegt het in `granted`. `"nieuwjaar"` ook niet: dat krijgt wie op
+ * 1 januari om middernacht zat te blokken (`STUDY_NEW_YEAR_HAT`). Hoe een stuk eruitziet, staat in de app
  * (`src/avatar/`); wat er bestaat en wat het kost, staat hier. Een naam verandert
  * nooit, want hij staat in bewaarde figuren.
  */
@@ -2371,6 +2372,7 @@ export const STUDY_LOOK_ITEMS = {
     duikhelm: 200,
     ruimtehelm: 300,
     kraanhelm: 300,
+    vuurwerkhoed: "nieuwjaar",
   },
   extras: {
     koffie: 40,
@@ -2535,7 +2537,10 @@ export const STUDY_LOOK_ITEMS = {
 } as const satisfies Record<string, Record<string, AppStudyLookPrice>>;
 
 /** Een getal in bakstenen, of een stuk dat niet te koop is (zie `STUDY_LOOK_ITEMS`). */
-export type AppStudyLookPrice = number | "praesidium" | "kring";
+export type AppStudyLookPrice = number | "praesidium" | "kring" | "nieuwjaar";
+
+/** Het hoedje van oudejaarsnacht (`head`), voor wie om middernacht blokte; zie `gift` in het overzicht. */
+export const STUDY_NEW_YEAR_HAT = "vuurwerkhoed";
 
 export type AppStudyLookPart = keyof typeof STUDY_LOOK_ITEMS;
 export const STUDY_LOOK_PARTS = Object.keys(STUDY_LOOK_ITEMS) as AppStudyLookPart[];
@@ -2711,7 +2716,7 @@ export function parseStudyLookKey(key: string): { part: AppStudyLookPart; name: 
   return Object.prototype.hasOwnProperty.call(items, name) ? { part: part as AppStudyLookPart, name } : null;
 }
 
-/** Wat een stuk kost, `"praesidium"` of `"kring"` als het niet te koop is, of `null` wanneer het niet bestaat. */
+/** Wat een stuk kost, `"praesidium"`, `"kring"` of `"nieuwjaar"` als het niet te koop is, of `null` wanneer het niet bestaat. */
 export function studyLookPrice(key: string): AppStudyLookPrice | null {
   const parsed = parseStudyLookKey(key);
   if (!parsed) return null;
@@ -3339,7 +3344,7 @@ export type AppStudyShop = {
   /** Je staat of stond op een post van het praesidium: de stukken met `"praesidium"` zijn van jou. */
   praesidium?: boolean;
   /**
-   * De stukken met `"kring"` die van jou zijn, als sleutel (`extras.lint_lbk`). Ontbreekt
+   * De stukken met `"kring"` of `"nieuwjaar"` die van jou zijn, als sleutel (`extras.lint_lbk`). Ontbreekt
    * bij een oudere server, en voor bijna iedereen is het leeg.
    */
   granted?: string[];
@@ -3356,14 +3361,17 @@ export type AppStudyShop = {
 /**
  * `POST /studeren/winkel`, één ding per keer. `buy` met een lijst koopt alles of
  * niets, voor de som. `look` bewaart je figuur: elk stuk erin moet van jou zijn.
- * `{ avatar: "figuur" }` kan pas wanneer er een figuur bewaard is.
+ * `{ avatar: "figuur" }` kan pas wanneer er een figuur bewaard is. `gift` opent wat je
+ * kreeg (`gift` in het overzicht), en `wear` zet het meteen op: wie nog geen figuur had,
+ * krijgt dan de gewone als figuur en, zonder andere avatar, ook als avatar.
  */
 export type AppStudyShopInput =
   | { buy: string | string[] }
   | { avatar: string | null; slot?: number }
   | { theme: string }
   | { look: AppStudyLook }
-  | { drawing: string | null; slot: number };
+  | { drawing: string | null; slot: number }
+  | { gift: string; wear: boolean };
 
 /**
  * `LOCKED`: een timer of pomodoro op een gebouw dat je nog niet ontgrendelde (`POST /studeren/sessie`).
@@ -3680,6 +3688,12 @@ export type AppStudyOverview = {
   lockedBuildings?: { key: string; price: number }[];
   /** De verborgen gebouwen die jij mag bouwen (`STUDY_SECRET_BUILDINGS`). Afwezig: geen. */
   secretBuildings?: string[];
+  /**
+   * Een stuk voor je figuur dat je net kreeg en nog niet opende (28 december 2026): het hoedje van
+   * wie op 1 januari om middernacht blokte, met het jaar dat toen begon. Openen doe je met
+   * `{ gift, wear }` op `POST /studeren/winkel`; daarna is het hier weg. Afwezig: niets.
+   */
+  gift?: { item: string; year: number };
 };
 
 /** Wat het stoppen van een sessie oplevert: de uitkomst plus het verse overzicht. */

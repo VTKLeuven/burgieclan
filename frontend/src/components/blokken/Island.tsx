@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Pixel } from './Art';
 import { Feest } from './Feest';
+import { Fireworks, Glow } from './Fireworks';
 import { Kerstman, SleighShadow, BUBBLE_ROOM, type Sky } from './Kerstman';
 import { useMiniWalker } from './lib/avatar/render';
 import { AVATARS } from './lib/avatars';
@@ -12,6 +13,7 @@ import { flightOf, isChristmas, skyFor, sleighPixel } from './lib/kerst';
 import { blokLanguage, t } from './lib/lang';
 import { islandLayout, placedAt, type Placed, type Plot } from './lib/layout';
 import { useLoaded } from './lib/loading';
+import { useNewYear } from './lib/nieuwjaar';
 import { PIXEL } from './lib/pixel';
 import {
     carSprite,
@@ -20,6 +22,7 @@ import {
     figureSprite,
     flowerSprite,
     loadPlans,
+    lookAt,
     plansReady,
     vanSprite,
     visitorSprite,
@@ -65,6 +68,10 @@ const PAVEMENT = 4;
 const TOUCH = 40;
 const HEADINGS: Heading[] = ['x+', 'y+', 'x-', 'y-'];
 const CAR_HEADINGS: CarHeading[] = ['x+', 'x+y+', 'y+', 'x-y+', 'x-', 'x-y-', 'y-', 'x+y-'];
+/** On New Year's Eve this much more sky, as a share of the width, for the fireworks (`Fireworks.tsx`). */
+const FIREWORKS_ROOM = 0.32;
+/** Up to this many buildings the city lights up with a burst. */
+const LIT_BUILDINGS = 60;
 /** At most this many avatars walk along in the parade; more becomes a queue. */
 const PARADE_AVATARS = 12;
 /** This many blocks outside the plot the parade walks, on the pavement around it. */
@@ -133,7 +140,7 @@ export function useReducedMotion(): boolean {
 }
 
 /** One animation frame for the whole island; kept over a restart, so nobody jumps back to the start. */
-function useClock(running: boolean): IslandClock {
+export function useClock(running: boolean): IslandClock {
     const time = useRef(0);
     const listeners = useRef(new Set<(clock: number) => void>());
     const clock = useMemo<IslandClock>(
@@ -239,6 +246,11 @@ function LoadedIsland({
         flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0,
     );
     const height = (headroom + ground.h) * scale;
+    // New Year's Eve: fireworks above every city with life in it, also when this page was already open.
+    const newYear = useNewYear();
+    const fireworks = alive && newYear.phase !== 'off';
+    const extra = fireworks ? width * FIREWORKS_ROOM : 0;
+    const lit = fireworks && !still && plots.length <= LIT_BUILDINGS ? islandLayout(plots, landmarks, lookAt(look.theme, 0), plan.plots) : null;
 
     // The same list as long as nothing changes, so the traffic does not restart on every render.
     const plaza = alive && parade ? buildings.find((building) => building.key === parade.landmark) : undefined;
@@ -256,7 +268,7 @@ function LoadedIsland({
     });
 
     const walkers = alive && plan.walks.length > 0 ? people.slice(0, PEOPLE).flatMap((person, place) => (person ? [{ person, place }] : [])) : [];
-    const clock = useClock(alive && !still && (moves.length > 0 || walkers.length > 0 || Boolean(flight) || Boolean(venue)));
+    const clock = useClock(alive && !still && (moves.length > 0 || walkers.length > 0 || Boolean(flight) || Boolean(venue) || fireworks));
     const layer = useRef<HTMLDivElement>(null);
     const stage = { scale, left: plan.left, top: plan.top + headroom };
     useTraffic(layer, moves, stage, clock);
@@ -266,6 +278,7 @@ function LoadedIsland({
         label,
         plaza ? t(`Er loopt een parade rond ${buildingName(plaza.key)}.`, `There is a parade around ${buildingName(plaza.key)}.`) : null,
         flight ? t('De kerstman vliegt erover.', 'Santa is flying over it.') : null,
+        newYear.phase === 'show' && alive ? t('Er is vuurwerk boven de stad.', 'There are fireworks over the city.') : null,
         festivity && venue ? t(`Vandaag staat ${festivity.title} in de stad.`, `${festivity.title} is in town today.`) : null,
     ]
         .filter(Boolean)
@@ -279,10 +292,15 @@ function LoadedIsland({
           }
         : undefined;
 
-    return (
+    const city = (
         <div className="relative" style={{ width, height }}>
             <div ref={layer} className={onPlot ? 'absolute inset-0 cursor-pointer' : 'absolute inset-0'} role="img" aria-label={description} onClick={onClick}>
                 <Pixel src={ground.uri} className="absolute left-0" style={{ top: headroom * scale, width, height: ground.h * scale }} />
+                {lit ? (
+                    <Glow moment={newYear} clock={clock} strength={0.45} zIndex={0}>
+                        <Pixel src={lit.ground.uri} className="absolute left-0" style={{ top: headroom * scale, width, height: ground.h * scale }} />
+                    </Glow>
+                ) : null}
                 {flight && sky ? <SleighShadow flight={flight} sky={sky} clock={clock} /> : null}
                 {buildings.map(({ key, sprite, order, left, top }) => (
                     <Pixel
@@ -292,6 +310,18 @@ function LoadedIsland({
                         style={{ left: left * scale, top: (top + headroom) * scale, width: sprite.w * scale, height: sprite.h * scale, zIndex: order * 2 }}
                     />
                 ))}
+                {lit ? (
+                    <Glow moment={newYear} clock={clock} strength={0.5} zIndex={99999}>
+                        {lit.buildings.map(({ key, sprite, order, left, top }) => (
+                            <Pixel
+                                key={key}
+                                src={sprite.uri}
+                                className="absolute"
+                                style={{ left: left * scale, top: (top + headroom) * scale, width: sprite.w * scale, height: sprite.h * scale, zIndex: order }}
+                            />
+                        ))}
+                    </Glow>
+                ) : null}
                 {venue ? (
                     <Pixel
                         src={venue.sprite.uri}
@@ -371,6 +401,22 @@ function LoadedIsland({
                           />
                       ))
                 : null}
+        </div>
+    );
+    return (
+        <div className="relative transition-[padding] duration-1500 motion-reduce:transition-none" style={{ width, paddingTop: extra }}>
+            {city}
+            {fireworks ? (
+                <Fireworks
+                    moment={newYear}
+                    clock={clock}
+                    width={width}
+                    sky={extra + headroom * scale + width * 0.1}
+                    floor={extra + (headroom + ground.h * 0.45) * scale}
+                    pixel={width / 170}
+                    still={still}
+                />
+            ) : null}
         </div>
     );
 }

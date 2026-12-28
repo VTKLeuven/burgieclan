@@ -9,6 +9,8 @@
 #   vtk-app/src/blokken/podium.json      -> public/images/blokken/podium.json  (the podium of the posts)
 #   vtk-app/src/blokken/status.json      -> public/images/blokken/status.json  (the status round an avatar)
 #   vtk-app/assets/blokken/*.png         -> public/images/blokken/
+#   vtk-app/src/blokken/vuurwerk.ts      -> src/components/blokken/lib/vuurwerk.ts  (what hangs in the sky
+#                                           on New Year's Eve, second by second)
 #   vtk-app/src/avatar/{voxel,png,render,drawing,mini}.ts -> src/components/blokken/lib/avatar/
 #                                           (your figure, your drawing and your figure walking on
 #                                           the island)
@@ -66,6 +68,7 @@ copy "$app/src/blokken/plans.json" "$here/public/images/blokken/plans.json"
 copy "$app/src/blokken/feest.json" "$here/public/images/blokken/feest.json"
 copy "$app/src/blokken/podium.json" "$here/public/images/blokken/podium.json"
 copy "$app/src/blokken/status.json" "$here/public/images/blokken/status.json"
+copy "$app/src/blokken/vuurwerk.ts" "$here/src/components/blokken/lib/vuurwerk.ts"
 mkdir -p "$here/src/components/blokken/lib/avatar"
 for ts in voxel png render drawing mini; do
     copy_ts "$app/src/avatar/$ts.ts" "$here/src/components/blokken/lib/avatar/$ts.ts"

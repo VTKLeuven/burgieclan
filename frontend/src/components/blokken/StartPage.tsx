@@ -27,7 +27,8 @@ import { Collapse } from './Collapse';
 import { DesktopApp, DesktopAppLink } from './DesktopApp';
 import { useBlokken } from './BlokkenShell';
 import { currentGroup, getPref, liveLine, presentMembers, setPref, shopErrorText } from './groups';
-import { Island } from './Island';
+import { Fireworks } from './Fireworks';
+import { Island, useClock, useReducedMotion, useWidth } from './Island';
 import { Columns } from './Layout';
 import { canChooseLandmark, currentLandmark, finishedLandmark, LandmarkPicker, landmarkTitle } from './Landmark';
 import { AvatarStack } from './Members';
@@ -38,6 +39,7 @@ import { NextExamCard, useMyExams } from './Exams';
 import { AVATARS, EARNED_HOW } from './lib/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, buildingSpan, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
+import { useNewYear } from './lib/nieuwjaar';
 import { darkness, skyCss, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
 import { count, formatSpan, shortClock, t } from './lib/lang';
@@ -638,6 +640,9 @@ function Start({
 
 // ── Building ────────────────────────────────────────────────────────────────
 
+/** On New Year's Eve this much more sky above the site, for the fireworks (`Fireworks.tsx`). */
+const FIREWORKS_ROOM = 116;
+
 /** The site: your building under construction, with the clock underneath. After sunset the plot goes dark. */
 function Busy({
     overview,
@@ -688,6 +693,12 @@ function Busy({
     const [showTasks, setShowTasks] = useState(true);
     const tasks = session.build?.tasks ?? [];
     const dusk = useDarkness();
+    // New Year's Eve: whoever studies at midnight looks here, so the fireworks are here too.
+    const newYear = useNewYear();
+    const fireworks = newYear.phase !== 'off';
+    const still = useReducedMotion();
+    const showClock = useClock(fireworks && !still);
+    const [siteRef, siteWidth] = useWidth<HTMLDivElement>(0);
     const live = liveBuild(session, elapsed);
     const resting = Boolean(live?.pomodoro?.resting) && !session.paused;
     // If nothing is heard for three hours during a pause, vtk.be closes the session and a
@@ -705,15 +716,36 @@ function Busy({
     return (
         <Card className="overflow-hidden p-0!">
             {live ? (
-                <div className="flex justify-center px-4 pt-8 pb-6" style={{ background: skyCss(YELLOW_SITE, 'var(--color-vtk-navy)', dusk) }}>
-                    <BuildingImage
-                        building={live.building}
-                        progress={live.progress}
-                        look={lookAt(themeToday(overview.theme), dusk)}
-                        width={230}
-                        crane
-                        label={live.progress < 1 ? t(`${buildingName(live.building)} in aanbouw`, `${buildingName(live.building)} under construction`) : buildingName(live.building)}
-                    />
+                <div
+                    ref={siteRef}
+                    className="relative flex justify-center overflow-hidden pb-6 transition-[padding] duration-1500 motion-reduce:transition-none"
+                    style={{ background: skyCss(YELLOW_SITE, 'var(--color-vtk-navy)', dusk), paddingTop: 32 + (fireworks ? FIREWORKS_ROOM : 0) }}
+                >
+                    {fireworks && siteWidth > 0 ? (
+                        <>
+                            {newYear.phase === 'show' ? <span className="sr-only">{t('Er is vuurwerk.', 'There are fireworks.')}</span> : null}
+                            <Fireworks
+                                moment={newYear}
+                                clock={showClock}
+                                width={siteWidth}
+                                sky={FIREWORKS_ROOM + 80}
+                                floor={FIREWORKS_ROOM + 260}
+                                pixel={Math.min(2.4, siteWidth / 170)}
+                                still={still}
+                                zIndex={0}
+                            />
+                        </>
+                    ) : null}
+                    <div className="relative z-10">
+                        <BuildingImage
+                            building={live.building}
+                            progress={live.progress}
+                            look={lookAt(themeToday(overview.theme), dusk)}
+                            width={230}
+                            crane
+                            label={live.progress < 1 ? t(`${buildingName(live.building)} in aanbouw`, `${buildingName(live.building)} under construction`) : buildingName(live.building)}
+                        />
+                    </div>
                 </div>
             ) : null}
             <div className="grid gap-4 p-4 sm:px-8">

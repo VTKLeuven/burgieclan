@@ -2259,6 +2259,8 @@ export type HatDef = {
   diep?: number;
   /** Wat er van het haar boven de rand blijft: `weg` (standaard), `boven` (enkel boven de kruin weg, zoals een kroon) of `alles`. */
   haar?: 'weg' | 'boven' | 'alles';
+  /** Zo hoog dat het gezicht op de tegel van je avatar niet meer in beeld zou zijn: daar staat je figuur wat kleiner. */
+  ruim?: boolean;
   teken: (k: HatKit) => void;
 };
 
@@ -2655,7 +2657,15 @@ export type FigurePart = 'figuur' | 'portret' | 'hoofd' | 'boven' | 'onder' | 'v
 export function renderFigure(look: AppStudyLook, part: FigurePart = 'figuur', turns = 0): Picture {
   const v = buildFigure(look);
   const m = v.meta;
-  if (part === 'portret') return crop(front(v, m.zT1 - 5), 1);
+  if (part === 'portret') {
+    const picture = crop(front(v, m.zT1 - 5), 1);
+    // De tegel is zo breed als het beeld en snijdt onderaan af (`FigurePortrait`).
+    const w = look.head && (HOEDEN as Record<string, HatDef>)[look.head]?.ruim ? Math.round(picture.h * 0.95) : 0;
+    if (w <= picture.w) return picture;
+    const wide = blank(w, picture.h);
+    paste(wide, picture, Math.floor((w - picture.w) / 2), 0);
+    return wide;
+  }
   if (part === 'hoofd') return crop(front(v, m.zT1), 1);
   let zmin = 0;
   let zmax = v.Z;
