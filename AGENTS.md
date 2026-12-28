@@ -290,8 +290,12 @@ Zenstruck Browser. DAMA rolls the database back between tests.
   as full navy and yellow are too loud on the white panel. A programme gets its drawing from its name too, by the rules
   in `scenery/programmes.ts`; one no rule knows gets gears. A course gets its symbol from its title, by the keyword rules in `utils/courseSymbol.ts` (the first rule that fits wins, so narrow ones stand above broad ones); nothing is
   stored, and a title no rule knows gets an open book.
-- **Snow** falls on Home's drawing of Leuven from 1 December to 20 January, every year (`scenery/snow.ts`, `Snowfall.tsx`).
-  The snow lying on the roofs is generated from the drawing (`snowCaps.ts`): run `npm run snow:caps` after changing it.
+- **The sky over Leuven** follows the clock on every page with a band (`scenery/useLeuvenSky.ts`): day, dusk from six in
+  the evening until six in the morning (`.scene-night`), always night in dark mode, and snow from 1 December to 20 January,
+  every year. The colours are the `--scene-*` variables in `globals.css`; `PageBand` and `scenery/SkyPanel` (a band without
+  a drawing: `SymbolBand`, the skeletons) set the classes themselves. Each drawing in `leuven.ts` comes in layers, so that
+  snow falls between them (`Snowfall.tsx`). The snow lying on the roofs is generated from the drawings (`snowCaps.ts`): run
+  `npm run snow:caps` after changing them.
 - **Blokken uses the full width of the page**: `blokken/Layout.tsx` has `Columns` (the page on the left, what goes with it on
   the right) and `Halves`. Below `xl` everything is one column, as in the app.
 - **The planner's "Samen blokken" hours** are asked by the server while it sends the page (`startRead` in

@@ -1,5 +1,5 @@
 /**
- * Winter on Home's drawing: when it snows, and the snow that is drawn by hand. What lies on the roofs
+ * Winter on the drawings of Leuven: when it snows, and the snow that is drawn by hand. What lies on the roofs
  * is in snowCaps.ts, and the falling flakes are Snowfall.tsx.
  */
 
@@ -15,17 +15,17 @@ export function isSnowSeason(date: Date, timeZone: string): boolean {
     return value('month') === 12 || (value('month') === 1 && value('day') <= 20);
 }
 
-/** A strip of snow along the street, in front of the doors, with the street still showing under it. */
-export function streetSnow(): string {
+/** A strip of snow along the street that starts at `ground`, in front of the doors, with the street still showing under it. */
+export function streetSnow(ground: number): string {
     const steps = Array.from({ length: 151 }, (_, i) => i * 8);
-    const top = steps.map((x) => `${x} ${(159.2 - 0.8 * Math.sin(x * 0.031) - 0.6 * Math.sin(x * 0.083 + 1)).toFixed(1)}`);
-    const bottom = steps.map((x) => `${x} ${(164.5 + 1.1 * Math.sin(x * 0.047 + 2) + 0.7 * Math.sin(x * 0.11)).toFixed(1)}`);
+    const top = steps.map((x) => `${x} ${(ground - 2.8 - 0.8 * Math.sin(x * 0.031) - 0.6 * Math.sin(x * 0.083 + 1)).toFixed(1)}`);
+    const bottom = steps.map((x) => `${x} ${(ground + 2.5 + 1.1 * Math.sin(x * 0.047 + 2) + 0.7 * Math.sin(x * 0.11)).toFixed(1)}`);
     return `<path d="M${top.join('L')}L${bottom.reverse().join('L')}z" fill="${SNOW}"/>`;
 }
 
-/** 27 high, in a hat and a VTK yellow scarf. */
-export function snowman(x: number, y: number): string {
-    return `<g transform="translate(${x} ${y})">`
+/** 27 high at scale 1, in a hat and a VTK yellow scarf. */
+export function snowman(x: number, y: number, scale = 1): string {
+    return `<g transform="translate(${x} ${y}) scale(${scale})">`
         + `<ellipse cx="1" rx="9" ry="1.6" fill="${SHADE}"/>`
         // The arms, each with a twig.
         + `<path d="M-4.5 -11.5l-6 -4.5m1.8 1.3l-.4 -2.4M4.5 -11.5l6 -5m-1.9 1.5l2.5 .2" stroke="${HAT}" stroke-width=".9" stroke-linecap="round" fill="none"/>`

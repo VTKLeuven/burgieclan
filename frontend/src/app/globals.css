@@ -747,34 +747,38 @@
      always in dark mode.
      --------------------------------------------------------------------- */
   .scene {
-    --scene-sky: #e6ecf5;
+    --scene-sky: linear-gradient(#bfd7f3, #e4ebf4 55%, #ffefc6);
     --scene-fg: #0f1a36;
-    --scene-muted: #4d5770;
+    --scene-muted: #3f4a66;
     --scene-far: #d3deef;
-    --scene-mid: #bccae3;
-    --scene-tree: #a9bad9;
-    --scene-tree-2: #94a8cd;
-    --scene-ground: #c6d3e8;
-    --scene-stone: #ffffff;
-    --scene-stone-shade: #dbe4f2;
-    --scene-line: #a9b9d8;
-    --scene-brick: #7f93bf;
-    --scene-brick-shade: #6c81b0;
-    --scene-wall: #93a5cb;
-    --scene-wall-shade: #7d91bd;
-    --scene-roof: #1f2d54;
-    --scene-roof-light: #33447a;
-    --scene-window: #0f1a36;
-    --scene-window-2: #24345f;
-    --scene-arcade: #24345f;
-    --scene-clock: #1f2d54;
-    --scene-clock-hand: #ffd23f;
+    --scene-mid: #b9c9e6;
+    --scene-tree: #a3b6dc;
+    --scene-tree-2: #93a8d3;
+    --scene-ground: #93a8d3;
+    --scene-stone: #a9bbe0;
+    --scene-stone-shade: #9cb0d9;
+    --scene-line: #bfcdea;
+    --scene-brick: #94a8d4;
+    --scene-brick-shade: #879ccb;
+    --scene-wall: #9badd8;
+    --scene-wall-shade: #8da1cf;
+    --scene-roof: #788dc3;
+    --scene-roof-light: #869aca;
+    --scene-window: #fff4d2;
+    --scene-window-2: #fff4d2;
+    --scene-arcade: #788dc3;
+    --scene-clock: #fff4d2;
+    --scene-clock-hand: #788dc3;
     --scene-gold: #ffd23f;
-    --scene-trim: #ffffff;
-    --scene-mark: #c3d0e6;
+    --scene-trim: #c3d0ec;
+    --scene-mark: #b3c5e5;
     --scene-pill: #ffffff;
     background: var(--scene-sky);
     color: var(--scene-fg);
+  }
+
+  .scene-sun circle {
+    fill: #ffdf85;
   }
 
   .scene-moon {
@@ -806,6 +810,7 @@
     --scene-clock: #ffd23f;
     --scene-clock-hand: #6b7eb1;
     --scene-trim: #a3b2d7;
+    --scene-mark: #b9bfdb;
     --scene-moon: #ffffff;
     --scene-star: #ffffff;
   }
@@ -842,26 +847,16 @@
     --scene-star: #b9c3dc;
   }
 
-  /* Snow over Home (scenery/snow.ts). The sky is a little deeper, or white flakes do not show on it. */
+  /* Snow over Leuven (scenery/snow.ts). The sky is a little deeper, or white flakes do not show on it. */
   .scene-snow {
-    --scene-sky: linear-gradient(#b7c9e6, #dbe5f4);
-    --scene-far: #c5d3ea;
-    --scene-mid: #afc0de;
-    --scene-ground: #a9bbdb;
+    --scene-sky: linear-gradient(#a9c7ec, #d0ddf0 58%, #ffe8b8);
     --scene-snow: #ffffff;
-    --scene-snow-shade: #a9bbdb;
-    --scene-hat: #1f2d54;
-  }
-
-  .scene-snow .scene-sun circle {
-    fill: #ffe591;
+    --scene-snow-shade: #b7c7e6;
+    --scene-hat: #4d629b;
   }
 
   .scene-snow.scene-night {
     --scene-sky: linear-gradient(#b9cbea, #dcdaea 58%, #ffe2c4);
-    --scene-far: #d5d3e4;
-    --scene-mid: #b9bfdb;
-    --scene-ground: #8e9ec8;
     --scene-snow-shade: #b9c4e2;
     --scene-hat: #2c3b69;
   }

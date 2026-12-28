@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Draws the snow on the roofs of Home (src/components/scenery/snowCaps.ts). Run it again after changing
+ * Draws the snow on the roofs of every drawing of Leuven (src/components/scenery/snowCaps.ts). Run it again after changing
  * the drawing in scenery/leuven.ts:  npm run snow:caps
  *
  * It renders the drawing in a browser, reads off where the skyline is, and lays snow on it: much where
@@ -9,12 +9,12 @@
  */
 import { chromium } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { HOME, homeBuildings, homeStreet } from '../src/components/scenery/leuven.ts';
+import { DRAWINGS, PAGE_SCENERY_FROM, pageStreet } from '../src/components/scenery/leuven.ts';
 
 const TARGET = new URL('../src/components/scenery/snowCaps.ts', import.meta.url);
 
 /** For every half unit from left to right: how far down the drawing starts, or null where there is none. */
-async function skyline(page, drawing) {
+async function skyline(page, drawing, { width, height }) {
     // The gilded pins are too thin to carry snow.
     const markup = drawing
         .replace(/<(path|circle|rect)[^>]*fill="var\(--scene-gold\)"[^>]*\/>/g, '')
@@ -32,7 +32,7 @@ async function skyline(page, drawing) {
             for (let y = 0; y < height; y++) if (data[(y * width + x) * 4 + 3] >= 128) return y / 2;
             return null;
         });
-    }, { markup, width: HOME.width * 2, height: HOME.height * 2 });
+    }, { markup, width: width * 2, height: height * 2 });
 }
 
 const around = (line, pick, reach) => line.map((_, i) => pick(...line.slice(Math.max(0, i - reach), i + reach + 1)));
@@ -60,7 +60,8 @@ function relative(points) {
     return `M${tenths[0][0] / 10} ${tenths[0][1] / 10}l${steps.join(' ')}z`;
 }
 
-function snow(line, most) {
+/** Snow on a skyline, `most` deep, only between two places in half units. */
+function snow(line, most, ground, start = 0, stop = line.length) {
     // Snow bridges the notches between pinnacles. Where nothing stands, the "roof" is far below the street.
     const top = around(around(line.map((y) => y ?? 999), Math.min, 3), Math.max, 3);
     const depth = new Array(top.length).fill(0);
@@ -69,7 +70,7 @@ function snow(line, most) {
         // A jump is a wall: the snow ends there and starts again on the next roof.
         if (i < top.length && Math.abs(top[i] - top[i - 1]) < 1.8) continue;
         const wide = i - from;
-        if (wide > 5 && top[from] < HOME.ground - 3) {
+        if (wide > 5 && top[from] < ground - 3) {
             for (let k = from; k < i; k++) {
                 const a = Math.max(from, k - 3);
                 const b = Math.min(i - 1, k + 3);
@@ -85,6 +86,8 @@ function snow(line, most) {
         const near = depth.slice(Math.max(0, i - 2), i + 3);
         return value ? near.reduce((sum, v) => sum + v, 0) / near.length : 0;
     });
+
+    smooth.fill(0, 0, start).fill(0, stop);
 
     // The skyline was read in half units: without its little steps the outline needs far fewer points.
     const roof = top.map((y, i) => {
@@ -114,16 +117,41 @@ function snow(line, most) {
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const page = await browser.newPage();
-const street = snow(await skyline(page, homeStreet()), 2.6);
-const buildings = snow(await skyline(page, homeBuildings()), 4.4);
+const home = DRAWINGS.leuven();
+const roofs = {
+    leuven: {
+        behind: snow(await skyline(page, home.behind, home), 2.6, home.ground),
+        front: snow(await skyline(page, home.front, home), 4.4, home.ground),
+    },
+};
+
+// The other pages share the street on the left, so its snow is drawn once; each has its own from there on.
+let streetSnow = '';
+for (const [name, draw] of Object.entries(DRAWINGS)) {
+    if (name === 'leuven') continue;
+    const drawing = draw();
+    const cut = PAGE_SCENERY_FROM * 2;
+    streetSnow ||= snow(await skyline(page, pageStreet(), drawing), 2, drawing.ground, 0, cut);
+    roofs[name] = {
+        behind: snow(await skyline(page, drawing.behind, drawing), 2, drawing.ground, cut),
+        front: snow(await skyline(page, drawing.front, drawing), 3.8, drawing.ground),
+    };
+}
 await browser.close();
 
-writeFileSync(TARGET, `/** The snow on the roofs of Home, made by scripts/snow-caps.mjs from leuven.ts. Do not edit it by hand. */
-
-/** On the houses at the back. */
-export const STREET_SNOW = '${street}';
-
-/** On the castle, the town hall, the library and the trees. */
-export const BUILDINGS_SNOW = '${buildings}';
+const entries = Object.entries(roofs).map(([name, { behind, front }]) => `    ${name}: {
+        behind: '${behind}',
+        front: '${front}',
+    },
 `);
-console.log(`snowCaps.ts: ${street.length + buildings.length} characters`);
+const file = `/** The snow on the roofs of every drawing, made by scripts/snow-caps.mjs from leuven.ts. Do not edit it by hand. */
+
+/** On the street at the back of every page but Home, left of its own scenery. */
+export const PAGE_STREET_SNOW = '${streetSnow}';
+
+/** Per drawing: on the houses at the back, and on the buildings and trees in front. */
+export const ROOF_SNOW = {
+${entries.join('')}};
+`;
+writeFileSync(TARGET, file);
+console.log(`snowCaps.ts: ${file.length} characters`);

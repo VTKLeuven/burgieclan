@@ -10,7 +10,7 @@ import { QuickLinks } from '@/components/homepage/QuickLinks';
 import { RecentActivities } from "@/components/homepage/recent/RecentActivities";
 import PageHeader from '@/components/layout/PageHeader';
 import PageBand from '@/components/scenery/PageBand';
-import { isSnowSeason } from '@/components/scenery/snow';
+import { useReaderClock } from '@/components/scenery/useLeuvenSky';
 import CreateDocumentButton from '@/components/ui/CreateDocumentButton';
 import { useUser } from '@/components/UserContext';
 import { DragDropZone } from '@/components/upload/DragDropZone';
@@ -18,23 +18,7 @@ import UploadDialog from '@/components/upload/UploadDialog';
 import { useUploadFlow } from '@/hooks/useUploadFlow';
 import { House } from 'lucide-react';
 import { useFeature } from '@/components/FeaturesContext';
-import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-
-const noSubscription = () => () => { };
-
-/**
- * The reader's time zone. The server, and the browser while it takes over the server's HTML, use
- * Brussels: where nearly every reader is, so the greeting and the date are right from the first
- * paint rather than filled in a moment later. Elsewhere the browser corrects them right after.
- */
-function useTimeZone(): string {
-    return useSyncExternalStore(
-        noSubscription,
-        () => Intl.DateTimeFormat().resolvedOptions().timeZone,
-        () => 'Europe/Brussels',
-    );
-}
 
 function greetingKey(hour: number) {
     if (hour < 6) return 'home.greeting_night';
@@ -42,9 +26,6 @@ function greetingKey(hour: number) {
     if (hour < 18) return 'home.greeting_afternoon';
     return 'home.greeting_evening';
 }
-
-/** From six in the evening until six in the morning it is dark over Leuven, all year round. */
-const isNight = (hour: number) => hour >= 18 || hour < 6;
 
 /**
  * Home: a greeting over the skyline of Leuven, a single bar to drop
@@ -56,12 +37,10 @@ export default function HomePage() {
     const { user } = useUser();
     const { isDialogOpen, initialFile, handleFileDrop, closeDialog } = useUploadFlow();
 
-    const timeZone = useTimeZone();
-    const [now] = useState(() => new Date());
+    const { now, timeZone, hour } = useReaderClock();
     const examsEnabled = useFeature('exam_reconstructions');
 
     const firstName = user?.fullName?.split(' ')[0];
-    const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone }).format(now));
     const greeting = t(greetingKey(hour), { name: firstName ?? '' });
     const date = now.toLocaleDateString(i18n.language === 'nl' ? 'nl-BE' : 'en-GB', {
         weekday: 'long',
@@ -80,8 +59,6 @@ export default function HomePage() {
             <div className="vtk-shell @container">
                 <PageBand
                     scene="leuven"
-                    night={isNight(hour)}
-                    snow={isSnowSeason(now, timeZone)}
                     title={user && firstName ? greeting : t('home.title')}
                     subtitle={date.charAt(0).toUpperCase() + date.slice(1)}
                 />

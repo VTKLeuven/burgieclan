@@ -1,6 +1,5 @@
 'use client';
 
-import { HOME } from '@/components/scenery/leuven';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 interface Flake {
@@ -25,13 +24,20 @@ interface View {
     right: number;
 }
 
-/** Flakes on a band as large as the whole drawing; a smaller band gets its share. */
-const FLAKES = 95;
+/** The drawing it snows over. */
+interface Stage {
+    height: number;
+    /** From here to the right there is no text over the drawing. */
+    clearFrom: number;
+}
+
+/** Per square unit of the drawing: 95 flakes over the whole of Home's. */
+const DENSITY = 95 / (1200 * 172);
 
 const between = (from: number, to: number) => from + Math.random() * (to - from);
 const share = (value: number) => Math.max(0, Math.min(1, value));
 
-function newFlake(view: View, anywhere: boolean): Flake {
+function newFlake(view: View, height: number, anywhere: boolean): Flake {
     const near = Math.random() < 0.45;
     const crystal = near && Math.random() < 0.45;
     const depth = near ? between(0.55, 1) : between(0, 0.5);
@@ -40,7 +46,7 @@ function newFlake(view: View, anywhere: boolean): Flake {
         crystal,
         depth,
         x: between(view.left - 20, view.right + 20),
-        y: anywhere ? between(view.top, HOME.height) : view.top - between(6, 18),
+        y: anywhere ? between(view.top, height) : view.top - between(6, 18),
         radius: crystal ? between(2.6, 4.4) : 0.55 + depth * 1.1,
         speed: crystal ? 6.8 : 6 + depth * 12.8,
         sway: between(3, 9),
@@ -50,7 +56,7 @@ function newFlake(view: View, anywhere: boolean): Flake {
     };
 }
 
-function move(flake: Flake, view: View, clock: number, seconds: number) {
+function move(flake: Flake, view: View, height: number, clock: number, seconds: number) {
     const wind = Math.sin(clock * 0.21) * 5 + Math.sin(clock * 0.083 + 2) * 4;
     flake.x += (wind * (0.4 + flake.depth * 0.8) + Math.sin(clock * flake.beat + flake.phase) * flake.sway) * seconds;
     flake.y += flake.speed * seconds;
@@ -58,13 +64,13 @@ function move(flake: Flake, view: View, clock: number, seconds: number) {
     const width = view.right - view.left + 40;
     if (flake.x < view.left - 20) flake.x += width;
     else if (flake.x > view.right + 20) flake.x -= width;
-    if (flake.y > HOME.height) Object.assign(flake, newFlake(view, false), { near: flake.near });
+    if (flake.y > height) Object.assign(flake, newFlake(view, height, false), { near: flake.near });
 }
 
-function paint(context: CanvasRenderingContext2D, flake: Flake) {
-    // Fainter behind the greeting: left of the city, or above it on a phone. They melt into the street.
-    const quiet = Math.min(share((flake.x - 430) / 160), share((flake.y + 30) / 30));
-    const alpha = (0.6 + flake.depth * 0.4) * (0.45 + 0.55 * quiet) * share((HOME.height - 1 - flake.y) / 9);
+function paint(context: CanvasRenderingContext2D, flake: Flake, { height, clearFrom }: Stage) {
+    // Fainter behind the text: left of the buildings, or above them on a phone. They melt into the street.
+    const quiet = Math.min(share((flake.x - clearFrom + 160) / 160), share((flake.y + 30) / 30));
+    const alpha = (0.6 + flake.depth * 0.4) * (0.45 + 0.55 * quiet) * share((height - 1 - flake.y) / 9);
     if (alpha <= 0) return;
     context.globalAlpha = alpha;
 
@@ -92,10 +98,10 @@ function paint(context: CanvasRenderingContext2D, flake: Flake) {
 }
 
 /**
- * Snow over Home's drawing, on two canvases: one behind the buildings (the children) and one in front.
+ * Snow over a drawing of Leuven, on two canvases: one behind the buildings (the children) and one in front.
  * It stands still for who asked for less motion, and stops while the band is out of sight.
  */
-export default function Snowfall({ children }: { children: ReactNode }) {
+export default function Snowfall({ height, clearFrom, children }: Stage & { children: ReactNode }) {
     const frame = useRef<HTMLDivElement>(null);
     const behind = useRef<HTMLCanvasElement>(null);
     const front = useRef<HTMLCanvasElement>(null);
@@ -108,7 +114,7 @@ export default function Snowfall({ children }: { children: ReactNode }) {
 
         const still = window.matchMedia('(prefers-reduced-motion: reduce)');
         let flakes: Flake[] = [];
-        let view: View = { left: 0, top: 0, right: HOME.width };
+        let view: View = { left: 0, top: 0, right: 0 };
         let visible = true;
         let request = 0;
         let last = 0;
@@ -121,7 +127,7 @@ export default function Snowfall({ children }: { children: ReactNode }) {
             context.clearRect(0, 0, canvas.width, canvas.height);
             context.restore();
             flakes.forEach((flake) => {
-                if (flake.near === (layer === 1)) paint(context, flake);
+                if (flake.near === (layer === 1)) paint(context, flake, { height, clearFrom });
             });
         });
 
@@ -130,7 +136,7 @@ export default function Snowfall({ children }: { children: ReactNode }) {
             const seconds = Math.min(0.05, (now - last) / 1000);
             last = now;
             clock += seconds;
-            flakes.forEach((flake) => move(flake, view, clock, seconds));
+            flakes.forEach((flake) => move(flake, view, height, clock, seconds));
             draw();
             request = requestAnimationFrame(tick);
         };
@@ -146,7 +152,7 @@ export default function Snowfall({ children }: { children: ReactNode }) {
             const outer = box.getBoundingClientRect();
             const inner = drawing.getBoundingClientRect();
             if (outer.width === 0 || inner.height === 0) return;
-            const scale = inner.height / HOME.height;
+            const scale = inner.height / height;
             const density = Math.min(2, window.devicePixelRatio || 1);
             view = {
                 left: (outer.left - inner.left) / scale,
@@ -163,8 +169,8 @@ export default function Snowfall({ children }: { children: ReactNode }) {
                 context.lineCap = 'round';
                 context.lineWidth = 0.75;
             });
-            const area = ((view.right - view.left) * (HOME.height - view.top)) / (HOME.width * HOME.height);
-            flakes = Array.from({ length: Math.round(FLAKES * area) }, () => newFlake(view, true));
+            const area = (view.right - view.left) * (height - view.top);
+            flakes = Array.from({ length: Math.round(DENSITY * area) }, () => newFlake(view, height, true));
             draw();
         };
 
@@ -185,7 +191,7 @@ export default function Snowfall({ children }: { children: ReactNode }) {
             seen.disconnect();
             still.removeEventListener('change', run);
         };
-    }, []);
+    }, [height, clearFrom]);
 
     return (
         <div ref={frame} className="pointer-events-none absolute inset-0 print:hidden" aria-hidden="true">

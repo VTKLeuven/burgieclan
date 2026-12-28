@@ -1,3 +1,4 @@
+import SkyPanel from '@/components/scenery/SkyPanel';
 import { cn } from '@/lib/utils';
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -93,13 +94,13 @@ function SectionSkeleton({ rows }: { rows: number }) {
 /** The band at the top of a main page (PageBand) or a course (SymbolBand), without its drawing. */
 function BandSkeleton({ withIcon = false }: { withIcon?: boolean }) {
     return (
-        <div className={cn('scene flex items-start gap-4 rounded-card px-5 py-5 sm:px-6', withIcon ? 'min-h-[128px]' : 'min-h-[140px]')}>
+        <SkyPanel className={cn('flex items-start gap-4 rounded-card px-5 py-5 sm:px-6', withIcon ? 'min-h-[128px]' : 'min-h-[140px]')}>
             {withIcon && <Bone className="hidden size-12 shrink-0 rounded-card bg-[var(--scene-far)]! sm:block" />}
             <div className="min-w-0 flex-1">
                 <Bone className="h-7 w-[min(18rem,60%)] bg-[var(--scene-far)]!" />
                 <Bone className="mt-3 h-4 w-[min(24rem,75%)] bg-[var(--scene-far)]!" />
             </div>
-        </div>
+        </SkyPanel>
     );
 }
 

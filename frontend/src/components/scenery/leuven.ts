@@ -303,13 +303,93 @@ export const sunAndMoon = (x: number, y: number, radius: number) =>
 export const stars = (points: [x: number, y: number][]) =>
     `<g class="scene-moon">${points.map(([x, y], i) => circle(x, y, i % 3 ? 1.1 : 1.6, i % 4 ? SCENE.star : SCENE.gold)).join('')}</g>`;
 
-/** Home's drawing in two halves, back to front, so that snow can fall between them. */
-export const HOME = { width: 1200, height: 172, ground: 162 };
+/**
+ * A drawing for the top of a page, in layers from back to front: snow falls between them, and lies on
+ * `behind` and `front` (scripts/snow-caps.mjs reads their skylines).
+ */
+export interface SceneDrawing {
+    width: number;
+    height: number;
+    /** Where the street starts. */
+    ground: number;
+    /** From here to the right there is no text over the drawing. */
+    clearFrom: number;
+    /** Where the snowman stands in winter. */
+    snowman: number;
+    stars: string;
+    /** The sun or the moon, and what flies. */
+    sky: string;
+    behind: string;
+    front: string;
+}
 
-export const homeStreet = once(() =>
-    houses(0, HOME.width, HOME.ground, SCENE.far, 11) + houses(560, HOME.width, HOME.ground, SCENE.mid, 29, true));
+/** Wider than any page, so the street and the ground always run on to the left edge. */
+const WIDTH = 1200;
+const HOME = { width: WIDTH, height: 172, ground: 162 };
+const PAGE = { width: WIDTH, height: 140, ground: 133 };
+const G = PAGE.ground;
 
-export const homeBuildings = once(() =>
-    tree(576, 163, 17, SCENE.tree) + tree(602, 163, 12, SCENE.tree2) + tree(796, 163, 14, SCENE.tree) + tree(935, 163, 11, SCENE.tree2)
-    + at(castle(), 620, 163, 0.78) + at(townHall(), 808, 163, 0.76) + at(library(), 942, 163, 0.76)
-    + tree(1116, 163, 18, SCENE.tree) + tree(1146, 163, 12, SCENE.tree2));
+/** The scenes of the other pages are drawn 440 wide against the right edge. */
+export const PAGE_SCENERY_FROM = WIDTH - 440;
+
+/** The far end of the street on those pages, low enough to stay under the title. */
+export const pageStreet = once(() => at(houses(0, 1300, 0, SCENE.far, 11), 0, G, 0.62));
+
+const page = ({ clearFrom, snowman, stars, sky, behind, front }: Omit<SceneDrawing, keyof typeof PAGE>): SceneDrawing => {
+    const right = (drawing: string) => at(drawing, PAGE_SCENERY_FROM, 0);
+    return { ...PAGE, clearFrom, snowman, stars: right(stars), sky: right(sky), behind: pageStreet() + right(behind), front: right(front) };
+};
+
+export const DRAWINGS = {
+    /** All three buildings, for Home. No stars on the left, where the greeting stands. */
+    leuven: () => ({
+        ...HOME,
+        clearFrom: 590,
+        snowman: 534,
+        stars: stars([[590, 92], [606, 24], [690, 50], [742, 20], [926, 26], [1052, 30], [1104, 66], [1160, 28]]),
+        sky: sunAndMoon(752, 46, 27),
+        behind: houses(0, WIDTH, HOME.ground, SCENE.far, 11) + houses(560, WIDTH, HOME.ground, SCENE.mid, 29, true),
+        front: tree(576, 163, 17, SCENE.tree) + tree(602, 163, 12, SCENE.tree2) + tree(796, 163, 14, SCENE.tree) + tree(935, 163, 11, SCENE.tree2)
+            + at(castle(), 620, 163, 0.78) + at(townHall(), 808, 163, 0.76) + at(library(), 942, 163, 0.76)
+            + tree(1116, 163, 18, SCENE.tree) + tree(1146, 163, 12, SCENE.tree2),
+    }),
+    castle: () => page({
+        clearFrom: 800,
+        snowman: 783,
+        stars: stars([[30, 40], [84, 22], [236, 18], [280, 34], [420, 26]]),
+        sky: sunAndMoon(122, 42, 22),
+        behind: houses(20, 440, G, SCENE.far, 5, true),
+        front: tree(70, G, 27, SCENE.tree) + tree(116, G, 18, SCENE.tree2) + at(castle(), 138, G, 1.06)
+            + tree(382, G, 25, SCENE.tree) + tree(422, G, 18, SCENE.tree2),
+    }),
+    library: () => page({
+        clearFrom: 984,
+        snowman: 982,
+        // Everything stands against the right edge, the sun too, so a long subtitle has the room left of it.
+        stars: stars([[60, 30], [110, 60], [214, 24], [356, 62], [424, 22]]),
+        sky: sunAndMoon(396, 44, 22),
+        behind: houses(40, 440, G, SCENE.far, 17, true),
+        front: at(library(), 238, G, 0.66) + tree(394, G, 18, SCENE.tree) + tree(426, G, 13, SCENE.tree2),
+    }),
+    townHall: () => page({
+        clearFrom: 920,
+        snowman: 978,
+        stars: stars([[90, 34], [140, 58], [218, 20], [380, 28], [418, 60]]),
+        sky: sunAndMoon(192, 48, 22),
+        behind: houses(36, 440, G, SCENE.far, 41, true) + houses(120, 440, G, SCENE.mid, 8, true),
+        front: at(townHall(), 240, G, 0.63),
+    }),
+    /** A plane from Leuven to Pisa and Paris. */
+    journey: () => page({
+        clearFrom: 784,
+        snowman: 926,
+        stars: stars([[30, 30], [150, 60], [270, 48], [400, 24], [426, 70]]),
+        sky: sunAndMoon(322, 44, 22)
+            + '<path d="M63 40C128 -4 250 2 350 58" fill="none" stroke="var(--scene-fg)" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>'
+            + '<g transform="translate(206 6) rotate(52 14 14) scale(1.2)" fill="var(--scene-gold)" stroke="var(--scene-roof)" stroke-width="1.5" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.300L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.300c.3.4.8.5 1.300.3l.5-.2c.4-.3.6-.7.5-1.200z"/></g>',
+        behind: houses(20, 440, G, SCENE.far, 23, true),
+        front: at(library(), 30, G, 0.46) + at(pisaAndParis(), 280, G, 0.92) + tree(234, G, 14, SCENE.tree) + tree(410, G, 16, SCENE.tree),
+    }),
+} satisfies Record<string, () => SceneDrawing>;
+
+export type Scene = keyof typeof DRAWINGS;
