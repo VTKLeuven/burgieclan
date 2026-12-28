@@ -24,8 +24,6 @@ export const PIXEL = {
     stone: '#E3D3AE',
     wood: '#7A5236',
     copper: '#C77B3B',
-    green: '#2F9E6B',
-    blue: '#4F7FD0',
     tiles: {
         yellow: '#FBE6A2',
         mint: '#D4EBD9',
