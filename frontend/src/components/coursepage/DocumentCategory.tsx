@@ -75,7 +75,7 @@ function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyT
                 </span>
             </div>
 
-            <Collapse open={open} id={regionId} role="region" aria-label={category.name} className="border-t border-border bg-surface-muted p-3 sm:p-4">
+            <Collapse open={open} id={regionId} role="region" aria-label={category.name} className="border-t border-border">
                 <DocumentList
                     course={course}
                     category={category}
@@ -90,7 +90,7 @@ function DocumentCategory({ category, course, count = 0, relatedCount = 0, onlyT
                             ]}
                             className="inline-flex h-8 items-center gap-1 rounded-control px-2 text-small font-medium text-fg-muted transition-colors hover:bg-neutral-150 hover:text-fg"
                         >
-                            {t('course-page.open-category')}
+                            <span className="max-sm:sr-only">{t('course-page.open-category')}</span>
                             <ArrowUpRight className="size-3.5" aria-hidden="true" />
                         </ApiPrefetchLink>
                     }

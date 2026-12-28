@@ -279,7 +279,6 @@
             "deselect-all": "Deselect all",
             "clear-selection": "Clear selection",
             "favorites-see-all": "See all favorites",
-            "this-course": "This course",
             "older-courses": "Previously taught as",
             "none-see-older": "No documents under this code yet. See the previous courses below.",
             "no-year": "Year unknown",
@@ -465,6 +464,7 @@
         "creator": "Creator",
         "year": "Academic year",
         "tags": "Tags",
+        "solution": "Solution",
         "anonymous": "Anonymous",
         "under_review": "Under review",
         "approved": "Approved",
@@ -483,9 +483,16 @@
             }
         },
         "sort-by": "Sort by",
-        "sort-ascending": "Ascending",
-        "sort-descending": "Descending",
+        "order": {
+            "newest": "Newest first",
+            "oldest": "Oldest first",
+            "name": "By name",
+            "creator": "By creator",
+            "updated": "Last updated",
+            "added": "Last added"
+        },
         "filter": "Filter",
+        "more-filters": "More filters",
         "filters": "Filters",
         "clear-filters": "Clear filters",
         "search-by-name": "Search by name",
@@ -533,8 +540,7 @@
         },
         "date": "Added",
         "size": "Size",
-        "downloads_one": "Downloaded {{formatted}} time",
-        "downloads_other": "Downloaded {{formatted}} times",
+        "downloads": "Downloads",
         "votes": "Votes",
         "aside": {
             "show": "Show side panel",
@@ -542,7 +548,7 @@
         },
         "details": "Details",
         "outdated": {
-            "flag": "Outdated?",
+            "flag": "Report as outdated",
             "flagged": "Flagged as outdated",
             "badge": "Possibly outdated",
             "marker": "Possibly outdated: several people flagged this document",

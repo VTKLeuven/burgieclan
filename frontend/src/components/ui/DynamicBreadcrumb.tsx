@@ -84,10 +84,18 @@ export function useCurriculumCrumbs(): Crumb[] {
 /** The page header of a curriculum page, with the trail read from the curriculum location. */
 export default function CurriculumPageHeader({
     extraCrumbs,
+    toFolder = false,
     ...props
 }: Omit<ComponentProps<typeof PageHeader>, 'crumbs' | 'breadcrumb'> & {
     extraCrumbs?: Crumb[];
+    /** On a document's page: only its course and folder, both as links, as the page itself has its name. */
+    toFolder?: boolean;
 }) {
     const crumbs = useCurriculumCrumbs();
+    const { course, category } = useCurriculumLocation();
+    if (toFolder && course && category) {
+        const [courseCrumb, folderCrumb] = crumbs.slice(-3);
+        return <PageHeader {...props} crumbs={[{ ...courseCrumb, icon: <GraduationCap /> }, folderCrumb]} linkLast />;
+    }
     return <PageHeader {...props} crumbs={extraCrumbs?.length ? [...crumbs, ...extraCrumbs] : crumbs} />;
 }

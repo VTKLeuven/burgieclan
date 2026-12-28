@@ -8,7 +8,7 @@ import { OUTDATED_REASONS, type OutdatedReason, type OutdatedSummary } from '@/t
 import { convertToOutdatedSummary } from '@/utils/convertToEntity';
 import { DialogTitle } from '@headlessui/react';
 import { Flag } from 'lucide-react';
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** Kept in step with DocumentOutdatedFlag::NOTE_MAX_LENGTH in the backend. */
@@ -35,18 +35,22 @@ export function OutdatedMarker({ className }: { className?: string }) {
     );
 }
 
-/**
- * "Verouderd?" on a document's page: flag it as outdated with a reason, change that reason or take
- * the flag back. From the threshold on it becomes a red flag, and hovering or focusing it shows
- * why people flagged it, never who.
- */
-export default function OutdatedFlag({ documentId, disabled = false }: { documentId: number; disabled?: boolean }) {
-    const { t } = useTranslation();
+interface OutdatedFlag {
+    /** Null until it is loaded, and for a document that cannot be flagged. */
+    summary: OutdatedSummary | null;
+    /** Opens the dialog to flag the document, change your reason or take the flag back. */
+    open: () => void;
+    /** The dialog itself; render it outside any menu that closes when it opens. */
+    dialog: ReactNode;
+}
+
+/** The outdated flags of one document, and the dialog to add yours. */
+export function useOutdatedFlag(documentId: number, enabled = true): OutdatedFlag {
     const [summary, setSummary] = useState<OutdatedSummary | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
-    const panelId = useId();
 
     useEffect(() => {
+        if (!enabled) return;
         let cancelled = false;
         // Straight to the API rather than through useApi's cache: someone else's flag from a
         // minute ago should count.
@@ -58,73 +62,71 @@ export default function OutdatedFlag({ documentId, disabled = false }: { documen
         return () => {
             cancelled = true;
         };
-    }, [documentId]);
+    }, [documentId, enabled]);
 
-    const mine = summary?.currentUserFlag ?? null;
-    const outdated = summary?.outdated ?? false;
-    const label = outdated
-        ? t('document.outdated.badge')
-        : mine ? t('document.outdated.flagged') : t('document.outdated.flag');
+    return {
+        summary,
+        open: () => setDialogOpen(true),
+        dialog: summary && (
+            <OutdatedDialog
+                open={dialogOpen}
+                documentId={documentId}
+                summary={summary}
+                onClose={() => setDialogOpen(false)}
+                onChange={setSummary}
+            />
+        ),
+    };
+}
+
+/**
+ * The red flag on a document's own page, from the threshold on. Hovering or focusing it shows why
+ * people flagged it, never who; clicking it adds your own flag.
+ */
+export function OutdatedBadge({ flag: { summary, open }, disabled = false }: { flag: OutdatedFlag; disabled?: boolean }) {
+    const { t } = useTranslation();
+    const panelId = useId();
+
+    if (!summary?.outdated) return null;
 
     return (
         <span className="group/outdated relative inline-flex">
             <button
                 type="button"
-                onClick={() => setDialogOpen(true)}
-                disabled={disabled || !summary}
-                aria-describedby={outdated ? panelId : undefined}
-                className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-chip border px-2 text-small transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50',
-                    outdated
-                        ? 'border-danger-border bg-danger-bg font-semibold text-danger-text'
-                        : 'border-border bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg',
-                )}
+                onClick={open}
+                disabled={disabled}
+                aria-describedby={panelId}
+                className="inline-flex h-7 items-center gap-1.5 rounded-chip border border-danger-border bg-danger-bg px-2 text-small font-semibold text-danger-text focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50"
             >
-                <Flag
-                    className={cn('size-4', (outdated || mine) && 'fill-current', !outdated && !mine && 'text-icon')}
-                    aria-hidden="true"
-                />
-                {label}
+                <Flag className="size-4 fill-current" aria-hidden="true" />
+                {t('document.outdated.badge')}
             </button>
 
-            {/* Why it is flagged, on hover or focus of the red flag. Plain text throughout: the
-                notes are people's own words and are never rendered as HTML. */}
-            {outdated && summary && (
-                <span
-                    id={panelId}
-                    role="tooltip"
-                    className="pointer-events-none invisible absolute left-0 top-full z-30 mt-1.5 w-72 rounded-card border border-border bg-surface p-3 text-left text-small text-fg-secondary opacity-0 shadow-dialog transition-opacity group-focus-within/outdated:visible group-focus-within/outdated:opacity-100 group-hover/outdated:visible group-hover/outdated:opacity-100"
-                >
-                    <span className="block font-semibold text-fg">
-                        {t('document.outdated.flagged-by', { count: summary.count })}
-                    </span>
-                    <span className="mt-1.5 block">
-                        {summary.reasons.map(({ reason, count }) => (
-                            <span key={reason} className="flex justify-between gap-3">
-                                <span>{t(`document.outdated.reasons.${reason}`)}</span>
-                                <span className="tabular text-fg-muted">×{count}</span>
-                            </span>
+            {/* Plain text throughout: the notes are people's own words and are never rendered as HTML. */}
+            <span
+                id={panelId}
+                role="tooltip"
+                className="pointer-events-none invisible absolute left-0 top-full z-30 mt-1.5 w-72 rounded-card border border-border bg-surface p-3 text-left text-small text-fg-secondary opacity-0 shadow-dialog transition-opacity group-focus-within/outdated:visible group-focus-within/outdated:opacity-100 group-hover/outdated:visible group-hover/outdated:opacity-100"
+            >
+                <span className="block font-semibold text-fg">
+                    {t('document.outdated.flagged-by', { count: summary.count })}
+                </span>
+                <span className="mt-1.5 block">
+                    {summary.reasons.map(({ reason, count }) => (
+                        <span key={reason} className="flex justify-between gap-3">
+                            <span>{t(`document.outdated.reasons.${reason}`)}</span>
+                            <span className="tabular text-fg-muted">×{count}</span>
+                        </span>
+                    ))}
+                </span>
+                {summary.notes.length > 0 && (
+                    <span className="mt-2 block border-t border-border pt-2">
+                        {summary.notes.slice(0, 5).map((note, index) => (
+                            <span key={index} className="block [overflow-wrap:anywhere] italic">“{note}”</span>
                         ))}
                     </span>
-                    {summary.notes.length > 0 && (
-                        <span className="mt-2 block border-t border-border pt-2">
-                            {summary.notes.slice(0, 5).map((note, index) => (
-                                <span key={index} className="block [overflow-wrap:anywhere] italic">“{note}”</span>
-                            ))}
-                        </span>
-                    )}
-                </span>
-            )}
-
-            {summary && (
-                <OutdatedDialog
-                    open={dialogOpen}
-                    documentId={documentId}
-                    summary={summary}
-                    onClose={() => setDialogOpen(false)}
-                    onChange={setSummary}
-                />
-            )}
+                )}
+            </span>
         </span>
     );
 }

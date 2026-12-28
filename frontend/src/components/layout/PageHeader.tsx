@@ -23,7 +23,7 @@ export interface Crumb {
  * actions there is no room left for it. It scrolls sideways when it is long and starts scrolled
  * to the end, so the levels closest to the page are the ones in view.
  */
-function MobileBreadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
+function MobileBreadcrumbs({ crumbs, linkLast }: { crumbs: Crumb[]; linkLast: boolean }) {
     const ref = useRef<HTMLElement>(null);
     const signature = crumbs.map((crumb) => crumb.href ?? crumb.label).join('|');
 
@@ -52,11 +52,11 @@ function MobileBreadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
                         {index > 0 && (
                             <ChevronRight className="size-3.5 shrink-0 text-fg-placeholder" aria-hidden="true" />
                         )}
-                        {crumb.href && !last ? (
+                        {crumb.href && (!last || linkLast) ? (
                             <Link
                                 href={crumb.href}
                                 title={crumb.title ?? crumb.label}
-                                className="flex shrink-0 items-center rounded-[6px] px-1 py-1.5 text-small whitespace-nowrap text-fg-muted active:bg-neutral-150"
+                                className={cn('flex shrink-0 items-center rounded-[6px] px-1 py-1.5 text-small whitespace-nowrap active:bg-neutral-150', last ? 'font-medium text-fg' : 'text-fg-muted')}
                             >
                                 {content}
                             </Link>
@@ -80,7 +80,7 @@ function MobileBreadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
  * page last in full weight. On a phone PageHeader moves a trail of more than one level to a row
  * of its own.
  */
-export function Breadcrumbs({ crumbs, className }: { crumbs: Crumb[]; className?: string }) {
+export function Breadcrumbs({ crumbs, linkLast = false, className }: { crumbs: Crumb[]; linkLast?: boolean; className?: string }) {
     // Levels give way by the room the trail actually has, which the columns beside the page
     // decide as much as the window does: the middle ones first ("first › … › parent ›
     // current"), then the first, then the parent. Hover the ellipsis for the levels it stands for.
@@ -112,7 +112,7 @@ export function Breadcrumbs({ crumbs, className }: { crumbs: Crumb[]; className?
                                     'flex items-center gap-1.5',
                                     // The current page takes what is left; the levels above it keep a readable
                                     // width rather than all shrinking to "M…".
-                                    last ? 'min-w-0 shrink' : isMiddle ? 'max-w-[10rem] min-w-12 shrink-[3]' : 'max-w-[12rem] shrink-0',
+                                    last ? 'min-w-0 shrink' : isMiddle ? 'max-w-[10rem] min-w-12 shrink-[3]' : linkLast ? 'max-w-[60%] shrink-0' : 'max-w-[12rem] shrink-0',
                                     measured && index === 0 && index < parentIndex && 'hidden @md:flex',
                                     measured && index === parentIndex && 'hidden @xs:flex',
                                     isMiddle && 'hidden @3xl:flex',
@@ -124,11 +124,11 @@ export function Breadcrumbs({ crumbs, className }: { crumbs: Crumb[]; className?
                                         aria-hidden="true"
                                     />
                                 )}
-                                {crumb.href && !last ? (
+                                {crumb.href && (!last || linkLast) ? (
                                     <Link
                                         href={crumb.href}
                                         title={crumb.title ?? crumb.label}
-                                        className="flex min-w-0 rounded-[6px] text-nav text-fg-muted transition-colors hover:text-fg"
+                                        className={cn('flex min-w-0 rounded-[6px] text-nav transition-colors', last ? 'font-medium text-fg hover:underline' : 'text-fg-muted hover:text-fg')}
                                     >
                                         {content}
                                     </Link>
@@ -167,11 +167,14 @@ export function Breadcrumbs({ crumbs, className }: { crumbs: Crumb[]; className?
  */
 export default function PageHeader({
     crumbs,
+    linkLast = false,
     breadcrumb,
     actions,
     className,
 }: {
     crumbs?: Crumb[];
+    /** The trail stops above this page, so its last level is a link like the others. */
+    linkLast?: boolean;
     /** Something else in the trail's place; shown in the bar only, also on a phone. */
     breadcrumb?: ReactNode;
     actions?: ReactNode;
@@ -250,7 +253,7 @@ export default function PageHeader({
                         )}
                     </div>
                 )}
-                {breadcrumb ?? <Breadcrumbs crumbs={trail} className={trailInOwnRow ? 'max-sm:hidden' : undefined} />}
+                {breadcrumb ?? <Breadcrumbs crumbs={trail} linkLast={linkLast} className={trailInOwnRow ? 'max-sm:hidden' : undefined} />}
                 <div className="ml-auto flex shrink-0 items-center gap-1.5">
                     {actions}
                     {user && (
@@ -265,7 +268,7 @@ export default function PageHeader({
                     )}
                 </div>
             </div>
-            {trailInOwnRow && <MobileBreadcrumbs crumbs={trail} />}
+            {trailInOwnRow && <MobileBreadcrumbs crumbs={trail} linkLast={linkLast} />}
         </header>
     );
 }

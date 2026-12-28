@@ -4,17 +4,11 @@ import { usePublishCurriculumLocation } from "@/components/curriculum/Curriculum
 import DeleteDocumentButton from "@/components/document/DeleteDocumentButton";
 import DocumentCommentSection from "@/components/document/DocumentCommentSection";
 import DocumentFolderList from "@/components/document/DocumentFolderList";
-import DocumentSiblingNav from "@/components/document/DocumentSiblingNav";
-import OutdatedFlag from "@/components/document/OutdatedFlag";
+import DocumentHead from "@/components/document/DocumentHead";
 import UnderReviewBox from "@/components/document/UnderReviewBox";
 import ErrorPage from "@/components/error/ErrorPage";
 import LoadingPage, { PdfPageSkeleton } from "@/components/loading/LoadingPage";
-import DownloadPdfCopyButton from "@/components/ui/buttons/DownloadPdfCopyButton";
-import DownloadSingleDocumentButton from "@/components/ui/buttons/DownloadSingleDocumentButton";
-import VoteButton from "@/components/ui/buttons/VoteButton";
 import CurriculumPageHeader from "@/components/ui/DynamicBreadcrumb";
-import FavoriteButton from "@/components/ui/FavoriteButton";
-import { useUser } from "@/components/UserContext";
 import { useToast } from "@/components/ui/Toast";
 import { logDocumentView } from "@/hooks/logDocumentView";
 import { openDocumentInline, useDocumentFileUrl } from "@/hooks/useDocumentFileUrl";
@@ -23,18 +17,16 @@ import { useApi } from "@/hooks/useApi";
 import { usePreloadedApi } from '@/components/ApiSeed';
 import type { Document } from "@/types/entities";
 import { convertToDocument } from "@/utils/convertToEntity";
-import { formatFileSize } from "@/utils/fileSize";
 import { convertsToPdf, previewKindFor } from "@/utils/previewableFile";
 import { useDocumentAsidePanel } from "@/components/layout/ShellPanels";
 import SlideColumn from "@/components/layout/SlideColumn";
 import { cn } from "@/lib/utils";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, ExternalLink, HardDrive, PenLine, UserRound } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import dynamic from "next/dynamic";
 import PDFZoomBar from "@/components/document/pdf/PDFZoomBar";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { courseTitle } from "@/utils/courseName";
 import { apiEndpoints } from '@/utils/apiEndpoints';
 
 /**
@@ -61,7 +53,7 @@ const PDFViewer = dynamic(() => import("@/components/document/pdf/PDFViewer"), {
 });
 /**
  * Below this page width there is no room for the column beside the preview (folder, comments):
- * the comments move into a drawer behind a button beside the title, and the folder is left to
+ * the comments move into a drawer behind a button under the title, and the folder is left to
  * the curriculum tree, the breadcrumb and the previous/next arrows.
  */
 const ASIDE_MIN_WIDTH = 1080;
@@ -98,19 +90,6 @@ function DocumentImagePreview({ documentId, alt }: { documentId: number; alt?: s
     );
 }
 
-/** One fact in the line under the title: an icon, then the label in grey and the value in ink. */
-function Fact({ icon, label, children }: { icon: ReactNode; label?: string; children: ReactNode }) {
-    return (
-        <span className="inline-flex min-w-0 items-center gap-1.5 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon">
-            {icon}
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-                {label && <span className="text-fg-muted">{label} </span>}
-                <span className="text-fg-secondary">{children}</span>
-            </span>
-        </span>
-    );
-}
-
 export default function DocumentPreview({ id }: { id: string }) {
     const readPreloadedApi = usePreloadedApi();
     const { t, i18n } = useTranslation();
@@ -127,7 +106,6 @@ export default function DocumentPreview({ id }: { id: string }) {
     const asidePanel = useDocumentAsidePanel();
     const showAside = roomForAside && asidePanel.open;
 
-    const { user } = useUser();
     const { showToast } = useToast();
     const { documents: siblings, loading: siblingsLoading } = useSiblingDocuments(
         document?.course?.id,
@@ -182,7 +160,8 @@ export default function DocumentPreview({ id }: { id: string }) {
         return () => observer.disconnect();
     }, [document?.id]);
 
-    const header = <CurriculumPageHeader />;
+    // The name is the title right below, so the trail stops at the folder it is in.
+    const header = <CurriculumPageHeader toFolder />;
 
     if (error) {
         return <ErrorPage status={error.status} detail={error.message} />;
@@ -200,7 +179,6 @@ export default function DocumentPreview({ id }: { id: string }) {
     const isPdf = previewKind === 'pdf';
     const isImage = previewKind === 'image';
     const canOpenInline = Boolean(document.contentUrl && (previewKind || hasPdfCopy));
-    const locale = currentLocale === 'nl' ? 'nl-BE' : 'en-GB';
 
     const handleOpenInBrowser = async () => {
         const result = await openDocumentInline(document.id, !previewKind && hasPdfCopy);
@@ -231,33 +209,6 @@ export default function DocumentPreview({ id }: { id: string }) {
     ) : null;
 
     const asideLabel = t(asidePanel.open ? 'document.aside.hide' : 'document.aside.show');
-
-    // Beside the title rather than in the header bar, so the breadcrumb there has the bar's
-    // whole width for the trail to this document.
-    const actions = (
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-            <DocumentSiblingNav document={document} />
-            {!showAside && comments}
-            <FavoriteButton itemId={Number(id)} itemType="document" size={18} className="vtk-icon-button" />
-            {canOpenInline && (
-                <button
-                    type="button"
-                    onClick={handleOpenInBrowser}
-                    className="vtk-icon-button max-sm:hidden"
-                    title={t('document.open-in-browser')}
-                    aria-label={t('document.open-in-browser')}
-                >
-                    <ExternalLink className="size-[18px]" />
-                </button>
-            )}
-            {hasPdfCopy && <DownloadPdfCopyButton document={document} disabled={!user} />}
-            <DownloadSingleDocumentButton
-                document={document}
-                fileSize={document.fileSize ? formatFileSize(document.fileSize) : undefined}
-                disabled={!user}
-            />
-        </div>
-    );
 
     return (
         <>
@@ -293,68 +244,13 @@ export default function DocumentPreview({ id }: { id: string }) {
                     </div>
                 )}
                 <div className={cn('min-w-0 flex-1 px-4 pt-7 pb-16 md:px-8', roomForAside && !showAside && 'md:pr-12')}>
-                    {/* The actions sit right of the title; on a phone, under the facts. */}
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-                        <div className="min-w-0 flex-1">
-                            <h1 className="vtk-page-title [overflow-wrap:anywhere]">{document.name}</h1>
-                            {/* Running text, so a long course name wraps like a sentence; the
-                                no-break space keeps each "·" on the line of the item before it. */}
-                            <p className="m-0 mt-1 text-body text-fg-muted">
-                                {document.course && courseTitle(document.course)}
-                                {document.category?.name && (
-                                    <>{document.course && '\u00a0· '}{document.category.name}</>
-                                )}
-                                {document.year && (
-                                    <>{'\u00a0· '}<span className="tabular">{document.year}</span></>
-                                )}
-                            </p>
-
-                            {/* What used to fill a details panel beside the preview, in one line under the
-                                title, so the column beside it is left for the folder and the comments. */}
-                            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-small">
-                                <VoteButton type="document" objectId={Number(id)} disabled={!user} size="small" />
-                                {/* A document still under review has nothing to flag yet. */}
-                                {!document.underReview && (
-                                    <OutdatedFlag key={document.id} documentId={document.id} disabled={!user} />
-                                )}
-                                <Fact icon={<UserRound aria-hidden="true" />} label={t('document.uploaded-by')}>
-                                    {document.anonymous ? t('document.anonymous') : (document.creator?.fullName || '')}
-                                </Fact>
-                                {/* Only the Seafile import fills `author` in, so this shows up on migrated
-                                    archive files, where the uploader is the archive account rather than the
-                                    person who actually wrote the notes. */}
-                                {document.author && !document.anonymous && (
-                                    <Fact icon={<PenLine aria-hidden="true" />} label={t('document.author')}>
-                                        {document.author}
-                                    </Fact>
-                                )}
-                                {document.createdAt && (
-                                    <Fact icon={<CalendarDays aria-hidden="true" />} label={t('document.date')}>
-                                        <span className="tabular">
-                                            {document.createdAt.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })}
-                                        </span>
-                                    </Fact>
-                                )}
-                                {document.fileSize && (
-                                    <Fact icon={<HardDrive aria-hidden="true" />}>
-                                        <span className="tabular" title={t('document.size')}>{formatFileSize(document.fileSize)}</span>
-                                    </Fact>
-                                )}
-                                {/* Download button and zips only: opening the preview here does not count. */}
-                                {document.downloadCount !== undefined && (
-                                    <Fact icon={<Download aria-hidden="true" />}>
-                                        <span className="tabular">
-                                            {t('document.downloads', {
-                                                count: document.downloadCount,
-                                                formatted: document.downloadCount.toLocaleString(locale),
-                                            })}
-                                        </span>
-                                    </Fact>
-                                )}
-                            </div>
-                        </div>
-                        {actions}
-                    </div>
+                    <DocumentHead
+                        key={document.id}
+                        document={document}
+                        comments={showAside ? undefined : comments}
+                        hasPdfCopy={hasPdfCopy}
+                        onOpenInBrowser={canOpenInline ? () => { void handleOpenInBrowser(); } : undefined}
+                    />
 
                     {document.underReview && (
                         <div className="mt-5">
@@ -379,7 +275,7 @@ export default function DocumentPreview({ id }: { id: string }) {
                     {/* The PDF viewer brings its own zoom bar and scroll area — it has to measure
                         and scroll the column itself — so it sits outside the padded box the other
                         preview kinds share. */}
-                    <div className="mt-6 overflow-hidden rounded-card border border-border bg-surface-muted">
+                    <div className="mt-4 overflow-hidden rounded-card border border-border bg-surface-muted">
                         {document.contentUrl && (isPdf || hasPdfCopy) ? (
                             <PDFViewer documentId={document.id} pdfCopy={hasPdfCopy} />
                         ) : (

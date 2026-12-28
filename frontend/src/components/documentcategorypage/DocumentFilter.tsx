@@ -13,6 +13,13 @@ interface DocumentFilterProps {
   onClearFilters: () => void;
   course?: Course;
   category?: DocumentCategory;
+  /** Behind the tag chips, which are the first filters: "More filters", without an icon. */
+  more?: boolean;
+}
+
+/** How many of the filters are in use. */
+export function countActiveFilters(filters: DocumentFilters): number {
+  return Object.values(filters).filter(value => value !== undefined && value !== '' && (!Array.isArray(value) || value.length > 0)).length;
 }
 
 const DocumentFilter: React.FC<DocumentFilterProps> = ({
@@ -20,16 +27,15 @@ const DocumentFilter: React.FC<DocumentFilterProps> = ({
   onFilterChange,
   onClearFilters,
   course,
-  category
+  category,
+  more = false,
 }) => {
   const { t } = useTranslation();
   const idPrefix = useId();
   const [tempFilters, setTempFilters] = useState<DocumentFilters>(filters);
 
-  const activeFilterCount = Object.values(filters).filter(value =>
-    value !== undefined && value !== '' &&
-    (Array.isArray(value) ? value.length > 0 : value !== false)
-  ).length;
+  // The chips beside "More filters" already show which tags are on.
+  const activeFilterCount = countActiveFilters(more ? { ...filters, tagIds: [], tagNames: [] } : filters);
   const hasActiveFilters = activeFilterCount > 0;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -76,10 +82,10 @@ const DocumentFilter: React.FC<DocumentFilterProps> = ({
                 setTempFilters(filters);
               }
             }}
-            className={`vtk-button vtk-button-sm ${hasActiveFilters ? 'border-info-border! bg-info-bg! text-info-text!' : ''}`}
+            className={`vtk-button vtk-button-sm vtk-button-ghost ${more ? 'h-7!' : ''} ${hasActiveFilters ? 'bg-info-bg! text-info-text!' : ''}`}
           >
-            <Filter size={16} className={hasActiveFilters ? 'text-info-text!' : ''} />
-            <span>{t('document.filter')}</span>
+            {!more && <Filter size={16} className={hasActiveFilters ? 'text-info-text!' : ''} />}
+            <span>{t(more ? 'document.more-filters' : 'document.filter')}</span>
             {hasActiveFilters && (
               <span className="rounded-full bg-sky-600 px-1.5 text-micro font-semibold leading-4 text-white tabular">
                 {activeFilterCount}

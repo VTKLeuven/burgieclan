@@ -42,7 +42,7 @@ export default function DocumentCategoryPage({ category, course }: DocumentCateg
 
                 <div className="mt-6 grid gap-8">
                     <FavoriteDocuments category={category} course={course} />
-                    <DocumentList category={category} course={course} />
+                    <DocumentList category={category} course={course} framed />
                 </div>
             </div>
         </>

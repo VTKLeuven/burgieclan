@@ -279,7 +279,6 @@
             "deselect-all": "Deselecteer alles",
             "clear-selection": "Selectie wissen",
             "favorites-see-all": "Bekijk alle favorieten",
-            "this-course": "Dit vak",
             "older-courses": "Vroeger gegeven als",
             "none-see-older": "Nog geen documenten onder deze code. Bekijk de vorige vakken hieronder.",
             "no-year": "Jaar onbekend",
@@ -465,6 +464,7 @@
         "creator": "Maker",
         "year": "Academiejaar",
         "tags": "Tags",
+        "solution": "Oplossing",
         "anonymous": "Anoniem",
         "under_review": "In behandeling",
         "approved": "Goedgekeurd",
@@ -483,9 +483,16 @@
             }
         },
         "sort-by": "Sorteer op",
-        "sort-ascending": "Oplopend",
-        "sort-descending": "Aflopend",
+        "order": {
+            "newest": "Nieuwste eerst",
+            "oldest": "Oudste eerst",
+            "name": "Op naam",
+            "creator": "Op maker",
+            "updated": "Laatst bijgewerkt",
+            "added": "Laatst toegevoegd"
+        },
         "filter": "Filter",
+        "more-filters": "Meer filters",
         "filters": "Filters",
         "clear-filters": "Filters wissen",
         "search-by-name": "Zoeken op naam",
@@ -533,8 +540,7 @@
         },
         "date": "Toegevoegd",
         "size": "Grootte",
-        "downloads_one": "{{formatted}} download",
-        "downloads_other": "{{formatted}} downloads",
+        "downloads": "Downloads",
         "votes": "Stemmen",
         "aside": {
             "show": "Zijpaneel tonen",
@@ -542,7 +548,7 @@
         },
         "details": "Details",
         "outdated": {
-            "flag": "Verouderd?",
+            "flag": "Verouderd melden",
             "flagged": "Gemeld als verouderd",
             "badge": "Mogelijk verouderd",
             "marker": "Mogelijk verouderd: meerdere mensen meldden dit document",

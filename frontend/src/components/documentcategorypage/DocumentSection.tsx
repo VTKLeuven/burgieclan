@@ -1,10 +1,10 @@
 import DocumentListItem from '@/components/documentcategorypage/DocumentListItem';
-import { Checkbox } from '@/components/ui/Checkbox';
 import Pagination from '@/components/ui/Pagination';
 import { apiGet, HydraCollection, isErrorResponse } from '@/hooks/useApi';
 import useRetrieveDocuments, { buildDocumentsQueryUrl, DocumentFilters, DocumentSortOptions } from '@/hooks/useRetrieveDocuments';
 import type { Course, Document, DocumentCategory, Tag } from '@/types/entities';
 import { convertToDocument } from '@/utils/convertToEntity';
+import { formatAcademicYear } from '@/utils/documentTitle';
 import ApiPrefetchLink from '@/components/ui/ApiPrefetchLink';
 import { Bone } from '@/components/loading/LoadingPage';
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
@@ -12,6 +12,15 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const ITEMS_PER_PAGE = 50;
+
+/** What the toolbar above a section needs to know about it. */
+export interface SectionToolbarState {
+    /** How many documents there are, over all pages; null while they load. */
+    total: number | null;
+    allSelected: boolean;
+    selectingAll: boolean;
+    onToggleSelectAll: () => void;
+}
 
 interface DocumentSectionProps {
     /** The courses whose documents this section lists, the first being the one it is about. */
@@ -32,7 +41,14 @@ interface DocumentSectionProps {
     onToggleSelect: (document: Document) => void;
     onSelectMany: (documents: Document[], select: boolean) => void;
     onTotal?: (total: number) => void;
-    onTags?: (tags: Tag[]) => void;
+    /** The tags of the documents on this page, how many documents those are, and how many there are in all. */
+    onTags?: (tags: Tag[], onPage: number, total: number) => void;
+    /** Tags every document here has: they tell nothing about one of them, so the rows leave them out. */
+    quietTagIds?: number[];
+    /** Something is selected: every row shows its box, and the section can be selected whole. */
+    selecting: boolean;
+    /** The bar above the documents of a section without a heading. */
+    toolbar?: (state: SectionToolbarState) => React.ReactNode;
     onParts?: (parts: string[]) => void;
     /** How many documents the section is known to hold, so its skeleton has the list's height. */
     expectedCount?: number;
@@ -41,37 +57,27 @@ interface DocumentSectionProps {
 /** Widths that vary from row to row, so the skeleton reads as a list of names. */
 const ROW_WIDTHS = ['52%', '38%', '61%', '44%', '57%', '35%', '48%', '41%'];
 
+const NO_TAGS: number[] = [];
+
+/** The year in the margin, its documents beside it; on a phone the year stands above them. */
+const YEAR_GROUP = 'sm:grid sm:grid-cols-[112px_minmax(0,1fr)]';
+
 /**
- * The list while it loads, row for row as it will be drawn (the bar with "select all", then a
- * row per document), so opening a folder slides open to its real height once and the documents
- * take the rows' place instead of pushing the page down after a spinner.
+ * The list while it loads, row for row as it will be drawn, so opening a folder slides open to
+ * its real height once and the documents take the rows' place instead of pushing the page down
+ * after a spinner.
  */
-function SectionSkeleton({ rows, yearHeader }: { rows: number; yearHeader: boolean }) {
+function SectionSkeleton({ rows, yearColumn }: { rows: number; yearColumn: boolean }) {
     return (
-        <div role="status" aria-busy="true">
+        <div role="status" aria-busy="true" className="divide-y divide-border">
             <span className="sr-only">Loading…</span>
-            <div className="flex h-10 items-center gap-3 border-b border-border bg-surface-muted px-4">
-                <Bone className="size-4 rounded-[4px]" />
-                <Bone className="h-3 w-20" />
-                <Bone className="ml-auto h-3 w-16" />
-            </div>
-            {yearHeader && (
-                <div className="flex h-[29px] items-center border-b border-border bg-surface px-4">
-                    <Bone className="h-3 w-20" />
+            {Array.from({ length: rows }, (_, index) => (
+                <div key={index} className="flex h-11 items-center gap-3.5 px-4">
+                    {yearColumn && <Bone className="hidden h-3.5 w-[84px] shrink-0 sm:block" />}
+                    <Bone className="h-3 w-8 shrink-0" />
+                    <Bone className="h-3.5" style={{ width: ROW_WIDTHS[index % ROW_WIDTHS.length] }} />
                 </div>
-            )}
-            <div className="vtk-rows">
-                {Array.from({ length: rows }, (_, index) => (
-                    <div key={index} className="flex min-h-[52px] items-center gap-3 px-4 py-2">
-                        <Bone className="h-6 w-9 shrink-0 rounded-[6px]" />
-                        <div className="min-w-0 flex-1">
-                            <Bone className="h-3.5" style={{ width: ROW_WIDTHS[index % ROW_WIDTHS.length] }} />
-                            <Bone className="mt-1.5 h-3 w-24" />
-                        </div>
-                        <Bone className="h-3 w-20 shrink-0" />
-                    </div>
-                ))}
-            </div>
+            ))}
         </div>
     );
 }
@@ -134,6 +140,9 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
     onTags,
     onParts,
     expectedCount,
+    quietTagIds = NO_TAGS,
+    selecting,
+    toolbar,
 }) => {
     const { t } = useTranslation();
     const contentId = useId();
@@ -197,9 +206,9 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
                     }
                 }
             }
-            onTags(tags);
+            onTags(tags, shown.length, Math.max(shown.length, totalItems > ITEMS_PER_PAGE ? totalItems : 0));
         }
-    }, [loading, shown, onTags]);
+    }, [loading, shown, totalItems, onTags]);
 
     useEffect(() => {
         // Report tagged parts only from unfiltered queries so active search/tag/part filters
@@ -225,10 +234,10 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
         : totalItems - (documents.length - deduped.length);
     const courseParts = courses[0]?.parts;
     const groups = useMemo(
-        () => (sort.field === 'year' ? groupByYear(shown) : [{ year: null, documents: shown }]),
+        () => (sort.field === 'year' ? groupByYear(shown) : []),
         [shown, sort.field],
     );
-    const showYearHeaders = sort.field === 'year';
+    const yearColumn = sort.field === 'year';
     const selectionPool = hasMultiplePages ? cachedAllSectionDocs : shown;
     const allSelected = selectionPool !== null && selectionPool.length > 0 && selectionPool.every(isSelected);
 
@@ -282,51 +291,40 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
         return null;
     }
 
+    const row = (document: Document) => (
+        <DocumentListItem
+            key={document.id}
+            document={document}
+            isSelected={isSelected(document)}
+            onToggleSelect={onToggleSelect}
+            selecting={selecting}
+            quietTagIds={quietTagIds}
+            showYear={!yearColumn}
+            courseBadge={courses.length > 1 && document.course?.id !== courses[0].id
+                ? document.course?.code
+                : undefined}
+            courseParts={document.course?.parts ?? courseParts}
+        />
+    );
+
     const body = loading ? (
-        <SectionSkeleton rows={Math.max(1, Math.min(expectedCount ?? 3, 8))} yearHeader={sort.field === 'year'} />
+        <SectionSkeleton rows={Math.max(1, Math.min(expectedCount ?? 3, 8))} yearColumn={yearColumn} />
     ) : shown.length === 0 ? (
-        <p className="vtk-empty m-0">{emptyMessage ?? t('course-page.documents.no-documents')}</p>
+        <p className="m-0 px-4 py-6 text-small text-fg-muted">{emptyMessage ?? t('course-page.documents.no-documents')}</p>
     ) : (
         <>
-            <div className="flex h-10 items-center gap-3 border-b border-border bg-surface-muted px-4">
-                <Checkbox
-                    label={allSelected ? t('course-page.documents.deselect-all') : t('course-page.documents.select-all')}
-                    checked={allSelected}
-                    disabled={selectingAll}
-                    onChange={() => { void handleToggleSelectAll(); }}
-                    className="my-0"
-                    labelClassName="text-small font-medium text-fg-muted"
-                />
-                <span className="ml-auto text-small text-fg-muted tabular">
-                    {shownTotal === 1
-                        ? t('course-page.document-count.one')
-                        : t('course-page.document-count.other', { count: shownTotal })}
-                </span>
+            <div className="divide-y divide-border">
+                {yearColumn
+                    ? groups.map((group, index) => (
+                        <div key={`${group.year ?? 'none'}-${index}`} className={YEAR_GROUP}>
+                            <h4 className={`m-0 pl-4 pt-3 sm:pb-3 ${group.year ? 'text-body leading-5 font-semibold text-fg tabular' : 'text-small leading-5 font-medium text-fg-muted'}`}>
+                                {group.year ? formatAcademicYear(group.year) : t('course-page.documents.no-year')}
+                            </h4>
+                            <div className="min-w-0 divide-y divide-border">{group.documents.map(row)}</div>
+                        </div>
+                    ))
+                    : shown.map(row)}
             </div>
-
-            {groups.map((group, index) => (
-                <div key={`${group.year ?? 'none'}-${index}`}>
-                    {showYearHeaders && (
-                        <h4 className="m-0 border-b border-border bg-surface px-4 py-1.5 text-small font-medium text-fg-muted tabular">
-                            {group.year ?? t('course-page.documents.no-year')}
-                        </h4>
-                    )}
-                    <div className="vtk-rows">
-                        {group.documents.map((document) => (
-                            <DocumentListItem
-                                key={document.id}
-                                document={document}
-                                isSelected={isSelected(document)}
-                                onToggleSelect={onToggleSelect}
-                                courseBadge={courses.length > 1 && document.course?.id !== courses[0].id
-                                    ? document.course?.code
-                                    : undefined}
-                                courseParts={document.course?.parts ?? courseParts}
-                            />
-                        ))}
-                    </div>
-                </div>
-            ))}
 
             {totalItems > ITEMS_PER_PAGE && (
                 <div className="border-t border-border px-4 py-3">
@@ -337,11 +335,21 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
     );
 
     if (!collapsible) {
-        return <div className="vtk-panel overflow-hidden">{body}</div>;
+        return (
+            <>
+                {toolbar?.({
+                    total: loading ? null : shownTotal,
+                    allSelected,
+                    selectingAll,
+                    onToggleSelectAll: () => { void handleToggleSelectAll(); },
+                })}
+                {body}
+            </>
+        );
     }
 
     return (
-        <section className="vtk-panel overflow-hidden">
+        <section className="border-t border-border">
             {/* The toggle and the link sit side by side: a link inside a button is not valid HTML. */}
             <div className="flex items-center">
             <button
@@ -349,7 +357,7 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
                 aria-expanded={open}
                 aria-controls={contentId}
                 onClick={() => setUserOpen(!open)}
-                className="group flex h-10 min-w-0 flex-1 items-center gap-2.5 px-4 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                className="group flex h-11 min-w-0 flex-1 items-center gap-2.5 px-4 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
             >
                 <ChevronRight
                     className={`size-4 shrink-0 text-fg-placeholder transition-transform duration-150 group-hover:text-icon ${open ? 'rotate-90' : ''}`}
@@ -364,10 +372,20 @@ const DocumentSection: React.FC<DocumentSectionProps> = ({
                     </span>
                 )}
             </button>
+            {open && selecting && !loading && (
+                <button
+                    type="button"
+                    onClick={() => { void handleToggleSelectAll(); }}
+                    disabled={selectingAll}
+                    className="vtk-button vtk-button-sm vtk-button-ghost shrink-0"
+                >
+                    {t(allSelected ? 'course-page.documents.deselect-all' : 'course-page.documents.select-all')}
+                </button>
+            )}
             {titleHref && (
                 <ApiPrefetchLink
                     href={titleHref}
-                    className="inline-flex h-10 shrink-0 items-center gap-1 px-3 text-small font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                    className="inline-flex h-11 shrink-0 items-center gap-1 px-3 text-small font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                     aria-label={titleLinkLabel}
                     title={titleLinkLabel}
                 >

@@ -1,102 +1,56 @@
+import type { DocumentSortOptions } from '@/hooks/useRetrieveDocuments';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from 'lucide-react';
-import React from 'react';
+import { ArrowUpDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-export type SortOption = {
-    field: string;
-    direction: 'asc' | 'desc';
-};
-
-export type SortableField = {
-    value: string;
-    label: string;
-};
+/** Every order with the direction people want it in, so choosing one is a single click. */
+const ORDERS: (DocumentSortOptions & { key: string })[] = [
+    { key: 'newest', field: 'year', direction: 'desc' },
+    { key: 'oldest', field: 'year', direction: 'asc' },
+    { key: 'name', field: 'name', direction: 'asc' },
+    { key: 'creator', field: 'creator.fullName', direction: 'asc' },
+    { key: 'updated', field: 'updatedAt', direction: 'desc' },
+    { key: 'added', field: 'createdAt', direction: 'desc' },
+];
 
 interface DocumentSortProps {
-    currentSort: SortOption;
-    onSortChange: (sort: SortOption) => void;
+    currentSort: DocumentSortOptions;
+    onSortChange: (sort: DocumentSortOptions) => void;
 }
 
-const DocumentSort: React.FC<DocumentSortProps> = ({ currentSort, onSortChange }) => {
+export default function DocumentSort({ currentSort, onSortChange }: DocumentSortProps) {
     const { t } = useTranslation();
-
-    const sortableFields: SortableField[] = [
-        { value: 'name', label: t('document.name') },
-        { value: 'creator.fullName', label: t('document.creator') },
-        { value: 'year', label: t('document.year') },
-        { value: 'updatedAt', label: t('document.update-date') },
-        { value: 'createdAt', label: t('document.create-date') },
-    ];
-
-    const toggleDirection = () => {
-        onSortChange({
-            field: currentSort.field,
-            direction: currentSort.direction === 'asc' ? 'desc' : 'asc'
-        });
-    };
-
-    const handleFieldChange = (field: string) => {
-        onSortChange({
-            field,
-            direction: currentSort.direction
-        });
-    };
-
-    const currentFieldLabel = sortableFields.find(f => f.value === currentSort.field)?.label || t('document.sort-by');
-
-    // Common button style to ensure consistent height
-    const buttonStyle = "h-8 flex items-center gap-1.5 border border-border-strong bg-surface px-2.5 text-body text-fg shadow-xs transition-colors hover:bg-surface-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus";
+    const current = ORDERS.find(
+        (order) => order.field === currentSort.field && order.direction === currentSort.direction,
+    ) ?? ORDERS[0];
 
     return (
-        <div className="relative">
-            <div className="flex items-center">
-                <Menu as="div" className="relative">
-                    <MenuButton
-                        className={`${buttonStyle} rounded-l-control`}
-                    >
-                        <ArrowUpDown size={16} className="text-icon" aria-hidden="true" />
-                        <span className="text-fg-muted">{t('document.sort-by')}</span>
-                        <span className="font-medium">{currentFieldLabel}</span>
-                        <ChevronDown size={14} className="text-icon" aria-hidden="true" />
-                    </MenuButton>
+        <Menu as="div" className="relative">
+            <MenuButton className="vtk-button vtk-button-sm vtk-button-ghost">
+                <ArrowUpDown size={16} aria-hidden="true" />
+                <span className="sr-only">{t('document.sort-by')}</span>
+                {t(`document.order.${current.key}`)}
+            </MenuButton>
 
-                    <MenuItems
-                        anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
-                        transition
-                        className="z-50 w-52 overflow-hidden rounded-card border border-border bg-surface p-1 shadow-popover transition duration-100 ease-out focus:outline-hidden data-closed:-translate-y-1 data-closed:opacity-0"
-                    >
-                        {sortableFields.map((field) => (
-                            <MenuItem key={field.value}>
-                                <button
-                                    type="button"
-                                    onClick={() => handleFieldChange(field.value)}
-                                    className={`block h-8 w-full rounded-[8px] px-2 text-left text-body data-focus:bg-neutral-150 ${
-                                        currentSort.field === field.value ? 'font-medium text-fg' : 'text-fg-secondary'
-                                    }`}
-                                >
-                                    {field.label}
-                                </button>
-                            </MenuItem>
-                        ))}
-                    </MenuItems>
-                </Menu>
-
-                <button
-                    type="button"
-                    onClick={toggleDirection}
-                    className={`${buttonStyle} -ml-px rounded-r-control px-2 text-icon`}
-                    title={currentSort.direction === 'asc' ? t('document.sort-ascending') : t('document.sort-descending')}
-                >
-                    {currentSort.direction === 'asc' ? (
-                        <ArrowUp size={16} />
-                    ) : (
-                        <ArrowDown size={16} />
-                    )}
-                </button>
-            </div>
-        </div>
+            <MenuItems
+                anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
+                transition
+                className="z-50 w-52 overflow-hidden rounded-card border border-border bg-surface p-1 shadow-popover transition duration-100 ease-out focus:outline-hidden data-closed:-translate-y-1 data-closed:opacity-0"
+            >
+                {ORDERS.map((order) => (
+                    <MenuItem key={order.key}>
+                        <button
+                            type="button"
+                            onClick={() => onSortChange({ field: order.field, direction: order.direction })}
+                            className={`block h-8 w-full rounded-[8px] px-2 text-left text-body data-focus:bg-neutral-150 ${
+                                order === current ? 'font-medium text-fg' : 'text-fg-secondary'
+                            }`}
+                        >
+                            {t(`document.order.${order.key}`)}
+                        </button>
+                    </MenuItem>
+                ))}
+            </MenuItems>
+        </Menu>
     );
-};
-
-export default DocumentSort;
+}

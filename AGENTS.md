@@ -284,8 +284,8 @@ Zenstruck Browser. DAMA rolls the database back between tests.
   `tailwind.config.js`. A `vtk-*` component layer lives in that file; Tailwind utilities override those classes
   because `@layer utilities` comes after `@layer components`.
 - **House colours** (`#0f1a36`, `#ffd23f`, `#e6ecf5`) come in through a few shared pieces: `scenery/PageBand` (the band
-  with Leuven drawn as inline SVG, `scenery/leuven.ts`) on top of a main page, `ui/SymbolBand` on course, programme and
-  module pages, `ui/ColorTile` (courses) and `ui/ProgramTile` (programmes) in a `ui/TileGrid` (which picks the number
+  with Leuven drawn as inline SVG, `scenery/leuven.ts`) on top of a main page, `ui/SymbolHead` (a yellow square
+  with the symbol, no band) on course, programme and module pages, `ui/ColorTile` (courses) and `ui/ProgramTile` (programmes) in a `ui/TileGrid` (which picks the number
   of columns that fills the last row) and `ui/IconTile`. The tiles use the house colours in pastel (`--color-pastel-*`),
   as full navy and yellow are too loud on the white panel. A programme gets its drawing from its name too, by the rules
   in `scenery/programmes.ts`; one no rule knows gets gears. A course gets its symbol from its title, by the keyword rules in `utils/courseSymbol.ts` (the first rule that fits wins, so narrow ones stand above broad ones); nothing is
@@ -293,9 +293,14 @@ Zenstruck Browser. DAMA rolls the database back between tests.
 - **The sky over Leuven** follows the clock on every page with a band (`scenery/useLeuvenSky.ts`): day, dusk from six in
   the evening until six in the morning (`.scene-night`), always night in dark mode, and snow from 1 December to 20 January,
   every year. The colours are the `--scene-*` variables in `globals.css`; `PageBand` and `scenery/SkyPanel` (a band without
-  a drawing: `SymbolBand`, the skeletons) set the classes themselves. Each drawing in `leuven.ts` comes in layers, so that
+  a drawing: the skeletons) set the classes themselves. Each drawing in `leuven.ts` comes in layers, so that
   snow falls between them (`Snowfall.tsx`). The snow lying on the roofs is generated from the drawings (`snowCaps.ts`): run
   `npm run snow:caps` after changing them.
+- **Lists of documents** (`documentcategorypage/`, in a folder on the course page and on the folder's own page): the year once
+  in the margin, one line per document. A tag that every document in the folder has (three or more) is left out of the rows
+  and the filter chips (`tagsOnEvery` in `DocumentList.tsx`), and "(Oplossing)" in a name or the tag Oplossing becomes a label
+  (`utils/documentTitle.ts`). Votes, favourite and download take the place of the tags on hover. On a document's own page the
+  title and one line of buttons stand above the preview (`DocumentHead.tsx`); the facts are behind "Details".
 - **Blokken uses the full width of the page**: `blokken/Layout.tsx` has `Columns` (the page on the left, what goes with it on
   the right) and `Halves`. Below `xl` everything is one column, as in the app.
 - **The planner's "Samen blokken" hours** are asked by the server while it sends the page (`startRead` in
