@@ -4,8 +4,9 @@
 import { addDays, shortDay, weekdayName, weekdayOf } from '../time';
 import type { BlokView } from './model';
 
-/** The light theme's --color-course-1 … 12 in globals.css; print has no dark mode. */
-const COURSE_HEX = ['#1d5fd1', '#c2510c', '#1a8a3c', '#7c3aed', '#a3229a', '#0f7c8c', '#a3372a', '#3f4fb8', '#4d7c0f', '#0369a1', '#9333ea', '#047857'];
+/** The light theme's --color-course-1 … 12 in globals.css and their marks; print has no dark mode. */
+const COURSE_HEX = ['#ddebfd', '#fae4ce', '#daf0ec', '#e6e4fb', '#fceeb5', '#f7e1eb', '#e1f1d3', '#d3dcf2', '#fbdcd6', '#d5f0f7', '#f1dff8', '#eeeccb'];
+const COURSE_MARK_HEX = ['#8bbbed', '#e5a570', '#83c2b7', '#a29cea', '#d2ab48', '#e09fbf', '#98c172', '#7f93c9', '#e48f80', '#72bcd1', '#c193d9', '#b5ad5c'];
 const INK: Rgb = [24, 24, 27];
 const MUTED: Rgb = [113, 113, 122];
 const LINE: Rgb = [228, 228, 231];
@@ -77,7 +78,7 @@ export async function blokPdf(view: BlokView, locale: string, labels: BlokPdfLab
         const w = Math.min(maxW, doc.getTextWidth(shown) + 4);
         fill(colour ?? NEUTRAL);
         doc.roundedRect(x, y - 3.4, w, 4.8, 1.2, 1.2, 'F');
-        text(colour ? [255, 255, 255] : INK);
+        text(INK);
         doc.text(shown, x + 2, y);
     };
 
@@ -107,7 +108,7 @@ export async function blokPdf(view: BlokView, locale: string, labels: BlokPdfLab
             const x = margin + (i % 2) * colW;
             const rowY = y + Math.floor(i / 2) * 6;
             const exam = c.exam!;
-            fill(rgb(COURSE_HEX[c.colour % COURSE_HEX.length]));
+            fill(rgb(COURSE_MARK_HEX[c.colour % COURSE_MARK_HEX.length]));
             doc.roundedRect(x, rowY - 3, 3, 3, 0.6, 0.6, 'F');
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(9);
@@ -171,15 +172,16 @@ export async function blokPdf(view: BlokView, locale: string, labels: BlokPdfLab
         doc.setFontSize(9);
         for (const exam of day.exams) {
             const colour = colourOf(exam.subject) ?? rgb(COURSE_HEX[0]);
+            const mark = rgb(COURSE_MARK_HEX[(view.course(exam.subject)?.colour ?? 0) % COURSE_MARK_HEX.length]);
             const what = `${labels.exam}${exam.time ? ` · ${exam.time}` : ''}`;
             rows.push({
                 kind: 'exam',
                 height: 7,
                 lines: [what],
                 draw: (top) => {
-                    fill(tint(colour, 0.85));
+                    fill(tint(colour, 0.6));
                     doc.rect(col.course - 2, top, right - col.course + 2, 7, 'F');
-                    fill(colour);
+                    fill(mark);
                     doc.rect(col.course - 2, top, 1, 7, 'F');
                     pill(nameOf(exam.subject, exam.subjectLabel), colour, col.course, top + 4.7, col.what - col.course - 3);
                     doc.setFont('helvetica', 'bold');

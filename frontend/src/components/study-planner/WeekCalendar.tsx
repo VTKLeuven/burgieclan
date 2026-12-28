@@ -271,7 +271,7 @@ export default function WeekCalendar({
                                     <span
                                         className={cn(
                                             'inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-body font-semibold tabular',
-                                            today ? 'bg-tile-yellow text-on-tile-yellow' : 'text-fg',
+                                            today ? 'bg-pastel-yellow-panel text-on-tile-soft' : 'text-fg',
                                         )}
                                     >
                                         {Number(d.slice(8))}
@@ -372,7 +372,7 @@ export default function WeekCalendar({
                                                         onClick={() => setBlokDay(item.date)}
                                                         aria-label={`${t('study_planner.block.exam')} ${name}, ${item.exam.time}–${end}`}
                                                         style={{ ...box, ...courseStyle(course?.colour ?? 0) }}
-                                                        className="plan-course-solid absolute flex flex-col items-stretch justify-start overflow-hidden rounded-[7px] px-2 py-1 text-left transition-[filter] hover:brightness-110"
+                                                        className="plan-course-exam absolute flex flex-col items-stretch justify-start overflow-hidden rounded-[7px] px-2 py-1 text-left transition-[filter] hover:brightness-[0.97]"
                                                     >
                                                         <span className="flex items-center gap-1 text-caption font-semibold tabular opacity-90">
                                                             <GraduationCap className="size-3.5" aria-hidden="true" />
@@ -604,7 +604,7 @@ function BlokCell({
                     type="button"
                     onClick={onOpen}
                     style={courseStyle(view.course(exam.subject)?.colour ?? 0)}
-                    className="plan-course-solid flex min-w-0 items-center gap-1 rounded-[6px] px-2 py-1 text-left text-caption font-semibold hover:brightness-110"
+                    className="plan-course-exam flex min-w-0 items-center gap-1 rounded-[6px] px-2 py-1 text-left text-caption font-semibold hover:brightness-[0.97]"
                 >
                     <GraduationCap className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="truncate">{label(exam.subject, exam.subjectLabel)}</span>
@@ -633,7 +633,7 @@ function BlokCell({
                             disabled={api.busy}
                             onChange={(e) => void api.run({ op: 'taskDone', id: task.id, value: e.target.checked })}
                             aria-label={name && title ? `${name}: ${title}` : name || title}
-                            className="mt-0.5 size-3.5 shrink-0 cursor-pointer accent-white"
+                            className="mt-0.5 size-3.5 shrink-0 cursor-pointer accent-primary"
                         />
                         <button type="button" onClick={onOpen} className={cn('min-w-0 flex-1 text-left leading-snug', task.done && 'line-through')}>
                             {name && <span className="block truncate font-semibold">{name}</span>}

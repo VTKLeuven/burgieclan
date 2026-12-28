@@ -61,12 +61,12 @@ export function TotalsRow({ totals }: { totals: Totals }) {
     );
 }
 
-/** Ticked off (dark) and to catch up (orange) as parts of all sessions of a course. */
+/** Ticked off (blue) and to catch up (raspberry) as parts of all sessions of a course. */
 function ProgressBar({ row }: { row: CourseRow }) {
     const total = row.sessions.length || 1;
     return (
         <span aria-hidden="true" className="flex h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-neutral-150">
-            <span className="bg-primary" style={{ width: `${(row.done / total) * 100}%` }} />
+            <span className="bg-plan-lecture-fill" style={{ width: `${(row.done / total) * 100}%` }} />
             <span className="bg-plan-catchup-fill" style={{ width: `${(row.missed / total) * 100}%` }} />
         </span>
     );

@@ -189,23 +189,22 @@
   --color-tag-grey-border: #c4c5cd;
   --color-tag-grey-text: #52525b;
 
-  /* Study planner session kinds, in the house colours: lectures light blue, practicals and
-     exercise sessions yellow, everything else white. Pale for a block, solid (`fill`) once ticked
-     off in the overview; on the week view what you attended turns navy, whatever its kind. */
-  --color-plan-lecture-bg: #e6ecf5;
-  --color-plan-lecture-border: #b4c4e0;
-  --color-plan-lecture-text: #2b3550;
-  --color-plan-lecture-fill: #0f1a36;
-  --color-plan-lecture-on-fill: #ffffff;
-  --color-plan-practice-bg: #c8d6ee;
-  --color-plan-practice-border: #93abd6;
-  --color-plan-practice-text: #24345c;
-  --color-plan-practice-fill: #5b7bbf;
-  --color-plan-practice-on-fill: #ffffff;
-  --color-plan-other-bg: #ffffff;
-  --color-plan-other-border: #b4bdd0;
-  --color-plan-other-text: #4d5770;
-  --color-plan-other-fill: #b5c5e2;
+  /* Study planner session kinds, in pastel: lectures blue, practicals and exercise sessions peach,
+     everything else mint. Pale for a block, the deeper `fill` once ticked off in the overview. */
+  --color-plan-lecture-bg: #ddebfd;
+  --color-plan-lecture-border: #a9cdf3;
+  --color-plan-lecture-text: #24456b;
+  --color-plan-lecture-fill: #8bbbed;
+  --color-plan-lecture-on-fill: #0f1a36;
+  --color-plan-practice-bg: #fae4ce;
+  --color-plan-practice-border: #efc39c;
+  --color-plan-practice-text: #6b431d;
+  --color-plan-practice-fill: #e5a570;
+  --color-plan-practice-on-fill: #0f1a36;
+  --color-plan-other-bg: #daf0ec;
+  --color-plan-other-border: #a8d6ce;
+  --color-plan-other-text: #24544c;
+  --color-plan-other-fill: #83c2b7;
   --color-plan-other-on-fill: #0f1a36;
 
   /* What is past and not ticked off ("in te halen"): a raspberry that stands apart from the
@@ -213,7 +212,7 @@
   --color-plan-catchup-bg: #fdf0f6;
   --color-plan-catchup-border: #f5bdd5;
   --color-plan-catchup-text: #a3245a;
-  --color-plan-catchup-fill: #d6407a;
+  --color-plan-catchup-fill: #db6f98;
 
 
   /* Legacy names, remapped onto the palette above. */
@@ -276,31 +275,40 @@
 }
 
 :root {
-  /* One colour per course in the block planner, handed out in order (components/study-planner/
-     block/colors.ts). Only the solid tone is defined; the pale block, its edge and its text are
-     mixed from it with the surface and the text colour (.plan-course-* below), so dark mode only
-     needs eight lighter tones. Outside @theme on purpose: no utility uses them, and Tailwind
-     leaves out the theme variables no utility uses. */
   /* The line between rows of a raised list (.vtk-list). Here, not in @theme: only CSS reads it. */
   --color-divider-raised: #d3dbea;
   --divider-raised-width: 1px;
 
-  /* Twelve hues (a blok can have more than eight exams), in an order where neighbours never look
-     alike: courses get them by exam date, so the next exam is always another colour. No pink: that
-     is "to catch up"; no brown, it looked muddy. Dark enough for white text on an exam. */
-  --color-course-1: #1d5fd1;
-  --color-course-2: #c2510c;
-  --color-course-3: #1a8a3c;
-  --color-course-4: #7c3aed;
-  --color-course-5: #a3229a;
-  --color-course-6: #0f7c8c;
-  --color-course-7: #a3372a;
-  --color-course-8: #3f4fb8;
-  --color-course-9: #4d7c0f;
-  --color-course-10: #0369a1;
-  --color-course-11: #9333ea;
-  --color-course-12: #047857;
-  --color-on-course: #ffffff;
+  /* Twelve pastels (a blok can have more than eight exams), in an order where neighbours never look
+     alike: courses get them by exam date, so the next exam is always another colour. Each has a
+     `mark`, the same hue a good step deeper, for what is too small to be pale: a dot, a square, the
+     edge of an exam. The PDF roster has a copy (study-planner/block/blokPdf.ts). Outside
+     @theme on purpose: no utility uses them, and Tailwind leaves out the variables no utility uses. */
+  --color-course-1: #ddebfd;
+  --color-course-1-mark: #8bbbed;
+  --color-course-2: #fae4ce;
+  --color-course-2-mark: #e5a570;
+  --color-course-3: #daf0ec;
+  --color-course-3-mark: #83c2b7;
+  --color-course-4: #e6e4fb;
+  --color-course-4-mark: #a29cea;
+  --color-course-5: #fceeb5;
+  --color-course-5-mark: #d2ab48;
+  --color-course-6: #f7e1eb;
+  --color-course-6-mark: #e09fbf;
+  --color-course-7: #e1f1d3;
+  --color-course-7-mark: #98c172;
+  --color-course-8: #d3dcf2;
+  --color-course-8-mark: #7f93c9;
+  --color-course-9: #fbdcd6;
+  --color-course-9-mark: #e48f80;
+  --color-course-10: #d5f0f7;
+  --color-course-10-mark: #72bcd1;
+  --color-course-11: #f1dff8;
+  --color-course-11-mark: #c193d9;
+  --color-course-12: #eeeccb;
+  --color-course-12-mark: #b5ad5c;
+  --color-on-course: #0f1a36;
 
   /* Kept for the few places that read them as plain custom properties. */
   --ink: #0a0f1f;
@@ -462,39 +470,52 @@
   --color-tag-grey-border: #36363c;
   --color-tag-grey-text: #d0d0d5;
 
-  --color-plan-lecture-bg: #1e2740;
-  --color-plan-lecture-border: #3a4a78;
-  --color-plan-lecture-text: #c3cde2;
-  --color-plan-lecture-fill: #4a63ad;
-  --color-plan-practice-bg: #2f4275;
-  --color-plan-practice-border: #5871b3;
-  --color-plan-practice-text: #d6e0f5;
-  --color-plan-practice-fill: #93aeea;
+  --color-plan-lecture-bg: #243349;
+  --color-plan-lecture-border: #3f5f86;
+  --color-plan-lecture-text: #d3e3f7;
+  --color-plan-lecture-fill: #6f9fd6;
+  --color-plan-lecture-on-fill: #0f1a36;
+  --color-plan-practice-bg: #46342a;
+  --color-plan-practice-border: #7a5a42;
+  --color-plan-practice-text: #f3dcc8;
+  --color-plan-practice-fill: #d99c6b;
   --color-plan-practice-on-fill: #0f1a36;
-  --color-plan-other-bg: #222327;
-  --color-plan-other-border: #6f6f78;
-  --color-plan-other-text: #c5c6cc;
-  --color-plan-other-fill: #5b6378;
-  --color-plan-other-on-fill: #ffffff;
+  --color-plan-other-bg: #203733;
+  --color-plan-other-border: #3f6f68;
+  --color-plan-other-text: #cdeae5;
+  --color-plan-other-fill: #6fb5a9;
+  --color-plan-other-on-fill: #0f1a36;
 
   --color-plan-catchup-bg: rgb(214 64 122 / 0.16);
   --color-plan-catchup-border: rgb(245 130 180 / 0.38);
   --color-plan-catchup-text: #f7a8c9;
-  --color-plan-catchup-fill: #e0598f;
+  --color-plan-catchup-fill: #e28bb0;
 
-  --color-course-1: #5b9bf0;
-  --color-course-2: #f08a3c;
-  --color-course-3: #4cbf6a;
-  --color-course-4: #a685f5;
-  --color-course-5: #dd72d2;
-  --color-course-6: #3cb8c8;
-  --color-course-7: #e0705e;
-  --color-course-8: #8190ea;
-  --color-course-9: #9acd4c;
-  --color-course-10: #45b0ea;
-  --color-course-11: #c084fc;
-  --color-course-12: #34c08f;
-  --color-on-course: #16161a;
+  --color-course-1: #243349;
+  --color-course-1-mark: #7fb0e6;
+  --color-course-2: #46342a;
+  --color-course-2-mark: #e0a472;
+  --color-course-3: #21403c;
+  --color-course-3-mark: #7cc4b7;
+  --color-course-4: #35315a;
+  --color-course-4-mark: #a9a3f0;
+  --color-course-5: #443a20;
+  --color-course-5-mark: #d9b654;
+  --color-course-6: #47303d;
+  --color-course-6-mark: #e3a0c1;
+  --color-course-7: #2f4026;
+  --color-course-7-mark: #9cc778;
+  --color-course-8: #2c385c;
+  --color-course-8-mark: #8da2dc;
+  --color-course-9: #4a2f2b;
+  --color-course-9-mark: #e8988a;
+  --color-course-10: #1f3f49;
+  --color-course-10-mark: #74c2d8;
+  --color-course-11: #3f2e4b;
+  --color-course-11-mark: #c99be0;
+  --color-course-12: #3d3b22;
+  --color-course-12-mark: #c2ba66;
+  --color-on-course: #e6ecf5;
 
   /* Legacy names. `vtk-ink` was the darkest text and `vtk-paper` the canvas, so a chip that
      paints `bg-vtk-ink text-vtk-paper` simply inverts and still reads. */
@@ -663,21 +684,18 @@
 }
 
 @layer components {
-  /* A course in the block planner; the element sets --course to one of --color-course-N. */
-  .plan-course-block {
-    background-color: color-mix(in oklab, var(--course) 13%, var(--color-surface));
-    border-color: color-mix(in oklab, var(--course) 42%, var(--color-surface));
-    color: color-mix(in oklab, var(--course) 55%, var(--color-fg));
-  }
-  .plan-course-text {
-    color: color-mix(in oklab, var(--course) 55%, var(--color-fg));
-  }
+  /* A course in the block planner; the element sets --course and --course-mark (`courseStyle`). */
   .plan-course-fill {
-    background-color: var(--course);
+    background-color: var(--course-mark);
   }
-  /* An exam: the course's colour itself, with text that reads on it. */
   .plan-course-solid {
     background-color: var(--course);
+    color: var(--color-on-course);
+  }
+  /* An exam: an edge as well, so it stands out between the tasks and the lessons. */
+  .plan-course-exam {
+    background-color: var(--course);
+    box-shadow: inset 0 0 0 1.5px var(--course-mark);
     color: var(--color-on-course);
   }
 

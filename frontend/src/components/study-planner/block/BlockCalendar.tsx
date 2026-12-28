@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { dayMonth, shortDay, weekdayName } from '../time';
 import { courseStyle, duration, monthWeeks, shiftMonth, type BlokView } from './model';
 
-/** A task as a dot, as in the VTK app: the course's colour while to do, grey once done, raspberry when to catch up. */
+/** A task as a dot, as in the VTK app: the course's colour while to do, grey once done, a raspberry ring when to catch up. */
 function dotClass(done: boolean, missed: boolean): string {
     if (done) return 'bg-border-strong';
-    if (missed) return 'bg-plan-catchup-fill';
+    if (missed) return 'border-2 border-plan-catchup-fill bg-surface';
     return 'plan-course-fill';
 }
 
@@ -60,7 +60,7 @@ export default function BlockCalendar({
                         {t('study_planner.block.legend_done')}
                     </li>
                     <li className="inline-flex items-center gap-1.5">
-                        <span aria-hidden="true" className="size-2.5 rounded-full bg-plan-catchup-fill" />
+                        <span aria-hidden="true" className="size-2.5 rounded-full border-2 border-plan-catchup-fill bg-surface" />
                         {t('study_planner.block.missed')}
                     </li>
                 </ul>
@@ -107,7 +107,7 @@ export default function BlockCalendar({
                                 <span
                                     key={exam.id}
                                     style={courseStyle(view.course(exam.subject)?.colour ?? 0)}
-                                    className="plan-course-solid flex min-w-0 items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11px] leading-4 font-semibold"
+                                    className="plan-course-exam flex min-w-0 items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11px] leading-4 font-semibold"
                                 >
                                     <GraduationCap className="size-3 shrink-0" aria-hidden="true" />
                                     <span className="truncate">{view.course(exam.subject)?.label ?? exam.subjectLabel}</span>

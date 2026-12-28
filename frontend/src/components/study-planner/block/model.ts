@@ -9,9 +9,10 @@ import { addDays, daysBetween, mondayOf } from '../time';
 /** As many colours as globals.css defines (--color-course-1 … 12). */
 const COURSE_COLOURS = 12;
 
-/** Sets --course for the .plan-course-* classes. */
+/** Sets --course (pale) and --course-mark (deeper) for the .plan-course-* classes. */
 export function courseStyle(colour: number): CSSProperties {
-    return { '--course': `var(--color-course-${(colour % COURSE_COLOURS) + 1})` } as CSSProperties;
+    const name = `--color-course-${(colour % COURSE_COLOURS) + 1}`;
+    return { '--course': `var(${name})`, '--course-mark': `var(${name}-mark)` } as CSSProperties;
 }
 
 /** The link to KU Leuven's library seat reservations. */

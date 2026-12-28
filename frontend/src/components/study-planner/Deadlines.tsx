@@ -157,7 +157,7 @@ function EntryRow({
                     // Yellow for the coming week, as on the rest of the site: what is now.
                     entry.done
                         ? 'bg-surface-muted text-fg-muted'
-                        : days >= 0 && days <= 7 ? 'bg-tile-yellow text-on-tile-yellow' : 'bg-tile-soft text-on-tile-soft',
+                        : days >= 0 && days <= 7 ? 'bg-pastel-yellow-panel text-on-tile-soft' : 'bg-tile-soft text-on-tile-soft',
                 )}
             >
                 <span className="text-micro font-semibold opacity-75">{weekdayName(entry.date, locale, true)}</span>

@@ -89,7 +89,7 @@ export default function DayDetails({
                                 <li
                                     key={exam.id}
                                     style={courseStyle(view.course(exam.subject)?.colour ?? 0)}
-                                    className="plan-course-solid flex items-center gap-3 rounded-control px-3 py-2.5"
+                                    className="plan-course-exam flex items-center gap-3 rounded-control px-3 py-2.5"
                                 >
                                     <GraduationCap className="size-4 shrink-0" aria-hidden="true" />
                                     <span className="min-w-0 flex-1 text-body font-semibold">
@@ -100,7 +100,7 @@ export default function DayDetails({
                                         type="button"
                                         onClick={() => setExamForm({ date, id: exam.id })}
                                         aria-label={t('study_planner.block.day.edit_exam')}
-                                        className="inline-flex size-7 items-center justify-center rounded-full hover:bg-white/15"
+                                        className="inline-flex size-7 items-center justify-center rounded-full hover:bg-fg/10"
                                     >
                                         <Pencil className="size-3.5" aria-hidden="true" />
                                     </button>
@@ -109,7 +109,7 @@ export default function DayDetails({
                                         disabled={busy}
                                         onClick={() => void run({ op: 'deleteExam', id: exam.id })}
                                         aria-label={t('study_planner.block.day.delete_exam')}
-                                        className="inline-flex size-7 items-center justify-center rounded-full hover:bg-white/15"
+                                        className="inline-flex size-7 items-center justify-center rounded-full hover:bg-fg/10"
                                     >
                                         <Trash2 className="size-3.5" aria-hidden="true" />
                                     </button>
