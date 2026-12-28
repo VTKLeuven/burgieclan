@@ -33,7 +33,7 @@ export function LandmarkPicker({ overview, onChange, onDone }: { overview: AppSt
     const { showToast } = useToast();
     const [busy, setBusy] = useState(false);
 
-    const choose = async (key: AppStudyLandmarkKey) => {
+    const choose = async (key: AppStudyLandmarkKey | null) => {
         if (key === overview.landmark) return onDone();
         setBusy(true);
         try {
@@ -81,6 +81,12 @@ export function LandmarkPicker({ overview, onChange, onDone }: { overview: AppSt
                     );
                 })}
             </div>
+            {/* Whoever only came to look has to be able to go back to none. */}
+            {overview.landmark ? (
+                <button type="button" className="vtk-button self-center" disabled={busy} onClick={() => void choose(null)}>
+                    {t('Geen bouwwerk', 'No landmark')}
+                </button>
+            ) : null}
         </>
     );
 }
