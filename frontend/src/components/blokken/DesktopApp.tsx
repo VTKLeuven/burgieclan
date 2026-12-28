@@ -2,18 +2,22 @@
 
 import { cn } from '@/lib/utils';
 import { useIsMac } from '@/hooks/useIsMac';
-import { Download, X } from 'lucide-react';
+import { ChevronDown, Download, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 import { getPref, setPref } from './groups';
 import { blokLanguage, t } from './lib/lang';
 
 /** The newest release; the names of the files stay the same, so a new version needs no change here. */
 const RELEASE = 'https://github.com/VTKLeuven/blokken-app/releases/latest/download';
-const FILES = { mac: `${RELEASE}/Blokken.dmg`, windows: `${RELEASE}/Blokken-Setup.exe` };
-type System = keyof typeof FILES;
+const FILES = { mac: `${RELEASE}/Blokken.dmg`, windows: `${RELEASE}/Blokken-Setup.exe`, deb: `${RELEASE}/Blokken.deb`, rpm: `${RELEASE}/Blokken.rpm` };
+type File = keyof typeof FILES;
+type System = 'mac' | 'windows' | 'linux';
 
 const PREF = 'desktop-app';
 const listeners = new Set<() => void>();
+const never = () => () => {};
+// Android calls itself Linux too, but cannot install this.
+const onLinux = () => /linux/i.test(navigator.platform) && !/android/i.test(navigator.userAgent);
 const subscribe = (listener: () => void) => {
     listeners.add(listener);
     return () => void listeners.delete(listener);
@@ -25,20 +29,36 @@ function show(open: boolean) {
 }
 
 /**
- * Blokken for Mac and Windows (December 2026): the same session, group and city, in the menu bar or next to the clock.
+ * Blokken for Mac, Windows and Linux (December 2026): the same session, group and city, in the menu bar or next to the clock.
  * It can do what a browser cannot: keep apps and websites closed while you study, which is what earns bricks.
  *
  * On top of the page as long as you are not studying, and gone once you close it; `DesktopAppLink` brings it back. Not
- * on a phone, where there is nothing to install.
+ * on a phone, where there is nothing to install. A browser does not say which Linux it runs on, so there you choose.
  */
 export function DesktopApp({ studying }: { studying: boolean }) {
     const pref = useSyncExternalStore(subscribe, () => getPref(PREF), () => 'closed');
     const isMac = useIsMac();
-    const [started, setStarted] = useState<System | null>(null);
+    const isLinux = useSyncExternalStore(never, onLinux, () => false);
+    const [started, setStarted] = useState<File | null>(null);
+    const [linux, setLinux] = useState(false);
     if (pref === 'closed' || (studying && pref !== 'open')) return null;
 
     // Yours first.
-    const systems: System[] = isMac ? ['mac', 'windows'] : ['windows', 'mac'];
+    const systems: System[] = isLinux ? ['linux', 'windows', 'mac'] : isMac ? ['mac', 'windows', 'linux'] : ['windows', 'mac', 'linux'];
+    const download = (file: File, label: string) => (
+        <a
+            key={file}
+            href={FILES[file]}
+            onClick={() => {
+                setStarted(file);
+                if (file === 'mac' || file === 'windows') setLinux(false);
+            }}
+            className="vtk-button"
+        >
+            <Download className="size-4" aria-hidden="true" />
+            {label}
+        </a>
+    );
     return (
         <section aria-labelledby="desktop-app" className="vtk-card relative mb-4 flex items-center gap-5 pr-12 max-sm:hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -54,12 +74,32 @@ export function DesktopApp({ studying }: { studying: boolean }) {
                     )}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {systems.map((system) => (
-                        <a key={system} href={FILES[system]} onClick={() => setStarted(system)} className="vtk-button">
-                            <Download className="size-4" aria-hidden="true" />
-                            {system === 'mac' ? t('Download voor Mac', 'Download for Mac') : t('Download voor Windows', 'Download for Windows')}
-                        </a>
-                    ))}
+                    {systems.map((system) =>
+                        system === 'mac' ? (
+                            download('mac', t('Download voor Mac', 'Download for Mac'))
+                        ) : system === 'windows' ? (
+                            download('windows', t('Download voor Windows', 'Download for Windows'))
+                        ) : (
+                            <button
+                                key="linux"
+                                type="button"
+                                onClick={() => {
+                                    setLinux(!linux);
+                                    setStarted(null);
+                                }}
+                                aria-expanded={linux}
+                                aria-controls="desktop-app-linux"
+                                className="vtk-button"
+                            >
+                                {t('Download voor Linux', 'Download for Linux')}
+                                <ChevronDown className={cn('size-4', linux && 'rotate-180')} aria-hidden="true" />
+                            </button>
+                        ),
+                    )}
+                </div>
+                <div id="desktop-app-linux" hidden={!linux} className={linux ? 'mt-2 flex flex-wrap items-center gap-2' : undefined}>
+                    {download('deb', 'Ubuntu, Debian, Mint (.deb)')}
+                    {download('rpm', 'Fedora (.rpm)')}
                 </div>
                 <p role="status" className={cn('m-0 mt-2 text-small', started ? 'text-fg' : 'text-fg-muted')}>
                     {started === 'mac'
@@ -69,7 +109,18 @@ export function DesktopApp({ studying }: { studying: boolean }) {
                                 'Open het bestand. Houdt Windows het tegen, kies dan "Meer informatie" en "Toch uitvoeren": het kent de app nog niet. Daarna staat het schild van VTK naast de klok.',
                                 'Open the file. If Windows stops it, choose "More info" and "Run anyway": it does not know the app yet. The VTK shield then appears next to the clock.',
                             )
-                          : t('Voor macOS 14 of nieuwer en Windows 10 of 11.', 'For macOS 14 or newer and Windows 10 or 11.')}
+                          : started ? (
+                              <>
+                                  {t('Open een terminal in de map met het bestand en installeer het met ', 'Open a terminal in the folder with the file and install it with ')}
+                                  <code className="font-mono text-fg">{started === 'deb' ? 'sudo apt install ./Blokken.deb' : 'sudo dnf install ./Blokken.rpm'}</code>
+                                  {t(
+                                      '. Open Blokken daarna uit je menu. Op GNOME, zoals in de gewone Ubuntu en Fedora, zet je daar de extensie aan om ook apps dicht te houden.',
+                                      '. Then open Blokken from your menu. On GNOME, as in regular Ubuntu and Fedora, turn on the extension there to keep apps closed too.',
+                                  )}
+                              </>
+                          ) : linux
+                            ? t('Voor een 64-bit pc. Apps dichthouden op GNOME kan vanaf versie 45, dus vanaf Ubuntu 24.04.', 'For a 64-bit PC. Keeping apps closed on GNOME needs version 45, so Ubuntu 24.04 or newer.')
+                            : t('Voor macOS 14 of nieuwer, Windows 10 of 11, en Linux.', 'For macOS 14 or newer, Windows 10 or 11, and Linux.')}
                 </p>
             </div>
             <button type="button" onClick={() => show(false)} className="vtk-icon-button absolute top-3 right-3" aria-label={t('Sluiten', 'Close')}>
@@ -81,7 +132,7 @@ export function DesktopApp({ studying }: { studying: boolean }) {
 
 /** In a sentence about the lock: names the app and opens the card again. On a phone it is only the name. */
 export function DesktopAppLink() {
-    const name = t('Blokken voor Mac en Windows', 'Blokken for Mac and Windows');
+    const name = t('Blokken voor Mac, Windows en Linux', 'Blokken for Mac, Windows and Linux');
     return (
         <>
             <button type="button" onClick={() => show(true)} className="font-medium text-primary-text underline max-sm:hidden">
