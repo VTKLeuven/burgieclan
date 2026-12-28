@@ -13,7 +13,7 @@
         "lato-font": "3.0.0",
         "sass": "1.109.0",
         "sass-loader": "17.2.0",
-        "webpack": "5.113.0",
+        "webpack": "5.114.4",
         "webpack-cli": "7.3.4"
     },
     "license": "MIT",
