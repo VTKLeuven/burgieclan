@@ -32,6 +32,7 @@ import { Island, useClock, useReducedMotion, useWidth } from './Island';
 import { Columns } from './Layout';
 import { canChooseLandmark, currentLandmark, finishedLandmark, LandmarkPicker, landmarkTitle } from './Landmark';
 import { AvatarStack } from './Members';
+import { NewYearGift } from './NewYearGift';
 import { SubjectPicker, SubjectsEditor, TaskList, useTimetable } from './Subjects';
 import { Door, ShowcaseTiles } from './Tiles';
 import { Forgotten } from './Forgotten';
@@ -40,6 +41,7 @@ import { AVATARS, EARNED_HOW } from './lib/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, buildingSpan, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
 import { useNewYear } from './lib/nieuwjaar';
+import { PIXEL } from './lib/pixel';
 import { darkness, skyCss, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
 import { count, formatSpan, shortClock, t } from './lib/lang';
@@ -73,7 +75,7 @@ const YELLOW_SITE = 'color-mix(in srgb, var(--color-vtk-yellow) 25%, transparent
  * rest has its own page under the tabs above.
  */
 export default function StartPage() {
-    const { overview, anchor, apply } = useBlokken();
+    const { overview, anchor, apply, reload } = useBlokken();
     const { showToast } = useToast();
     const [busy, setBusy] = useState(false);
     const [finished, setFinished] = useState<{ result: AppStudyStopResult; stopwatch: boolean } | null>(null);
@@ -220,6 +222,7 @@ export default function StartPage() {
                 <LandmarkPicker overview={overview} onChange={apply} onDone={() => setLandmarkOpen(false)} />
             </Sheet>
 
+            <NewYearGift gift={overview.gift} quiet={!finished && !landmarkOpen} onChange={() => void reload()} />
             {finished ? (
                 <Done
                     result={finished.result}
@@ -719,7 +722,7 @@ function Busy({
                 <div
                     ref={siteRef}
                     className="relative flex justify-center overflow-hidden pb-6 transition-[padding] duration-1500 motion-reduce:transition-none"
-                    style={{ background: skyCss(YELLOW_SITE, 'var(--color-vtk-navy)', dusk), paddingTop: 32 + (fireworks ? FIREWORKS_ROOM : 0) }}
+                    style={{ background: skyCss(YELLOW_SITE, PIXEL.navy, dusk), paddingTop: 32 + (fireworks ? FIREWORKS_ROOM : 0) }}
                 >
                     {fireworks && siteWidth > 0 ? (
                         <>

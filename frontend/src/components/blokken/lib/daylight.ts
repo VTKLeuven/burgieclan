@@ -103,4 +103,4 @@ export function skyCss(day: string, night: string, dusk: number): string {
 
 /** De lucht achter een eiland op een pagina: op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
 export const islandSky = (dusk: number): string =>
-  skyCss(isChristmas() ? PIXEL.tiles.sky : 'var(--color-surface-muted)', 'var(--color-vtk-navy)', dusk);
+  skyCss(isChristmas() ? PIXEL.tiles.sky : 'var(--color-surface-muted)', PIXEL.navy, dusk);
