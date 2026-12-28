@@ -116,7 +116,9 @@ Other subsystems:
   the collab server append the questions to the live document (`/append`, see `collab/README.md`); never write
   them into the database. The uid of such a question follows from its text, so a second try or a second student
   with the same text adds nothing, and gets "Ik had deze ook" instead. Plain text becomes editor blocks in
-  `ExamRecallText`, whose formula rules are those of `latexMath.ts` in the frontend.
+  `ExamRecallText`, whose formula rules are those of `latexMath.ts` in the frontend. The page is
+  `/blokken/examenvragen/[id]` (`ExamRecall.tsx`, a port of the app's screen, with `BrickWall.tsx` for the
+  bricks); for a week the Blok tab of the planner links to it. It sends through vtk.be too, never straight here.
 
 - **Study planner and the VTK website**: `StudyPlanner` (one per user) holds the TimeEdit timetable
   (`StudyPlannerSync`), the marks and deadlines, and the VTK events someone added (`StudyPlannerVtkEvent`,

@@ -39,7 +39,7 @@ class VtkBlokken
         . ')$~';
 
     /** The query keys the app's routes read; the rest is dropped. In this order, as signed. */
-    private const QUERY = ['periode', 'terug', 'lid', 'at', 'build', 'locale', 'vrienden'];
+    private const QUERY = ['periode', 'terug', 'lid', 'at', 'build', 'locale', 'vrienden', 'vak'];
 
     /** What vtk.be reads at most; the questions of an exam are the longest thing anyone sends. */
     public const MAX_BODY = 64 * 1024;

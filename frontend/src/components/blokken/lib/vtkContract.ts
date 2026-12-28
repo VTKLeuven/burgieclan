@@ -1320,6 +1320,8 @@ export const APP_NOTIFICATION_TOPICS = [
   { topic: "study.praesidium", defaultOn: true },
   // Een groepsgenoot wenst je succes voor een examen (`lib/app-api/studyExams.ts`).
   { topic: "study.luck", defaultOn: true },
+  // Een uur na je examen: welke vragen weet je nog? (`lib/app-api/studyExamRecall.ts`).
+  { topic: "study.recall", defaultOn: true },
   // Een vriend daagt je uit, of speelde jouw uitdaging (`lib/spel/duels.ts`).
   { topic: "spel.duel", defaultOn: true },
   // Iemand vraagt je als vriend, of aanvaardde jouw verzoek (`lib/burgieclan/friends.ts`).
@@ -3270,7 +3272,89 @@ export type AppStudyExamsSoon = {
   others: (AppStudyExam & { person: AppStudyPerson; groupName: string })[];
   mine: (AppStudyExam & { from: AppStudyExamWish[] })[];
   shareExams: boolean;
+  /** "Wat vroegen ze?": je examens van de voorbije week waarover je nog niets instuurde. */
+  recall?: AppStudyExamRecallAsk[];
 };
+
+/*
+ * "Wat vroegen ze?" (december 2026). Een uur na je examen vraagt de app welke vragen je nog
+ * weet. Je typt ze in, ze komen bij de examenvragen van dat vak op Burgieclan, en je krijgt er
+ * een keer bakstenen voor. Het lopende document daar blijft van iedereen: er komt enkel iets bij.
+ */
+
+/** Wat je per examen krijgt: zoveel als een uur studeren met het slot op je apps. */
+export const STUDY_EXAM_RECALL_COINS = 12;
+/** Voor hoeveel examens per examenperiode: examens vul je zelf in, dus er is een grens. */
+export const STUDY_EXAM_RECALL_REWARDS = 10;
+/** Zoveel dagen na het examen kan je ze nog kwijt. */
+export const STUDY_EXAM_RECALL_DAYS = 7;
+/** Hoe lang na het einde de vraag komt, in minuten. */
+export const STUDY_EXAM_RECALL_WAIT = 60;
+/** Hoeveel vragen per keer, en hoe lang een vraag mag zijn. */
+export const STUDY_EXAM_RECALL_QUESTIONS = 15;
+export const STUDY_EXAM_QUESTION_MAX = 2000;
+
+/**
+ * Of iets op een vraag lijkt: minstens twee woorden (of een formule), negen letters of cijfers,
+ * en zes verschillende. Houdt "test" en "weet niet" tegen, en niet meer dan dat.
+ */
+export function looksLikeExamQuestion(text: string): boolean {
+  const signs = [...text.toLowerCase()].filter((sign) => sign !== sign.toUpperCase() || (sign >= "0" && sign <= "9"));
+  const words = text.trim().split(/\s+/).length;
+  return signs.length >= 9 && new Set(signs).size >= 6 && (words >= 2 || text.includes("$"));
+}
+
+/** Een examen waarover de app je iets vraagt. `coins` is wat je er nu voor zou krijgen. */
+export type AppStudyExamRecallAsk = Pick<AppStudyExam, "id" | "subject" | "date" | "time"> & { coins: number };
+
+/** Een vak op Burgieclan. */
+export type AppStudyExamCourse = { id: number; code: string; name: string };
+
+/**
+ * `GET /studeren/examens/vragen/:id`, met de id van je eigen examen (`AppStudyExam.id`).
+ *
+ * `state`: `early` tot het examen gedaan is, `open` om in te vullen, `waiting` als je vragen
+ * bij vtk.be staan omdat Burgieclan even weg is, `sent` als ze erbij staan (je mag er nog
+ * bij doen, zonder bakstenen), en `closed` na `STUDY_EXAM_RECALL_DAYS` dagen.
+ */
+export type AppStudyExamRecall = {
+  exam: AppStudyExamRecallAsk;
+  state: "early" | "open" | "waiting" | "sent" | "closed";
+  /** Bij welk vak ze komen, of null als je het vak zelf intypte: kies er dan een. */
+  courseId: number | null;
+  /** Wat je voor dit examen al kreeg. */
+  earned: number;
+  /** Wat er al staat, van iedereen; null als Burgieclan niet antwoordt. */
+  others: { questions: string[]; total: number } | null;
+  /** De pagina op Burgieclan waar ze staan, als die er al is. */
+  url: string | null;
+};
+
+/** `GET /studeren/examens/vragen/:id?vak=<id>` toont wat er bij een ander vak staat. */
+export type AppStudyExamRecallInput = { questions: string[]; courseId?: number };
+
+/**
+ * `POST /studeren/examens/vragen/:id`. `sent`: ze staan op Burgieclan. `waiting`: vtk.be houdt
+ * ze bij en probeert het vanzelf opnieuw; de bakstenen volgen dan. Twee keer dezelfde sturen
+ * zet niets dubbel, en `coins` blijft wat je voor dit examen kreeg.
+ */
+export type AppStudyExamRecallResult = {
+  state: "sent" | "waiting";
+  /** Hoeveel vragen je instuurde. */
+  count: number;
+  coins: number;
+  /** Je saldo daarna. */
+  balance: number;
+  url: string | null;
+};
+
+/**
+ * `EARLY`: het examen is nog bezig. `NO_COURSE`: kies een vak dat op Burgieclan staat.
+ * `NO_QUESTION`: er zit iets bij dat geen vraag is (`looksLikeExamQuestion`). `LOCKED`: de
+ * examenvragen van die periode zijn op Burgieclan afgesloten.
+ */
+export const STUDY_EXAM_RECALL_ERRORS = ["NOT_FOUND", "EARLY", "CLOSED", "NO_COURSE", "NO_QUESTION", "LOCKED"] as const;
+export type AppStudyExamRecallErrorCode = (typeof STUDY_EXAM_RECALL_ERRORS)[number];
 
 /**
  * `PUT /studeren/examens/kopie` met `{ exams: AppPlanningExam[] }`: de Blokken-tab van

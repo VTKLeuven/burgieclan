@@ -122,9 +122,10 @@ class VtkBlokkenTest extends ApiTestCase
         $browser = $this->browserWithVtk();
         $this->vtk = fn (): MockResponse => new MockResponse('{}');
 
-        $this->call($browser, $token, 'GET', '/examens/vragen/e1');
+        $this->call($browser, $token, 'GET', '/examens/vragen/e1?vak=12&anders=1');
         $this->call($browser, $token, 'POST', '/examens/vragen/e1', ['questions' => ['Bewijs de stelling']]);
         $this->call($browser, $token, 'GET', '/examens/vragen/e1/meer', null, 404);
+        $this->assertSame('http://vtk.test/api/app/v1/studeren/examens/vragen/e1?vak=12', $this->vtkRequests[0]['url']);
         $this->assertSame('{"questions":["Bewijs de stelling"]}', $this->vtkRequests[1]['body']);
         $this->assertCount(2, $this->vtkRequests);
     }
