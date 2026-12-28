@@ -154,6 +154,10 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   Only the paths in `VtkBlokken::PATH` pass. vtk.be's error code is copied into `reason`, because `ApiClient`
   drops `error`; a 401 from vtk.be becomes 409 `NOT_AVAILABLE`, since a 401 here would log the member out.
   The tab only shows for accounts with a `fluxusSub` (`/api/vtk_blokken/available`, `useBlokkenAvailable`).
+  After your last exam Mijn Leuven has a card "Blok Wrapped" (28 December 2026, `overview.wrapped`): your exam period
+  as a full-window story with an image and a video to share (`WrappedStory.tsx`, `/wrapped`). The story, its motion
+  and the code that makes the PNG and the MP4 are copies in `lib/wrapped/`; the cards are ported by hand from
+  `BlokWrapped.tsx`. Everything on a card is a function of one clock, so change a timing in `motion.ts` in vtk-app.
   A browser cannot lock other apps, so what vtk.be gives only for time with the lock (bricks, and the leaderboard
   from `lockRequiredFrom`) is not earned here, and the pages say so.
   Blokken for Mac, Windows and Linux can: a card on top of `/blokken` (`DesktopApp.tsx`) links to the newest release of

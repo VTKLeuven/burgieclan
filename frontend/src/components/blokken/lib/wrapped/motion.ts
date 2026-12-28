@@ -27,6 +27,12 @@ export const land = (x: number): number => {
   const rest = (x - 0.7) / 0.3;
   return 1 - 0.06 * 4 * rest * (1 - rest);
 };
+/**
+ * Van hoe hoog iets valt dat `top` boven de voeten uitkomt (beide in eenheden van het vel): vlak
+ * onder de tekst, zodat er niets door de woorden valt.
+ */
+export const dropFrom = (top: number): number => Math.max(90, 340 - top);
+
 /** Een sprongetje: 0, omhoog tot 1, en terug naar 0. */
 export const hop = (x: number): number => {
   'worklet';

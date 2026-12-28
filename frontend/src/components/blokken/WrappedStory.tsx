@@ -19,7 +19,7 @@ import { birdPicture } from './lib/wrapped/birds';
 import { planCity } from './lib/wrapped/city';
 import { forgetRasters } from './lib/wrapped/decode';
 import { CITY, filmSteps, HILL, posterSteps, runSteps, STARS } from './lib/wrapped/film';
-import { DAY_HOURS, easeInOut, easeOut, hop, land, LIGHT_FROM, ramp, SKY, skyAt, SWEEP, towerFrom } from './lib/wrapped/motion';
+import { DAY_HOURS, dropFrom, easeInOut, easeOut, hop, land, LIGHT_FROM, ramp, SKY, skyAt, SWEEP, towerFrom } from './lib/wrapped/motion';
 import { textWidth } from './lib/wrapped/raster';
 import {
     brickLabel,
@@ -319,7 +319,7 @@ function Figure({ wrapped, stage, now, right, hopAt, bottom, dropAt }: { wrapped
         <Pixel
             src={image.uri}
             className="absolute max-w-none"
-            style={{ right: right * u, bottom: bottom ?? feet(stage), width: image.w * FIGURE * u, height: image.h * FIGURE * u, opacity: fall > 0 ? 1 : 0, transform: `translateY(${-(jump + (1 - land(fall)) * 420) * u}px)` }}
+            style={{ right: right * u, bottom: bottom ?? feet(stage), width: image.w * FIGURE * u, height: image.h * FIGURE * u, opacity: ramp(fall, 0, 0.25), transform: `translateY(${-(jump + (1 - land(fall)) * 120) * u}px)` }}
         />
     );
 }
@@ -338,7 +338,6 @@ function HoursCard({ wrapped, stage, now, ink }: CardProps) {
     const left = wrapped.look ? 22 * u : w / 2 - 128 * u;
     return (
         <>
-            <Headline stage={stage} now={now} ink={ink} before={t('Deze blok studeerde je', 'This exam period you studied')} big={share >= 1 ? hoursLabel(WORDS, wrapped.seconds) : counting} after={`${daysLabel(WORDS, wrapped.days)}.`} />
             {Array.from({ length: bricks }, (_, brick) => {
                 const row = Math.floor(brick / WALL_COLUMNS);
                 const x = ramp(now, WALL.from + (brick / bricks) * WALL.ms, WALL.fall);
@@ -354,13 +353,15 @@ function HoursCard({ wrapped, stage, now, ink }: CardProps) {
                             height: BRICK.h * u,
                             background: (brick * 7 + row) % 3 === 0 ? PIXEL.brick2 : PIXEL.brick,
                             borderTop: `${4 * u}px solid ${PIXEL.orange}`,
-                            transform: `translateY(${-(1 - land(x)) * 420 * u}px)`,
+                            opacity: ramp(x, 0, 0.25),
+                            transform: `translateY(${-(1 - land(x)) * dropFrom((row + 1) * (BRICK.h + BRICK.gap)) * u}px)`,
                         }}
                     />
                 );
             })}
             <Figure wrapped={wrapped} stage={stage} now={now} right={12} hopAt={WALL.from + WALL.ms + WALL.fall + 150} />
             <Caption style={{ left: left + 2 * u, bottom: feet(stage) - 30 * u, fontSize: 13 * u, ...rise(now, 900) }}>{brickLabel(WORDS, minutes)}</Caption>
+            <Headline stage={stage} now={now} ink={ink} before={t('Deze blok studeerde je', 'This exam period you studied')} big={share >= 1 ? hoursLabel(WORDS, wrapped.seconds) : counting} after={`${daysLabel(WORDS, wrapped.days)}.`} />
         </>
     );
 }
@@ -500,7 +501,6 @@ function SubjectCard({ wrapped, stage, now, ink }: CardProps) {
     const pile = BOOKS.slice(0, subjects.length).reduce((total, book) => total + book.h, 0);
     return (
         <>
-            <Headline stage={stage} now={now} ink={ink} before={t('Je meeste tijd ging naar', 'Most of your time went to')} big={first.name} after={formatSpan(first.seconds)} lines={3} />
             {subjects.map((subject, index) => {
                 const book = BOOKS[index];
                 const x = ramp(now, 500 + index * 420, 620);
@@ -520,7 +520,8 @@ function SubjectCard({ wrapped, stage, now, ink }: CardProps) {
                             color: WRAPPED.light,
                             fontSize: (index === 0 ? 15 : 13) * u,
                             lineHeight: 1.25,
-                            transform: `translateY(${-(1 - land(x)) * 420 * u}px)`,
+                            opacity: ramp(x, 0, 0.25),
+                            transform: `translateY(${-(1 - land(x)) * dropFrom(pile) * u}px)`,
                         }}
                     >
                         <span style={{ ...band, left: 8 * u }} />
@@ -530,6 +531,7 @@ function SubjectCard({ wrapped, stage, now, ink }: CardProps) {
                 );
             })}
             <Figure wrapped={wrapped} stage={stage} now={now} right={w / u / 2 - 20} hopAt={landed + 700} bottom={feet(stage) + (pile - 5) * u} dropAt={landed} />
+            <Headline stage={stage} now={now} ink={ink} before={t('Je meeste tijd ging naar', 'Most of your time went to')} big={first.name} after={formatSpan(first.seconds)} lines={3} />
         </>
     );
 }

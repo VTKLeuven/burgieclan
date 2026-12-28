@@ -168,8 +168,8 @@ class VtkBlokkenTest extends ApiTestCase
         $this->call($browser, $token, 'GET', '/wrapped');
         $last = end($this->vtkRequests);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/wrapped', $last['url']);
-        // Only the sixteen calls that may pass reached vtk.be.
-        $this->assertCount(16, $this->vtkRequests);
+        // Only the seventeen calls that may pass reached vtk.be.
+        $this->assertCount(17, $this->vtkRequests);
     }
 
     public function testNotForAccountsWithoutTheVtkLogin(): void
