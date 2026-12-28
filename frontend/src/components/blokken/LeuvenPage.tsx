@@ -15,6 +15,7 @@ import { Island, useWidth, type IslandFigure, type IslandPerson } from './Island
 import { IslandViewer } from './IslandViewer';
 import { useGo } from './nav';
 import { NoteRow, noteFigures, sharedGroupId } from './Visit';
+import { WrappedCard } from './WrappedCard';
 import { Columns } from './Layout';
 import { LandmarkCard } from './Landmark';
 import { PeriodStepper, periods, rangeText } from './Period';
@@ -180,6 +181,7 @@ export default function LeuvenPage() {
                     </>
                 }
             >
+                {overview.wrapped ? <WrappedCard ready={overview.wrapped} /> : null}
                 <Segments
                     label={t('Periode', 'Period')}
                     value={period}
