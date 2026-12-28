@@ -40,7 +40,7 @@ import { NextExamCard, useMyExams } from './Exams';
 import { AVATARS, EARNED_HOW } from './lib/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, buildingSpan, landmarkLine, landmarkProgress, minutesOf } from './lib/buildings';
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from './lib/clock';
-import { useNewYear } from './lib/nieuwjaar';
+import { useNewYear, type NewYearMoment } from './lib/nieuwjaar';
 import { PIXEL } from './lib/pixel';
 import { darkness, skyCss, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
@@ -350,6 +350,10 @@ function Start({
     const [open, setOpen] = useState<Open | null>(null);
     const landmark = currentLandmark(overview);
 
+    // New Year's Eve without a running timer: the same fireworks as above the site, behind the building you choose.
+    const newYear = useNewYear();
+    const look = newYear.phase === 'off' ? undefined : lookAt(themeToday(overview.theme), 1);
+
     const minutes = minutesOf(building);
     const cycle = STUDY_POMODOROS[pomodoro];
     // A building the board locked (Admin › Website › App › Gebouwen), with its price.
@@ -448,24 +452,26 @@ function Start({
             </label>
 
             {mode === 'stopwatch' ? (
-                <div className="flex justify-center" style={{ height: 210 }}>
-                    <div className="self-end">
-                        <BuildingImage building="bos" progress={0} width={190} />
+                <div className="relative flex justify-center" style={{ height: 210 }}>
+                    <PickerSky moment={newYear} />
+                    <div className="relative self-end">
+                        <BuildingImage building="bos" progress={0} look={look} width={190} />
                     </div>
                 </div>
             ) : (
-                <div className="flex items-end justify-center gap-2" style={{ height: 210 }}>
-                    <button type="button" className="vtk-icon-button mb-16" aria-label={t('Vorig gebouw', 'Previous building')} onClick={() => step(-1)}>
+                <div className="relative flex items-end justify-center gap-2" style={{ height: 210 }}>
+                    <PickerSky moment={newYear} />
+                    <button type="button" className={cn('vtk-icon-button relative mb-16', look && 'bg-surface!')} aria-label={t('Vorig gebouw', 'Previous building')} onClick={() => step(-1)}>
                         <ChevronLeft className="size-5" />
                     </button>
                     <button
                         type="button"
-                        className="hidden opacity-30 transition-opacity hover:opacity-60 sm:block"
+                        className="relative hidden opacity-30 transition-opacity hover:opacity-60 sm:block"
                         aria-hidden="true"
                         tabIndex={-1}
                         onClick={() => step(-1)}
                     >
-                        <BuildingImage building={neighbour(-1)} width={110} />
+                        <BuildingImage building={neighbour(-1)} look={look} width={110} />
                     </button>
                     <button
                         type="button"
@@ -474,20 +480,20 @@ function Start({
                         className="relative"
                     >
                         <span className={cn('block', lockedBuildings.has(building) && 'opacity-40')}>
-                            <BuildingImage building={building} width={190} />
+                            <BuildingImage building={building} look={look} width={190} />
                         </span>
                         {lockedBuildings.has(building) ? <LockBadge price={lockedBuildings.get(building) ?? 0} /> : null}
                     </button>
                     <button
                         type="button"
-                        className="hidden opacity-30 transition-opacity hover:opacity-60 sm:block"
+                        className="relative hidden opacity-30 transition-opacity hover:opacity-60 sm:block"
                         aria-hidden="true"
                         tabIndex={-1}
                         onClick={() => step(1)}
                     >
-                        <BuildingImage building={neighbour(1)} width={110} />
+                        <BuildingImage building={neighbour(1)} look={look} width={110} />
                     </button>
-                    <button type="button" className="vtk-icon-button mb-16" aria-label={t('Volgend gebouw', 'Next building')} onClick={() => step(1)}>
+                    <button type="button" className={cn('vtk-icon-button relative mb-16', look && 'bg-surface!')} aria-label={t('Volgend gebouw', 'Next building')} onClick={() => step(1)}>
                         <ChevronRight className="size-5" />
                     </button>
                 </div>
@@ -643,8 +649,26 @@ function Start({
 
 // ── Building ────────────────────────────────────────────────────────────────
 
-/** On New Year's Eve this much more sky above the site, for the fireworks (`Fireworks.tsx`). */
-const FIREWORKS_ROOM = 116;
+/**
+ * On New Year's Eve this much more sky above the site, for the fireworks (`Fireworks.tsx`). None on a small
+ * phone: Pause and Stop stay where they were.
+ */
+const fireworksRoom = () => Math.min(116, Math.max(0, window.innerHeight - 728));
+
+/** The night with the fireworks behind the row of buildings, in the room that was there; nothing shifts. */
+function PickerSky({ moment }: { moment: NewYearMoment }) {
+    const still = useReducedMotion();
+    const on = moment.phase !== 'off';
+    const clock = useClock(on && !still);
+    const [ref, width] = useWidth<HTMLDivElement>(0);
+    if (!on) return null;
+    return (
+        <div ref={ref} className="absolute inset-x-0 -top-2 -bottom-2 overflow-hidden rounded-card" style={{ background: PIXEL.navy }}>
+            {moment.phase === 'show' ? <span className="sr-only">{t('Er is vuurwerk.', 'There are fireworks.')}</span> : null}
+            {width > 0 ? <Fireworks moment={moment} clock={clock} width={width} sky={130} floor={226} textAt={36} pixel={Math.min(2.4, width / 170)} still={still} zIndex={0} /> : null}
+        </div>
+    );
+}
 
 /** The site: your building under construction, with the clock underneath. After sunset the plot goes dark. */
 function Busy({
@@ -699,6 +723,7 @@ function Busy({
     // New Year's Eve: whoever studies at midnight looks here, so the fireworks are here too.
     const newYear = useNewYear();
     const fireworks = newYear.phase !== 'off';
+    const room = fireworks ? fireworksRoom() : 0;
     const still = useReducedMotion();
     const showClock = useClock(fireworks && !still);
     const [siteRef, siteWidth] = useWidth<HTMLDivElement>(0);
@@ -722,7 +747,7 @@ function Busy({
                 <div
                     ref={siteRef}
                     className="relative flex justify-center overflow-hidden pb-6 transition-[padding] duration-1500 motion-reduce:transition-none"
-                    style={{ background: skyCss(YELLOW_SITE, PIXEL.navy, dusk), paddingTop: 32 + (fireworks ? FIREWORKS_ROOM : 0) }}
+                    style={{ background: skyCss(YELLOW_SITE, PIXEL.navy, dusk), paddingTop: 32 + room }}
                 >
                     {fireworks && siteWidth > 0 ? (
                         <>
@@ -731,8 +756,9 @@ function Busy({
                                 moment={newYear}
                                 clock={showClock}
                                 width={siteWidth}
-                                sky={FIREWORKS_ROOM + 80}
-                                floor={FIREWORKS_ROOM + 260}
+                                sky={room + 80}
+                                floor={room + 260}
+                                textAt={Math.max(38, (room + 80) * 0.38)}
                                 pixel={Math.min(2.4, siteWidth / 170)}
                                 still={still}
                                 zIndex={0}

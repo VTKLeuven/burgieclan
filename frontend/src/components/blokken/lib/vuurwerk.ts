@@ -127,13 +127,28 @@ export function shotAt(slot: number, t: number): Shot {
   };
 }
 
-/** Hoe hard de lucht oplicht, van 0 tot 1: elke verse knal geeft licht op de daken. */
+/** Zo lang na een knal licht de volgende de stad niet nog eens op, en zo lang dooft het licht uit. */
+const FLASH_GAP = 0.5;
+const FLASH_SECONDS = 0.8;
+
+/**
+ * Hoe hard de lucht oplicht, van 0 tot 1: een verse knal geeft licht op de daken. **Nooit meer dan drie
+ * keer in een seconde** (WCAG 2.3.1, `vuurwerk-check.mjs`): een knal vlak na een andere geeft geen licht
+ * meer bij, dus tussen twee flitsen zit altijd `FLASH_GAP`.
+ */
 export function flashAt(t: number): number {
   'worklet';
   let light = 0;
   for (let slot = 0; slot < SLOTS.length; slot += 1) {
     const { on, age, size } = shotAt(slot, t);
-    if (on && age >= 0) light += Math.max(0, 1 - age / 0.8) * size;
+    if (!on || age < 0 || age >= FLASH_SECONDS) continue;
+    let first = true;
+    for (let other = 0; other < SLOTS.length && first; other += 1) {
+      if (other === slot) continue;
+      const before = shotAt(other, t - age);
+      first = !(before.on && before.age >= 0 && before.age < FLASH_GAP);
+    }
+    if (first) light = Math.max(light, (1 - age / FLASH_SECONDS) * size);
   }
   return Math.min(1, light);
 }

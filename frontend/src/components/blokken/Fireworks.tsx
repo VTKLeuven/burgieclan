@@ -52,6 +52,7 @@ export function Fireworks({
     floor,
     pixel,
     still,
+    textAt = sky * TEXT_AT,
     zIndex = 100000,
 }: {
     moment: NewYearMoment;
@@ -65,6 +66,8 @@ export function Fireworks({
     /** CSS pixels per pixel of the drawing. */
     pixel: number;
     still: boolean;
+    /** Where the middle of the digits stands, in CSS pixels from the top. */
+    textAt?: number;
     zIndex?: number;
 }) {
     const ref = useRef<HTMLCanvasElement>(null);
@@ -72,6 +75,7 @@ export function Fireworks({
     const w = Math.max(1, Math.round(width / pixel));
     const h = Math.max(1, Math.round(floor / pixel));
     const high = sky / pixel;
+    const text = textAt / pixel;
 
     useEffect(() => {
         const canvas = ref.current;
@@ -83,8 +87,8 @@ export function Fireworks({
             context.setTransform(SHARP, 0, 0, SHARP, 0, 0);
             context.clearRect(0, 0, w, h);
             context.imageSmoothingEnabled = false;
-            if (still) drawStill(context, w, high, moment);
-            else drawShow(context, w, high, h, moment.year, secondsOf(moment));
+            if (still) drawStill(context, w, high, text, moment);
+            else drawShow(context, w, high, h, text, moment.year, secondsOf(moment));
         };
         const stop = clock.listen(paint);
         // A still picture is drawn once, so again when a sheet has come in.
@@ -94,7 +98,7 @@ export function Fireworks({
             stop();
             pending.forEach((image) => image.removeEventListener('load', paint));
         };
-    }, [clock, moment, still, w, h, high]);
+    }, [clock, moment, still, w, h, high, text]);
 
     return (
         <canvas
@@ -140,17 +144,17 @@ function drawDigit(context: CanvasRenderingContext2D, digit: number, frame: numb
     context.drawImage(sheet, frame * fw, digit * fh, fw, fh, x, y, DIGIT.w * size, DIGIT.h * size);
 }
 
-function drawYear(context: CanvasRenderingContext2D, w: number, sky: number, year: number, frameOf: (at: number) => number) {
+function drawYear(context: CanvasRenderingContext2D, w: number, text: number, year: number, frameOf: (at: number) => number) {
     const size = 1.5;
     const digits = String(year).split('').map(Number);
     const left = Math.round((w - (DIGIT.step * (digits.length - 1) + DIGIT.w) * size) / 2);
     digits.forEach((digit, at) => {
         const frame = frameOf(at);
-        if (frame >= 0) drawDigit(context, digit, frame, left + at * DIGIT.step * size, sky * TEXT_AT - (DIGIT.h * size) / 2, size);
+        if (frame >= 0) drawDigit(context, digit, frame, left + at * DIGIT.step * size, text - (DIGIT.h * size) / 2, size);
     });
 }
 
-function drawShow(context: CanvasRenderingContext2D, w: number, sky: number, floor: number, year: number, t: number) {
+function drawShow(context: CanvasRenderingContext2D, w: number, sky: number, floor: number, text: number, year: number, t: number) {
     for (let slot = 0; slot < SLOTS.length; slot += 1) {
         const shot = shotAt(slot, t);
         if (!shot.on) continue;
@@ -173,25 +177,25 @@ function drawShow(context: CanvasRenderingContext2D, w: number, sky: number, flo
         context.globalAlpha = 1;
     }
     // From left to right, each a fraction later.
-    drawYear(context, w, sky, year, (at) => yearFrame(t - at * 0.12));
+    drawYear(context, w, text, year, (at) => yearFrame(t - at * 0.12));
     const count = countdownAt(t);
     if (count === 0) return;
     const size = 2;
     const digits = count >= 10 ? [1, count - 10] : [count];
     digits.forEach((digit, at) => {
         const shift = digits.length > 1 ? (at - 0.5) * DIGIT.step * size : 0;
-        drawDigit(context, digit, countdownFrame(t), Math.round((w - DIGIT.w * size) / 2 + shift), sky * TEXT_AT - (DIGIT.h * size) / 2, size);
+        drawDigit(context, digit, countdownFrame(t), Math.round((w - DIGIT.w * size) / 2 + shift), text - (DIGIT.h * size) / 2, size);
     });
 }
 
-function drawStill(context: CanvasRenderingContext2D, w: number, sky: number, moment: NewYearMoment) {
+function drawStill(context: CanvasRenderingContext2D, w: number, sky: number, text: number, moment: NewYearMoment) {
     // Nothing hangs there yet in the last minute: a still picture does not count down.
     if (moment.phase !== 'show') return;
     for (const { kind, frame, x, y, size } of STILL_SHOTS) {
         const { cx, cy } = centre(x, y, size, w, sky);
         drawBurst(context, kind, frame, cx, cy, size);
     }
-    drawYear(context, w, sky, moment.year, () => DIGIT.hold);
+    drawYear(context, w, text, moment.year, () => DIGIT.hold);
 }
 
 /** The light of a fresh burst on what stands below: `children` is the same picture by day. */

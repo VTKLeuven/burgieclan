@@ -4,6 +4,7 @@ import { Dialog as HeadlessDialog, DialogBackdrop, DialogPanel, DialogTitle } fr
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
+import { cn } from '@/lib/utils';
 import { fetchStudyShop, messageFor, updateStudyShop } from './api';
 import { Pixel } from './Art';
 import { Fireworks, useOwnShow } from './Fireworks';
@@ -77,6 +78,8 @@ export function NewYearGift({ gift, quiet, onChange }: { gift: Gift | undefined;
 
 /** How high the scene is (the sky, the figure, and the snow): lower on a small phone, so the buttons stay in view. */
 const sceneHeight = () => Math.min(380, Math.max(270, window.innerHeight - 270));
+/** On a phone on its side the text and the buttons stand next to the scene: below it there was no height left. */
+const isBeside = () => window.innerHeight < 480 && window.innerWidth > window.innerHeight;
 const GROUND = 46;
 const TREES = [
     [-176, 40],
@@ -92,7 +95,8 @@ function Moment({ gift, onClose, onFigure }: { gift: Gift & { rehearsal: boolean
     const still = useReducedMotion();
     const clock = useClock(!still);
     const [sceneRef, width] = useWidth<HTMLDivElement>(0);
-    const [scene] = useState(sceneHeight);
+    const [beside] = useState(isBeside);
+    const [scene] = useState(() => (beside ? window.innerHeight - 32 : sceneHeight()));
     // It starts bursting when this opens, and once more when you put the hat on.
     const [start, setStart] = useState(gift.start);
     const moment = useOwnShow(gift.year, start);
@@ -156,9 +160,9 @@ function Moment({ gift, onClose, onFigure }: { gift: Gift & { rehearsal: boolean
                 <div className="flex min-h-full items-center justify-center p-4">
                     <DialogPanel
                         transition
-                        className="w-full max-w-md overflow-hidden rounded-panel border border-border bg-surface text-center shadow-dialog transition duration-300 data-closed:scale-95 data-closed:opacity-0"
+                        className={cn(beside ? 'flex max-w-3xl items-center' : 'max-w-md', 'w-full overflow-hidden rounded-panel border border-border bg-surface text-center shadow-dialog transition duration-300 data-closed:scale-95 data-closed:opacity-0')}
                     >
-                        <div ref={sceneRef} className="relative overflow-hidden" style={{ height: scene, background: PIXEL.navy }}>
+                        <div ref={sceneRef} className={cn('relative overflow-hidden', beside && 'w-1/2 shrink-0')} style={{ height: scene, background: PIXEL.navy }}>
                             {width > 0 ? (
                                 <>
                                     <Fireworks
@@ -184,7 +188,7 @@ function Moment({ gift, onClose, onFigure }: { gift: Gift & { rehearsal: boolean
                                 </div>
                             ) : null}
                         </div>
-                        <div className="grid gap-2 px-6 pt-3 pb-6">
+                        <div className={cn('grid gap-2 px-6', beside ? 'flex-1 py-4' : 'pt-3 pb-6')}>
                             <DialogTitle className="m-0 text-title font-bold text-page-title">
                                 {worn ? t('Gelukkig nieuwjaar', 'Happy new year') : t(`Je blokte ${gift.year} in`, `You studied into ${gift.year}`)}
                             </DialogTitle>
