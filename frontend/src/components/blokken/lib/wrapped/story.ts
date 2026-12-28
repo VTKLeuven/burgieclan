@@ -36,6 +36,23 @@ export function cardsOf(wrapped: AppStudyWrapped): { kind: CardKind; ms: number 
   ];
 }
 
+/** Zijn dit de cijfers van deze Wrapped? Wat er nog bewaard stond, kan van je vorige blok zijn. */
+export const isOf = (wrapped: Pick<AppStudyWrapped, 'from' | 'to'>, ready: Pick<AppStudyWrapped, 'from' | 'to'>) => wrapped.from === ready.from && wrapped.to === ready.to;
+
+/** Voor delen: zolang er een bezig is, en nog even daarna, doet een volgende tik niets (`null`). */
+export function oneAtATime(rest = 700) {
+  let busy = false;
+  return async <T>(work: () => Promise<T>): Promise<T | null> => {
+    if (busy) return null;
+    busy = true;
+    try {
+      return await work();
+    } finally {
+      setTimeout(() => (busy = false), rest);
+    }
+  };
+}
+
 // ── Woorden ─────────────────────────────────────────────────────────────────
 
 const MONTHS_NL = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
@@ -154,6 +171,18 @@ export function landmarkShareAt({ ms }: CityTimeline, at: number): number {
   return Math.min(6, 1 + Math.floor((Math.max(0, at) / ms) * 6)) / 6;
 }
 
+const DAYS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' });
+const days = new Map<string, string>();
+/** De dag in Brussel van een moment, als `yyyy-mm-dd`, zoals in je statistieken. Het filmpje vraagt het honderden keren. */
+export function dayOf(at: string): string {
+  let day = days.get(at);
+  if (!day) {
+    const parts = Object.fromEntries(DAYS.formatToParts(new Date(at)).map(({ type, value }) => [type, value]));
+    days.set(at, (day = `${parts.year}-${parts.month}-${parts.day}`));
+  }
+  return day;
+}
+
 /** Waar het verhaal van je stad staat: het hoeveelste gebouw, op welke dag, en hoeveel van je uren. */
 export function cityMoment(wrapped: AppStudyWrapped, { rises, order, ms }: CityTimeline, at: number): { built: number; date: string; share: number } {
   const { builds, from, to } = wrapped;
@@ -174,7 +203,7 @@ export function cityMoment(wrapped: AppStudyWrapped, { rises, order, ms }: CityT
   const shown = builds.reduce((count, build) => count + (build.completed ? 1 : 0), 0);
   return {
     built: wrapped.built - shown + finished,
-    date: last < 0 ? from : builds[order[last]].startedAt.slice(0, 10),
+    date: last < 0 ? from : dayOf(builds[order[last]].startedAt),
     share: total > 0 ? seconds / total : 1,
   };
 }

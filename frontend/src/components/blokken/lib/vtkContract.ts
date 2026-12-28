@@ -3689,8 +3689,9 @@ export type AppStudyOverview = {
 /**
  * Blok Wrapped (28 december 2026): na je laatste examen je blok als verhaal, om te bekijken
  * en te delen. De server beslist wanneer ze er is (na het einde van je laatste ingevulde
- * examen, of zonder examens na de examenperiode) en tot wanneer (`STUDY_WRAPPED_DAYS`); wie
- * in die blok niet studeerde, krijgt er geen. `from` en `to` zijn `yyyy-mm-dd`, allebei
+ * examen, of met geen of maar een examen na de examenperiode) en tot wanneer
+ * (`STUDY_WRAPPED_DAYS`); wie in die blok geen uur studeerde, krijgt er geen. Eens ze er is, blijft
+ * ze zoals ze is, ook als je examens nog wijzigen. `from` en `to` zijn `yyyy-mm-dd`, allebei
  * inbegrepen: van het begin van de blok tot je laatste examendag.
  */
 export type AppStudyWrappedReady = {
@@ -3715,7 +3716,7 @@ export const STUDY_WRAPPED_RHYTHM_SHARE = 0.15;
 export type AppStudyWrapped = AppStudyWrappedReady & {
   /** Netto geblokt, zoals in je statistieken. */
   seconds: number;
-  /** Op hoeveel studiedagen; een studiedag loopt van 4:00 tot 4:00. */
+  /** Op hoeveel dagen, zoals in je statistieken. */
   days: number;
   /** Het langste stuk zonder pauze, zoals in je statistieken. */
   longestSeconds: number;
@@ -3725,7 +3726,7 @@ export type AppStudyWrapped = AppStudyWrappedReady & {
   /** Je tijd na 22:00 (tot 4:00), en die van 4:00 tot 9:00. */
   lateSeconds: number;
   earlySeconds: number;
-  /** De vakken waar je het langst aan zat, hoogstens drie; leeg als je er nooit een koos. */
+  /** De vakken waar je het langst aan zat, hoogstens drie; leeg als je meeste tijd naar geen vak ging. */
   subjects: { name: string; seconds: number }[];
   /** Hoeveel gebouwen er af raakten en nog staan. */
   built: number;

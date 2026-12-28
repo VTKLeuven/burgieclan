@@ -39,6 +39,29 @@ export function fillBox(on: Sheet, x: number, y: number, w: number, h: number, p
   for (let row = Math.max(0, Math.round(y)); row < y1; row += 1) on.px.fill(paint, row * on.w + x0, row * on.w + x1);
 }
 
+/** Het ene vel dat in het andere overgaat, in stukken; `share` van 0 tot 1. Waar het `sky.from` in `sky.to` is, wordt het `sky.paint`. */
+export function* fade(on: Sheet, from: Uint32Array, to: Uint32Array, share: number, sky: { from: number; to: number; paint: number }): Generator<void> {
+  const part = Math.round(share * 256);
+  const { px, w } = on;
+  let under = -1;
+  let over = -1;
+  let paint = 0;
+  for (let start = 0; start < px.length; start += w * 64) {
+    const end = Math.min(px.length, start + w * 64);
+    for (let at = start; at < end; at += 1) {
+      const a = from[at];
+      const b = to[at];
+      if (a !== under || b !== over) {
+        under = a;
+        over = b;
+        paint = a === sky.from && b === sky.to ? sky.paint : blend(a, b, part);
+      }
+      px[at] = paint;
+    }
+    yield;
+  }
+}
+
 // ── Omtrekken ───────────────────────────────────────────────────────────────
 
 /** Hoeveel van elke pixel bedekt is (0 tot 256), met de linkerbovenhoek ten opzichte van de pen. */

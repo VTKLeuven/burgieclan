@@ -159,10 +159,16 @@ const PREFIX = 'data:image/png;base64,'.length;
 const HEAD = 44;
 
 const rasters = new Map<string, Raster>();
+let arts = new WeakMap<Sprite, Art>();
 
 /** De blokjes van een beeld. Overdag en 's nachts zijn het dezelfde, dus dat gebeurt maar een keer. */
 export function artOf(sprite: Sprite): Art {
-  const { uri, w, h } = sprite;
+  let art = arts.get(sprite);
+  if (!art) arts.set(sprite, (art = readArt(sprite)));
+  return art;
+}
+
+function readArt({ uri, w, h }: Sprite): Art {
   const length = fromBase64(uri, PREFIX + HEAD, PREFIX + HEAD + 4);
   const paletteSize = (length[0] << 16) | (length[1] << 8) | length[2];
   // De lengte telt vier bytes; een palet is hoogstens 768 bytes, dus de eerste twee zijn nul.
@@ -184,6 +190,7 @@ export function artOf(sprite: Sprite): Art {
 /** Een grote stad is tientallen MB; na het filmpje heeft niemand ze nog nodig. */
 export function forgetRasters() {
   rasters.clear();
+  arts = new WeakMap();
 }
 
 function readRaster(head: Uint8Array, tail: Uint8Array, w: number, h: number): Raster {

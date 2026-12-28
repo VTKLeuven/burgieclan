@@ -43,7 +43,7 @@ export function WrappedCard({ ready }: { ready: AppStudyWrappedReady }) {
                     </span>
                 </span>
             </button>
-            {open ? <WrappedStory onClose={() => setOpen(false)} /> : null}
+            {open ? <WrappedStory ready={ready} onClose={() => setOpen(false)} /> : null}
         </>
     );
 }

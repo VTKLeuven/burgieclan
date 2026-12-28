@@ -57,8 +57,10 @@ function buildAt(build: AppStudyBuild, share: number, look: Look): Sprite {
 }
 
 const OPAQUE = 0x1000000;
-/** Zoveel rijen gaan er in een stuk werk. */
-const BAND = 64;
+/** Zoveel rijen gaan er in een stuk werk: van de stad op ware grootte, en van het vel. */
+const BAND = 32;
+const LAY_BAND = 10;
+const PATCH = 64;
 
 /** De gewichten van een rij pixels in het grote beeld die samen een pixel van het kleine worden. */
 type Spans = { from: Int32Array; to: Int32Array; first: Uint16Array; last: Uint16Array };
@@ -114,7 +116,7 @@ export class CityCanvas {
     this.look = lookAt(this.look.theme, dusk);
     for (let place = 0; place < plan.places.length; place += 1) {
       this.shown[place] = plan.spriteAt(place, at, this.look);
-      if (place % 8 === 7) yield;
+      yield;
     }
     for (let y = 0; y < plan.h; y += BAND) {
       this.paint({ x: 0, y, w: plan.w, h: BAND });
@@ -122,8 +124,8 @@ export class CityCanvas {
     }
   }
 
-  /** Naar een later moment; geeft terug welke stukken van het vel (vanaf de hoek van de stad) veranderden. */
-  advance(at: number): Rect[] {
+  /** Naar een later moment; geeft stuk voor stuk welk deel van het vel (vanaf de hoek van de stad) veranderde. */
+  *advance(at: number): Generator<Rect> {
     const changed: Rect[] = [];
     this.plan.places.forEach((spot, place) => {
       const next = this.plan.spriteAt(place, at, this.look);
@@ -131,14 +133,16 @@ export class CityCanvas {
       if (next === before || !next) return;
       this.shown[place] = next;
       const h = Math.max(next.h, before?.h ?? 0);
-      changed.push({ x: spot.left, y: spot.bottom + this.plan.layout.headroom - h, w: next.w, h });
+      const y = spot.bottom + this.plan.layout.headroom - h;
+      for (let from = 0; from < h; from += PATCH) changed.push({ x: spot.left, y: y + from, w: next.w, h: Math.min(PATCH, h - from) });
     });
-    changed.forEach((rect) => this.paint(rect));
-    return changed.map(({ x, y, w, h }) => {
+    // Eerst alles getekend, dan pas verkleind: op een rand telt ook de rij van het volgende stuk mee.
+    for (const rect of changed) this.paint(rect);
+    for (const { x, y, w, h } of changed) {
       const left = Math.floor(x * this.scale) - 1;
       const top = Math.floor(y * this.scale) - 1;
-      return { x: left, y: top, w: Math.ceil((x + w) * this.scale) + 1 - left, h: Math.ceil((y + h) * this.scale) + 1 - top };
-    });
+      yield { x: left, y: top, w: Math.ceil((x + w) * this.scale) + 1 - left, h: Math.ceil((y + h) * this.scale) + 1 - top };
+    }
   }
 
   private paint(rect: Rect) {
@@ -177,8 +181,8 @@ export class CityCanvas {
 
   /** De hele stad op het vel. */
   *layAll(on: Sheet, left: number, top: number, sky: number): Generator<void> {
-    for (let y = 0; y < this.h; y += BAND) {
-      this.lay(on, left, top, sky, { x: 0, y, w: this.w, h: BAND });
+    for (let y = 0; y < this.h; y += LAY_BAND) {
+      this.lay(on, left, top, sky, { x: 0, y, w: this.w, h: LAY_BAND });
       yield;
     }
   }
@@ -189,16 +193,32 @@ export class CityCanvas {
     const x1 = Math.min(this.w, rect.x + rect.w);
     const y1 = Math.min(this.h, rect.y + rect.h);
     for (let y = Math.max(0, rect.y); y < y1; y += 1) {
+      const sy = spans.y.from[y];
+      const ey = Math.min(plan.h - 1, spans.y.to[y]);
       for (let x = Math.max(0, rect.x); x < x1; x += 1) {
+        const sx = spans.x.from[x];
+        const ex = Math.min(plan.w - 1, spans.x.to[x]);
+        const at = (top + y) * on.w + left + x;
+        // De meeste stukjes zijn een kleur, of leeg: dan valt er niets te middelen.
+        const first = px[sy * plan.w + sx];
+        let flat = true;
+        for (let row = sy; flat && row <= ey; row += 1) {
+          for (let place = row * plan.w + sx, end = row * plan.w + ex; place <= end; place += 1) {
+            if (px[place] !== first) {
+              flat = false;
+              break;
+            }
+          }
+        }
+        if (flat) {
+          on.px[at] = first < OPAQUE ? sky : first & 0xffffff;
+          continue;
+        }
         let red = 0;
         let green = 0;
         let blue = 0;
         let solid = 0;
         let all = 0;
-        const sx = spans.x.from[x];
-        const ex = Math.min(plan.w - 1, spans.x.to[x]);
-        const sy = spans.y.from[y];
-        const ey = Math.min(plan.h - 1, spans.y.to[y]);
         for (let row = sy; row <= ey; row += 1) {
           const tall = row === sy ? spans.y.first[y] : row === ey ? spans.y.last[y] : 64;
           for (let column = sx; column <= ex; column += 1) {
@@ -211,12 +231,6 @@ export class CityCanvas {
             green += ((value >>> 8) & 255) * weight;
             blue += (value & 255) * weight;
           }
-        }
-        if (all === 0) continue;
-        const at = (top + y) * on.w + left + x;
-        if (solid === 0) {
-          on.px[at] = sky;
-          continue;
         }
         const paint = (Math.round(red / solid) << 16) | (Math.round(green / solid) << 8) | Math.round(blue / solid);
         on.px[at] = solid === all ? paint : blend(sky, paint, Math.round((solid / all) * 256));

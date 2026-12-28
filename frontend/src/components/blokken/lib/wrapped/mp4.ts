@@ -156,6 +156,7 @@ function pps(): Uint8Array {
 const SKIP = 0;
 const PCM = 1;
 const RUN = 2;
+const KEY_SECONDS = 2;
 
 export class FilmWriter {
   private readonly mbw: number;
@@ -166,6 +167,8 @@ export class FilmWriter {
   private readonly touched: Uint8Array;
   private readonly pcm = new Uint8Array(384);
   private readonly samples: Uint8Array[] = [];
+  /** De beelden die op zichzelf staan. Van daaruit spoelt een telefoon, en uit een ervan maakt ze het voorbeeldje. */
+  private readonly keys: number[] = [];
 
   readonly width: number;
   readonly height: number;
@@ -198,10 +201,15 @@ export class FilmWriter {
     while (!steps.next().done);
   }
 
-  /** `add` in stukken, voor een heel beeld. */
+  /**
+   * `add` in stukken. Elke `KEY_SECONDS`, en als alles verandert (dan kost het niets extra), staat
+   * het beeld op zichzelf.
+   */
   *addSteps(pixels: Uint32Array, dirty: readonly Rect[]): Generator<void> {
-    const first = this.samples.length === 0;
-    const { mbw, mbh, kinds, touched } = this;
+    const { mbw, mbh, kinds, touched, samples, keys, width, height } = this;
+    const first = samples.length === 0;
+    const key = first || samples.length - keys[keys.length - 1] >= this.fps * KEY_SECONDS || dirty.some(({ w, h }) => w >= width && h >= height);
+    if (key) keys.push(samples.length);
     touched.fill(first ? 1 : 0);
     if (!first) {
       for (const { x, y, w, h } of dirty) {
@@ -211,14 +219,15 @@ export class FilmWriter {
           for (let mx = Math.max(0, Math.floor(x / 16)); mx <= x1; mx += 1) touched[my * mbw + mx] = 1;
       }
     }
-    const frame = this.samples.length % 16;
-    const w = nal(first ? NAL_IDR : NAL_P, first ? 1 << 20 : 1 << 14);
+    const frame = (samples.length - keys[keys.length - 1]) % 16;
+    const w = nal(key ? NAL_IDR : NAL_P, key ? 1 << 19 : 1 << 14);
     w.ue(0);
-    w.ue(first ? 7 : 5);
+    w.ue(key ? 7 : 5);
     w.ue(0);
-    w.bits(first ? 0 : frame, 4);
-    if (first) {
-      w.ue(0);
+    w.bits(frame, 4);
+    if (key) {
+      // Twee na elkaar mogen niet hetzelfde nummer hebben.
+      w.ue(keys.length % 2);
       w.bits(0, 2);
     } else {
       w.bits(0, 3);
@@ -230,22 +239,23 @@ export class FilmWriter {
     let skipped = 0;
     let work = 0;
     for (let my = 0; my < mbh; my += 1) {
-      if (work > 200) {
+      if (work > 100) {
         work = 0;
         yield;
       }
       for (let mx = 0; mx < mbw; mx += 1) {
         const at = my * mbw + mx;
-        if (touched[at]) work += 1;
-        if (!touched[at] || (!this.load(pixels, mx, my) && !first)) {
+        if (touched[at] || key) work += 1;
+        const changed = touched[at] === 1 && this.load(pixels, mx, my);
+        if (!changed && !key) {
           skipped += 1;
           continue;
         }
-        if (!first) {
+        if (!key) {
           w.ue(skipped);
           skipped = 0;
         }
-        const base = first ? 0 : 5;
+        const base = key ? 0 : 5;
         const run = this.runs(mx, my);
         if (run < 0) {
           kinds[at] = PCM;
@@ -266,7 +276,7 @@ export class FilmWriter {
       }
     }
     if (skipped > 0) w.ue(skipped);
-    this.samples.push(w.finish());
+    samples.push(w.finish());
   }
 
   /** Neemt een blok over in de vlakken; `false` als er niets veranderde. */
@@ -354,14 +364,15 @@ export class FilmWriter {
       const plane = planes[part];
       for (let row = 0; row < size; row += 1) {
         const from = (my * size + row) * stride + mx * size;
-        for (let col = 0; col < size; col += 1) pcm[to++] = plane[from + col];
+        pcm.set(plane.subarray(from, from + size), to);
+        to += size;
       }
     }
   }
 
   /** De hele mp4, met de inhoudstafel vooraan. */
   finish(): Uint8Array {
-    return mux(this.samples, sps(this.mbw, this.mbh, this.fps), pps(), this.width, this.height, this.fps);
+    return mux(this.samples, this.keys, sps(this.mbw, this.mbh, this.fps), pps(), this.width, this.height, this.fps);
   }
 }
 
@@ -377,7 +388,7 @@ const box = (type: string, ...parts: number[][]) => {
 };
 const MATRIX = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000].flatMap(u32);
 
-function mux(samples: Uint8Array[], spsUnit: Uint8Array, ppsUnit: Uint8Array, width: number, height: number, fps: number): Uint8Array {
+function mux(samples: Uint8Array[], keys: number[], spsUnit: Uint8Array, ppsUnit: Uint8Array, width: number, height: number, fps: number): Uint8Array {
   const scale = fps * 1000;
   const step = 1000;
   const duration = samples.length * step;
@@ -409,7 +420,7 @@ function mux(samples: Uint8Array[], spsUnit: Uint8Array, ppsUnit: Uint8Array, wi
               'stbl',
               box('stsd', u32(0), u32(1), avc1),
               box('stts', u32(0), u32(1), u32(samples.length), u32(step)),
-              box('stss', u32(0), u32(1), u32(1)),
+              box('stss', u32(0), u32(keys.length), keys.flatMap((key) => u32(key + 1))),
               box('stsc', u32(0), u32(1), u32(1), u32(samples.length), u32(1)),
               box('stsz', u32(0), u32(0), u32(samples.length), samples.flatMap((sample) => u32(sample.length + 4))),
               box('stco', u32(0), u32(1), u32(offset)),

@@ -14,11 +14,11 @@ import { formatSpan, t } from './lib/lang';
 import { useLoaded } from './lib/loading';
 import { PIXEL, WRAPPED } from './lib/pixel';
 import { buildingSprite, loadPlans, lookAt, plansReady, type Sprite } from './lib/sprites';
-import type { AppStudyWrapped } from './lib/vtkContract';
+import type { AppStudyWrapped, AppStudyWrappedReady } from './lib/vtkContract';
 import { birdPicture } from './lib/wrapped/birds';
 import { planCity } from './lib/wrapped/city';
 import { forgetRasters } from './lib/wrapped/decode';
-import { CITY, filmSteps, HILL, posterSteps, runSteps, STARS } from './lib/wrapped/film';
+import { CITY, EAGER, filmSteps, HILL, posterSteps, QUIET, runSteps, STARS } from './lib/wrapped/film';
 import { DAY_HOURS, dropFrom, easeInOut, easeOut, hop, land, LIGHT_FROM, ramp, SKY, skyAt, SWEEP, towerFrom } from './lib/wrapped/motion';
 import { textWidth } from './lib/wrapped/raster';
 import {
@@ -30,7 +30,9 @@ import {
     daysLabel,
     DUSK_MS,
     hoursLabel,
+    isOf,
     longestBuilding,
+    oneAtATime,
     peakHour,
     periodLabel,
     rhythmText,
@@ -41,8 +43,8 @@ import {
 
 /**
  * Blok Wrapped (28 December 2026): after your last exam, your exam period as a story over the whole
- * window. Click right for the next card, left for the previous one, hold to pause; the arrow keys, space
- * and Escape do the same. The web form of `BlokWrapped.tsx` in vtk-app: the numbers come from vtk.be, and
+ * window. Click right for the next card, left for the previous one, hold to pause, swipe down to close;
+ * the arrow keys, space and Escape do the same. The web form of `BlokWrapped.tsx` in vtk-app: the numbers come from vtk.be, and
  * the story, its timing, the image and the video from `lib/wrapped/`, copied from the app.
  *
  * Everything moves on one clock, `now`: how long the card has been there (`motion.ts`).
@@ -56,6 +58,10 @@ const SHEET = { w: 360, h: 640 };
 const WIDE_FROM = 0.72;
 /** Pressing longer than this is pausing and not a click. */
 const HOLD_MS = 220;
+/** The second click of a double click on the entry lands on the story: it does not count. */
+const DEAF_MS = 450;
+/** Dragged this far down is closing. */
+const CLOSE_DISTANCE = 90;
 const TEXT_TOP = 62;
 
 /** The size of the stage: `u` is one unit of the paper. */
@@ -69,8 +75,12 @@ function mix(colors: readonly string[], at: number): string {
     return `rgb(${[0, 1, 2].map((index) => Math.round(part(colors[from], index) + (part(colors[from + 1], index) - part(colors[from], index)) * share)).join(' ')})`;
 }
 
-export default function WrappedStory({ onClose }: { onClose: () => void }) {
-    const resource = useBlokResource<AppStudyWrapped>('wrapped', fetchStudyWrapped);
+export default function WrappedStory({ ready: wanted, onClose }: { ready: AppStudyWrappedReady; onClose: () => void }) {
+    const resource = useBlokResource<AppStudyWrapped>(`wrapped:${wanted.from}:${wanted.to}`, fetchStudyWrapped);
+    // What is on the screen stays: a fresh answer may not change the numbers while you watch.
+    const [shown, setShown] = useState<AppStudyWrapped | null>(null);
+    const answered = !resource.loading && !resource.error;
+    if (!shown && resource.data && (answered || isOf(resource.data, wanted))) setShown(resource.data);
     const ready = useLoaded(plansReady, loadPlans);
     const [box, setBox] = useState<{ width: number; height: number } | null>(null);
     const panel = useCallback((element: HTMLDivElement | null) => {
@@ -87,8 +97,8 @@ export default function WrappedStory({ onClose }: { onClose: () => void }) {
             <DialogPanel ref={panel} className="fixed inset-0 flex items-center justify-center" style={{ background: WRAPPED.night }}>
                 <DialogTitle className="sr-only">Blok Wrapped</DialogTitle>
                 <div className="relative overflow-hidden" style={{ width: w, height: h, borderRadius: wide ? 28 : 0 }}>
-                    {box && resource.data && ready ? (
-                        <Story wrapped={resource.data} stage={{ w, h, u: Math.min(w / SHEET.w, h / SHEET.h) }} onClose={onClose} />
+                    {box && shown && ready ? (
+                        <Story wrapped={shown} stage={{ w, h, u: Math.min(w / SHEET.w, h / SHEET.h) }} onClose={onClose} />
                     ) : (
                         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ color: WRAPPED.light }}>
                             {resource.error ? (
@@ -117,7 +127,8 @@ function Story({ wrapped, stage, onClose }: { wrapped: AppStudyWrapped; stage: S
     // The card, how long it has been there, and the sky it came from.
     const [spot, setSpot] = useState<{ index: number; now: number; before: number }>({ index: 0, now: 0, before: SKY.dawn });
     const [held, setHeld] = useState(false);
-    const { index } = spot;
+    const [opened] = useState(() => performance.now());
+    const index = Math.min(spot.index, cards.length - 1);
     const { kind, ms } = cards[index];
     const last = index === cards.length - 1;
     const made = useMade(wrapped, kind === 'slot');
@@ -174,6 +185,10 @@ function Story({ wrapped, stage, onClose }: { wrapped: AppStudyWrapped; stage: S
         return () => window.removeEventListener('keydown', press);
     }, [go]);
 
+    const tap = (step: number) => {
+        if (performance.now() - opened > DEAF_MS) go(step);
+    };
+
     const light = ramp(sky, LIGHT_FROM - 0.2, 0.2);
     const ink = mix([WRAPPED.ink, WRAPPED.light], light);
     const { w, h, u } = stage;
@@ -198,8 +213,8 @@ function Story({ wrapped, stage, onClose }: { wrapped: AppStudyWrapped; stage: S
 
             {/* Left is back, right is on; holding pauses everything. */}
             <div className="absolute inset-0 flex">
-                <Zone label={t('Vorige', 'Previous')} className="flex-3" onPress={() => go(-1)} onHold={setHeld} />
-                <Zone label={t('Volgende', 'Next')} className="flex-7" onPress={() => go(1)} onHold={setHeld} disabled={last} />
+                <Zone label={t('Vorige', 'Previous')} className="flex-3" onPress={() => tap(-1)} onHold={setHeld} onClose={onClose} />
+                <Zone label={t('Volgende', 'Next')} className="flex-7" onPress={() => tap(1)} onHold={setHeld} onClose={onClose} disabled={last} />
             </div>
             {kind === 'slot' ? <ShareCard stage={stage} now={now} made={made} wrapped={wrapped} /> : null}
 
@@ -220,28 +235,39 @@ function Story({ wrapped, stage, onClose }: { wrapped: AppStudyWrapped; stage: S
 
 // ── Around the cards ────────────────────────────────────────────────────────
 
-function Zone({ label, className, onPress, onHold, disabled }: { label: string; className: string; onPress: () => void; onHold: (held: boolean) => void; disabled?: boolean }) {
-    const since = useRef<number | null>(null);
+function Zone({ label, className, onPress, onHold, onClose, disabled }: { label: string; className: string; onPress: () => void; onHold: (held: boolean) => void; onClose: () => void; disabled?: boolean }) {
+    const since = useRef<{ at: number; x: number; y: number } | null>(null);
+    // A swipe is not a click, wherever it ends.
+    const moved = useRef(false);
     const release = () => onHold(false);
     return (
         <button
             type="button"
             aria-label={label}
-            disabled={disabled}
-            className={`${className} cursor-pointer touch-manipulation border-0 bg-transparent outline-none focus-visible:outline-2 focus-visible:-outline-offset-4 disabled:cursor-default`}
+            aria-disabled={disabled}
+            className={`${className} cursor-pointer touch-none border-0 bg-transparent outline-none focus-visible:outline-2 focus-visible:-outline-offset-4 aria-disabled:cursor-default`}
             onContextMenu={(event) => event.preventDefault()}
             onPointerDown={(event) => {
-                since.current = event.timeStamp;
+                since.current = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+                moved.current = false;
+                event.currentTarget.setPointerCapture(event.pointerId);
                 onHold(true);
             }}
-            onPointerUp={release}
+            onPointerUp={(event) => {
+                release();
+                const start = since.current;
+                if (!start) return;
+                const [across, down] = [Math.abs(event.clientX - start.x), event.clientY - start.y];
+                moved.current = Math.max(across, Math.abs(down)) > 16;
+                if (down > CLOSE_DISTANCE && down > across) onClose();
+            }}
             onPointerCancel={release}
-            onPointerLeave={release}
             onClick={(event) => {
                 const start = since.current;
                 since.current = null;
+                if (disabled) return;
                 // From the keyboard there was no pointer.
-                if (event.detail === 0 || start === null || event.timeStamp - start < HOLD_MS) onPress();
+                if (event.detail === 0 || start === null || (!moved.current && event.timeStamp - start.at < HOLD_MS)) onPress();
             }}
         />
     );
@@ -630,10 +656,10 @@ function madeFile(bytes: Uint8Array, name: string, type: 'image/png' | 'video/mp
 }
 
 /**
- * The image and the video. The image is made while the story runs, calmly, because the night on the card
- * of your city comes from it; the video only once you are on the last card.
+ * The image and the video, both made while the story runs. First the image, because the night on the card
+ * of your city comes from it. `waiting`: you are on the last card, so it may go faster.
  */
-function useMade(wrapped: AppStudyWrapped, wantsFilm: boolean): Made {
+function useMade(wrapped: AppStudyWrapped, waiting: boolean): Made {
     const [made, setMade] = useState<Made>({ poster: null, night: null, film: null, filmShare: 0, failed: false, filmFailed: false });
     const name = `blok-wrapped-${wrapped.to}`;
     const kept = useRef<string[]>([]);
@@ -642,12 +668,17 @@ function useMade(wrapped: AppStudyWrapped, wantsFilm: boolean): Made {
         return file;
     }, []);
 
+    const hurry = useRef(waiting);
+    useEffect(() => {
+        hurry.current = waiting;
+    }, [waiting]);
+
     useEffect(() => {
         const control = new AbortController();
         const uris = kept.current;
         const start = setTimeout(async () => {
             try {
-                const images = await runSteps(posterSteps(wrapped, WORDS, WRAPPED), () => {}, control.signal, { budget: 6, rest: 12 });
+                const images = await runSteps(posterSteps(wrapped, WORDS, WRAPPED), () => {}, control.signal, () => (hurry.current ? EAGER : QUIET));
                 if (!images || control.signal.aborted) return;
                 const poster = keep(madeFile(images.poster, `${name}.png`, 'image/png'));
                 const night = keep(madeFile(images.night, `${name}-stad.png`, 'image/png'));
@@ -668,11 +699,17 @@ function useMade(wrapped: AppStudyWrapped, wantsFilm: boolean): Made {
     const finished = made.film !== null;
     const buildable = useMemo(() => planCity(wrapped).timeline.ms > 0, [wrapped]);
     useEffect(() => {
-        if (!wantsFilm || !ready || !buildable || finished) return;
+        if (!ready || !buildable || finished) return;
         const control = new AbortController();
+        let told = 0;
+        const tell = (share: number) => {
+            if (share - told < 0.04) return;
+            told = share;
+            setMade((before) => ({ ...before, filmShare: share }));
+        };
         void (async () => {
             try {
-                const bytes = await runSteps(filmSteps(wrapped, WORDS, WRAPPED), (filmShare) => setMade((before) => ({ ...before, filmShare })), control.signal, { budget: 24 });
+                const bytes = await runSteps(filmSteps(wrapped, WORDS, WRAPPED), tell, control.signal, () => (hurry.current ? EAGER : QUIET));
                 if (!bytes || control.signal.aborted) return;
                 const film = keep(madeFile(bytes, `${name}.mp4`, 'video/mp4'));
                 setMade((before) => ({ ...before, film, filmShare: 1 }));
@@ -681,7 +718,7 @@ function useMade(wrapped: AppStudyWrapped, wantsFilm: boolean): Made {
             }
         })();
         return () => control.abort();
-    }, [wantsFilm, ready, buildable, finished, wrapped, name, keep]);
+    }, [ready, buildable, finished, wrapped, name, keep]);
 
     return buildable ? made : { ...made, filmFailed: true };
 }
@@ -691,8 +728,9 @@ function ShareCard({ stage, now, made, wrapped }: { stage: Stage; now: number; m
     const { showToast } = useToast();
     const { poster, film, filmShare, failed, filmFailed } = made;
     const x = easeOut(ramp(now, 80, 620));
+    const [single] = useState(() => oneAtATime());
     const share = (file: MadeFile) => {
-        file.share().catch((error: unknown) => showToast(messageFor(error), 'error'));
+        single(file.share).catch((error: unknown) => showToast(messageFor(error), 'error'));
     };
     const buttons = filmFailed ? 50 : 108;
     const tall = Math.min(stage.h - 60 - 16 - 16 - buttons, ((stage.w - 48) * 16) / 9);

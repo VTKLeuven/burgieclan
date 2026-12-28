@@ -6,12 +6,13 @@ import { birdPicture } from './birds';
 import { CityCanvas, planCity } from './city';
 import { artOf, forgetRasters } from './decode';
 import { FilmWriter, type Rect } from './mp4';
-import { color, fillBox, mixColors, sheet, stampLogo, stampPicture, textWidth, write, type Sheet } from './raster';
+import { color, fade, fillBox, mixColors, sheet, stampLogo, stampPicture, textWidth, write, type FontName, type Sheet } from './raster';
 import { cityMoment, dayLabel, daysLabel, hoursLabel, builtLabel, periodLabel, rhythmText, type Words } from './story';
 
 /**
- * Wat je deelt van Blok Wrapped: een beeld van 1080 bij 1920 en een filmpje van 720 bij 1280,
- * waarin je stad opgebouwd wordt. Het laatste beeld van het filmpje is het beeld.
+ * Wat je deelt van Blok Wrapped: een beeld van 1080 bij 1920 en een filmpje van 576 bij 1024,
+ * waarin je stad opgebouwd wordt. Het eerste en het laatste beeld van het filmpje zijn dat beeld: het
+ * eerste wordt het voorbeeldje in een chat.
  *
  * Er staat niets op over anderen, en ook je naam en je vakken niet. Alles staat in eenheden van
  * een vel van 360 bij 640. Boven en onder blijft er plaats: daar legt Instagram zijn knoppen.
@@ -19,7 +20,8 @@ import { cityMoment, dayLabel, daysLabel, hoursLabel, builtLabel, periodLabel, r
  * Alles is een generator die na elk stukje werk zegt hoever ze is (0 tot 1): op een telefoon
  * duurt dit seconden, en ondertussen moet het verhaal doorlopen (`runSteps`).
  */
-export const FILM = { w: 720, h: 1280, fps: 15 };
+/** Kleiner dan het beeld: een telefoon maakt elk beeld zelf, en dit is nog scherp in een verhaal. */
+export const FILM = { w: 576, h: 1024, fps: 15 };
 export const POSTER = { w: 1080, h: 1920 };
 
 /** De kleuren van `WRAPPED` in de tokens; dit bestand kent het thema van de app niet. */
@@ -52,12 +54,12 @@ export const STARS = Array.from({ length: 46 }, (_, index) => ({
   size: index % 5 === 0 ? 2 : 1.34,
 }));
 
-/** Zoveel stappen van dag naar nacht: elk hertekent de hele stad. */
-const DUSK_STEPS = 5;
-/** Hoelang de lege stad er staat, en hoelang het einde. */
-const START_MS = 700;
-const DUSK_MS = 1000;
-const END_MS = 4000;
+/** Eerst even hoe het eindigt, dan een leeg eiland, je stad, de avond in zoveel stappen, en het einde. */
+const INTRO_MS = 1000;
+const START_MS = 500;
+const DUSK_MS = 800;
+const DUSK_STEPS = 4;
+const END_MS = 3500;
 
 type Moment = { dusk: number; hours: string; line: string; stats: number };
 export type Stat = { value: string; label: string };
@@ -85,6 +87,7 @@ class Scene {
   private readonly words: Words;
   private readonly colors: FilmColors;
   private readonly stats: Stat[];
+  private figure: ReturnType<typeof renderFigure> | null = null;
   readonly plan: ReturnType<typeof planCity>;
 
   constructor(wrapped: AppStudyWrapped, words: Words, colors: FilmColors, w: number, h: number) {
@@ -121,32 +124,64 @@ class Scene {
     yield* this.city.layAll(on, this.corner.x, this.corner.y, sky);
     if (dusk >= 1) this.stars(color(colors.star), sky);
     this.hill(mixColors(color(colors.hillDay), color(colors.hillNight), dusk));
-    write(on, 'semibold', words.t('Mijn blok', 'My exam period'), 24 * u, TITLE * u, 20 * u, this.ink(dusk));
+    this.title(dusk);
     write(on, 'semibold', periodLabel(words, this.wrapped), 24 * u, (FEET + 24) * u, 11 * u, color(dusk >= 0.5 ? colors.lightSoft : colors.ink));
+    yield;
     this.people(dusk);
     yield;
-    this.header(moment);
+    this.header(moment, true);
     this.footer(moment);
   }
 
-  /** De uren en de regel eronder; geeft terug wat er veranderde. */
-  header({ dusk, hours, line }: Moment): Rect[] {
-    const { on, unit: u } = this;
-    const top = Math.round((HOURS.y - HOURS.size * 0.8) * u);
-    const box = { x: 0, y: top, w: on.w, h: Math.round((LINE + 8) * u) - top };
-    fillBox(on, box.x, box.y, box.w, box.h, this.sky(dusk));
-    let size = HOURS.size;
-    while (textWidth('bold', hours, size) > 312) size -= 2;
-    write(on, 'bold', hours, 22 * u, HOURS.y * u, size * u, dusk >= 0.5 ? color(this.colors.accent) : this.ink(dusk));
-    write(on, 'semibold', line, 24 * u, LINE * u, 17 * u, this.ink(dusk));
-    return [box];
+  private title(dusk: number) {
+    const { on, unit: u, words } = this;
+    write(on, 'semibold', words.t('Mijn blok', 'My exam period'), 24 * u, TITLE * u, 20 * u, this.ink(dusk));
   }
 
-  /** De eerste `stats` regels onderaan. */
-  footer({ dusk, stats }: Moment): Rect[] {
+  /**
+   * Tussen dag en nacht: de stad en de heuvel gaan van de ene in de andere over, en dat is veel minder
+   * werk dan ze opnieuw tekenen. De lucht en de tekst krijgen hun eigen kleur van dat moment.
+   */
+  *evening(day: Uint32Array, night: Uint32Array, moment: Moment): Generator<void> {
     const { on, unit: u } = this;
-    return this.stats.slice(0, stats).flatMap(({ value, label }, index) => {
-      const y = (STATS.y + index * STATS.step) * u;
+    const { dusk } = moment;
+    const paint = this.sky(dusk);
+    yield* fade(on, day, night, dusk, { from: this.sky(0), to: this.sky(1), paint });
+    if (dusk >= 1) return;
+    const [{ x, y, w, h }] = TEXTS;
+    fillBox(on, x * u, y * u, w * u, h * u, paint);
+    this.title(dusk);
+    this.header(moment, true);
+  }
+
+  private written = { hours: '', line: '' };
+  /** De uren en de regel eronder; geeft terug wat er veranderde. `fresh`: het vel is hier nog leeg. */
+  header({ dusk, hours, line }: Moment, fresh = false): Rect[] {
+    const { on, unit: u, written } = this;
+    const changed: Rect[] = [];
+    const sky = this.sky(dusk);
+    const put = (font: FontName, before: string, text: string, x: number, y: number, size: number, paint: number) => {
+      if (text === before && !fresh) return;
+      const width = Math.max(textWidth(font, text, size * u), fresh ? 0 : textWidth(font, before, size * u));
+      const top = Math.floor((y - size * 0.8) * u);
+      const box = { x: Math.floor(x * u) - 2, y: top, w: Math.ceil(width) + 6, h: Math.ceil((y + size * 0.24) * u) - top };
+      if (!fresh) fillBox(on, box.x, box.y, box.w, box.h, sky);
+      write(on, font, text, x * u, y * u, size * u, paint);
+      changed.push(box);
+    };
+    let size = HOURS.size;
+    while (textWidth('bold', hours, size) > 312) size -= 2;
+    put('bold', written.hours, hours, 22, HOURS.y, size, dusk >= 0.5 ? color(this.colors.accent) : this.ink(dusk));
+    put('semibold', written.line, line, 24, LINE, 17, this.ink(dusk));
+    this.written = { hours, line };
+    return changed;
+  }
+
+  /** De regels onderaan van `from` tot `stats`; een regel twee keer schrijven maakt haar randen dikker. */
+  footer({ dusk, stats }: Moment, from = 0): Rect[] {
+    const { on, unit: u } = this;
+    return this.stats.slice(from, stats).flatMap(({ value, label }, index) => {
+      const y = (STATS.y + (from + index) * STATS.step) * u;
       const big = write(on, 'bold', value, STATS.x * u, y, 25 * u, this.ink(dusk));
       const small = label ? [write(on, 'semibold', label, STATS.x * u + textWidth('bold', value, 25 * u) + 7 * u, y, 14 * u, color(dusk >= 0.5 ? this.colors.lightSoft : this.colors.ink))] : [];
       return [big, ...small];
@@ -191,7 +226,7 @@ class Scene {
     const right = 336;
     let x = right * u;
     if (look) {
-      const picture = renderFigure(look, 'figuur');
+      const picture = (this.figure ??= renderFigure(look, 'figuur'));
       const scale = Math.round(1.5 * u);
       x -= picture.w * scale;
       stampPicture(on, picture, x, FEET * u - picture.h * scale, scale);
@@ -228,7 +263,7 @@ function* pngSteps(on: Sheet, area: Rect, clear: number | null, start: number, e
   const stride = w * depth + 1;
   const zlib = new RunZlib(w * h);
   const { px } = on;
-  const ROWS = 48;
+  const ROWS = 20;
   for (let from = 0; from < h; from += ROWS) {
     const rows = Math.min(ROWS, h - from);
     const raw = new Uint8Array(stride * rows);
@@ -270,59 +305,75 @@ export function* filmSteps(wrapped: AppStudyWrapped, words: Words, colors: FilmC
   const { w, h, fps } = FILM;
   const scene = new Scene(wrapped, words, colors, w, h);
   const { timeline } = scene.plan;
-  const frame = 1000 / fps;
+  const frames = (ms: number) => Math.round((ms * fps) / 1000);
   const film = new FilmWriter(w, h, fps);
+  const { px } = scene.on;
   const all: Rect[] = [{ x: 0, y: 0, w, h }];
-  const total = START_MS + timeline.ms + DUSK_MS + END_MS;
-  const progress = (at: number) => 0.2 + (0.8 * at) / total;
+  const total = frames(INTRO_MS) + frames(START_MS) + frames(timeline.ms) + frames(DUSK_MS) + frames(END_MS);
+  const progress = () => 0.2 + (0.79 * film.frames) / total;
+  function* still(ms: number): Steps<void> {
+    for (let count = frames(ms); count > 0; count -= 1) {
+      yield* during(progress(), film.addSteps(px, []));
+      yield progress();
+    }
+  }
   yield 0;
-  yield* decodeAll(scene.plan, wrapped.theme, 0, 0, 0.2);
+  yield* decodeAll(scene.plan, wrapped.theme, 1, 0, 0.1);
+
+  // Hoe het eindigt: het beeld dat je deelt. De nacht zonder cijfers komt straks terug.
+  const end: Moment = { dusk: 1, hours: hoursLabel(words, wrapped.seconds), line: closingLine(wrapped, words), stats: 0 };
+  yield* during(0.1, scene.paint(end, Infinity));
+  const night = px.slice();
+  scene.footer({ ...end, stats: scene.statCount });
+  yield* during(0.15, film.addSteps(px, all));
+  yield* still(INTRO_MS);
 
   const momentAt = (at: number): Moment => {
     const { share, date } = cityMoment(wrapped, timeline, at);
     const seconds = wrapped.seconds * share;
     // Tijdens het tellen altijd in dezelfde vorm als het einde.
     const hours = wrapped.seconds >= 36000 ? `${Math.floor(seconds / 3600)} ${words.t('uur', 'hours')}` : words.span(seconds);
-    return { dusk: 0, hours: at < 0 ? words.span(0).replace(/^0 min$/, hoursZero(wrapped, words)) : hours, line: dayLabel(words, date), stats: 0 };
+    return { dusk: 0, hours: at < 0 ? hoursZero(wrapped, words) : hours, line: dayLabel(words, date), stats: 0 };
   };
+  yield* decodeAll(scene.plan, wrapped.theme, 0, progress(), progress());
+  yield* during(progress(), scene.paint(momentAt(-1), -1));
+  yield* during(progress(), film.addSteps(px, all));
+  yield* still(START_MS);
 
-  let moment = momentAt(-1);
-  yield* during(0.2, scene.paint(moment, -1));
-  yield* during(0.2, film.addSteps(scene.on.px, all));
-  for (let at = frame; at < START_MS; at += frame) film.add(scene.on.px, []);
-  yield progress(START_MS);
-
-  for (let at = 0; at < timeline.ms; at += frame) {
-    const dirty = scene.city.advance(at).map((rect) => scene.patch(rect, 0));
-    const next = momentAt(at);
-    if (next.hours !== moment.hours || next.line !== moment.line) dirty.push(...scene.header(next));
-    moment = next;
-    film.add(scene.on.px, dirty);
-    yield progress(START_MS + at);
+  for (let count = 0; count < frames(timeline.ms); count += 1) {
+    const at = (count * 1000) / fps;
+    const dirty: Rect[] = [];
+    for (const rect of scene.city.advance(at)) {
+      dirty.push(scene.patch(rect, 0));
+      yield progress();
+    }
+    // Een teller die elk beeld verspringt, leest niemand.
+    if (count % 2 === 0) dirty.push(...scene.header(momentAt(at)));
+    yield* during(progress(), film.addSteps(px, dirty));
+    yield progress();
   }
 
-  const last = { hours: hoursLabel(words, wrapped.seconds), line: closingLine(wrapped, words), stats: 0 };
-  const steps = Math.round(DUSK_MS / frame);
+  // De avond valt over de stad zoals ze af is, met al de tekst van het einde.
+  for (const rect of scene.city.advance(Infinity)) scene.patch(rect, 0);
+  scene.header({ ...end, dusk: 0 });
+  const day = px.slice();
   let shown = 0;
-  for (let step = 1; step <= steps; step += 1) {
-    const stage = Math.ceil((step / steps) * DUSK_STEPS);
-    if (stage !== shown) {
-      shown = stage;
-      const dusk = stage / DUSK_STEPS;
-      const now = progress(START_MS + timeline.ms + step * frame);
-      yield* during(now, scene.paint({ ...last, dusk }, Infinity));
-      yield* during(now, film.addSteps(scene.on.px, all));
-    } else film.add(scene.on.px, []);
-    yield progress(START_MS + timeline.ms + step * frame);
+  for (let count = 1; count <= frames(DUSK_MS); count += 1) {
+    const stage = Math.ceil((count / frames(DUSK_MS)) * DUSK_STEPS);
+    if (stage !== shown) yield* during(progress(), scene.evening(day, night, { ...end, dusk: stage / DUSK_STEPS }));
+    yield* during(progress(), film.addSteps(px, stage === shown ? [] : all));
+    shown = stage;
+    yield progress();
   }
 
   // De cijfers komen een voor een; daarna staat alles stil, precies zoals het beeld.
-  const every = Math.round(350 / frame);
-  for (let step = 0; step * frame < END_MS; step += 1) {
-    const stats = Math.min(scene.statCount, Math.floor(step / every));
-    const dirty = stats > last.stats ? scene.footer({ ...last, dusk: 1, stats }) : [];
-    last.stats = Math.max(stats, last.stats);
-    film.add(scene.on.px, dirty);
+  let stats = 0;
+  for (let count = 0; count < frames(END_MS); count += 1) {
+    const next = Math.min(scene.statCount, Math.floor(count / frames(350)));
+    const dirty = next > stats ? scene.footer({ ...end, stats: next }, stats) : [];
+    stats = next;
+    yield* during(progress(), film.addSteps(px, dirty));
+    yield progress();
   }
   yield 0.99;
   forgetRasters();
@@ -342,17 +393,22 @@ function* decodeAll(plan: ReturnType<typeof planCity>, theme: string, dusk: numb
   for (let place = 0; place < plan.places.length; place += 1) {
     const sprite = plan.spriteAt(place, Infinity, look);
     if (sprite) artOf(sprite);
-    if (place % 4 === 3) yield from + ((to - from) * place) / plan.places.length;
+    yield from + ((to - from) * place) / plan.places.length;
   }
 }
 
 /**
- * Doet het werk in stukjes van `budget` milliseconden, met tussendoor `rest` voor de app.
- * `null` als `signal` het afbrak.
+ * Doet het werk in stukjes van `budget` milliseconden, met tussendoor `rest` voor de app; `pace`
+ * wordt elk stukje opnieuw gevraagd. `null` als `signal` het afbrak.
  */
-export async function runSteps<T>(steps: Steps<T>, onProgress: (share: number) => void, signal: AbortSignal, { budget = 12, rest = 0 } = {}): Promise<T | null> {
+export type Pace = { budget: number; rest: number };
+/** Terwijl het verhaal loopt, en wanneer je op het filmpje wacht. */
+export const QUIET: Pace = { budget: 8, rest: 10 };
+export const EAGER: Pace = { budget: 20, rest: 4 };
+export async function runSteps<T>(steps: Steps<T>, onProgress: (share: number) => void, signal: AbortSignal, pace: () => Pace): Promise<T | null> {
   for (;;) {
     if (signal.aborted) return null;
+    const { budget, rest } = pace();
     const until = Date.now() + budget;
     let share = 0;
     do {
