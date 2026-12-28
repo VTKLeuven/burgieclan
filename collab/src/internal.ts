@@ -13,6 +13,9 @@ import { MIN_SECRET_BYTES } from './config.ts';
  *   POST /internal/documents/{name}/copy         {"state": "<base64 Yjs update>"}
  *        → 200 {"state": "<base64>", "content": {...}, "fields": {...}}: a new document {name}
  *          built from that state without the exam days (freshCopy), for Symfony to store.
+ *   POST /internal/documents/{name}/append       {"nodes": [...], "day": {...} | null, "userId": "12"}
+ *        → 200 {"added": ["<id>", ...]}, once it is stored: blocks added at the end of a live
+ *          document, 409 when that document is closed because it grew too large.
  *
  * Requests are signed exactly like the ones this server sends to Symfony (backend.ts), and
  * checked like Symfony checks those (CollabRequestSignature): same secret, same clock skew.
@@ -31,11 +34,45 @@ export const MAX_BODY_BYTES = 8 * 1024 * 1024;
 /** A broadcast is a notification, like {"type": "question-activity", "uid": "…"}, never content. */
 export const MAX_BROADCAST_BYTES = 4096;
 
+/** An append is what one student typed after an exam: a handful of questions, as text. */
+export const MAX_APPEND_BYTES = 256 * 1024;
+
 const DOCUMENT_NAME = /^[a-z0-9][a-z0-9-]{0,99}$/;
-const ROUTE = /^\/internal\/documents\/([^/]+)\/(restore|disconnect|broadcast|copy)$/;
+const ROUTE = /^\/internal\/documents\/([^/]+)\/(restore|disconnect|broadcast|copy|append)$/;
 const BASE64_STATE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
+/** A block as TipTap JSON, without marks: only elements, their attributes and plain text. */
+export interface AppendNode {
+    type: string;
+    attrs?: Record<string, string | number | boolean>;
+    text?: string;
+    content?: AppendNode[];
+}
+
+/**
+ * The day the appended blocks belong to. `aliases` are the ways people write that same day: when
+ * the document already has one of them, it is used instead of adding a twin.
+ */
+export interface AppendDay {
+    id: string;
+    label: string;
+    aliases: string[];
+}
+
+export interface AppendRequest {
+    /** Top-level blocks, each with a permanent `attrs.id`. One that is already there is skipped. */
+    nodes: AppendNode[];
+    day: AppendDay | null;
+    /** Whose change this is, for the history moderators see. */
+    userId: string;
+}
+
+/** Appending is refused: the document takes no edits (it grew too large). */
+export class DocumentClosedError extends Error {}
+
 export interface InternalActions {
+    /** Add blocks at the end of a live document; answers with the ids it really added. */
+    append(documentName: string, request: AppendRequest): Promise<string[]>;
     /** Replace the content of a live document with an earlier state. */
     restore(documentName: string, state: Uint8Array): Promise<void>;
     /** Close every connection to a document so clients reconnect with a fresh token. */
@@ -116,6 +153,79 @@ function reply(response: ServerResponse, status: number, detail?: string): void 
     response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify({ detail }));
 }
 
+const NODE_TYPE = /^[A-Za-z]{1,40}$/;
+const NODE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_APPEND_DEPTH = 8;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseNode(value: unknown, depth = 0): AppendNode | null {
+    if (!isRecord(value) || depth > MAX_APPEND_DEPTH || typeof value.type !== 'string' || !NODE_TYPE.test(value.type)) {
+        return null;
+    }
+    if (value.type === 'text') {
+        return typeof value.text === 'string' && value.text !== '' ? { type: 'text', text: value.text } : null;
+    }
+    const node: AppendNode = { type: value.type };
+    if (value.attrs !== undefined) {
+        if (!isRecord(value.attrs)) {
+            return null;
+        }
+        node.attrs = {};
+        for (const [key, attribute] of Object.entries(value.attrs)) {
+            if (typeof attribute !== 'string' && typeof attribute !== 'number' && typeof attribute !== 'boolean') {
+                return null;
+            }
+            node.attrs[key] = attribute;
+        }
+    }
+    if (value.content !== undefined) {
+        if (!Array.isArray(value.content)) {
+            return null;
+        }
+        const content = value.content.map((child) => parseNode(child, depth + 1));
+        if (content.includes(null)) {
+            return null;
+        }
+        node.content = content as AppendNode[];
+    }
+    return node;
+}
+
+/** The body of an append, or null when anything about it is off. */
+function parseAppend(value: unknown): AppendRequest | null {
+    if (!isRecord(value) || !Array.isArray(value.nodes) || value.nodes.length === 0) {
+        return null;
+    }
+    if (typeof value.userId !== 'string' || !/^[1-9]\d{0,17}$/.test(value.userId)) {
+        return null;
+    }
+    const nodes: AppendNode[] = [];
+    for (const raw of value.nodes) {
+        const node = parseNode(raw);
+        if (node === null || node.type === 'text' || typeof node.attrs?.id !== 'string' || !NODE_ID.test(node.attrs.id)) {
+            return null;
+        }
+        nodes.push(node);
+    }
+    let day: AppendDay | null = null;
+    if (value.day !== null && value.day !== undefined) {
+        const { day: raw } = value;
+        if (
+            !isRecord(raw)
+            || typeof raw.id !== 'string' || !NODE_ID.test(raw.id)
+            || typeof raw.label !== 'string' || raw.label.trim() === ''
+            || !Array.isArray(raw.aliases) || !raw.aliases.every((alias) => typeof alias === 'string')
+        ) {
+            return null;
+        }
+        day = { id: raw.id, label: raw.label.trim(), aliases: raw.aliases as string[] };
+    }
+    return { nodes, day, userId: value.userId };
+}
+
 /**
  * Answers the request if it is one of the internal routes. Returns false for anything else, so
  * the caller can let Hocuspocus handle it.
@@ -155,7 +265,9 @@ export async function handleInternalRequest(
         ? MAX_BROADCAST_BYTES
         : action === 'disconnect'
             ? 1024
-            : MAX_BODY_BYTES;
+            : action === 'append'
+                ? MAX_APPEND_BYTES
+                : MAX_BODY_BYTES;
 
     let body: string;
     try {
@@ -215,6 +327,16 @@ export async function handleInternalRequest(
             reply(response, 204);
             return true;
         }
+        if (match[2] === 'append') {
+            const append = parseAppend(payload);
+            if (append === null) {
+                reply(response, 400, 'Expected {"nodes": [blocks with attrs.id], "day": {...} | null, "userId": "12"}.');
+                return true;
+            }
+            const added = await actions.append(documentName, append);
+            response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ added }));
+            return true;
+        }
         const state = typeof payload === 'object' && payload !== null && 'state' in payload ? payload.state : null;
         if (typeof state !== 'string' || state === '' || !BASE64_STATE.test(state)) {
             reply(response, 400, 'Expected {"state": "<base64 Yjs update>"}.');
@@ -235,6 +357,10 @@ export async function handleInternalRequest(
         await actions.restore(documentName, decoded);
         reply(response, 204);
     } catch (error) {
+        if (error instanceof DocumentClosedError) {
+            reply(response, 409, 'This document is closed for editing.');
+            return true;
+        }
         log.error(`Internal request ${path} failed:`, error);
         reply(response, 500, 'The document could not be changed.');
     }

@@ -110,6 +110,16 @@ Other subsystems:
   lock and reopen in the admin (`ExamCrudController`). The editor schema (`examQuestion` nodes, the `sittings`
   array) exists only in the frontend, in `components/exam/`. Per-user rate limits are in
   `config/packages/rate_limiter.yaml`.
+- **"Wat vroegen ze?"** (December 2026): an hour after an exam, the VTK app and the Blokken pages ask which
+  questions you still remember. vtk.be owns that part (who may answer, the bricks, trying again) and sends them
+  to `POST /api/vtk_app/courses/{id}/exam-questions`. `ExamRecall` finds or starts the reconstruction and lets
+  the collab server append the questions to the live document (`/append`, see `collab/README.md`); never write
+  them into the database. The uid of such a question follows from its text, so a second try or a second student
+  with the same text adds nothing, and gets "Ik had deze ook" instead. Plain text becomes editor blocks in
+  `ExamRecallText`, whose formula rules are those of `latexMath.ts` in the frontend. The page is
+  `/blokken/examenvragen/[id]` (`ExamRecall.tsx`, a port of the app's screen, with `BrickWall.tsx` for the
+  bricks); for a week the Blok tab of the planner links to it. It sends through vtk.be too, never straight here.
+  What others wrote stays closed below the fields, so you type first; `QuestionText.tsx` draws its formulas.
 
 - **Study planner and the VTK website**: `StudyPlanner` (one per user) holds the TimeEdit timetable
   (`StudyPlannerSync`), the marks and deadlines, and the VTK events someone added (`StudyPlannerVtkEvent`,

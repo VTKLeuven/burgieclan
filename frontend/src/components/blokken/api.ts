@@ -9,6 +9,10 @@ import { blokLanguage, t } from './lib/lang';
 import { noteServerTime } from './lib/nieuwjaar';
 import type {
     AppStudyBuildChanged,
+    AppStudyExamRecall,
+    AppStudyExamRecallInput,
+    AppStudyExamRecallResult,
+    AppStudyExamsSoon,
     AppStudyExamWishResult,
     AppStudyForgottenBreak,
     AppStudyGroupExams,
@@ -344,5 +348,19 @@ export const setShareExams = (share: boolean) => call<unknown>('PUT', '/examens'
  * Your own exams as the block planner of Burgieclan holds them, for vtk.be's copy: whoever fills
  * them in only here never lets their planning pass through vtk.be, and their group would not see them.
  */
-export const copyExams = (exams: { id: string; subject: string; subjectLabel: string; date: string; time: string | null }[]) =>
+export const copyExams = (exams: { id: string; subject: string; subjectLabel: string; date: string; time: string | null; duration: number | null }[]) =>
     call<{ count: number }>('PUT', '/examens/kopie', { exams });
+
+/** The exams of today and tomorrow in your groups, and which of your own may still get their questions (`recall`). */
+export const fetchStudyExamsSoon = () => call<AppStudyExamsSoon>('GET', '/examens');
+
+/** "Wat vroegen ze?": one of your exams, and what is already there. `courseId` for a course you typed yourself. */
+export const fetchExamRecall = (id: string, courseId: number | null) =>
+    call<AppStudyExamRecall>('GET', `/examens/vragen/${encodeURIComponent(id)}`, undefined, { vak: courseId ?? undefined });
+
+/** "I do not remember anything": nothing asks about this exam again, in the app neither. */
+export const skipExamRecall = (id: string) => call<{ ok: true }>('DELETE', `/examens/vragen/${encodeURIComponent(id)}`);
+
+/** The questions you still remember; vtk.be decides about the bricks, and keeps them when it cannot add them yet. */
+export const sendExamRecall = (id: string, input: AppStudyExamRecallInput) =>
+    call<AppStudyExamRecallResult>('POST', `/examens/vragen/${encodeURIComponent(id)}`, input);
