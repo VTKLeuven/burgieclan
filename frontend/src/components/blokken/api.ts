@@ -36,6 +36,7 @@ import type {
     AppStudyTask,
     AppStudyVisitorFind,
     AppStudyVisitorKey,
+    AppStudyWrapped,
 } from './lib/vtkContract';
 
 /**
@@ -96,6 +97,9 @@ export async function fetchAvailable(): Promise<boolean> {
 }
 
 // ── Samen blokken ──────────────────────────────────────────────────────────
+
+/** Blok Wrapped: your exam period as a story, while `overview.wrapped` says there is one. */
+export const fetchStudyWrapped = () => call<AppStudyWrapped>('GET', '/wrapped');
 
 export const fetchStudyOverview = () => call<AppStudyOverview>('GET', '');
 

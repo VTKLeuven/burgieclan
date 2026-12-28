@@ -157,12 +157,17 @@ class VtkBlokkenTest extends ApiTestCase
         $this->call($browser, $token, 'GET', '/examens/e1', null, 404);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/groepen/g1/examens', $this->vtkRequests[11]['url']);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/examens/kopie', $this->vtkRequests[13]['url']);
+        // Blok Wrapped: your exam period as a story.
+        $this->call($browser, $token, 'GET', '/wrapped/2026', null, 404);
         // Moving, replacing or demolishing a building on your island.
         $this->call($browser, $token, 'PATCH', '/gebouwen/b1', ['swapWith' => 'b2']);
         $this->call($browser, $token, 'DELETE', '/gebouwen/b1');
         $this->call($browser, $token, 'DELETE', '/gebouwen', null, 404);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/gebouwen/b1', $this->vtkRequests[14]['url']);
         $this->assertSame('PATCH', $this->vtkRequests[14]['method']);
+        $this->call($browser, $token, 'GET', '/wrapped');
+        $last = end($this->vtkRequests);
+        $this->assertSame('http://vtk.test/api/app/v1/studeren/wrapped', $last['url']);
         // Only the sixteen calls that may pass reached vtk.be.
         $this->assertCount(16, $this->vtkRequests);
     }

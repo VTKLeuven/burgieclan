@@ -15,10 +15,12 @@
 #   vtk-app/src/avatar/stukken/*.ts      -> src/components/blokken/lib/avatar/stukken/
 #                                           (the pieces of the figure per part, with their names and
 #                                           prices; a file the app no longer has is removed here)
+#   vtk-app/src/blokken/wrapped/*        -> src/components/blokken/lib/wrapped/
+#                                           (Blok Wrapped: the story, its motion, the image and the video)
 #
-# In every copied .ts file only two imports are rewritten: the contract (../api/contract becomes
-# ../vtkContract) and the street sprites (../blokken/sprites becomes ../sprites, where `StreetSprite`
-# is the same type). lib/avatar/catalog.ts is not copied: it is ported by hand, because its names sit
+# In every copied .ts file only three imports are rewritten: the contract (../api/contract becomes
+# ../vtkContract), the street sprites (../blokken/sprites becomes ../sprites, where `StreetSprite`
+# is the same type), and in wrapped/ the figure code (../../avatar/ becomes ../avatar/). lib/avatar/catalog.ts is not copied: it is ported by hand, because its names sit
 # behind `perLanguage`. When the app's catalog.ts reads the names of a new file in stukken/, add it there.
 #
 # Usage: scripts/sync-blokken.sh [--check]. Clone vtk-app next to burgieclan, or set VTK_APP_DIR.
@@ -44,6 +46,10 @@ copy_ts() {
     rewritten="$(mktemp)"
     sed -e "s#'\(\(\.\./\)\{1,\}\)api/contract'#'\1vtkContract'#" \
         -e "s#'\(\(\.\./\)\{1,\}\)blokken/sprites'#'\1sprites'#" "$1" > "$rewritten"
+    # wrapped/ sits one folder less deep here than in the app (src/blokken/wrapped).
+    case "$1" in
+        */wrapped/*) sed -i.bak -e "s#'\.\./\.\./vtkContract'#'../vtkContract'#" -e "s#'\.\./\.\./avatar/#'../avatar/#" "$rewritten" && rm -f "$rewritten.bak" ;;
+    esac
     copy "$rewritten" "$2"
     rm -f "$rewritten"
 }
@@ -86,6 +92,12 @@ for ts in "$pieces"/*.ts; do
         rm "$ts"
     fi
 done
+wrapped="$here/src/components/blokken/lib/wrapped"
+mkdir -p "$wrapped"
+for ts in "$app"/src/blokken/wrapped/*.ts; do
+    copy_ts "$ts" "$wrapped/$(basename "$ts")"
+done
+copy "$app/src/blokken/wrapped/letters.json" "$wrapped/letters.json"
 for png in "$app"/assets/blokken/*.png; do
     copy "$png" "$here/public/images/blokken/$(basename "$png")"
 done

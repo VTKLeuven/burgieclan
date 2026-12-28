@@ -3270,6 +3270,8 @@ export type AppStudyExamsSoon = {
   others: (AppStudyExam & { person: AppStudyPerson; groupName: string })[];
   mine: (AppStudyExam & { from: AppStudyExamWish[] })[];
   shareExams: boolean;
+  /** Je Blok Wrapped, zodra die er is. Ontbreekt bij een oudere server. */
+  wrapped?: AppStudyWrappedReady | null;
 };
 
 /**
@@ -3680,6 +3682,59 @@ export type AppStudyOverview = {
   lockedBuildings?: { key: string; price: number }[];
   /** De verborgen gebouwen die jij mag bouwen (`STUDY_SECRET_BUILDINGS`). Afwezig: geen. */
   secretBuildings?: string[];
+  /** Je Blok Wrapped, zolang die terug te vinden is. Ontbreekt bij een oudere server. */
+  wrapped?: AppStudyWrappedReady | null;
+};
+
+/**
+ * Blok Wrapped (28 december 2026): na je laatste examen je blok als verhaal, om te bekijken
+ * en te delen. De server beslist wanneer ze er is (na het einde van je laatste ingevulde
+ * examen, of zonder examens na de examenperiode) en tot wanneer (`STUDY_WRAPPED_DAYS`); wie
+ * in die blok niet studeerde, krijgt er geen. `from` en `to` zijn `yyyy-mm-dd`, allebei
+ * inbegrepen: van het begin van de blok tot je laatste examendag.
+ */
+export type AppStudyWrappedReady = {
+  from: string;
+  to: string;
+  /** Sinds wanneer ze er is, als ISO-moment. */
+  since: string;
+};
+/** Zoveel dagen na je laatste examen vind je ze nog terug. */
+export const STUDY_WRAPPED_DAYS = 42;
+/** Zoveel gebouwen staan er hoogstens in de stad van je Wrapped: zoveel als het grootste eiland. */
+export const STUDY_WRAPPED_BUILDS = 400;
+
+/**
+ * Wanneer je studeerde: een nachtuil zat minstens `STUDY_WRAPPED_RHYTHM_SHARE` van zijn tijd
+ * na 22:00 (tot 4:00), een vroege vogel voor 9:00 (vanaf 4:00). Al de rest is overdag.
+ */
+export type AppStudyWrappedRhythm = "uil" | "haan" | "dag";
+export const STUDY_WRAPPED_RHYTHM_SHARE = 0.15;
+
+/** `GET /studeren/wrapped`: 404 `NOT_FOUND` zolang er geen is. Alles is van jou, niets over anderen. */
+export type AppStudyWrapped = AppStudyWrappedReady & {
+  /** Netto geblokt, zoals in je statistieken. */
+  seconds: number;
+  /** Op hoeveel studiedagen; een studiedag loopt van 4:00 tot 4:00. */
+  days: number;
+  /** Het langste stuk zonder pauze, zoals in je statistieken. */
+  longestSeconds: number;
+  /** Seconden per uur van de dag in Brussel, van 0 tot 23. */
+  hours: number[];
+  rhythm: AppStudyWrappedRhythm;
+  /** Je tijd na 22:00 (tot 4:00), en die van 4:00 tot 9:00. */
+  lateSeconds: number;
+  earlySeconds: number;
+  /** De vakken waar je het langst aan zat, hoogstens drie; leeg als je er nooit een koos. */
+  subjects: { name: string; seconds: number }[];
+  /** Hoeveel gebouwen er af raakten en nog staan. */
+  built: number;
+  /** De nieuwste `STUDY_WRAPPED_BUILDS`, ook ruïnes, in de volgorde van de percelen; `startedAt` zegt welk er eerst stond. */
+  builds: AppStudyBuild[];
+  /** De grote bouwwerken waar je in deze blok aan werkte, zoals ze op het einde stonden. */
+  landmarks: AppStudyLandmark[];
+  theme: string;
+  look: AppStudyLook | null;
 };
 
 /** Wat het stoppen van een sessie oplevert: de uitkomst plus het verse overzicht. */
