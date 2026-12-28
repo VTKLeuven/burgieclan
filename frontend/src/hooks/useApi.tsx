@@ -19,9 +19,8 @@ const pendingGets = new Map<string, Promise<unknown>>();
 
 const getTtlForEndpoint = (endpoint: string): number => {
     if (endpoint.startsWith('/api/announcements')) {
-        // Announcement queries use five-minute time buckets. A new bucket has a new cache key,
-        // so the old response can safely outlive its bucket without hiding newly active notices.
-        return 10 * 60_000;
+        // Announcement queries use one-minute time buckets, each with its own cache key.
+        return 60_000;
     }
     if (
         endpoint.startsWith('/api/quick_links')

@@ -1,6 +1,6 @@
 import Announcement from '@/components/announcement/Announcement';
 import { HydraCollection, useApi } from '@/hooks/useApi';
-import { usePreloadedApi } from '@/components/ApiSeed';
+import { usePreloadedApi, usePreloadedApiEndpoint } from '@/components/ApiSeed';
 import { Announcement as AnnouncementEntity } from '@/types/entities';
 import { convertToAnnouncement } from '@/utils/convertToEntity';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -11,9 +11,15 @@ import { apiEndpoints } from '@/utils/apiEndpoints';
 
 export default function AnnouncementSlideShow() {
     const readPreloadedApi = usePreloadedApi();
+    const findPreloadedApiEndpoint = usePreloadedApiEndpoint();
     const { i18n } = useTranslation();
     const currentLocale = i18n.language;
-    const endpoint = apiEndpoints.announcements(currentLocale);
+    const seededEndpoint = findPreloadedApiEndpoint((candidate) => {
+        if (!candidate.startsWith('/api/announcements?')) return false;
+        const query = candidate.slice(candidate.indexOf('?') + 1);
+        return new URLSearchParams(query).get('lang') === currentLocale;
+    });
+    const endpoint = seededEndpoint ?? apiEndpoints.announcements(currentLocale);
     const [announcements, setAnnouncements] = useState<AnnouncementEntity[]>(() => {
         const preloaded = readPreloadedApi(endpoint) as HydraCollection<unknown> | undefined;
         return preloaded?.['hydra:member']?.map(convertToAnnouncement) || [];
@@ -26,7 +32,7 @@ export default function AnnouncementSlideShow() {
         // all: that used to hide the announcement for a frame on every homepage revisit.
         const cached = readPreloadedApi(endpoint) as HydraCollection<unknown> | undefined;
         if (cached !== undefined) {
-            // The endpoint also changes when the language or five-minute time bucket changes.
+            // The endpoint also changes when the language or one-minute time bucket changes.
             // In that case this component can stay mounted, so copy that endpoint's cached value
             // into state instead of retaining the previous locale/bucket.
             // eslint-disable-next-line react-hooks/set-state-in-effect

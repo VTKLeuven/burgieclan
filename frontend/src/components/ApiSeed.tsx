@@ -53,3 +53,20 @@ export function usePreloadedApi(): (endpoint: string) => unknown | undefined {
         return readPreloadedApi(endpoint);
     }, [entries]);
 }
+
+/**
+ * Finds the exact seeded endpoint string matching `predicate`, when its seed is still current.
+ * Useful for time-bucketed endpoints (such as announcements) whose client-computed query string
+ * can differ from the server's across a minute boundary or when clocks disagree.
+ */
+export function usePreloadedApiEndpoint(): (predicate: (endpoint: string) => boolean) => string | undefined {
+    const entries = useContext(ApiSeedContext);
+    return useCallback((predicate: (endpoint: string) => boolean) => {
+        for (const [endpoint, entry] of entries) {
+            if (predicate(endpoint) && isSeedCurrent(entry.seed)) {
+                return endpoint;
+            }
+        }
+        return undefined;
+    }, [entries]);
+}
