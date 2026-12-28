@@ -91,16 +91,26 @@ function SectionSkeleton({ rows }: { rows: number }) {
     );
 }
 
-/** The band at the top of a main page (PageBand) or a course (SymbolBand), without its drawing. */
-function BandSkeleton({ withIcon = false }: { withIcon?: boolean }) {
+/** The band at the top of a main page (PageBand), without its drawing. */
+function BandSkeleton() {
     return (
-        <SkyPanel className={cn('flex items-start gap-4 rounded-card px-5 py-5 sm:px-6', withIcon ? 'min-h-[128px]' : 'min-h-[140px]')}>
-            {withIcon && <Bone className="hidden size-12 shrink-0 rounded-card bg-[var(--scene-far)]! sm:block" />}
-            <div className="min-w-0 flex-1">
-                <Bone className="h-7 w-[min(18rem,60%)] bg-[var(--scene-far)]!" />
-                <Bone className="mt-3 h-4 w-[min(24rem,75%)] bg-[var(--scene-far)]!" />
-            </div>
+        <SkyPanel className="min-h-[140px] rounded-card px-5 py-5 sm:px-6">
+            <Bone className="h-7 w-[min(18rem,60%)] bg-[var(--scene-far)]!" />
+            <Bone className="mt-3 h-4 w-[min(24rem,75%)] bg-[var(--scene-far)]!" />
         </SkyPanel>
+    );
+}
+
+/** The top of a course, programme or module (SymbolHead). */
+function SymbolHeadSkeleton() {
+    return (
+        <div className="flex items-start gap-4 border-b border-border pb-6">
+            <Bone className="hidden size-12 shrink-0 rounded-card sm:block" />
+            <div className="min-w-0 flex-1">
+                <Bone className="h-7 w-[min(18rem,60%)]" />
+                <Bone className="mt-3 h-4 w-[min(24rem,75%)]" />
+            </div>
+        </div>
     );
 }
 
@@ -144,13 +154,14 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
     if (variant === 'document') {
         return (
             <SkeletonFrame className="min-w-0 flex-1 px-4 pt-7 pb-16 md:px-8">
-                <TitleSkeleton actions />
-                <div className="mt-4 flex items-center gap-5">
+                <Bone className="h-7 w-[min(30rem,80%)]" />
+                <div className="mt-4 flex items-center gap-2.5">
+                    <Bone className="h-4 w-20" />
                     <Bone className="h-7 w-16 rounded-control" />
-                    <Bone className="h-3.5 w-36" />
-                    <Bone className="h-3.5 w-40" />
+                    <Bone className="ml-auto hidden h-8 w-24 rounded-control sm:block" />
+                    <Bone className="hidden h-8 w-28 rounded-control sm:block" />
                 </div>
-                <Bone className="mt-6 h-[65vh] w-full rounded-card" />
+                <Bone className="mt-4 h-[65vh] w-full rounded-card" />
             </SkeletonFrame>
         );
     }
@@ -159,7 +170,7 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
         return (
             <SkeletonFrame className="min-w-0 flex-1 px-4 pt-7 pb-16 md:px-8">
                 <div className="mx-auto max-w-[960px]">
-                    <BandSkeleton withIcon />
+                    <SymbolHeadSkeleton />
                     <div className="mt-8 grid gap-10">
                         <SectionSkeleton rows={4} />
                         <SectionSkeleton rows={3} />
@@ -230,7 +241,7 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
     if (variant === 'list') {
         return (
             <SkeletonFrame className="vtk-shell">
-                <BandSkeleton withIcon />
+                <SymbolHeadSkeleton />
                 <RowsSkeleton rows={8} className="mt-8" />
             </SkeletonFrame>
         );

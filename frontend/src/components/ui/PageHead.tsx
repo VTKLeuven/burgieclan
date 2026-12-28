@@ -1,4 +1,4 @@
-import SymbolBand from '@/components/ui/SymbolBand';
+import SymbolHead from '@/components/ui/SymbolHead';
 import { cn } from '@/lib/utils';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -9,8 +9,8 @@ interface PageHeadProps {
     title: ReactNode;
     /** Drawn as a tile to the left of the title. */
     icon?: LucideIcon;
-    /** On the light blue band, with the icon large in its corner: the programme and module pages. */
-    band?: boolean;
+    /** With the icon in a large yellow square and a line beneath: the programme and module pages. */
+    symbol?: boolean;
     /** Inline controls right after the title, such as the favourite star. */
     actions?: ReactNode;
     subtitle?: ReactNode;
@@ -31,7 +31,7 @@ export default function PageHead({
     kicker,
     title,
     icon: Icon,
-    band = false,
+    symbol = false,
     actions,
     subtitle,
     meta,
@@ -39,16 +39,16 @@ export default function PageHead({
     children,
     className,
 }: PageHeadProps) {
-    if (band && Icon) {
+    if (symbol && Icon) {
         return (
-            <SymbolBand icon={Icon} className={className}>
+            <SymbolHead icon={Icon} className={className}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <h1 className="vtk-page-title min-w-0 text-inherit!">{title}</h1>
+                    <h1 className="vtk-page-title min-w-0">{title}</h1>
                     {actions}
                 </div>
-                {subtitle && <p className="m-0 mt-1 text-body text-[var(--scene-muted)]">{subtitle}</p>}
+                {subtitle && <p className="m-0 mt-1 text-body text-fg-muted">{subtitle}</p>}
                 {children}
-            </SymbolBand>
+            </SymbolHead>
         );
     }
 

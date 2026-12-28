@@ -34,9 +34,6 @@ interface View {
 
 const CARD = 'overflow-clip rounded-control border border-border bg-surface';
 
-/** The download button beside the title of a programme or module; only its icon and size on a phone. */
-export const TITLE_DOWNLOAD = 'vtk-button-sm shrink-0 max-sm:[&>span:first-of-type]:sr-only';
-
 const NOTHING_OPEN: ReadonlySet<string> = new Set();
 const NOTHING_CLOSED: ReadonlySet<string> = new Set();
 

@@ -1,7 +1,7 @@
 'use client';
 
 import Loading from '@/components/loading/LoadingPage';
-import CurriculumTree, { TITLE_DOWNLOAD } from '@/components/curriculum/CurriculumTree';
+import CurriculumTree from '@/components/curriculum/CurriculumTree';
 import { usePublishCurriculumLocation } from '@/components/curriculum/CurriculumLocationContext';
 import ErrorPage from '@/components/error/ErrorPage';
 import CurriculumPageHeader from '@/components/ui/DynamicBreadcrumb';
@@ -69,10 +69,10 @@ export default function ProgramPage({ id }: { id: number }) {
                 {/* The bracketed qualifier moves under the title, where it does not turn a
                     programme name into three lines of heading. */}
                 <PageHead
-                    band
+                    symbol
                     icon={programSymbol(program.name)}
                     title={shortProgramName(program.name)}
-                    actions={<DownloadButton programs={[program]} showText size={16} className={TITLE_DOWNLOAD} />}
+                    actions={<DownloadButton programs={[program]} size={20} className="text-inherit! hover:bg-current/10!" />}
                     subtitle={[
                         programQualifier(program.name),
                         t('curriculum-navigator.meta-modules-count', { count: moduleCount }),

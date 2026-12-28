@@ -1,7 +1,7 @@
 'use client';
 
 import Loading from '@/components/loading/LoadingPage';
-import CurriculumTree, { TITLE_DOWNLOAD } from '@/components/curriculum/CurriculumTree';
+import CurriculumTree from '@/components/curriculum/CurriculumTree';
 import { usePublishCurriculumLocation } from '@/components/curriculum/CurriculumLocationContext';
 import ErrorPage from '@/components/error/ErrorPage';
 import DownloadButton from '@/components/ui/DownloadButton';
@@ -69,10 +69,10 @@ export default function ModulePage({ id }: { id: number }) {
             )}
             <div className="vtk-shell">
                 <PageHead
-                    band
+                    symbol
                     icon={Layers}
                     title={module.name}
-                    actions={<DownloadButton modules={[module]} showText size={16} className={TITLE_DOWNLOAD} />}
+                    actions={<DownloadButton modules={[module]} size={20} className="text-inherit! hover:bg-current/10!" />}
                     subtitle={[
                         groupCount > 0 ? t('curriculum-navigator.meta-modules-count', { count: groupCount }) : null,
                         courseCount > 0 ? t('curriculum-navigator.meta-courses-count', { count: courseCount }) : null,

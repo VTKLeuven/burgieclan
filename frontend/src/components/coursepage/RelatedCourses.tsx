@@ -40,7 +40,7 @@ export default function RelatedCourses({ course }: RelatedCoursesProps) {
         <div className="mt-4 flex flex-col gap-2">
             {groups.map(({ key, icon: Icon, courses }) => (
                 <div key={key} className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <span className="vtk-label flex items-center gap-1.5 text-[var(--scene-muted)]!">
+                    <span className="vtk-label flex items-center gap-1.5 text-fg-muted!">
                         <Icon size={14} aria-hidden="true" />
                         {t(`course-page.related.${key}`)}
                     </span>
@@ -58,9 +58,9 @@ export default function RelatedCourses({ course }: RelatedCoursesProps) {
                             // Yellow is the accent for an active/selected badge, so hover
                             // lifts the surface and darkens the text instead - the same
                             // treatment the rest of the app uses for a hovered control.
-                            className="vtk-badge h-auto min-h-6 border-transparent bg-[var(--scene-pill)] py-1 whitespace-normal text-inherit transition-colors hover:border-[var(--scene-line)]"
+                            className="vtk-badge h-auto min-h-6 border-transparent bg-tile-soft py-1 whitespace-normal text-inherit transition-colors hover:border-border-strong"
                         >
-                            <span className="tabular text-[var(--scene-muted)]">{related.code}</span>
+                            <span className="tabular text-fg-muted">{related.code}</span>
                             {/* The name is absent when the API returned the course as a bare
                                 IRI reference; the code alone still identifies it. */}
                             {courseTitle(related) && (
@@ -71,7 +71,7 @@ export default function RelatedCourses({ course }: RelatedCoursesProps) {
                                 without a number the link reads as a footnote rather than as
                                 the place the material still lives. */}
                             {related.documentCount !== undefined && related.documentCount > 0 && (
-                                <span className="ml-1 text-[var(--scene-muted)]">
+                                <span className="ml-1 text-fg-muted">
                                     {t('course-page.related.documents', { count: related.documentCount })}
                                 </span>
                             )}

@@ -789,8 +789,6 @@
     --scene-clock-hand: #788dc3;
     --scene-gold: #ffd23f;
     --scene-trim: #c3d0ec;
-    --scene-mark: #b3c5e5;
-    --scene-pill: #ffffff;
     background: var(--scene-sky);
     color: var(--scene-fg);
   }
@@ -828,7 +826,6 @@
     --scene-clock: #ffd23f;
     --scene-clock-hand: #6b7eb1;
     --scene-trim: #a3b2d7;
-    --scene-mark: #b9bfdb;
     --scene-moon: #ffffff;
     --scene-star: #ffffff;
   }
@@ -859,8 +856,6 @@
     --scene-clock-hand: #35426f;
     --scene-gold: #f0cf7a;
     --scene-trim: #6676aa;
-    --scene-mark: #3d4a78;
-    --scene-pill: #343d63;
     --scene-moon: #f3eee2;
     --scene-star: #b9c3dc;
   }
