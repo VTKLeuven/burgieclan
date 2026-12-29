@@ -8,10 +8,12 @@ import { BlokError, fetchStudyMemberIsland, leaveStudyNote, messageFor, useBlokR
 import { Card, CardTitle, Hint, LandmarkImage, ProgressBar, SectionHeading } from './Art';
 import { DrawingBoard } from './DrawingBoard';
 import { useFestivity } from './Feest';
+import { useBlokken } from './BlokkenShell';
 import { Island, useWidth } from './Island';
 import { IslandViewer } from './IslandViewer';
 import { FigureTile, FLOWER_NAMES, FlowerTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from './Visit';
 import { Columns } from './Layout';
+import { ruinProgress, VisitRuin } from './Rubble';
 import { TapName } from './TapName';
 import { EMPTY, isBlank } from './lib/avatar/drawing';
 import { buildingName, landmarkLine, landmarkProgress } from './lib/buildings';
@@ -22,14 +24,12 @@ import { PIXEL } from './lib/pixel';
 import { lookAt } from './lib/sprites';
 import { STUDY_NOTE_FLOWERS, STUDY_NOTE_KINDS, STUDY_NOTE_MAX_TEXT, type AppStudyNoteKind } from './lib/vtkContract';
 
-/** How high a ruin stood before it collapsed, you do not see on a visit: it shows as that of a site past the half. */
-const WERF = 0.6;
-
 /**
  * On a visit to a group member: their island, what already lies there, and leaving something yourself. A
  * flower, a drawing on a little wall or a note at the door, one a day. The flower you choose out of
  * sixteen, the drawing you make yourself on the same board as your avatar. Everyone who visits sees the
- * drawing (since 13 December 2026); a note only you and whoever gets it. Through a group you share, also the praesidium group; vtk.be decides
+ * drawing (since 13 December 2026); a note only you and whoever gets it. Where rubble lies, you can take a
+ * cart of it (29 December 2026, `Rubble.tsx`). Through a group you share, also the praesidium group; vtk.be decides
  * (`lib/app-api/studyNotes.ts`). Ported from `bezoek/[id].tsx` in vtk-app.
  */
 export function VisitPage({ groupId, userId }: { groupId: string; userId: string }) {
@@ -40,6 +40,9 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
     const [drawing, setDrawing] = useState(EMPTY);
     const [busy, setBusy] = useState(false);
     const [zoomed, setZoomed] = useState(false);
+    const [picked, setPicked] = useState<string | null>(null);
+    const { overview } = useBlokken();
+    const you = overview.groups.flatMap((group) => group.members).find((member) => member.isYou)?.userId;
     const resource = useBlokResource(`bezoek:${groupId}:${userId}`, () => fetchStudyMemberIsland(groupId, userId));
     const island = resource.data;
     const dusk = useDarkness();
@@ -76,16 +79,25 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
             .finally(() => setBusy(false));
     };
 
-    const renderIsland = (islandWidth: number) =>
+    // Rubble you can help clear, or already took a cart of; a ruin nobody can help with is the owner's own.
+    const ruins = (island?.builds ?? []).flatMap((build) => (build.ruin && build.ruin.carts > 0 ? [{ ...build, ruin: build.ruin }] : []));
+    const pickedRuin = ruins.find((build) => build.id === picked) ?? null;
+    const onTaken = (cleared: boolean) => {
+        if (cleared) setPicked(null);
+        void resource.reload();
+    };
+
+    const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) =>
         island ? (
             <Island
-                plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : WERF, ruin: !build.completed }))}
+                plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : ruinProgress(build.building, build.seconds, build.ruin), ruin: !build.completed }))}
                 landmarks={island.landmarks}
                 look={lookAt(themeToday(island.theme), dusk)}
                 size={6}
                 width={islandWidth}
                 alive
                 festivity={festivity}
+                onPlot={onPlot}
                 figures={noteFigures(
                     island.notes,
                     island.builds.map((build) => build.id),
@@ -238,6 +250,15 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
                 </button>
                 {island.builds.length === 0 ? <Hint>{t(`${island.name} bouwde nog niets.`, `${island.name} has not built anything yet.`)}</Hint> : null}
 
+                {ruins
+                    .filter((build) => build.ruin.canHelp)
+                    .slice(0, 3)
+                    .map((build) => (
+                        <Card key={build.id}>
+                            <VisitRuin groupId={groupId} userId={userId} build={build} you={you} onTaken={onTaken} />
+                        </Card>
+                    ))}
+
                 {landmark ? (
                     <Card className="flex items-center gap-3">
                         <LandmarkImage landmark={landmark} look={{ theme: themeToday(island.theme), night: false }} width={84} crane />
@@ -251,7 +272,25 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
                 ) : null}
             </Columns>
 
-            {zoomed ? <IslandViewer title={t(`Bij ${island.name}`, `At ${island.name}'s`)} dusk={dusk} island={renderIsland} tappable={false} onClose={() => setZoomed(false)} /> : null}
+            {zoomed ? (
+                <IslandViewer
+                    title={t(`Bij ${island.name}`, `At ${island.name}'s`)}
+                    dusk={dusk}
+                    island={(islandWidth) => renderIsland(islandWidth, setPicked)}
+                    tappable={ruins.length > 0}
+                    footer={
+                        pickedRuin ? (
+                            <div className="vtk-panel mx-auto w-full max-w-md p-4 shadow-dialog">
+                                <VisitRuin groupId={groupId} userId={userId} build={pickedRuin} you={you} onTaken={onTaken} onClose={() => setPicked(null)} />
+                            </div>
+                        ) : null
+                    }
+                    onClose={() => {
+                        setZoomed(false);
+                        setPicked(null);
+                    }}
+                />
+            ) : null}
         </div>
     );
 }

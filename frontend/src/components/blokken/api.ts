@@ -32,7 +32,12 @@ import type {
     AppStudyNoteKind,
     AppStudyNudgeResult,
     AppStudyOverview,
+    AppStudyGroupRuins,
+    AppStudyKeepsakes,
+    AppStudyRuinCart,
     AppStudyRuinCleared,
+    AppStudyWall,
+    AppStudyWallPixel,
     AppStudyShop,
     AppStudyShopInput,
     AppStudySittingChange,
@@ -219,8 +224,24 @@ export const chooseStudyLandmark = (landmark: AppStudyLandmarkKey | null) => cal
 
 export const findStudyVisitor = (key: AppStudyVisitorKey) => call<AppStudyVisitorFind>('POST', '/bezoeker', { key });
 
-/** Clear a ruin from your island, for `STUDY_RUIN_CLEAR_PRICE` bricks. */
-export const clearStudyRuin = (id: string) => call<AppStudyRuinCleared>('DELETE', `/ruines/${encodeURIComponent(id)}`);
+/** Clear a ruin from your island yourself, for the price the page showed (`AppStudyRuin.self`). */
+export const clearStudyRuin = (id: string, price: number) => call<AppStudyRuinCleared>('DELETE', `/ruines/${encodeURIComponent(id)}`, undefined, { prijs: price });
+
+/** Take one cart of rubble from the ruin of a group member or friend (29 December 2026). */
+export const takeRuinCart = (groupId: string, userId: string, buildId: string) =>
+    call<AppStudyRuinCart>('POST', `/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}/ruines/${encodeURIComponent(buildId)}`, {});
+
+/** Who in the group has rubble you can help clear. */
+export const fetchStudyGroupRuins = (groupId: string) => call<AppStudyGroupRuins>('GET', `/groepen/${encodeURIComponent(groupId)}/puin`);
+
+/** The wall a group draws together, a pixel per quarter of an hour of studying (29 December 2026). */
+export const fetchStudyWall = (groupId: string) => call<AppStudyWall>('GET', `/groepen/${encodeURIComponent(groupId)}/muur`);
+export const paintStudyWall = (groupId: string, pixels: AppStudyWallPixel[]) =>
+    call<AppStudyWall>('POST', `/groepen/${encodeURIComponent(groupId)}/muur`, { pixels });
+
+/** Everything others ever left on your island: the scrapbook and the bouquet. */
+export const KEEPSAKES_KEY = 'bewaard';
+export const fetchStudyKeepsakes = () => call<AppStudyKeepsakes>('GET', '/bezoek');
 
 /** Swap two buildings of place on your island (26 December 2026); free, like the next one. */
 export const swapStudyBuilds = (id: string, swapWith: string) => call<AppStudyBuildChanged>('PATCH', `/gebouwen/${encodeURIComponent(id)}`, { swapWith });

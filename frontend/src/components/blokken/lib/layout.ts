@@ -20,7 +20,11 @@ export type Plot = { key: string; building: string; progress: number; ruin?: boo
 
 /** Hoever een bewaard gebouw staat: af, of de werf waar je stopte. */
 export function buildProgress(build: AppStudyBuild): number {
-  return build.completed ? 1 : Math.min(0.99, build.seconds / (minutesOf(build.building) * 60));
+  if (build.completed) return 1;
+  const built = Math.min(0.99, build.seconds / (minutesOf(build.building) * 60));
+  // Elke kar puin die iemand wegnam, maakt de ruïne kleiner (29 december 2026).
+  const ruin = build.ruin;
+  return ruin && ruin.carts > 0 ? built * Math.max(0, 1 - ruin.helpers.length / ruin.carts) : built;
 }
 
 export function plotsOf(builds: AppStudyBuild[]): Plot[] {

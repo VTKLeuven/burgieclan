@@ -31,15 +31,16 @@ class VtkBlokken
     /** What may follow BASE: the routes of Samen blokken, nothing else on vtk.be. */
     private const PATH = '~^(?:'
         . '|/sessie|/doel|/vakken|/taken|/stad|/statistieken|/verzameling|/winkel|/bouwwerk|/bezoeker|/vrije-dag|/feest|/wrapped'
-        . '|/examens|/examens/succes|/examens/kopie|/examens/vragen/[A-Za-z0-9_-]{1,64}'
+        . '|/examens|/examens/succes|/examens/kopie|/examens/vragen/[A-Za-z0-9_-]{1,64}|/bezoek'
         . '|/groepen|/groepen/deelnemen|/groepen/praesidium'
-        . '|/groepen/[A-Za-z0-9_-]{1,64}(?:/bericht|/stand|/eiland|/examens|/leden/[A-Za-z0-9_-]{1,64}(?:/eiland|/bezoek)?)?'
+        . '|/groepen/[A-Za-z0-9_-]{1,64}(?:/bericht|/stand|/eiland|/examens|/muur|/puin'
+        . '|/leden/[A-Za-z0-9_-]{1,64}(?:/eiland|/bezoek|/ruines/[A-Za-z0-9_-]{1,64})?)?'
         . '|/sessies/[A-Za-z0-9_-]{1,64}|/bezoek/[A-Za-z0-9_-]{1,64}|/ruines/[A-Za-z0-9_-]{1,64}|/gebouwen/[A-Za-z0-9_-]{1,64}'
         . '|/pauzes/[A-Za-z0-9_-]{1,64}(?:/kom)?'
         . ')$~';
 
     /** The query keys the app's routes read; the rest is dropped. In this order, as signed. */
-    private const QUERY = ['periode', 'terug', 'lid', 'at', 'build', 'locale', 'vrienden', 'vak'];
+    private const QUERY = ['periode', 'terug', 'lid', 'at', 'build', 'locale', 'vrienden', 'vak', 'prijs'];
 
     /** What vtk.be reads at most; the questions of an exam are the longest thing anyone sends. */
     public const MAX_BODY = 64 * 1024;
