@@ -3,19 +3,22 @@
 import { useState } from 'react';
 import { fetchStudyStats, messageFor, useBlokResource } from './api';
 import { Card, CardTitle, Fact, Hint, Segments } from './Art';
+import { useBlokken } from './BlokkenShell';
 import { BarCard, RowsCard, YearCard, type Bar } from './Charts';
+import { GoalsCard } from './Goals';
 import { Halves } from './Layout';
 import { PeriodStepper, periods, rangeText } from './Period';
 import { SittingList, Timeline } from './Sittings';
 import { clockText, count, formatSpan, intlLocale, isEnglish, shortDay, t, todayInLeuven } from './lib/lang';
-import { STUDY_SITTING_BUCKETS, type AppStudyCityPeriod, type AppStudyMode, type AppStudyStats } from './lib/vtkContract';
+import { STUDY_SITTING_BUCKETS, type AppStudyCityPeriod, type AppStudyMode, type AppStudyOverview, type AppStudyStats } from './lib/vtkContract';
 
 /**
- * Statistics: your study time in detail. Your rhythm, a timeline, how long you sit, and every sitting
+ * Statistics: your study time in detail, behind the tile on My Leuven too. Your goals, your rhythm, a timeline, how long you sit, and every sitting
  * apart, which you can shorten or delete. Nobody else sees this; a group member sees part of it.
  * Ported from `blok-statistieken.tsx` in vtk-app.
  */
 export default function StatsPage() {
+    const { overview, apply } = useBlokken();
     const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
     const [back, setBack] = useState(0);
     const resource = useBlokResource(`statistieken:${period}:${back}`, () => fetchStudyStats(period, back));
@@ -23,6 +26,7 @@ export default function StatsPage() {
 
     return (
         <div className="grid gap-4">
+            <GoalsCard overview={overview} onChange={apply} />
             <Segments
                 label={t('Periode', 'Period')}
                 value={period}
@@ -38,7 +42,7 @@ export default function StatsPage() {
                     {stats.seconds === 0 ? (
                         <Hint className="text-center">{t('In deze periode studeerde je nog niet.', 'You have not studied in this period.')}</Hint>
                     ) : (
-                        <Details key={`${period}:${back}`} stats={stats} onChanged={() => void resource.reload()} />
+                        <Details key={`${period}:${back}`} stats={stats} overview={overview} onChanged={() => void resource.reload()} />
                     )}
                     <AllTime stats={stats} />
                 </>
@@ -96,7 +100,7 @@ const lengthLabel = (index: number) => {
 
 const times = (value: number) => t(`${value} keer`, count(value, 'time', 'times'));
 
-function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => void }) {
+function Details({ stats, overview, onChanged }: { stats: AppStudyStats; overview: AppStudyOverview; onChanged: () => void }) {
     const studied = stats.days.filter((day) => day.seconds > 0);
     const best = studied.reduce((top, day) => (day.seconds > top.seconds ? day : top), studied[0]);
     const goals = stats.days.filter((day) => day.goalMet).length;
@@ -180,7 +184,7 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
                         {stats.period === 'jaar' ? (
                             <BarCard title={t('Per maand', 'Per month')} bars={monthBars(stats)} />
                         ) : oneDay ? null : (
-                            <BarCard title={t('Per dag', 'Per day')} bars={dayBars(stats, names)} />
+                            <BarCard title={t('Per dag', 'Per day')} bars={dayBars(stats, names, overview)} />
                         )}
                         <BarCard
                             title={t('Per uur', 'Per hour')}
@@ -223,13 +227,17 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
     );
 }
 
-function dayBars(stats: AppStudyStats, names: string[]): Bar[] {
+/** A week also says which day was off or an exam; every day whether its goal was reached. */
+function dayBars(stats: AppStudyStats, names: string[], overview: AppStudyOverview): Bar[] {
     return stats.days.map((day) => {
         const number = Number(day.date.slice(8));
+        // An exam day is also free (your streak does not break), but is called that.
+        const off = overview.examDays?.includes(day.date) ? t('examen', 'exam') : overview.freeDays?.includes(day.date) ? t('vrij', 'off') : null;
+        const note = day.goalMet ? t('doel gehaald', 'goal reached') : off;
         return {
             key: day.date,
-            title: shortDay(day.date),
-            label: stats.period === 'week' ? names[weekday(day.date)].slice(0, isEnglish() ? 3 : 2) : number === 1 || number % 7 === 1 ? String(number) : undefined,
+            title: note ? `${shortDay(day.date)}, ${note}` : shortDay(day.date),
+            label: stats.period === 'week' ? (off ?? names[weekday(day.date)].slice(0, isEnglish() ? 3 : 2)) : number === 1 || number % 7 === 1 ? String(number) : undefined,
             seconds: day.seconds,
         };
     });
