@@ -20,7 +20,7 @@ const EXAMPLE_BUILDING = 'hal';
 const SHOWN_AVATARS = ['raket', 'kever', 'integraal'];
 
 /**
- * Next to your island on My Leuven (29 December 2026): your week, your landmark, your collection, the shop, and
+ * Next to your island on My Leuven (29 December 2026): your statistics, your landmark, your collection, the shop, and
  * what others left, as tiles like on the page of a group. Ported from `LeuvenTegels.tsx` in vtk-app.
  */
 export function LeuvenTiles() {
@@ -44,7 +44,7 @@ export function LeuvenTiles() {
 
     return (
         <Grid>
-            <Tile href="/blokken/leuven/week" title={t('Week', 'Week')}>
+            <Tile href="/blokken/statistieken" title={t('Statistieken', 'Statistics')}>
                 <WeekPicture week={overview.week} />
             </Tile>
             {shownLandmark && (landmark || canChooseLandmark(overview)) ? (
@@ -97,7 +97,7 @@ function Tile({ href, title, children }: { href: string; title: string; children
     );
 }
 
-/** Your last seven days as bars: yellow where you reached your goal, like on Your week. */
+/** Your last seven days as bars: yellow where you reached your goal. */
 function WeekPicture({ week }: { week: AppStudyOverview['week'] }) {
     const best = Math.max(1, ...week.map((day) => day.seconds));
     return (

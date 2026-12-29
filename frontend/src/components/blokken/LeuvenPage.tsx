@@ -8,8 +8,8 @@ import { WrappedCard } from './WrappedCard';
 
 /**
  * My Leuven: everything about you. Your island per day, week, month or academic year, and next to it tiles to
- * the rest (29 December 2026). What stands on your island and who came by is on `leuven/eiland`, your week with
- * your goals on `leuven/week`. Do not add a list or a card here again. Ported from `leuven.tsx` in vtk-app.
+ * the rest (29 December 2026). What stands on your island and who came by is on `leuven/eiland`, your study time
+ * with your goals on `statistieken`. Do not add a list or a card here again. Ported from `leuven.tsx` in vtk-app.
  */
 export default function LeuvenPage() {
     const { overview } = useBlokken();
