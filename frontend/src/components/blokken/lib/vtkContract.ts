@@ -3412,7 +3412,11 @@ export type AppStudyExamWish = { userId: string; name: string; fullName?: string
  */
 export type AppStudyExamsSoon = {
   today: string;
-  others: (AppStudyExam & { person: AppStudyPerson; groupName: string })[];
+  /**
+   * `person.name` is de volledige naam. `shortName`: hoe je hem noemt, met de initialen van de achternaam
+   * als er meer dan één persoon met die voornaam bij je op bezoek kan; ontbreekt bij een oudere server.
+   */
+  others: (AppStudyExam & { person: AppStudyPerson; shortName?: string; groupName: string })[];
   mine: (AppStudyExam & { from: AppStudyExamWish[] })[];
   shareExams: boolean;
   /** "Wat vroegen ze?": je examens van de voorbije week waarover je nog niets instuurde. */

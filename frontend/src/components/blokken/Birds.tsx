@@ -3,6 +3,7 @@
 import { ChevronDown, Info } from 'lucide-react';
 import { useState } from 'react';
 import { Pixel, Sheet } from './Art';
+import { withShortNames } from './groups';
 import { formatSpan, formatTime, perLanguage, t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
 import { figureSprite, type FigureKey } from './lib/sprites';
@@ -91,10 +92,11 @@ export function BirdsCard({ group, birds, past = false }: { group: AppStudyGroup
     if (!birds || !BIRDS.some((bird) => holderOf(birds, bird))) return null;
     const present = BIRDS.filter((bird) => holderOf(birds, bird));
     const hints = BIRD_HINTS();
+    const members = withShortNames(group.members);
     const whoIs = (userId: string): Who => {
-        const member = group.members.find((entry) => entry.userId === userId);
+        const member = members.find((entry) => entry.userId === userId);
         return {
-            name: member?.isYou ? t('Jij', 'You') : (member?.name.split(/\s+/)[0] ?? t('Iemand', 'Someone')),
+            name: member?.isYou ? t('Jij', 'You') : (member?.short ?? t('Iemand', 'Someone')),
             fullName: fullNameOf(member),
         };
     };

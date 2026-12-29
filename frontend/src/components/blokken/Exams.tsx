@@ -57,6 +57,7 @@ import {
   type AppStudyGroup,
   type AppStudyMemberState,
 } from "./lib/vtkContract";
+import { withShortNames, type NamedMember } from "./groups";
 import { fullNameOf, WhoRow } from "./WhoRow";
 
 /**
@@ -154,15 +155,14 @@ function examWhen(
     : day;
 }
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 const postsOf = (member: AppStudyMemberState | undefined) =>
   member?.post ? member.post.split(" · ") : [];
-const nameOf = (member: AppStudyMemberState | undefined) =>
+const nameOf = (member: NamedMember | undefined) =>
   !member
     ? t("Iemand", "Someone")
     : member.isYou
       ? t("Jij", "You")
-      : firstName(member.name);
+      : member.short;
 
 function wishProblem(error: unknown): string {
   const code = error instanceof BlokError ? error.code : null;
@@ -328,7 +328,10 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   };
 
   const memberOf = useMemo(
-    () => new Map(group.members.map((member) => [member.userId, member])),
+    () =>
+      new Map(
+        withShortNames(group.members).map((member) => [member.userId, member]),
+      ),
     [group.members],
   );
   const colorOf = useMemo(
@@ -733,7 +736,7 @@ const countLabel = (count: number) =>
     : t(`${count} examens`, `${count} exams`);
 const dayList = (
   list: AppStudyExam[],
-  memberOf: Map<string, AppStudyMemberState>,
+  memberOf: Map<string, NamedMember>,
 ) =>
   list.length === 0
     ? t("geen examens", "no exams")
@@ -781,7 +784,7 @@ function MonthCalendar({
   selected: string | null;
   byDay: Map<string, AppStudyExam[]>;
   counts: boolean;
-  memberOf: Map<string, AppStudyMemberState>;
+  memberOf: Map<string, NamedMember>;
   colorOf: Map<string, string>;
   onMonth: (month: string) => void;
   onSelect: (day: string) => void;
@@ -938,7 +941,7 @@ function EventRow({
   onWished,
 }: {
   exam: AppStudyExam;
-  member: AppStudyMemberState | undefined;
+  member: NamedMember | undefined;
   color: string | undefined;
   today: string;
   boxed: boolean;
@@ -1010,7 +1013,7 @@ function WeekAgenda({
   today: string;
   selected: string;
   byDay: Map<string, AppStudyExam[]>;
-  memberOf: Map<string, AppStudyMemberState>;
+  memberOf: Map<string, NamedMember>;
   colorOf: Map<string, string>;
   onSelect: (day: string) => void;
   onWished: (id: string) => void;
@@ -1218,7 +1221,7 @@ function DaySheet({
   exams: AppStudyExam[];
   day: string;
   today: string;
-  memberOf: Map<string, AppStudyMemberState>;
+  memberOf: Map<string, NamedMember>;
   myPosts: string[];
   onWished: (id: string) => void;
   onClose: () => void;
@@ -1276,7 +1279,7 @@ function ExamRow({
   onWished,
 }: {
   exam: AppStudyExam;
-  member: AppStudyMemberState | undefined;
+  member: NamedMember | undefined;
   today: string;
   onWished: (id: string) => void;
 }) {
@@ -1322,7 +1325,7 @@ function ExamStatus({
   onWished,
 }: {
   exam: AppStudyExam;
-  member: AppStudyMemberState | undefined;
+  member: NamedMember | undefined;
   today: string;
   /** In the calendar there is room: "You already wished Bram luck!" in full (December 15, 2026). */
   wide?: boolean;
@@ -1508,7 +1511,7 @@ function WishHint({
 }: {
   exams: AppStudyExam[];
   today: string;
-  memberOf: Map<string, AppStudyMemberState>;
+  memberOf: Map<string, NamedMember>;
   side?: "left" | "right";
 }) {
   // On the server nothing is known yet: count it as seen, so the page does not jump.
@@ -1710,7 +1713,9 @@ export function MemberExams({
   );
   const [wished, setWished] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false);
-  const member = group.members.find((entry) => entry.userId === userId);
+  const member = withShortNames(group.members).find(
+    (entry) => entry.userId === userId,
+  );
   const data = resource.data;
   if (!data || !member) return null;
   const today = data.today;

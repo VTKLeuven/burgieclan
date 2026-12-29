@@ -42,7 +42,7 @@ export function liveLine(group: AppStudyGroup): string {
 }
 
 /**
- * Short names for the grid: the first name, and whoever shares it with someone else in the group gets
+ * Short names in a group, for the leaderboard, the odd birds and the exams: the first name, and whoever shares it with someone else in the group gets
  * the first letter of their last name ("Jarne P", "Jarne N"); more letters when that is not enough. Leave
  * yourself out: you are "You" there, so whoever only shares a first name with you keeps just that.
  */
@@ -64,6 +64,14 @@ export function shortNames(members: { userId: string; name: string }[]): Map<str
         result.set(person.id, `${person.first} ${person.last.slice(0, length)}`);
     }
     return result;
+}
+
+/** A member with their short name; for yourself just your first name, because there it says "You". */
+export type NamedMember = AppStudyMemberState & { short: string };
+
+export function withShortNames(members: AppStudyMemberState[]): NamedMember[] {
+    const short = shortNames(members.filter((member) => !member.isYou));
+    return members.map((member) => ({ ...member, short: short.get(member.userId) ?? (member.name.trim().split(/\s+/)[0] || member.name) }));
 }
 
 const codeOf = (error: unknown): string | null => (error instanceof BlokError ? error.code : null);
