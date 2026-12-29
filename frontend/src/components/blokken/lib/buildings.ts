@@ -491,6 +491,13 @@ const INFO = perLanguage((): Record<string, Info> => ({
       'Designed by the Portuguese architect Gonçalo Byrne, chosen in an international competition.',
     ),
   },
+  theokot: {
+    name: 'Theokot',
+    fact: t(
+      'De broodjesbar van VTK, in Kasteelpark Arenberg op nummer 41.',
+      'The VTK sandwich bar, at number 41 of Kasteelpark Arenberg.',
+    ),
+  },
   // Het verborgen gebouw: enkel het praesidium en wie het bestuur aanduidt, ziet het.
   triflexkot: {
     name: 'Triflexkot',
