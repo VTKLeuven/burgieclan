@@ -1,7 +1,7 @@
 'use client';
 
 import { Maximize2, UserRound } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pixel } from './Art';
 import { useReducedMotion } from './Island';
 import { IslandViewer } from './IslandViewer';
@@ -127,6 +127,90 @@ function Photo({ photo, width, onPick }: { photo: GroupPhoto; width: number; onP
     );
 }
 
+/** The photo over the whole window, drawn sharper to zoom in; a click on someone says who it is. */
+function GroupPhotoViewer({
+    title,
+    people,
+    photo,
+    total,
+    onMake,
+    onClose,
+}: {
+    title: string;
+    people: ReturnType<typeof withFigure>;
+    /** The photo as it is on the page, until the sharp one is there. */
+    photo: GroupPhoto | null;
+    total: number;
+    /** Whoever has no figure yet can make one here. */
+    onMake?: () => void;
+    onClose: () => void;
+}) {
+    const [picked, setPicked] = useState<string | null>(null);
+    const sharp = useGroupPhoto(people, zoomScale(people.length));
+    const shown = sharp ?? photo;
+    const name = people.find((person) => person.id === picked)?.name;
+    const pill = 'mx-auto block w-fit rounded-full bg-surface px-5 py-2 shadow-dialog';
+    return (
+        <IslandViewer
+            title={title}
+            dusk={0}
+            tappable={false}
+            island={(viewWidth) => (shown ? <Photo photo={shown} width={viewWidth} onPick={setPicked} /> : null)}
+            footer={
+                name ? (
+                    <div className={pill}>
+                        <span className="text-body font-semibold text-fg">{name}</span>
+                    </div>
+                ) : onMake ? (
+                    <button type="button" onClick={onMake} className={`${pill} text-body font-semibold text-fg hover:bg-surface-hover`}>
+                        {t('Maak je figuur om erbij te staan', 'Make your figure to join them')}
+                    </button>
+                ) : people.length < total ? (
+                    <div className={pill}>
+                        <span className="text-small text-fg-muted">{t(`${people.length} van de ${total} hebben een figuur.`, `${people.length} of ${total} have a figure.`)}</span>
+                    </div>
+                ) : null
+            }
+            onClose={onClose}
+        />
+    );
+}
+
+/**
+ * The group photo as a tile on the group's page (29 December 2026): a click opens it over the whole window
+ * at once. When nobody has a figure yet, it opens making yours.
+ */
+export function GroupPhotoTile({
+    title,
+    members,
+    total,
+    onMake,
+    children,
+}: {
+    title: string;
+    members: PhotoMember[];
+    total: number;
+    onMake?: () => void;
+    children: (picture: ReactNode, open: () => void) => ReactNode;
+}) {
+    const [zoomed, setZoomed] = useState(false);
+    const people = withFigure(members);
+    const photo = useGroupPhoto(people, INLINE_SCALE);
+    const picture =
+        people.length === 0 ? (
+            <UserRound className="size-9" style={{ color: PIXEL.navy }} aria-hidden="true" />
+        ) : photo ? (
+            // A panorama shows its middle, so there are still faces to see.
+            <Pixel src={photo.uri} className="absolute inset-0 size-full object-cover object-bottom" />
+        ) : null;
+    return (
+        <>
+            {children(picture, () => (people.length === 0 ? onMake?.() : setZoomed(true)))}
+            {zoomed ? <GroupPhotoViewer title={title} people={people} photo={photo} total={total} onMake={onMake} onClose={() => setZoomed(false)} /> : null}
+        </>
+    );
+}
+
 /**
  * The group photo: everyone in the group with a figure, together in front of Arenberg Castle. A click
  * opens it over the whole window to zoom in, and there a click on someone says who it is.
@@ -148,11 +232,8 @@ export function GroupPhotoCard({
     onMake?: () => void;
 }) {
     const [zoomed, setZoomed] = useState(false);
-    const [picked, setPicked] = useState<string | null>(null);
     const people = withFigure(members);
     const photo = useGroupPhoto(people, INLINE_SCALE);
-    const big = useGroupPhoto(zoomed ? people : [], zoomScale(people.length));
-    const name = people.find((person) => person.id === picked)?.name;
 
     if (people.length === 0) {
         return onMake ? (
@@ -205,25 +286,7 @@ export function GroupPhotoCard({
                     {t('Maak je figuur om erbij te staan', 'Make your figure to join them')}
                 </button>
             ) : null}
-            {zoomed ? (
-                <IslandViewer
-                    title={title}
-                    dusk={0}
-                    tappable={false}
-                    island={(viewWidth) => (big ? <Photo photo={big} width={viewWidth} onPick={setPicked} /> : photo ? <Photo photo={photo} width={viewWidth} onPick={setPicked} /> : null)}
-                    footer={
-                        name ? (
-                            <div className="mx-auto w-fit rounded-full bg-surface px-5 py-2 shadow-dialog">
-                                <span className="text-body font-semibold text-fg">{name}</span>
-                            </div>
-                        ) : null
-                    }
-                    onClose={() => {
-                        setZoomed(false);
-                        setPicked(null);
-                    }}
-                />
-            ) : null}
+            {zoomed ? <GroupPhotoViewer title={title} people={people} photo={photo} total={total} onClose={() => setZoomed(false)} /> : null}
         </div>
     );
 }

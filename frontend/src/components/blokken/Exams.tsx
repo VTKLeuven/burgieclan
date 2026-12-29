@@ -38,7 +38,6 @@ import {
   CardTitle,
   Hint,
   MemberAvatar,
-  SectionHeading,
   Sheet,
 } from "./Art";
 import { InfoButton } from "./Birds";
@@ -79,7 +78,7 @@ import { fullNameOf, WhoRow } from "./WhoRow";
 /** The block view of the study planner, where you fill in your exams. */
 const PLANNER_BLOCK = "/planner?view=block";
 /** The colours of the courses in the app's block calendar (`COURSE_COLORS`), one per person. */
-const PERSON_COLORS = [
+export const PERSON_COLORS = [
   "#2477c9",
   "#129278",
   "#6b5fd6",
@@ -378,7 +377,6 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
 
   const heading = (
     <div className="flex items-center justify-between gap-2">
-      <SectionHeading>{t("Examens", "Exams")}</SectionHeading>
       <InfoButton
         title={t("Examens in de groep", "Exams in the group")}
         text={t(
@@ -690,7 +688,7 @@ const monthOf = (date: string) => `${date.slice(0, 7)}-01`;
  * June from March to June), not the month of today, which usually holds a single exam. If nobody
  * has an exam then, or it is another time of the year, the busiest month from today on.
  */
-function examPeriodMonth(exams: AppStudyExam[], today: string): string {
+export function examPeriodMonth(exams: AppStudyExam[], today: string): string {
   const [year, number] = today.split("-").map(Number);
   const period =
     number >= 10
