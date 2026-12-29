@@ -4,41 +4,27 @@ import { Dialog as HeadlessDialog, DialogPanel, DialogTitle } from '@headlessui/
 import { useToast } from '@/components/ui/Toast';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
-import { ChevronDown, ChevronLeft, ChevronRight, Coffee, Copy, LockKeyhole, LogOut, Maximize2, Settings2, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createStudyGroup, fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyGroupRuins, fetchStudyMemberStats, fetchStudyWall, joinStudyGroup, leaveStudyGroup, messageFor, rejoinFriendsGroup, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
+import { ChevronDown, Coffee, Copy, LockKeyhole, LogOut, Settings2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { createStudyGroup, fetchStudyMemberStats, joinStudyGroup, leaveStudyGroup, messageFor, rejoinFriendsGroup, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
 import { Card, CardTitle, Confirm, Fact, Hint, MemberAvatar, SectionHeading, Segments } from './Art';
-import { BirdsCard, birdsOf } from './Birds';
+import { BirdsCard } from './Birds';
 import { useBlokken } from './BlokkenShell';
-import { useFestivity } from './Feest';
-import { GroupExams, MemberExams } from './Exams';
-import { GroupPhotoCard } from './Figure';
+import { MemberExams } from './Exams';
 import { BarCard, RowsCard } from './Charts';
 import { groupErrorText, rememberGroup } from './groups';
-import { Island, useWidth, type IslandFigure, type IslandPerson } from './Island';
-import { IslandViewer } from './IslandViewer';
+import { Missing, useGroupIsland, type IslandView } from './GroupIsland';
+import { GroupTiles } from './GroupTiles';
 import { Columns, Halves } from './Layout';
 import { askForBreak, GroupBoard, GroupPicker, isAutomaticGroup, type Scope } from './Members';
 import { BreakCard } from './Pause';
 import { useGo } from './nav';
 import { PeriodStepper, rangeText } from './Period';
-import { RuinRow } from './Rubble';
 import { SittingPieces, Timeline } from './Sittings';
-import { WallCard } from './Wall';
-import { buildingName, minutesOf } from './lib/buildings';
-import type { Plot } from './lib/layout';
-import { useIslandWall } from './lib/muur';
-import { useStrollers, type Stroller } from './lib/stroll';
-import { islandSky, useDarkness } from './lib/daylight';
-import { themeToday } from './lib/kerst';
-import { cityMaxPlots, lookAt } from './lib/sprites';
 import { brussels, clockText, count, formatSpan, formatTime, intlLocale, isEnglish, shortDay, t } from './lib/lang';
-import type { AppStudyBirds, AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
+import type { AppStudyGroup, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
 
 /** The study groups: one group, a new one, its settings, and one member. Ported from `studiegroep*` and `studiegenoot` in vtk-app. */
-
-/** At most this many ruins of group members are listed under the island. */
-const MAX_RUINS = 5;
 
 const lockRequired = (overview: AppStudyOverview) => Boolean(overview.lockRequiredFrom && overview.lockRequiredFrom <= overview.now);
 
@@ -62,21 +48,6 @@ async function shareCode(group: AppStudyGroup, showToast: (message: string, type
     }
 }
 
-function Missing({ loading }: { loading: boolean }) {
-    return (
-        <Card>
-            <div className="grid justify-items-center gap-3 py-4 text-center">
-                <p className="m-0 text-body text-fg-muted">{loading ? t('Groep ophalen...', 'Loading group...') : t('Deze groep bestaat niet (meer).', 'This group does not exist (anymore).')}</p>
-                {loading ? null : (
-                    <Link href="/blokken" className="vtk-button">
-                        {t('Terug naar Blokken', 'Back to Blokken')}
-                    </Link>
-                )}
-            </div>
-        </Card>
-    );
-}
-
 // ── The group ───────────────────────────────────────────────────────────────
 
 /**
@@ -92,68 +63,15 @@ export function GroupPage({ id }: { id: string }) {
     const [picking, setPicking] = useState(false);
     const [removing, setRemoving] = useState<AppStudyMemberState | null>(null);
     const [checked, setChecked] = useState(false);
-    const [frame, width] = useWidth<HTMLDivElement>(320);
-    const [photoFrame, photoWidth] = useWidth<HTMLDivElement>(480);
-    const [zoomed, setZoomed] = useState(false);
-    const [picked, setPicked] = useState<string | null>(null);
-    // Which island, when there is more than one; `null` is the newest.
-    const [islandPick, setIslandPick] = useState<number | null>(null);
-    const festivity = useFestivity();
-    const dusk = useDarkness();
     const group = overview.groups.find((item) => item.id === id) ?? null;
-    // The island follows the day, week, month or exam period open in the leaderboard (December 2026).
-    const [view, setView] = useState<{ scope: Scope; back: number }>({ scope: 'dag', back: 0 });
+    // The island on its tile follows the day, week, month or exam period open in the leaderboard.
+    const [view, setView] = useState<IslandView>({ scope: 'dag', back: 0 });
     const onPeriod = useCallback((scope: Scope, back: number) => {
         setView((prev) => (prev.scope === scope && prev.back === back ? prev : { scope, back }));
-        setPicked(null);
-        setIslandPick(null);
     }, []);
-    const cityResource = useBlokResource(
-        `eiland:${id}:${view.scope}:${view.back}`,
-        () => fetchStudyGroupCity(id, view.scope === 'period' ? 'periode' : view.scope, view.back),
-        group !== null,
-    );
-    // The previous island stays until the next one is there, so it does not flash empty.
-    const [kept, setKept] = useState<{ id: string; city: AppStudyGroupCity } | null>(null);
-    if (cityResource.data && kept?.city !== cityResource.data) setKept({ id, city: cityResource.data });
-    const keptCity = cityResource.data ?? (kept?.id === id ? kept.city : null);
-    // A vtk.be without this route (from before 14 December 2026): then the sites of now, as before.
-    const city = keptCity ?? (cityResource.error && group && view.back === 0 ? liveCity(group) : null);
-    const cityStale = !cityResource.data && keptCity !== null;
-    // The wall of the group, and whose rubble you can help clear (29 December 2026). All your friends together
-    // have no wall: that group is a different one for everybody.
-    const hasWall = group !== null && group.kind !== 'allFriends';
-    const wallResource = useBlokResource(`muur:${id}`, () => fetchStudyWall(id), hasWall);
-    const ruinsResource = useBlokResource(`puin:${id}`, () => fetchStudyGroupRuins(id), group !== null);
-    const wall = hasWall ? wallResource.data : null;
-    const { reload: reloadWall } = wallResource;
-    const { reload: reloadRuins } = ruinsResource;
-    const islandLook = lookAt(themeToday(overview.theme), dusk);
-    const wallImage = useIslandWall(wall, islandLook);
-    // The running period refreshes with the overview: a site grows, or is finished.
-    const { reload: reloadCity } = cityResource;
-    const lastNow = useRef(overview.now);
-    useEffect(() => {
-        if (lastNow.current === overview.now) return;
-        lastNow.current = overview.now;
-        if (view.back === 0) void reloadCity();
-        if (hasWall) void reloadWall();
-        void reloadRuins();
-    }, [overview.now, view.back, reloadCity, hasWall, reloadWall, reloadRuins]);
-    // An earlier day has its own birds (22 December 2026); an earlier week or month has none. The same
-    // key as the leaderboard, so it is one answer.
+    const island = useGroupIsland({ id, group, overview, view });
+    const { birds } = island;
     const pastDay = view.scope === 'dag' && view.back > 0;
-    const dayBoard = useBlokResource(`stand:${id}:dag:${view.back}`, () => fetchStudyGroupBoard(id, 'dag', view.back), pastDay && group !== null);
-    const birds = (view.back === 0 ? group?.birds : dayBoard.data?.birds) ?? null;
-    // You walk over the island of the now, and a few group members with a figure at a time (26 December 2026).
-    const myLook = overview.look ?? null;
-    const members = group?.members;
-    const others = useMemo(() => strollersOf(members), [members]);
-    const out = useStrollers(others, OUT);
-    const people = useMemo<(IslandPerson | null)[]>(
-        () => (view.back === 0 ? [myLook ? { key: 'jij', look: myLook } : null, ...out] : []),
-        [view.back, myLook, out],
-    );
 
     // The overview can be older than a group made just now: only after a fetch do we know it is gone.
     useEffect(() => {
@@ -165,46 +83,7 @@ export function GroupPage({ id }: { id: string }) {
 
     if (!group) return <Missing loading={!checked} />;
 
-    const wallHref = `/blokken/groep/${encodeURIComponent(group.id)}/muur`;
-    const ruins = ruinsResource.data?.ruins ?? [];
-    const goal = (group.weeklyGoalMinutes ?? 0) * 60;
     const automatic = isAutomaticGroup(group);
-    const now = view.back === 0;
-    const span =
-        view.scope === 'period'
-            ? overview.period?.kind === 'blok'
-                ? t('Deze blok', 'These exams')
-                : t('Dit semester', 'This semester')
-            : now
-              ? { dag: t('Vandaag', 'Today'), week: t('Deze week', 'This week'), maand: t('Deze maand', 'This month') }[view.scope]
-              : city
-                ? rangeText({ period: view.scope, from: city.from, to: city.to })
-                : '...';
-    // The city grows up to its largest plan (400 buildings); above that another island is added (21 December 2026).
-    const islands = splitIslands(city?.builds ?? []);
-    const islandIndex = Math.min(islandPick ?? islands.length - 1, islands.length - 1);
-    const islandBuilds = islands[islandIndex];
-    // The newest island has the birds of that day, and only now also the walkers and the party.
-    const last = islandIndex === islands.length - 1;
-    const newest = now && last;
-    const islandLine = `${span}: ${cityLine(city?.builds ?? [], city?.total ?? 0, islands.length)}`;
-    const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) => (
-        <Island
-            plots={islandBuilds.map(groupPlot)}
-            look={islandLook}
-            size={view.scope === 'dag' ? 4 : 6}
-            width={islandWidth}
-            alive
-            festivity={newest ? festivity : null}
-            figures={last && birds && !cityStale ? islandBirds(group, birds, islandBuilds) : []}
-            people={newest ? people : []}
-            mural={newest && wallImage ? { image: wallImage, onClick: () => go(wallHref) } : null}
-            onPlot={onPlot}
-            label={t(`Het eiland van ${group.name}. ${islandLine}`, `The island of ${group.name}. ${islandLine}`)}
-        />
-    );
-    const pickedBuild = picked && city ? (city.builds.find((build) => build.id === picked) ?? null) : null;
-    const pickedMember = pickedBuild ? (group.members.find((member) => member.userId === pickedBuild.userId) ?? null) : null;
     const openMember = (member: AppStudyMemberState) =>
         go(member.isYou ? '/blokken/statistieken' : `/blokken/groep/${encodeURIComponent(group.id)}/lid/${encodeURIComponent(member.userId)}`);
 
@@ -235,99 +114,24 @@ export function GroupPage({ id }: { id: string }) {
             <Columns
                 side={
                     <>
-                        <SectionHeading>{t('Wat jullie bouwden', 'What you built')}</SectionHeading>
-                        <div
-                            className={cn('relative flex justify-center rounded-panel p-3', cityStale && 'opacity-55')}
-                            style={{ background: islandSky(dusk) }}
-                        >
-                            <div ref={frame} className="w-full max-w-[360px]">
-                                {renderIsland(width)}
-                            </div>
-                            {/* Over the whole window, to zoom in and click who builds what. */}
-                            <button
-                                type="button"
-                                aria-label={t('Het eiland over het hele scherm', 'The island full screen')}
-                                title={t('Over het hele scherm', 'Full screen')}
-                                onClick={() => setZoomed(true)}
-                                className="absolute top-2 right-2 z-[100002] flex size-8 items-center justify-center rounded-full bg-surface hover:bg-surface-hover"
-                            >
-                                <Maximize2 className="size-4 text-page-title" aria-hidden="true" />
-                            </button>
-                        </div>
-                        {islands.length > 1 ? (
-                            <div className="flex items-center justify-center gap-4">
-                                <button
-                                    type="button"
-                                    aria-label={t('Vorig eiland', 'Previous island')}
-                                    disabled={islandIndex === 0}
-                                    onClick={() => setIslandPick(islandIndex - 1)}
-                                    className="flex size-10 items-center justify-center rounded-full bg-surface shadow-sm hover:bg-surface-hover disabled:opacity-35"
-                                >
-                                    <ChevronLeft className="size-5 text-page-title" aria-hidden="true" />
-                                </button>
-                                <span className="text-body font-semibold tabular-nums text-page-title">
-                                    {t(`Eiland ${islandIndex + 1} van ${islands.length}`, `Island ${islandIndex + 1} of ${islands.length}`)}
-                                </span>
-                                <button
-                                    type="button"
-                                    aria-label={t('Volgend eiland', 'Next island')}
-                                    disabled={islandIndex === islands.length - 1}
-                                    onClick={() => setIslandPick(islandIndex + 1)}
-                                    className="flex size-10 items-center justify-center rounded-full bg-surface shadow-sm hover:bg-surface-hover disabled:opacity-35"
-                                >
-                                    <ChevronRight className="size-5 text-page-title" aria-hidden="true" />
+                        {/* The rest of the group as four tiles (29 December 2026, option 2 on
+                            https://claude.ai/artifact/7ybfYiD6H8MM9wxiiMAH9a), as in vtk-app: below each other it was an endless list. */}
+                        <GroupTiles
+                            group={group}
+                            island={island}
+                            view={view}
+                            onMakeFigure={group.members.some((member) => member.isYou && !member.look) ? () => go('/blokken/figuur') : undefined}
+                        />
+                        {/* The code and the goal are in the settings; only whoever is still alone sees the code here too. */}
+                        {!automatic && group.memberCount === 1 ? (
+                            <div className="vtk-list">
+                                <button type="button" onClick={() => void shareCode(group, showToast)} className="vtk-list-row vtk-list-row-hover w-full text-left">
+                                    <span className="flex-1 text-body font-semibold text-fg">{t('Code delen', 'Share code')}</span>
+                                    <span className="font-mono text-body font-semibold tracking-wider text-fg-secondary">{group.code}</span>
+                                    <Copy className="size-4 text-fg-muted" aria-hidden="true" />
                                 </button>
                             </div>
                         ) : null}
-                        <Hint>{islandLine}</Hint>
-                        {ruins.length > 0 ? (
-                            <div className="vtk-list">
-                                {ruins.slice(0, MAX_RUINS).map((entry) => (
-                                    <RuinRow
-                                        key={entry.id}
-                                        entry={entry}
-                                        href={`/blokken/groep/${encodeURIComponent(group.id)}/lid/${encodeURIComponent(entry.userId)}/bezoek`}
-                                    />
-                                ))}
-                            </div>
-                        ) : null}
-
-                        {wall ? (
-                            <>
-                                <SectionHeading>{t('Jullie muur', 'Your wall')}</SectionHeading>
-                                <WallCard wall={wall} href={wallHref} />
-                            </>
-                        ) : null}
-
-                        <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
-                        <div ref={photoFrame}>
-                            <GroupPhotoCard
-                                title={group.name}
-                                members={group.members}
-                                total={group.members.length}
-                                width={Math.max(0, photoWidth - 32)}
-                                onMake={group.members.some((member) => member.isYou && !member.look) ? () => go('/blokken/figuur') : undefined}
-                            />
-                        </div>
-
-                        {automatic && !group.isOwner ? null : (
-                            <div className="vtk-list">
-                                {automatic ? null : (
-                                    <button type="button" onClick={() => void shareCode(group, showToast)} className="vtk-list-row vtk-list-row-hover w-full text-left">
-                                        <span className="flex-1 text-body font-semibold text-fg">{t('Code delen', 'Share code')}</span>
-                                        <span className="font-mono text-body font-semibold tracking-wider text-fg-secondary">{group.code}</span>
-                                        <Copy className="size-4 text-fg-muted" aria-hidden="true" />
-                                    </button>
-                                )}
-                                {group.isOwner ? (
-                                    <Link href={`/blokken/groep/${encodeURIComponent(group.id)}/instellingen`} className="vtk-list-row vtk-list-row-hover">
-                                        <span className="flex-1 text-body font-semibold text-fg">{t('Groepsdoel', 'Group goal')}</span>
-                                        <span className="text-body text-fg-secondary">{goal > 0 ? formatSpan(goal) : t('Geen', 'None')}</span>
-                                        <ChevronRight className="size-4 text-fg-muted" aria-hidden="true" />
-                                    </Link>
-                                ) : null}
-                            </div>
-                        )}
                     </>
                 }
             >
@@ -374,9 +178,6 @@ export function GroupPage({ id }: { id: string }) {
 
                 {/* The odd birds under the break button (14 December 2026), so it stays near the leaderboard. */}
                 <BirdsCard group={group} birds={birds} past={pastDay} />
-
-                {/* Who has an exam when, and wishing luck (December 2026). */}
-                <GroupExams group={group} />
             </Columns>
 
             <GroupPicker
@@ -409,31 +210,6 @@ export function GroupPage({ id }: { id: string }) {
                 }
                 onClose={() => setPicking(false)}
             />
-            {zoomed ? (
-                <IslandViewer
-                    title={group.name}
-                    dusk={dusk}
-                    island={(islandWidth) => renderIsland(islandWidth, setPicked)}
-                    footer={
-                        pickedBuild && pickedMember ? (
-                            <div className="vtk-panel mx-auto flex w-full max-w-md items-center gap-3 p-3 shadow-dialog">
-                                <MemberAvatar member={pickedMember} size={44} ring={false} />
-                                <button type="button" className="grid min-w-0 flex-1 text-left" onClick={() => openMember(pickedMember)}>
-                                    <span className="truncate text-body font-semibold text-fg">{pickedMember.isYou ? t('Jij', 'You') : pickedMember.name}</span>
-                                    <span className="text-small text-fg-muted">{`${buildingName(pickedBuild.building)}, ${buildState(pickedBuild)}`}</span>
-                                </button>
-                                <button type="button" aria-label={t('Sluiten', 'Close')} onClick={() => setPicked(null)} className="flex size-8 items-center justify-center rounded-full text-fg-muted hover:bg-surface-hover">
-                                    <X className="size-5" />
-                                </button>
-                            </div>
-                        ) : null
-                    }
-                    onClose={() => {
-                        setZoomed(false);
-                        setPicked(null);
-                    }}
-                />
-            ) : null}
             <Confirm
                 open={removing !== null}
                 title={t(`${removing?.name ?? ''} verwijderen`, `Remove ${removing?.name ?? ''}`)}
@@ -457,69 +233,6 @@ export function GroupPage({ id }: { id: string }) {
             />
         </div>
     );
-}
-
-/** Only who is building now, as a site halfway: what the island showed before vtk.be knew the period. */
-function liveCity(group: AppStudyGroup): AppStudyGroupCity {
-    const builds = group.members.flatMap((member) =>
-        member.building
-            ? [{ id: `nu-${member.userId}`, userId: member.userId, building: member.building, seconds: minutesOf(member.building) * 36, completed: false, live: true }]
-            : [],
-    );
-    return { period: 'dag', back: 0, from: '', to: '', hasOlder: false, total: builds.length, builds };
-}
-
-/** A building of the group on its plot: finished, a site being built now, or a ruin. */
-function groupPlot(build: AppStudyGroupBuild): Plot {
-    if (build.completed) return { key: build.id, building: build.building, progress: 1 };
-    const progress = Math.min(0.99, build.seconds / (minutesOf(build.building) * 60));
-    return { key: build.id, building: build.building, progress, ruin: !build.live };
-}
-
-function buildState(build: AppStudyGroupBuild): string {
-    if (build.completed) return t('af', 'finished');
-    return build.live ? t('in aanbouw', 'under construction') : t('ingestort', 'collapsed');
-}
-
-/** The buildings per island, oldest first: one island up to the largest city, above that one per that many. */
-function splitIslands(builds: AppStudyGroupBuild[]): AppStudyGroupBuild[][] {
-    const max = cityMaxPlots();
-    if (builds.length <= max) return [builds];
-    const islands: AppStudyGroupBuild[][] = [];
-    for (let start = 0; start < builds.length; start += max) islands.push(builds.slice(start, start + max));
-    return islands;
-}
-
-/** "5 gebouwen, 2 in aanbouw": what stands on the island, or on the islands together. */
-function cityLine(builds: AppStudyGroupBuild[], total: number, islands: number): string {
-    if (total === 0) return t('nog niets gebouwd', 'nothing built yet');
-    const live = builds.filter((build) => build.live).length;
-    const done = total - live;
-    const parts = [
-        ...(done > 0 ? [done === 1 ? t('1 gebouw', '1 building') : t(`${done} gebouwen`, `${done} buildings`)] : []),
-        ...(live > 0 ? [t(`${live} in aanbouw`, `${live} under construction`)] : []),
-    ];
-    const line = parts.join(', ') + (islands > 1 ? t(`, op ${islands} eilanden`, `, on ${islands} islands`) : '');
-    return total > builds.length ? t(`${line}, de nieuwste ${builds.length} staan erop`, `${line}, the newest ${builds.length} are shown`) : line;
-}
-
-/** This many group members walk over the island at a time, next to you (`lib/stroll.ts` changes them). */
-const OUT = 4;
-
-/** Everyone else in the group with a figure, also who is not studying (26 December 2026; until then only who was). */
-function strollersOf(members: AppStudyGroup['members'] | undefined): Stroller[] {
-    return (members ?? []).flatMap((member) => (!member.isYou && member.look ? [{ key: member.userId, look: member.look }] : []));
-}
-
-/** The birds on the roof of whoever carries them, on their newest building of the period; whoever has more gets them side by side. */
-function islandBirds(group: AppStudyGroup, birds: AppStudyBirds, builds: AppStudyGroupBuild[]): IslandFigure[] {
-    // Oldest first, so the last one per member is the newest.
-    const newest = new Map(builds.map((build) => [build.userId, build.id]));
-    return group.members.flatMap((member) => {
-        const plot = newest.get(member.userId);
-        if (!plot) return [];
-        return birdsOf(birds, member.userId).map((bird, slot) => ({ key: `${bird}-${member.userId}`, plot, figure: bird, spot: 'roof' as const, slot }));
-    });
 }
 
 // ── A new group ─────────────────────────────────────────────────────────────
