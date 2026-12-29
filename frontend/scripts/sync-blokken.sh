@@ -12,11 +12,14 @@
 #   vtk-app/src/avatar/{voxel,png,render,drawing,mini}.ts -> src/components/blokken/lib/avatar/
 #                                           (your figure, your drawing and your figure walking on
 #                                           the island)
+#   vtk-app/src/blokken/{boeket.json,boeket.ts,muur.ts} -> src/components/blokken/lib/
+#                                           (where every flower of your bouquet goes, and the wall
+#                                           of a group as a picture)
 #   vtk-app/src/avatar/stukken/*.ts      -> src/components/blokken/lib/avatar/stukken/
 #                                           (the pieces of the figure per part, with their names and
 #                                           prices; a file the app no longer has is removed here)
 #
-# In every copied .ts file only two imports are rewritten: the contract (../api/contract becomes
+# In every copied .ts file only the imports are rewritten, for the figure these two: the contract (../api/contract becomes
 # ../vtkContract) and the street sprites (../blokken/sprites becomes ../sprites, where `StreetSprite`
 # is the same type). lib/avatar/catalog.ts is not copied: it is ported by hand, because its names sit
 # behind `perLanguage`. When the app's catalog.ts reads the names of a new file in stukken/, add it there.
@@ -48,6 +51,17 @@ copy_ts() {
     rm -f "$rewritten"
 }
 
+# The same for a file of src/blokken, which lands one folder higher here, next to the contract.
+copy_lib() {
+    local rewritten
+    rewritten="$(mktemp)"
+    sed -e "s#'\.\./api/contract'#'./vtkContract'#" \
+        -e "s#'\.\./i18n'#'./lang'#" \
+        -e "s#'\.\./avatar/#'./avatar/#" "$1" > "$rewritten"
+    copy "$rewritten" "$2"
+    rm -f "$rewritten"
+}
+
 copy() {
     if [ "$check" = 1 ]; then
         if ! cmp -s "$1" "$2"; then
@@ -69,6 +83,10 @@ copy "$app/src/blokken/status.json" "$here/public/images/blokken/status.json"
 mkdir -p "$here/src/components/blokken/lib/avatar"
 for ts in voxel png render drawing mini; do
     copy_ts "$app/src/avatar/$ts.ts" "$here/src/components/blokken/lib/avatar/$ts.ts"
+done
+copy "$app/src/blokken/boeket.json" "$here/src/components/blokken/lib/boeket.json"
+for ts in boeket muur; do
+    copy_lib "$app/src/blokken/$ts.ts" "$here/src/components/blokken/lib/$ts.ts"
 done
 pieces="$here/src/components/blokken/lib/avatar/stukken"
 mkdir -p "$pieces"

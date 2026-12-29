@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { isChristmas } from './kerst';
+import { isNewYearsDay } from './nieuwjaar';
 import { PIXEL, SCHEMER } from './pixel';
 
 /**
@@ -63,11 +64,14 @@ export function darkness(date: Date = new Date()): number {
 /**
  * `darkness`, en die volgt de klok terwijl de pagina open staat: elke minuut, en meteen
  * wanneer je het tabblad terug opent. Een nieuwe waarde komt er enkel bij een nieuwe stap.
+ * Op 1 januari blijft het de hele dag nacht, voor het vuurwerk (`nieuwjaar.ts`).
  */
+const darknessToday = () => (isNewYearsDay() ? 1 : darkness());
+
 export function useDarkness(): number {
-  const [value, setValue] = useState(darkness);
+  const [value, setValue] = useState(darknessToday);
   useEffect(() => {
-    const update = () => setValue(darkness());
+    const update = () => setValue(darknessToday());
     const timer = window.setInterval(update, 60_000);
     const visible = () => document.visibilityState === 'visible' && update();
     document.addEventListener('visibilitychange', visible);

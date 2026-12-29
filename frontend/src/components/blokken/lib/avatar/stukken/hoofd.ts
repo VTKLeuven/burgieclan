@@ -636,6 +636,29 @@ function haarnet(k: HatKit) {
   }, { onder, grow: 1.1, rond: 2.2 });
 }
 
+/** Het hoedje van oudejaarsnacht: een navy kegel met sterren, waar bovenaan vonken uit springen. */
+function vuurwerkhoed(k: HatKit) {
+  const { H, v } = k;
+  const { cx, cy } = H;
+  const my = cy - 1;
+  const z0 = hoogsteIn(k, cx - 4, my - 4, cx + 4, my + 4) + 1;
+  const hoog = 11;
+  for (let r = 0; r < hoog; r++) {
+    const straal = 4.4 - (3.8 * r) / (hoog - 1);
+    for (let x = cx - 6; x <= cx + 6; x++)
+      for (let y = my - 6; y <= my + 6; y++) {
+        if (Math.hypot(x + 0.5 - cx, y + 0.5 - my) > straal) continue;
+        v.p(x, y, z0 + r, r === 0 ? GEEL : (3 * x + 5 * y + 4 * r) % 11 === 0 ? '#F5E08A' : '#22335F');
+      }
+  }
+  const top = z0 + hoog;
+  v.box(cx - 1, my - 1, top, cx + 1, my + 1, top + 2, GEEL);
+  const vonken: [number, number, string][] = [
+    [-4, 2, '#FF5A4F'], [3, 2, '#6FB4FF'], [-3, 4, GEEL], [2, 5, '#5FD68F'], [0, 6, '#FF5A4F'], [-5, 5, '#6FB4FF'], [4, 4, GEEL], [-2, 3, '#F5E08A'], [2, 3, '#F5E08A'],
+  ];
+  for (const [dx, dz, kleur] of vonken) v.p(cx + dx, my, top + dz, kleur);
+}
+
 /** Een feesthoedje: een kegel met stippen, een pompon, en een elastiek onder de kin. */
 function feesthoed(k: HatKit) {
   const { H, v } = k;
@@ -1407,6 +1430,7 @@ export const HOEDEN: Record<string, HatDef> = {
     },
   },
   feesthoed: { haar: 'alles', teken: feesthoed },
+  vuurwerkhoed: { haar: 'alles', teken: vuurwerkhoed },
   hoofdlamp: { haar: 'alles', teken: hoofdlamp },
   zuidwester: { teken: zuidwester },
   koksmuts: { teken: koksmuts },
@@ -1450,6 +1474,7 @@ export const NAMEN: Record<string, Naam> = {
   haarnet: { nl: 'Haarnetje', en: 'Hair net', prijs: 40 },
   vtkhoedje: { nl: 'VTK-vissershoedje', en: 'VTK bucket hat', prijs: 60 },
   feesthoed: { nl: 'Feesthoedje', en: 'Party hat', prijs: 60 },
+  vuurwerkhoed: { nl: 'Vuurwerkhoedje', en: 'Fireworks hat', prijs: 'nieuwjaar' },
   hoofdlamp: { nl: 'Hoofdlamp', en: 'Headlamp', prijs: 60 },
   zuidwester: { nl: 'Zuidwester', en: "Sou'wester", prijs: 60 },
   koksmuts: { nl: 'Koksmuts', en: "Chef's hat", prijs: 60 },

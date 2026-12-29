@@ -6,7 +6,7 @@ import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ChevronLeft, ChevronRight, Coffee, Copy, LockKeyhole, LogOut, Maximize2, Settings2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createStudyGroup, fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyMemberStats, joinStudyGroup, leaveStudyGroup, messageFor, rejoinFriendsGroup, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
+import { createStudyGroup, fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyGroupRuins, fetchStudyMemberStats, fetchStudyWall, joinStudyGroup, leaveStudyGroup, messageFor, rejoinFriendsGroup, rejoinPraesidiumGroup, updateStudyGroup, useBlokResource } from './api';
 import { Card, CardTitle, Confirm, Fact, Hint, MemberAvatar, SectionHeading, Segments } from './Art';
 import { BirdsCard, birdsOf } from './Birds';
 import { useBlokken } from './BlokkenShell';
@@ -22,9 +22,12 @@ import { askForBreak, GroupBoard, GroupPicker, isAutomaticGroup, type Scope } fr
 import { BreakCard } from './Pause';
 import { useGo } from './nav';
 import { PeriodStepper, rangeText } from './Period';
+import { RuinRow } from './Rubble';
 import { SittingPieces, Timeline } from './Sittings';
+import { WallCard } from './Wall';
 import { buildingName, minutesOf } from './lib/buildings';
 import type { Plot } from './lib/layout';
+import { useIslandWall } from './lib/muur';
 import { useStrollers, type Stroller } from './lib/stroll';
 import { islandSky, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
@@ -33,6 +36,9 @@ import { brussels, clockText, count, formatSpan, formatTime, intlLocale, isEngli
 import type { AppStudyBirds, AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyMemberState, AppStudyMemberStats, AppStudyOverview } from './lib/vtkContract';
 
 /** The study groups: one group, a new one, its settings, and one member. Ported from `studiegroep*` and `studiegenoot` in vtk-app. */
+
+/** At most this many ruins of group members are listed under the island. */
+const MAX_RUINS = 5;
 
 const lockRequired = (overview: AppStudyOverview) => Boolean(overview.lockRequiredFrom && overview.lockRequiredFrom <= overview.now);
 
@@ -114,6 +120,16 @@ export function GroupPage({ id }: { id: string }) {
     // A vtk.be without this route (from before 14 December 2026): then the sites of now, as before.
     const city = keptCity ?? (cityResource.error && group && view.back === 0 ? liveCity(group) : null);
     const cityStale = !cityResource.data && keptCity !== null;
+    // The wall of the group, and whose rubble you can help clear (29 December 2026). All your friends together
+    // have no wall: that group is a different one for everybody.
+    const hasWall = group !== null && group.kind !== 'allFriends';
+    const wallResource = useBlokResource(`muur:${id}`, () => fetchStudyWall(id), hasWall);
+    const ruinsResource = useBlokResource(`puin:${id}`, () => fetchStudyGroupRuins(id), group !== null);
+    const wall = hasWall ? wallResource.data : null;
+    const { reload: reloadWall } = wallResource;
+    const { reload: reloadRuins } = ruinsResource;
+    const islandLook = lookAt(themeToday(overview.theme), dusk);
+    const wallImage = useIslandWall(wall, islandLook);
     // The running period refreshes with the overview: a site grows, or is finished.
     const { reload: reloadCity } = cityResource;
     const lastNow = useRef(overview.now);
@@ -121,7 +137,9 @@ export function GroupPage({ id }: { id: string }) {
         if (lastNow.current === overview.now) return;
         lastNow.current = overview.now;
         if (view.back === 0) void reloadCity();
-    }, [overview.now, view.back, reloadCity]);
+        if (hasWall) void reloadWall();
+        void reloadRuins();
+    }, [overview.now, view.back, reloadCity, hasWall, reloadWall, reloadRuins]);
     // An earlier day has its own birds (22 December 2026); an earlier week or month has none. The same
     // key as the leaderboard, so it is one answer.
     const pastDay = view.scope === 'dag' && view.back > 0;
@@ -147,6 +165,8 @@ export function GroupPage({ id }: { id: string }) {
 
     if (!group) return <Missing loading={!checked} />;
 
+    const wallHref = `/blokken/groep/${encodeURIComponent(group.id)}/muur`;
+    const ruins = ruinsResource.data?.ruins ?? [];
     const goal = (group.weeklyGoalMinutes ?? 0) * 60;
     const automatic = isAutomaticGroup(group);
     const now = view.back === 0;
@@ -171,13 +191,14 @@ export function GroupPage({ id }: { id: string }) {
     const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) => (
         <Island
             plots={islandBuilds.map(groupPlot)}
-            look={lookAt(themeToday(overview.theme), dusk)}
+            look={islandLook}
             size={view.scope === 'dag' ? 4 : 6}
             width={islandWidth}
             alive
             festivity={newest ? festivity : null}
             figures={last && birds && !cityStale ? islandBirds(group, birds, islandBuilds) : []}
             people={newest ? people : []}
+            mural={newest && wallImage ? { image: wallImage, onClick: () => go(wallHref) } : null}
             onPlot={onPlot}
             label={t(`Het eiland van ${group.name}. ${islandLine}`, `The island of ${group.name}. ${islandLine}`)}
         />
@@ -259,6 +280,24 @@ export function GroupPage({ id }: { id: string }) {
                             </div>
                         ) : null}
                         <Hint>{islandLine}</Hint>
+                        {ruins.length > 0 ? (
+                            <div className="vtk-list">
+                                {ruins.slice(0, MAX_RUINS).map((entry) => (
+                                    <RuinRow
+                                        key={entry.id}
+                                        entry={entry}
+                                        href={`/blokken/groep/${encodeURIComponent(group.id)}/lid/${encodeURIComponent(entry.userId)}/bezoek`}
+                                    />
+                                ))}
+                            </div>
+                        ) : null}
+
+                        {wall ? (
+                            <>
+                                <SectionHeading>{t('Jullie muur', 'Your wall')}</SectionHeading>
+                                <WallCard wall={wall} href={wallHref} />
+                            </>
+                        ) : null}
 
                         <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
                         <div ref={photoFrame}>

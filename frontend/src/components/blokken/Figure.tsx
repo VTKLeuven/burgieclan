@@ -31,9 +31,9 @@ export function FigurePortrait({ look, size, label }: { look: AppStudyLook; size
 }
 
 /** A drawn avatar of 20 by 20 pixels. */
-export function DrawingImage({ drawing, size, label }: { drawing: string; size: number; label?: string }) {
+export function DrawingImage({ drawing, size, label, radius = size * 0.28 }: { drawing: string; size: number; label?: string; radius?: number }) {
     const uri = drawingUri(drawing, size > 60 ? 12 : 6);
-    const shape = { width: size, height: size, borderRadius: size * 0.28 };
+    const shape = { width: size, height: size, borderRadius: radius };
     if (!uri) return <span className="block shrink-0 bg-surface-muted" style={shape} />;
     return <Pixel src={uri} alt={label ?? t('Getekende avatar', 'Drawn avatar')} className="shrink-0 bg-surface-muted" style={shape} />;
 }

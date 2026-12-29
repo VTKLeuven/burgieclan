@@ -5,7 +5,7 @@ import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { ArrowLeftRight, ChevronRight, Maximize2, Trash2, X, type LucideIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { BlokError, buyStudyFreeDay, clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, findStudyVisitor, messageFor, removeStudyNote, setStudyGoal, swapStudyBuilds, useBlokResource } from './api';
+import { BlokError, buyStudyFreeDay, clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, fetchStudyKeepsakes, findStudyVisitor, KEEPSAKES_KEY, messageFor, removeStudyNote, setStudyGoal, swapStudyBuilds, useBlokResource } from './api';
 import { BuildingImage, Card, CardTitle, Choices, Coins, Confirm, Fact, Hint, LandmarkImage, ProgressBar, SectionHeading, Segments, Sheet, VisitorImage } from './Art';
 import { MyBirdsCard, myBirds } from './Birds';
 import { useBlokken } from './BlokkenShell';
@@ -18,7 +18,8 @@ import { NoteRow, noteFigures, sharedGroupId } from './Visit';
 import { Columns } from './Layout';
 import { LandmarkCard } from './Landmark';
 import { PeriodStepper, periods, rangeText } from './Period';
-import { ShowcaseTiles } from './Tiles';
+import { KeepsakeTiles, ShowcaseTiles } from './Tiles';
+import { OwnRuin } from './Rubble';
 import { buildingName, buildingSpan, landmarkLine, landmarkProgress } from './lib/buildings';
 import { islandSky, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
@@ -29,7 +30,6 @@ import { useStrollers, type Stroller } from './lib/stroll';
 import { VISITORS } from './lib/visitors';
 import {
     STUDY_FREE_DAY_PRICE,
-    STUDY_RUIN_CLEAR_PRICE,
     STUDY_VISITORS,
     type AppStudyBuild,
     type AppStudyCity,
@@ -71,6 +71,7 @@ export default function LeuvenPage() {
     const festivity = useFestivity();
     const go = useGo();
     const collection = useBlokResource('verzameling', fetchStudyCollection);
+    const kept = useBlokResource(KEEPSAKES_KEY, fetchStudyKeepsakes);
     const resource = useBlokResource(`stad:${period}:${back}`, () => fetchStudyCity(period, back));
     const [frame, width] = useWidth<HTMLDivElement>(480);
     const dusk = useDarkness();
@@ -144,8 +145,8 @@ export default function LeuvenPage() {
         ) : null;
     const pickedBuild = city?.builds.find((build) => build.id === picked) ?? null;
     const ruins = city ? city.builds.slice(-MAX_PLOTS).filter((build) => !build.completed).length : 0;
-    // The ruin you are about to clear; clearing costs bricks, so it asks first. Keeping it costs nothing.
-    const [clearing, setClearing] = useState<AppStudyBuild | null>(null);
+    // The ruin you are about to clear yourself, and for how much; it costs bricks, so it asks first.
+    const [clearing, setClearing] = useState<{ build: AppStudyBuild; price: number } | null>(null);
     const [demolishing, setDemolishing] = useState<AppStudyBuild | null>(null);
     const [busy, setBusy] = useState(false);
     const pickedLandmark = city?.landmarks?.find((landmark) => landmark.key === picked) ?? null;
@@ -164,6 +165,7 @@ export default function LeuvenPage() {
                                 void resource.reload();
                             }}
                         />
+                        <KeepsakeTiles notes={kept.data?.notes ?? []} />
                         <ShowcaseTiles overview={overview} collection={collection.data} large />
                         <YourWeek overview={overview} onChange={apply} />
                     </>
@@ -238,19 +240,7 @@ export default function LeuvenPage() {
                         ) : (city.visitors?.length ?? 0) > 0 && back === 0 ? (
                             <Hint>{t('Er wandelt vandaag iemand bijzonders rond. Klik erop.', 'Someone special is walking around today. Click them.')}</Hint>
                         ) : null}
-                        {ruins > 0 ? (
-                            <Hint>
-                                {ruins === 1
-                                    ? t(
-                                          'Een werf die niet af raakte, is ingestort. Klik op je eiland en dan op de ruïne om ze te ruimen.',
-                                          'A site that was never finished has collapsed. Click your island, then the ruin, to clear it.',
-                                      )
-                                    : t(
-                                          `${ruins} werven die niet af raakten, zijn ingestort. Klik op je eiland en dan op een ruïne om ze te ruimen.`,
-                                          `${ruins} sites that were never finished have collapsed. Click your island, then a ruin, to clear it.`,
-                                      )}
-                            </Hint>
-                        ) : null}
+                        {ruins > 0 ? <Hint>{t('Er ligt puin op je eiland. Klik erop.', 'There is rubble on your island. Click it.')}</Hint> : null}
                         {back === 0 ? <MyBirdsCard overview={overview} /> : null}
                         {city.notes && city.notes.length > 0 ? (
                             <>
@@ -294,27 +284,29 @@ export default function LeuvenPage() {
                     setRemoving(null);
                     if (!note) return;
                     removeStudyNote(note.id).then(
-                        () => void resource.reload(),
+                        () => {
+                            void resource.reload();
+                            void kept.reload();
+                        },
                         (error: unknown) => showToast(messageFor(error), 'error'),
                     );
                 }}
             />
             <Confirm
                 open={clearing !== null}
-                title={clearing ? t(`${buildingName(clearing.building)} ruimen?`, `Clear ${buildingName(clearing.building)}?`) : ''}
+                title={clearing ? t(`${buildingName(clearing.build.building)} ruimen?`, `Clear ${buildingName(clearing.build.building)}?`) : ''}
                 body={t(
-                    `De ruïne verdwijnt van je eiland voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen. Je tijd blijft meetellen.`,
-                    `The ruin disappears from your island for ${STUDY_RUIN_CLEAR_PRICE} bricks. Your time still counts.`,
+                    `De ruïne verdwijnt van je eiland voor ${clearing?.price ?? 0} bakstenen. Je tijd blijft meetellen.`,
+                    `The ruin disappears from your island for ${clearing?.price ?? 0} bricks. Your time still counts.`,
                 )}
                 confirm={t('Ruimen', 'Clear')}
                 cancel={t('Laten staan', 'Keep it')}
                 busy={busy}
                 onClose={() => setClearing(null)}
                 onConfirm={() => {
-                    const build = clearing;
-                    if (!build) return;
+                    if (!clearing) return;
                     setBusy(true);
-                    clearStudyRuin(build.id)
+                    clearStudyRuin(clearing.build.id, clearing.price)
                         .then(
                             () => {
                                 setClearing(null);
@@ -325,6 +317,8 @@ export default function LeuvenPage() {
                             (error: unknown) => {
                                 setClearing(null);
                                 showToast(shopErrorText(error), 'error');
+                                // Someone may have taken the last cart meanwhile.
+                                void resource.reload();
                             },
                         )
                         .finally(() => setBusy(false));
@@ -376,7 +370,7 @@ export default function LeuvenPage() {
                                 landmark={pickedLandmark}
                                 theme={look.theme}
                                 onClose={() => setPicked(null)}
-                                onClear={() => setClearing(pickedBuild)}
+                                onClear={(price) => pickedBuild && setClearing({ build: pickedBuild, price })}
                                 onMove={
                                     city.builds.length > 1
                                         ? () => {
@@ -434,8 +428,8 @@ function PlotCard({
     landmark: AppStudyLandmark | null;
     theme: string;
     onClose: () => void;
-    /** A ruin: clear it for `STUDY_RUIN_CLEAR_PRICE` bricks. */
-    onClear: () => void;
+    /** A ruin: clear it yourself for this many bricks. */
+    onClear: (price: number) => void;
     /** Swap places; missing when there is nothing to swap with. */
     onMove?: () => void;
     onDemolish: () => void;
@@ -460,11 +454,7 @@ function PlotCard({
                             {build.subject ? t(`${buildingSpan(build.building, build.seconds)} aan ${build.subject}`, `${buildingSpan(build.building, build.seconds)} on ${build.subject}`) : buildingSpan(build.building, build.seconds)}
                         </span>
                         {build.coins > 0 ? <Coins amount={build.coins} prefix="+" size={20} /> : null}
-                        {build.completed ? null : (
-                            <button type="button" className="vtk-button vtk-button-primary mt-2 justify-self-start" onClick={onClear}>
-                                {t(`Puin ruimen voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen`, `Clear the rubble for ${STUDY_RUIN_CLEAR_PRICE} bricks`)}
-                            </button>
-                        )}
+                        {build.ruin ? <OwnRuin ruin={build.ruin} onClear={onClear} /> : null}
                     </>
                 ) : landmark ? (
                     <>

@@ -55,7 +55,7 @@ export function useBlokken(): BlokkenContextValue {
 }
 
 /** The pages of Blokken, for the trail and the tabs. */
-type Place = 'start' | 'leuven' | 'groep' | 'statistieken' | 'verzameling' | 'winkel' | 'figuur' | 'tekenen';
+type Place = 'start' | 'leuven' | 'plakboek' | 'boeket' | 'groep' | 'statistieken' | 'verzameling' | 'winkel' | 'figuur' | 'tekenen';
 
 function placeOf(path: string): { place: Place; groupId: string | null; sub: string | null; member: string | null } {
     const parts = path.replace(/^\/(?:en|nl)(?=\/|$)/, '').split('/').filter(Boolean).slice(1);
@@ -68,7 +68,7 @@ function placeOf(path: string): { place: Place; groupId: string | null; sub: str
             member: third === 'lid' && fourth ? decodeURIComponent(fourth) : null,
         };
     }
-    if (first === 'leuven' || first === 'statistieken' || first === 'verzameling' || first === 'winkel' || first === 'figuur' || first === 'tekenen') {
+    if (first === 'leuven' || first === 'plakboek' || first === 'boeket' || first === 'statistieken' || first === 'verzameling' || first === 'winkel' || first === 'figuur' || first === 'tekenen') {
         return { place: first, groupId: null, sub: null, member: null };
     }
     return { place: 'start', groupId: null, sub: null, member: null };
@@ -215,6 +215,8 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
     const names: Record<Place, string> = {
         start: 'Blokken',
         leuven: t('Mijn Leuven', 'My Leuven'),
+        plakboek: t('Plakboek', 'Scrapbook'),
+        boeket: t('Je boeket', 'Your bouquet'),
         groep: t('Groep', 'Group'),
         statistieken: t('Statistieken', 'Statistics'),
         verzameling: t('Verzameling', 'Collection'),
@@ -229,6 +231,7 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
             crumbs.push({ label: group?.name ?? names.groep, href: sub && groupId ? `/blokken/groep/${encodeURIComponent(groupId)}` : undefined });
             if (sub === 'instellingen') crumbs.push({ label: t('Instellingen', 'Settings') });
             if (sub === 'lid') crumbs.push({ label: t('Groepsgenoot', 'Group member') });
+            if (sub === 'muur') crumbs.push({ label: t('Jullie muur', 'Your wall') });
             if (sub === 'pauze') crumbs.push({ label: t('Pauze', 'Break') });
             if (sub === 'bezoek' && groupId && member) {
                 crumbs.push({ label: t('Groepsgenoot', 'Group member'), href: `/blokken/groep/${encodeURIComponent(groupId)}/lid/${encodeURIComponent(member)}` });
@@ -237,12 +240,14 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
         }
     } else if (place === 'figuur' || place === 'tekenen') {
         crumbs.push({ label: names.winkel, href: '/blokken/winkel' }, { label: names[place] });
+    } else if (place === 'plakboek' || place === 'boeket') {
+        crumbs.push({ label: names.leuven, href: '/blokken/leuven' }, { label: names[place] });
     } else if (place !== 'start') {
         crumbs.push({ label: names[place] });
     }
 
-    // Your figure and your drawing belong to the shop.
-    const tab = place === 'figuur' || place === 'tekenen' ? 'winkel' : place;
+    // Your figure and your drawing belong to the shop, the scrapbook and the bouquet to My Leuven.
+    const tab = place === 'figuur' || place === 'tekenen' ? 'winkel' : place === 'plakboek' || place === 'boeket' ? 'leuven' : place;
     const tabs: { place: Place; href: string }[] = [
         { place: 'start', href: '/blokken' },
         { place: 'leuven', href: '/blokken/leuven' },

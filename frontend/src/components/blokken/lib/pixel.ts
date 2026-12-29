@@ -26,6 +26,7 @@ export const PIXEL = {
         peach: '#F8D8C4',
         rose: '#F1D2CF',
         periwinkle: '#C9D4F0',
+        sand: '#EADFD1',
     },
 } as const;
 
