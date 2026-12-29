@@ -21,7 +21,7 @@ import {
 /**
  * The fireworks of New Year's Eve, in the sky above every island (`Island.tsx`) and above the building
  * site (`StartPage.tsx`): the last ten seconds count down, at midnight three rockets burst together, and
- * then the new year stands there in sparks. Half an hour long, in waves. Ported from `Vuurwerk.tsx` in
+ * then the new year stands there in sparks. Half an hour long, in waves. Ported from `Middernacht.tsx` in
  * vtk-app, here on one canvas; what hangs where at which second is `lib/vuurwerk.ts`, the same file.
  *
  * The canvas counts in pixels of the drawing (`SHARP` of its own per pixel) and the browser enlarges it,
@@ -29,8 +29,8 @@ import {
  * still picture, without the countdown.
  */
 const SHARP = 3;
-const SHEETS = BURST_KINDS.map((kind) => `/images/blokken/vuurwerk-${kind}.png`);
-const DIGITS = '/images/blokken/vuurwerk-cijfers.png';
+const SHEETS = BURST_KINDS.map((kind) => `/images/blokken/middernacht-${kind}.png`);
+const DIGITS = '/images/blokken/middernacht-cijfers.png';
 /** The rocket: a white head with a tail that fades, each part so many pixels long. */
 const TAIL = [
     { color: PIXEL.white, opacity: 1, long: 2 },

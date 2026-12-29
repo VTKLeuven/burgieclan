@@ -4,7 +4,7 @@ import { nearestNewYear, phaseAt, type NewYearPhase } from './vuurwerk';
 
 /**
  * Whether it is New Year's Eve, for every page with an island or the building site (28 December 2026).
- * Ported from `src/blokken/nieuwjaar.ts` in vtk-app; what hangs in the sky when is `vuurwerk.ts`, a copy.
+ * Ported from `src/blokken/middernacht.ts` in vtk-app; what hangs in the sky when is `vuurwerk.ts`, a copy.
  *
  * A page that was already open starts by itself, and a browser whose clock is wrong follows vtk.be's
  * (`noteServerTime`, from the `now` of the overview). To replay it: `localStorage['blokken.vuurwerk'] =

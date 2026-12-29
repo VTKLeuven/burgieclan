@@ -49,7 +49,7 @@ export function phaseAt(now: number, at: number): { phase: NewYearPhase; next: n
   return { phase: 'off', next: Infinity };
 }
 
-// ── De bladen (`scripts/blokken/vuurwerk.py`) ────────────────────────────────
+// ── De bladen (`scripts/blokken/middernacht.py`) ────────────────────────────────
 
 /** Een knal: zoveel pixels is een beeld, waar hij openspat, en hoe de beelden op het blad liggen. */
 export const BURST = { w: 64, h: 78, middle: 30, columns: 7, frames: 28, fps: 14 } as const;

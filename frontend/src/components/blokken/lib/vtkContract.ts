@@ -1769,9 +1769,32 @@ export const STUDY_COIN_NIGHT = { fromHour: 1, toHour: 6 } as const;
 export const STUDY_FREE_DAY_PRICE = 40;
 /**
  * Wat het kost om een ruïne van je eiland te laten ruimen (december 2026): een werf die
- * niet af raakte. Je tijd en wat ze opleverde, blijven meetellen.
+ * niet af raakte. Je tijd en wat ze opleverde, blijven meetellen. Sinds 29 december 2026 geldt
+ * dit enkel voor wie niemand heeft die kan helpen; zie `AppStudyRuin`.
  */
 export const STUDY_RUIN_CLEAR_PRICE = 10;
+/**
+ * Samen puin ruimen (29 december 2026). Een ruïne is een paar karren puin, en elke
+ * groepsgenoot of vriend neemt er hoogstens één, voor `STUDY_RUIN_CART_PRICE`. Zoveel dagen
+ * lang kan enkel een ander ze ruimen; daarna kan het zelf ook, voor `STUDY_RUIN_LATE_PRICE`.
+ */
+export const STUDY_RUIN_CART_PRICE = 1;
+export const STUDY_RUIN_LATE_PRICE = 100;
+export const STUDY_RUIN_HELP_DAYS = 7;
+/** Wie de laatste zoveel dagen studeerde, telt als actief. */
+export const STUDY_ACTIVE_DAYS = 7;
+
+/**
+ * Hoeveel karren puin een ruïne is, voor wie zoveel actieve groepsgenoten en vrienden heeft: 0
+ * zonder iemand, 2 met een stuk of vier, en nooit meer dan 5.
+ */
+export function studyRuinCarts(active: number): number {
+  if (active <= 0) return 0;
+  if (active <= 2) return 1;
+  if (active <= 7) return 2;
+  if (active <= 15) return 3;
+  return active <= 30 ? 4 : 5;
+}
 
 /** Avatars en hun prijs in muntjes. `uil` heeft iedereen. */
 export const STUDY_AVATARS = [
@@ -2800,6 +2823,35 @@ export type AppStudyBuild = {
   completed: boolean;
   subject: string | null;
   coins: number;
+  /** Enkel bij een ruïne op je eiland (29 december 2026): wie er helpt ruimen, en wat jij kan. */
+  ruin?: AppStudyRuin;
+};
+
+/** Wie iets tekende, achterliet of een kar puin nam. Zie `AppStudyNote.from`. */
+export type AppStudyVisitor = {
+  userId: string;
+  name: string;
+  fullName?: string | null;
+  avatar: string | null;
+  avatarUrl: string | null;
+};
+
+/**
+ * Een ruïne die je samen ruimt (29 december 2026). `carts` is hoeveel karren het in totaal zijn,
+ * volgens hoeveel actieve mensen de eigenaar in zijn groepen en bij zijn vrienden heeft
+ * (`studyRuinCarts`); ze ligt vast zodra de eerste een kar neemt. 0: er is niemand.
+ */
+export type AppStudyRuin = {
+  carts: number;
+  /** Een per kar, de eerste eerst. */
+  helpers: AppStudyVisitor[];
+  /** Op bezoek: je kan nu een kar nemen. Op je eigen eiland altijd `false`. */
+  canHelp: boolean;
+  /**
+   * Op je eigen eiland: vanaf wanneer je ze zelf kan laten ruimen, en voor hoeveel bakstenen.
+   * `null` op bezoek.
+   */
+  self: { from: string; price: number } | null;
 };
 
 /** Wat een sessie opleverde aan muntjes, regel per regel. */
@@ -2955,7 +3007,14 @@ export type AppStudyMemberIsland = {
   name: string;
   fullName?: string | null;
   theme: string;
-  builds: { id: string; building: string; completed: boolean }[];
+  builds: {
+    id: string;
+    building: string;
+    completed: boolean;
+    /** Bij een ruïne (29 december 2026): hoelang eraan gewerkt werd, en hoe je helpt ruimen. */
+    seconds?: number;
+    ruin?: AppStudyRuin;
+  }[];
   landmarks: AppStudyLandmark[];
   /**
    * Het grote bouwwerk waar die persoon nu naartoe studeert (december 2026), zodat je op
@@ -2974,6 +3033,78 @@ export type AppStudyMemberIsland = {
  */
 export const STUDY_NOTE_ERRORS = ["ALREADY_TODAY", "EMPTY_TEXT", "NOT_FOUND", "SELF", "BAD_DRAWING"] as const;
 export type AppStudyNoteErrorCode = (typeof STUDY_NOTE_ERRORS)[number];
+
+/**
+ * `GET /studeren/bezoek`: alles wat je ooit op je eiland kreeg, het nieuwste eerst (29 december
+ * 2026), ook wat er al lang niet meer staat. De app maakt er je plakboek (tekeningen en
+ * briefjes) en je boeket (bloemen) van. Wat je weghaalde, is ook hier weg.
+ */
+export type AppStudyKeepsake = {
+  id: string;
+  kind: AppStudyNoteKind;
+  text: string | null;
+  drawing: string | null;
+  flower: number | null;
+  from: AppStudyVisitor;
+  createdAt: string;
+};
+export type AppStudyKeepsakes = { notes: AppStudyKeepsake[] };
+export const STUDY_KEEPSAKES_MAX = 1000;
+
+/**
+ * `POST /studeren/groepen/:id/leden/:userId/ruines/:buildId`: een kar puin nemen bij een ander,
+ * voor `STUDY_RUIN_CART_PRICE`. Twee keer tikken neemt één kar. `cleared`: dat was de laatste.
+ */
+export type AppStudyRuinCart = { coins: number; cleared: boolean; ruin: AppStudyRuin };
+
+/**
+ * `GET /studeren/groepen/:id/puin`: bij wie in de groep je nu een kar puin kan nemen, het
+ * nieuwste eerst. `left`: hoeveel karren er nog liggen.
+ */
+export type AppStudyGroupRuins = {
+  ruins: { id: string; building: string; seconds: number; userId: string; name: string; fullName?: string | null; left: number }[];
+};
+
+/**
+ * De muur van een groep (29 december 2026): samen één tekening, een pixel per kwartier studeren.
+ * Elke groep heeft er een, behalve die met al je vrienden (die is voor iedereen een andere).
+ *
+ * Een plaats telt vanaf het midden, `x` van `-width / 2` tot `width / 2 - 1` en `y` net zo van
+ * boven naar onder. Zo groeit de muur aan alle kanten zonder dat er iets verschuift. Hoe groot ze
+ * is, volgt uit hoeveel leden er de laatste `STUDY_ACTIVE_DAYS` dagen studeerden
+ * (`studyWallScale`); ze wordt nooit kleiner.
+ */
+export const STUDY_WALL_PIXEL_SECONDS = 15 * 60;
+/** De muur is `scale` keer zo breed en zo hoog; 2 is 64 bij 32, 8 is 256 bij 128. */
+export const STUDY_WALL_STEP = { width: 32, height: 16 } as const;
+export const STUDY_WALL_SCALES = { min: 2, max: 8 } as const;
+/** Zoveel pixels zet je hoogstens in een keer. */
+export const STUDY_WALL_BATCH = 200;
+
+/** Ongeveer 512 pixels per actief lid: 4 mensen krijgen 64 bij 32, 9 mensen 96 bij 48, 50 mensen 256 bij 128. */
+export function studyWallScale(active: number): number {
+  return Math.min(STUDY_WALL_SCALES.max, Math.max(STUDY_WALL_SCALES.min, Math.ceil(Math.sqrt(active))));
+}
+
+/** `GET /studeren/groepen/:id/muur`, en het antwoord op `POST` met `{ pixels: AppStudyWallPixel[] }`. */
+export type AppStudyWall = {
+  width: number;
+  height: number;
+  /**
+   * `width` × `height` tekens, rij per rij van boven naar onder: de plaats van de kleur in
+   * `STUDY_DRAWING_PALETTE` in base 36, of `.` waar nog niets staat.
+   */
+  pixels: string;
+  /** Zoveel pixels mag je nu zetten. */
+  left: number;
+  /** Zoveel seconden studeren tot de volgende. */
+  nextIn: number;
+  /** Wie er als laatste tekende, en wanneer. */
+  last: { name: string; fullName?: string | null; at: string } | null;
+};
+export type AppStudyWallPixel = { x: number; y: number; color: number };
+export const STUDY_WALL_ERRORS = ["NOT_FOUND", "OUTSIDE", "NOT_ENOUGH_PIXELS"] as const;
+export type AppStudyWallErrorCode = (typeof STUDY_WALL_ERRORS)[number];
 
 /** `GET /studeren/statistieken?periode=&terug=`: je eigen cijfers, die niemand anders ziet. */
 export type AppStudyStats = {
@@ -3534,12 +3665,17 @@ export const STUDY_SHOP_ERRORS = [
   "BAD_DRAWING",
   "NO_DRAWING",
   "NOT_A_RUIN",
+  "NEEDS_HELP",
+  "PRICE_CHANGED",
+  "NOT_ALLOWED",
 ] as const;
 export type AppStudyShopErrorCode = (typeof STUDY_SHOP_ERRORS)[number];
 
 /**
- * `DELETE /studeren/ruines/:id`: een ruïne ruimen voor `STUDY_RUIN_CLEAR_PRICE`. Twee keer
- * ruimen kost één keer. `coins` is je saldo daarna.
+ * `DELETE /studeren/ruines/:id?prijs=`: zelf een ruïne ruimen, voor `AppStudyRuin.self.price`. Twee
+ * keer ruimen kost één keer. `coins` is je saldo daarna. `NEEDS_HELP`: de eerste week ruimen
+ * anderen. `PRICE_CHANGED`: `prijs` is niet (meer) wat het kost; een oudere app stuurt niets en
+ * bedoelt `STUDY_RUIN_CLEAR_PRICE`.
  */
 export type AppStudyRuinCleared = { coins: number };
 
