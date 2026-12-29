@@ -188,7 +188,7 @@ services:
   # off as well (deny-*-ips), and so are every route but the LibreOffice conversion.
   # The same block is in .docker/docker-compose.prod.yml; keep the two in step.
   gotenberg:
-    image: gotenberg/gotenberg:9.12.0-libreoffice@sha256:b0f364e7dbb06901a48d3663dbd332d0f87d7cdfb45c024a01bba5bb771fdb62
+    image: gotenberg/gotenberg:9.16.0-libreoffice@sha256:688e1574bc4506aef9d4b9dafbbbbdee33f5e6e8b8684e212559675f67a38467
     container_name: burgieclan-gotenberg
     command:
       - gotenberg
