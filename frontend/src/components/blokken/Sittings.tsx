@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { addForgottenBreak, BlokError, deleteStudySitting, editStudySitting, messageFor, setStudySittingSubject } from './api';
 import { useBlokken } from './BlokkenShell';
 import { SubjectPicker, useTimetable } from './Subjects';
-import { Card, CardTitle, Confirm, Hint, SectionHeading, Sheet } from './Art';
+import { Card, CardTitle, Confirm, Hint, Sheet } from './Art';
 import { buildingName, buildingSpan } from './lib/buildings';
 import { addDays, brussels, brusselsInstant, clockText, count, formatSpan, formatTime, intlLocale, shortDay, t } from './lib/lang';
 import type { AppStudyPause, AppStudySitting } from './lib/vtkContract';
@@ -249,6 +249,9 @@ export function SittingPieces({ sitting, open = false }: { sitting: TimelineSitt
     );
 }
 
+/** This many days show first; a week always shows whole. */
+const DAYS_FIRST = 7;
+
 /** "14:05 - 16:30", or "since 14:05" while it runs. */
 function rangeLine(sitting: { startedAt: string; endedAt: string | null }): string {
     if (!sitting.endedAt) return t(`Sinds ${formatTime(sitting.startedAt)}`, `Since ${formatTime(sitting.startedAt)}`);
@@ -258,18 +261,37 @@ function rangeLine(sitting: { startedAt: string; endedAt: string | null }): stri
 /**
  * Every sitting, per day. Click a finished one to change its start and end or delete it; in a running one you
  * add a break you forgot (`ForgottenBreakSheet`). Under it are its work blocks and breaks (`SittingPieces`), unfolded with `pieces`.
+ * Of a month the last `DAYS_FIRST` days show first, and the rest with a button.
  */
-export function SittingList({ sittings, onChanged, pieces = false }: { sittings: AppStudySitting[]; onChanged: () => void; pieces?: boolean }) {
+export function SittingList({
+    sittings,
+    onChanged,
+    colorOf,
+    pieces = false,
+}: {
+    sittings: AppStudySitting[];
+    onChanged: () => void;
+    /** The colour of a course, as a small block in front of it. */
+    colorOf: (subject: string | null) => string;
+    pieces?: boolean;
+}) {
     const [open, setOpen] = useState<AppStudySitting | null>(null);
+    const [all, setAll] = useState(false);
     const shown = sittings.filter((sitting) => sitting.seconds > 0 || !sitting.endedAt);
     if (shown.length === 0) return null;
-    const days = [...new Set(shown.map((sitting) => brussels(sitting.startedAt).date))].reverse();
+    const every = [...new Set(shown.map((sitting) => brussels(sitting.startedAt).date))].reverse();
+    const days = all ? every : every.slice(0, DAYS_FIRST);
+    const totalOf = (day: string) => shown.reduce((sum, sitting) => (brussels(sitting.startedAt).date === day ? sum + sitting.seconds : sum), 0);
     return (
-        <div className="grid gap-2">
-            <SectionHeading>{t('Elke keer', 'Every session')}</SectionHeading>
+        <div className="grid gap-3">
             {days.map((day) => (
                 <div key={day} className="grid gap-1.5">
-                    {days.length > 1 ? <span className="text-small font-semibold text-fg-secondary">{shortDay(day)}</span> : null}
+                    {every.length > 1 ? (
+                        <span className="flex justify-between px-1 text-small font-semibold text-fg-secondary">
+                            <span>{shortDay(day)}</span>
+                            <span className="tabular-nums">{formatSpan(totalOf(day))}</span>
+                        </span>
+                    ) : null}
                     <div className="vtk-list">
                         {shown
                             .filter((sitting) => brussels(sitting.startedAt).date === day)
@@ -295,7 +317,12 @@ export function SittingList({ sittings, onChanged, pieces = false }: { sittings:
                                     >
                                         <span className="min-w-0 flex-1">
                                             <span className="block text-body font-semibold text-fg">{rangeLine(sitting)}</span>
-                                            {what ? <span className="block truncate text-small text-fg-muted">{what}</span> : null}
+                                            {what ? (
+                                                <span className="flex items-center gap-1.5 text-small text-fg-muted">
+                                                    {sitting.subject ? <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: colorOf(sitting.subject) }} aria-hidden="true" /> : null}
+                                                    <span className="truncate">{what}</span>
+                                                </span>
+                                            ) : null}
                                         </span>
                                         {sitting.lockedSeconds > 0 ? <LockKeyhole className="size-3.5 text-success-text" aria-label={t('Met slot', 'Locked')} /> : null}
                                         <span className="text-small font-semibold tabular-nums text-fg-secondary">{sitting.building ? buildingSpan(sitting.building, sitting.seconds) : formatSpan(sitting.seconds)}</span>
@@ -308,6 +335,11 @@ export function SittingList({ sittings, onChanged, pieces = false }: { sittings:
                     </div>
                 </div>
             ))}
+            {days.length < every.length ? (
+                <button type="button" className="vtk-button justify-self-center" onClick={() => setAll(true)}>
+                    {t(`Nog ${every.length - days.length} dagen`, `${every.length - days.length} more days`)}
+                </button>
+            ) : null}
             <Hint>
                 {t(
                     'Een timer vergeten starten of stoppen, of geen vak gekozen? Klik op die keer om het vak, het begin en het einde aan te passen, of om ze weg te gooien. In een keer die nog loopt, zet je zo een pauze die je vergat.',

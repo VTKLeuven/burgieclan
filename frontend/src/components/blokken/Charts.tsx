@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
+import { ArrowUp } from 'lucide-react';
 import { useState } from 'react';
 import { Card, CardTitle } from './Art';
 import { formatSpan, t } from './lib/lang';
@@ -8,9 +9,74 @@ import { formatSpan, t } from './lib/lang';
 /** The charts of Statistics. Each shows one series, so one colour and no legend. */
 
 /** `title` is what shows on top when picked, `label` what fits under the bar. */
-export type Bar = { key: string; title: string; label?: string; seconds: number };
+export type Bar = {
+    key: string;
+    title: string;
+    label?: string;
+    seconds: number;
+    /** The day or month that is running: its name is bold. */
+    now?: boolean;
+};
 
 const CHART = 120;
+
+/**
+ * The big chart on top of Statistics: only the bars, with a dashed line at your daily goal, and one line below. First
+ * how it compares to the period before, and on a bar what that one is worth.
+ */
+export function MainChart({ bars, goalSeconds, line }: { bars: Bar[]; goalSeconds?: number; line: { text: string; more: boolean } }) {
+    const [picked, setPicked] = useState<string | null>(null);
+    const [hovered, setHovered] = useState<string | null>(null);
+    const top = Math.max(1, goalSeconds ?? 0, ...bars.map((bar) => bar.seconds));
+    const shown = bars.find((bar) => bar.key === (hovered ?? picked));
+    const gap = bars.length > 14 ? 'gap-0.5' : 'gap-2';
+    return (
+        <Card>
+            <div className={cn('relative flex items-end', gap)} style={{ height: CHART }} onMouseLeave={() => setHovered(null)}>
+                {bars.map((bar) => (
+                    <button
+                        key={bar.key}
+                        type="button"
+                        aria-label={`${bar.title}, ${formatSpan(bar.seconds)}`}
+                        aria-pressed={bar.key === picked}
+                        onClick={() => setPicked(bar.key === picked ? null : bar.key)}
+                        onMouseEnter={() => setHovered(bar.key)}
+                        className="flex h-full min-w-0 flex-1 items-end justify-center"
+                    >
+                        <span
+                            className={cn('block w-full max-w-12 rounded-t-[4px]', bar.seconds === 0 ? 'bg-border' : bar.key === shown?.key ? 'bg-vtk-yellow' : 'bg-primary')}
+                            style={{ height: bar.seconds === 0 ? 2 : Math.max(4, Math.round((bar.seconds / top) * CHART)) }}
+                        />
+                    </button>
+                ))}
+                {goalSeconds ? (
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t-[1.5px] border-dashed border-fg-muted" style={{ bottom: Math.round((goalSeconds / top) * CHART) - 1 }} />
+                ) : null}
+            </div>
+            <div className={cn('mt-1 flex', gap)} aria-hidden="true">
+                {bars.map((bar) => (
+                    <span key={bar.key} className="relative h-4 min-w-0 flex-1">
+                        {bar.label ? (
+                            <span className={cn('absolute left-1/2 -translate-x-1/2 text-caption whitespace-nowrap', bar.now ? 'font-bold text-page-title' : 'text-fg-muted')}>{bar.label}</span>
+                        ) : null}
+                    </span>
+                ))}
+            </div>
+            <p className={cn('m-0 mt-3 flex items-center justify-center gap-1 text-small tabular-nums', !shown && line.more ? 'font-semibold text-success-text' : 'text-fg-muted')} aria-live="polite">
+                {shown ? (
+                    <span>
+                        {shown.title}, <strong className="font-semibold text-fg">{formatSpan(shown.seconds)}</strong>
+                    </span>
+                ) : (
+                    <>
+                        {line.more ? <ArrowUp className="size-3.5" strokeWidth={2.75} aria-hidden="true" /> : null}
+                        {line.text}
+                    </>
+                )}
+            </p>
+        </Card>
+    );
+}
 
 /** Standing bars. Hovering or clicking shows the value; until then the highest is shown. */
 export function BarCard({ title, bars, format = formatSpan }: { title: string; bars: Bar[]; format?: (value: number) => string }) {
@@ -58,13 +124,13 @@ export function BarCard({ title, bars, format = formatSpan }: { title: string; b
 }
 
 /** Lying bars with the name next to them, for the courses. */
-export function RowsCard({ title, rows }: { title: string; rows: { label: string; seconds: number }[] }) {
+export function RowsCard({ title, rows }: { title?: string; rows: { label: string; seconds: number; color?: string }[] }) {
     if (rows.length === 0) return null;
     const best = Math.max(1, ...rows.map((row) => row.seconds));
     const total = Math.max(1, rows.reduce((sum, row) => sum + row.seconds, 0));
     return (
         <Card className="grid gap-3">
-            <CardTitle>{title}</CardTitle>
+            {title ? <CardTitle>{title}</CardTitle> : null}
             {rows.map((row) => (
                 <div key={row.label} className="grid gap-1">
                     <div className="flex items-baseline justify-between gap-3">
@@ -75,7 +141,7 @@ export function RowsCard({ title, rows }: { title: string; rows: { label: string
                         </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-surface-muted">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(1, (row.seconds / best) * 100)}%` }} />
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(1, (row.seconds / best) * 100)}%`, background: row.color }} />
                     </div>
                 </div>
             ))}
