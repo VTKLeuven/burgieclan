@@ -78,7 +78,7 @@ import { fullNameOf, WhoRow } from "./WhoRow";
 /** The block view of the study planner, where you fill in your exams. */
 const PLANNER_BLOCK = "/planner?view=block";
 /** The colours of the courses in the app's block calendar (`COURSE_COLORS`), one per person. */
-export const PERSON_COLORS = [
+const PERSON_COLORS = [
   "#2477c9",
   "#129278",
   "#6b5fd6",

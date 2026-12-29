@@ -1,21 +1,11 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { Eraser, PaintBucket, Pencil, Pipette, Trash2, Undo2, type LucideIcon } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Confirm } from './Art';
+import { DRAWING_HISTORY, DrawingPalette, DrawingTools, type DrawingTool } from './DrawingControls';
 import { BACKGROUND, EMPTY, PALETTE, SIZE, colorAt, fill, paint } from './lib/avatar/drawing';
 import { t } from './lib/lang';
-
-type Tool = 'pen' | 'gum' | 'emmer' | 'pipet';
-const TOOLS = (): { value: Tool; label: string; Icon: LucideIcon }[] => [
-    { value: 'pen', label: t('Potlood', 'Pencil'), Icon: Pencil },
-    { value: 'gum', label: t('Gom', 'Eraser'), Icon: Eraser },
-    { value: 'emmer', label: t('Emmer', 'Fill'), Icon: PaintBucket },
-    { value: 'pipet', label: t('Pipet', 'Colour picker'), Icon: Pipette },
-];
-/** This many steps back. */
-const HISTORY = 40;
 
 /**
  * The drawing board of 20 by 20 pixels: the board itself, pencil, eraser, fill and colour picker, undo,
@@ -25,7 +15,7 @@ const HISTORY = 40;
  */
 export function DrawingBoard({ value, onChange, width, bare = false }: { value: string; onChange: (next: string) => void; width: number; bare?: boolean }) {
     const [color, setColor] = useState(0);
-    const [tool, setTool] = useState<Tool>('pen');
+    const [tool, setTool] = useState<DrawingTool>('pen');
     const [clearing, setClearing] = useState(false);
     const history = useRef<string[]>([]);
     const last = useRef<number | null>(null);
@@ -42,7 +32,7 @@ export function DrawingBoard({ value, onChange, width, bare = false }: { value: 
         onChange(next);
     };
     const remember = () => {
-        history.current = [...history.current.slice(-(HISTORY - 1)), latest.current];
+        history.current = [...history.current.slice(-(DRAWING_HISTORY - 1)), latest.current];
     };
     const cellAt = (event: React.PointerEvent<HTMLDivElement>): number | null => {
         const box = event.currentTarget.getBoundingClientRect();
@@ -133,58 +123,9 @@ export function DrawingBoard({ value, onChange, width, bare = false }: { value: 
                         <Row key={row} cells={value.slice(row * SIZE, row * SIZE + SIZE)} size={cell} />
                     ))}
                 </div>
-                <div className="flex w-full items-center gap-1">
-                    {TOOLS().map(({ value: option, label, Icon }) => {
-                        const on = tool === option;
-                        return (
-                            <button
-                                key={option}
-                                type="button"
-                                aria-label={label}
-                                aria-pressed={on}
-                                title={label}
-                                onClick={() => setTool(option)}
-                                className={cn('flex size-11 items-center justify-center rounded-full', on ? 'bg-primary text-on-primary' : 'bg-surface-muted text-page-title hover:bg-surface-hover')}
-                            >
-                                <Icon className="size-5" />
-                            </button>
-                        );
-                    })}
-                    <span className="flex-1" />
-                    <button type="button" aria-label={t('Ongedaan maken', 'Undo')} title={t('Ongedaan maken', 'Undo')} onClick={undo} className="flex size-11 items-center justify-center rounded-full bg-surface-muted text-page-title hover:bg-surface-hover">
-                        <Undo2 className="size-5" />
-                    </button>
-                    <button
-                        type="button"
-                        aria-label={t('Alles wissen', 'Clear everything')}
-                        title={t('Alles wissen', 'Clear everything')}
-                        onClick={() => setClearing(true)}
-                        className="flex size-11 items-center justify-center rounded-full bg-surface-muted text-page-title hover:bg-surface-hover"
-                    >
-                        <Trash2 className="size-5" />
-                    </button>
-                </div>
+                <DrawingTools tool={tool} onTool={setTool} onUndo={undo} onClear={() => setClearing(true)} />
             </div>
-            <div className="flex flex-wrap gap-1">
-                {PALETTE.map((hex, index) => {
-                    const on = index === color && tool !== 'gum';
-                    return (
-                        <button
-                            key={hex}
-                            type="button"
-                            aria-label={t(`Kleur ${index + 1}`, `Colour ${index + 1}`)}
-                            aria-pressed={on}
-                            onClick={() => {
-                                setColor(index);
-                                if (tool === 'gum' || tool === 'pipet') setTool('pen');
-                            }}
-                            className={cn('size-[42px] rounded-full border-2 p-[3px]', on ? 'border-page-title' : 'border-transparent')}
-                        >
-                            <span className="block size-full rounded-full border border-border" style={{ background: hex }} />
-                        </button>
-                    );
-                })}
-            </div>
+            <DrawingPalette color={color} tool={tool} onColor={setColor} onTool={setTool} />
             <Confirm
                 open={clearing}
                 title={t('Alles wissen?', 'Clear everything?')}

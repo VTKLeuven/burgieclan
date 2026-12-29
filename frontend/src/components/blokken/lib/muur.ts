@@ -4,6 +4,7 @@ import { STUDY_DRAWING_PALETTE, type AppStudyWall } from './vtkContract';
 import { pngUri } from './avatar/png';
 import { queueDrawing } from './avatar/render';
 import { PLOT, type IslandLayout } from './layout';
+import ART from './muurkunst.json';
 import { duskOf, type Look } from './sprites';
 
 /**
@@ -23,10 +24,26 @@ const TOP = rgb('#DDD7CA');
 /** Op het eiland is elke muur even groot, hoe groot de tekening ook is. */
 const ISLAND = { w: 52, h: 26 };
 
-const colorOf = (wall: AppStudyWall, index: number): Rgb => PAINT[parseInt(wall.pixels[index], 36)] ?? BARE;
+/** Wat er van een muur te tekenen valt: de tekening en haar maten. */
+export type WallDrawing = Pick<AppStudyWall, 'width' | 'height' | 'pixels'>;
+
+/**
+ * Zolang er niemand tekende, is een muur een beige vlak, en dat zag er saai uit (29 december 2026). Op de
+ * tegel en op het eiland staat er dan een tekening uit `scripts/blokken/muurkunst.py`, elke dag een andere
+ * en niet voor elke groep dezelfde. Eén echte pixel, en je ziet de muur zelf; op de muur zelf (`muur/[id]`)
+ * is ze altijd echt, want daar teken je erop.
+ */
+export function wallOrArt(wall: AppStudyWall, groupId: string): WallDrawing {
+  if (/[^.]/.test(wall.pixels)) return wall;
+  const day = Math.floor(Date.now() / 86_400_000);
+  const seed = Array.from(groupId).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 9973, 7);
+  return { width: ART.width, height: ART.height, pixels: ART.art[(seed + day) % ART.art.length] };
+}
+
+const colorOf = (wall: WallDrawing, index: number): Rgb => PAINT[parseInt(wall.pixels[index], 36)] ?? BARE;
 
 /** De muur van voren. Een kleine muur wordt meer vergroot, zodat ze scherp blijft. */
-function frontUri(wall: AppStudyWall): string {
+function frontUri(wall: WallDrawing): string {
   const { width: w, height: h } = wall;
   const d = new Uint8ClampedArray(w * h * 4);
   for (let index = 0; index < w * h; index += 1) {
@@ -46,7 +63,7 @@ export type IslandWall = { uri: string; w: number; h: number };
  * een rand van steen en een schaduw rechts. Een grote tekening wordt verkleind door per blokje
  * het gemiddelde te nemen.
  */
-function islandWall(wall: AppStudyWall, dusk: number): IslandWall {
+function islandWall(wall: WallDrawing, dusk: number): IslandWall {
   const inner = ISLAND;
   const cols = inner.w + 2;
   const rows = inner.h + 3;
@@ -123,7 +140,7 @@ export function onWall(wall: PlacedWall, x: number, y: number): boolean {
 const cache = new Map<string, unknown>();
 
 /** Een beeld dat even duurt, buiten het tekenen van het scherm om. Het vorige blijft staan tot het nieuwe er is. */
-function useDrawn<T>(key: string | null, make: () => T): T | null {
+export function useDrawn<T>(key: string | null, make: () => T): T | null {
   const [shown, setShown] = useState<{ key: string; image: T } | null>(null);
   const ready = key ? ((cache.get(key) as T | undefined) ?? null) : null;
   useEffect(() => {
@@ -151,11 +168,11 @@ function useDrawn<T>(key: string | null, make: () => T): T | null {
   return ready ?? shown?.image ?? null;
 }
 
-export function useWallUri(wall: AppStudyWall | null | undefined): string | null {
+export function useWallUri(wall: WallDrawing | null | undefined): string | null {
   return useDrawn(wall ? `muur:${wall.width}:${wall.pixels}` : null, () => frontUri(wall!));
 }
 
-export function useIslandWall(wall: AppStudyWall | null | undefined, look: Look): IslandWall | null {
+export function useIslandWall(wall: WallDrawing | null | undefined, look: Look): IslandWall | null {
   const dusk = duskOf(look);
   return useDrawn(wall ? `eilandmuur:${dusk}:${wall.width}:${wall.pixels}` : null, () => islandWall(wall!, dusk));
 }

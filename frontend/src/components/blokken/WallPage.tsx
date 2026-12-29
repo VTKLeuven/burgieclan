@@ -1,11 +1,11 @@
 'use client';
 
 import { useToast } from '@/components/ui/Toast';
-import { cn } from '@/lib/utils';
-import { Undo2 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { BlokError, fetchStudyWall, messageFor, paintStudyWall, useBlokResource } from './api';
+import { Confirm } from './Art';
 import { KeepsakesWait } from './BouquetPage';
+import { DRAWING_HISTORY, DrawingPalette, DrawingTools, type DrawingTool } from './DrawingControls';
 import { useWidth } from './Island';
 import { nextPixelText, WallImage } from './Wall';
 import { t } from './lib/lang';
@@ -50,24 +50,41 @@ export function WallPage({ id }: { id: string }) {
 function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: AppStudyWall; onSaved: (wall: AppStudyWall) => void; onReload: () => Promise<void> }) {
     const { showToast } = useToast();
     const [color, setColor] = useState(0);
+    const [tool, setTool] = useState<DrawingTool>('pen');
+    const [clearing, setClearing] = useState(false);
     const [pending, setPending] = useState<Pending>(NOTHING);
     const [busy, setBusy] = useState(false);
     // The top left of the part you see large, counted from the middle of the wall.
     const [view, setView] = useState({ x: -Math.floor(VIEW / 2), y: -Math.floor(VIEW / 2) });
-    const [frame, board] = useWidth<HTMLDivElement>(320);
+    const [frame, wide] = useWidth<HTMLDivElement>(320);
     const halfW = wall.width / 2;
     const halfH = wall.height / 2;
     const room = Math.min(wall.left, STUDY_WALL_BATCH);
     const left = Math.max(0, room - pending.size);
-    const cell = board / VIEW;
+    // Whole pixels, so every square is exactly as large.
+    const cell = Math.max(8, Math.floor(wide / VIEW));
+    const board = cell * VIEW;
 
     // A fast stroke gives several moves before the next render.
     const latest = useRef(pending);
     const last = useRef<{ x: number; y: number } | null>(null);
     const drawing = useRef(false);
+    // Undo goes per stroke: everything that was added between pressing and letting go.
+    const history = useRef<Pending[]>([]);
+    const before = useRef<Pending | null>(null);
     const change = (next: Pending) => {
         latest.current = next;
         setPending(next);
+    };
+    const remember = (state: Pending) => {
+        history.current = [...history.current.slice(-(DRAWING_HISTORY - 1)), state];
+    };
+    /** A step in the current stroke; what changes nothing is no step back either. */
+    const step = (next: Pending, changed: boolean) => {
+        if (!changed) return;
+        if (before.current) remember(before.current);
+        before.current = null;
+        change(next);
     };
 
     const look = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -84,28 +101,66 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
         const y = Math.floor((event.clientY - box.top) / cell);
         return x < 0 || y < 0 || x >= VIEW || y >= VIEW ? null : { x: view.x + x, y: view.y + y };
     };
-    /** One pixel, as long as you have any; changing its colour costs no extra one. */
-    const put = (next: Map<string, AppStudyWallPixel>, x: number, y: number) => {
+    const onWall = (x: number, y: number) => wall.pixels[(y + halfH) * wall.width + x + halfW];
+    /** The colour of this place, with what you just placed yourself, in base 36; `.` is bare. */
+    const charAt = (state: Pending, x: number, y: number) => state.get(keyOf(x, y))?.color.toString(36) ?? onWall(x, y);
+    /**
+     * One pixel, as long as you have any; changing its colour costs no extra one. The eraser takes away what
+     * you did not save yet: what is on the wall stays until somebody draws over it.
+     */
+    const put = (next: Map<string, AppStudyWallPixel>, x: number, y: number): boolean => {
         const key = keyOf(x, y);
         // What already looks like this would cost a pixel for nothing.
-        if (wall.pixels[(y + halfH) * wall.width + x + halfW] === color.toString(36)) {
-            next.delete(key);
-            return;
-        }
-        if (!next.has(key) && next.size >= room) return;
+        if (tool === 'gum' || onWall(x, y) === color.toString(36)) return next.delete(key);
+        if (next.get(key)?.color === color || (!next.has(key) && next.size >= room)) return false;
         next.set(key, { x, y, color });
+        return true;
+    };
+    /** Fill: outwards from where you click, within the part you see and as long as you have pixels. */
+    const pour = (next: Map<string, AppStudyWallPixel>, at: { x: number; y: number }): boolean => {
+        const from = charAt(latest.current, at.x, at.y);
+        if (from === color.toString(36)) return false;
+        const seen = new Set([keyOf(at.x, at.y)]);
+        const queue = [at];
+        let changed = false;
+        for (let index = 0; index < queue.length; index += 1) {
+            const { x, y } = queue[index];
+            if (put(next, x, y)) changed = true;
+            for (const [nx, ny] of [
+                [x + 1, y],
+                [x - 1, y],
+                [x, y + 1],
+                [x, y - 1],
+            ]) {
+                const inside = nx >= view.x && ny >= view.y && nx < view.x + VIEW && ny < view.y + VIEW;
+                if (!inside || seen.has(keyOf(nx, ny)) || charAt(latest.current, nx, ny) !== from) continue;
+                seen.add(keyOf(nx, ny));
+                queue.push({ x: nx, y: ny });
+            }
+        }
+        return changed;
     };
     const start = (event: React.PointerEvent<HTMLDivElement>) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         const at = cellAt(event);
+        last.current = null;
+        before.current = latest.current;
+        if (!at) return;
+        if (tool === 'pipet') {
+            const picked = parseInt(charAt(latest.current, at.x, at.y), 36);
+            if (Number.isNaN(picked)) return;
+            setColor(picked);
+            setTool('pen');
+            return;
+        }
+        const next = new Map(latest.current);
+        if (tool === 'emmer') {
+            step(next, pour(next, at));
+            return;
+        }
         drawing.current = true;
         last.current = at;
-        if (!at) return;
-        const next = new Map(latest.current);
-        // Another click on what you just placed takes it away again.
-        if (next.get(keyOf(at.x, at.y))?.color === color) next.delete(keyOf(at.x, at.y));
-        else put(next, at.x, at.y);
-        change(next);
+        step(next, put(next, at.x, at.y));
     };
     const move = (event: React.PointerEvent<HTMLDivElement>) => {
         if (!drawing.current) return;
@@ -116,15 +171,23 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
         // From the previous pixel to this one, so a fast stroke leaves no gaps.
         const origin = from ?? at;
         const steps = Math.max(1, Math.abs(at.x - origin.x), Math.abs(at.y - origin.y));
-        for (let step = 1; step <= steps; step += 1) {
-            put(next, Math.round(origin.x + ((at.x - origin.x) * step) / steps), Math.round(origin.y + ((at.y - origin.y) * step) / steps));
+        let changed = false;
+        for (let index = 1; index <= steps; index += 1) {
+            const x = Math.round(origin.x + ((at.x - origin.x) * index) / steps);
+            const y = Math.round(origin.y + ((at.y - origin.y) * index) / steps);
+            if (put(next, x, y)) changed = true;
         }
         last.current = at;
-        change(next);
+        step(next, changed);
     };
     const end = () => {
         drawing.current = false;
         last.current = null;
+        before.current = null;
+    };
+    const undo = () => {
+        const previous = history.current.pop();
+        if (previous) change(previous);
     };
 
     const save = () => {
@@ -133,6 +196,7 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
             .then(
                 (next) => {
                     onSaved(next);
+                    history.current = [];
                     change(NOTHING);
                 },
                 (error: unknown) => {
@@ -198,7 +262,7 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
                 </WallImage>
             </div>
 
-            <div ref={frame} className="mx-auto w-full max-w-[600px] lg:col-start-1 lg:row-span-3 lg:row-start-1">
+            <div ref={frame} className="mx-auto grid w-full max-w-[600px] justify-items-center gap-3 lg:col-start-1 lg:row-span-3 lg:row-start-1">
                 <div
                     role="img"
                     aria-label={t('Tekenblad', 'Drawing board')}
@@ -213,21 +277,11 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
                         <Row key={row} cells={cells} size={cell} />
                     ))}
                 </div>
+                <DrawingTools tool={tool} onTool={setTool} onUndo={undo} onClear={() => pending.size > 0 && setClearing(true)} />
             </div>
 
-            <div className="flex flex-wrap gap-1 lg:col-start-2">
-                {STUDY_DRAWING_PALETTE.map((hex, index) => (
-                    <button
-                        key={hex}
-                        type="button"
-                        aria-label={t(`Kleur ${index + 1}`, `Colour ${index + 1}`)}
-                        aria-pressed={index === color}
-                        onClick={() => setColor(index)}
-                        className={cn('size-9 rounded-[10px] border-2 p-0.5', index === color ? 'border-page-title' : 'border-transparent')}
-                    >
-                        <span className="block size-full rounded-md border border-border" style={{ background: hex }} />
-                    </button>
-                ))}
+            <div className="lg:col-start-2">
+                <DrawingPalette color={color} tool={tool} onColor={setColor} onTool={setTool} />
             </div>
 
             <div className="flex min-h-12 items-center gap-2 self-start lg:col-start-2">
@@ -236,22 +290,24 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
                     {left === 0 && pending.size === 0 ? <span className="text-small text-fg-muted">{nextPixelText(wall)}</span> : null}
                 </div>
                 {pending.size > 0 ? (
-                    <>
-                        <button
-                            type="button"
-                            aria-label={t('Ongedaan maken', 'Undo')}
-                            title={t('Ongedaan maken', 'Undo')}
-                            onClick={() => change(new Map([...pending].slice(0, -1)))}
-                            className="flex size-11 items-center justify-center rounded-full bg-surface-muted text-page-title hover:bg-surface-hover"
-                        >
-                            <Undo2 className="size-5" />
-                        </button>
-                        <button type="button" className="vtk-button vtk-button-primary" disabled={busy} onClick={save}>
-                            {t('Bewaren', 'Save')}
-                        </button>
-                    </>
+                    <button type="button" className="vtk-button vtk-button-primary" disabled={busy} onClick={save}>
+                        {t('Bewaren', 'Save')}
+                    </button>
                 ) : null}
             </div>
+            <Confirm
+                open={clearing}
+                title={t('Alles wissen?', 'Clear everything?')}
+                body={t('Wat je nog niet bewaarde, gaat weg. De muur zelf blijft.', 'What you did not save yet goes away. The wall itself stays.')}
+                confirm={t('Wissen', 'Clear')}
+                danger
+                onClose={() => setClearing(false)}
+                onConfirm={() => {
+                    remember(latest.current);
+                    change(NOTHING);
+                    setClearing(false);
+                }}
+            />
         </div>
     );
 }
