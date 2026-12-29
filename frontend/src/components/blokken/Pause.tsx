@@ -9,6 +9,7 @@ import { BlokError, fetchStudyBreak, messageFor, replyToStudyBreak, useBlokResou
 import { Card, Hint, MemberAvatar, SectionHeading } from './Art';
 import { useBlokken } from './BlokkenShell';
 import { Halves } from './Layout';
+import { TapName } from './TapName';
 import { formatTime, t } from './lib/lang';
 import type { AppStudyBreakErrorCode, AppStudyBreakRequest, AppStudyGroup, AppStudyMemberState } from './lib/vtkContract';
 
@@ -175,7 +176,14 @@ export function PausePage({ groupId, id }: { groupId: string; id: string }) {
                 {asker ? <MemberAvatar member={asker} size={56} ring={false} /> : null}
                 <div className="min-w-0 flex-1">
                     <h1 className="m-0 text-title font-semibold text-fg">
-                        {mine ? t('Je vroeg om pauze', 'You asked for a break') : t(`${request.fromName} vraagt om pauze`, `${request.fromName} asks for a break`)}
+                        {mine ? (
+                            t('Je vroeg om pauze', 'You asked for a break')
+                        ) : (
+                            <>
+                                <TapName name={request.fromName} fullName={request.fromFullName} />
+                                {t(' vraagt om pauze', ' asks for a break')}
+                            </>
+                        )}
                     </h1>
                     <p className="m-0 text-body text-fg-secondary">
                         {t(`Om ${formatTime(request.at)} in ${request.groupName}`, `At ${formatTime(request.at)} in ${request.groupName}`)}
@@ -216,6 +224,7 @@ export function PausePage({ groupId, id }: { groupId: string; id: string }) {
                                         key={entry.userId}
                                         member={memberOf.get(entry.userId)}
                                         name={entry.userId === viewerId ? t('Jij', 'You') : entry.name}
+                                        fullName={entry.userId === viewerId ? null : entry.fullName}
                                         detail={t(`om ${formatTime(entry.at)}`, `at ${formatTime(entry.at)}`)}
                                         done
                                     />
@@ -246,12 +255,26 @@ export function PausePage({ groupId, id }: { groupId: string; id: string }) {
     );
 }
 
-function PersonRow({ member, name, detail, done = false }: { member: AppStudyMemberState | undefined; name: string; detail: string | null; done?: boolean }) {
+function PersonRow({
+    member,
+    name,
+    fullName,
+    detail,
+    done = false,
+}: {
+    member: AppStudyMemberState | undefined;
+    name: string;
+    fullName?: string | null;
+    detail: string | null;
+    done?: boolean;
+}) {
     return (
         <li className="vtk-list-row">
             {member ? <MemberAvatar member={member} size={40} ring={false} /> : <span className="size-10 shrink-0 rounded-[14px] bg-surface-muted" aria-hidden="true" />}
             <span className="grid min-w-0 flex-1">
-                <span className={cn('truncate text-body font-semibold', member?.isYou ? 'text-page-title' : 'text-fg')}>{name}</span>
+                <span className={cn('truncate text-body font-semibold', member?.isYou ? 'text-page-title' : 'text-fg')}>
+                    <TapName name={name} fullName={fullName} />
+                </span>
                 {detail ? <span className="text-small text-fg-muted">{detail}</span> : null}
             </span>
             {done ? <Check className="size-5 text-success-text" aria-label={t('Komt eraan', 'Coming')} /> : null}

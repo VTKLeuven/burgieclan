@@ -3,6 +3,7 @@
 import { DrawingImage } from './Figure';
 import { Pixel } from './Art';
 import type { IslandFigure } from './Island';
+import { TapName } from './TapName';
 import { perLanguage, t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
 import { figureSprite, flowerSprite, type FigureKey } from './lib/sprites';
@@ -110,7 +111,10 @@ export function NoteRow({ note, building, onVisit, onRemove }: { note: AppStudyN
         <li className="vtk-list-row flex items-start gap-3">
             {note.kind === 'bloem' && note.flower ? <FlowerTile flower={note.flower} /> : <FigureTile figure={note.kind} tile={NOTE_TILES[note.kind]} />}
             <div className="grid min-w-0 flex-1 gap-1">
-                <span className="text-body font-semibold text-fg">{t(`${note.from.name} was op bezoek`, `${note.from.name} came by`)}</span>
+                <span className="text-body font-semibold text-fg">
+                    <TapName name={note.from.name} fullName={note.from.fullName} />
+                    {t(' was op bezoek', ' came by')}
+                </span>
                 <span className="text-body text-fg-secondary">{what(note, building)}</span>
                 {note.text ? <q className="rounded-xl bg-surface-muted px-3 py-2 text-body text-fg">{note.text}</q> : null}
                 {note.kind === 'tekening' && note.drawing ? (
