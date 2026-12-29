@@ -12342,7 +12342,8 @@
                 "issues": "https://github.com/minkphp/Mink/issues",
                 "source": "https://github.com/minkphp/Mink/tree/v1.13.0"
             },
-            "time": "2025-11-22T12:18:15+00:00"
+            "time": "2025-11-22T12:18:15+00:00",
+            "published-time": "2025-11-22T12:18:57+00:00"
         },
         {
             "name": "brianium/paratest",
@@ -15658,16 +15659,16 @@
         },
         {
             "name": "zenstruck/browser",
-            "version": "v1.15.0",
+            "version": "v1.16.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/zenstruck/browser.git",
-                "reference": "f0a322b6edfd575ad713c4a41699488bfcf09896"
+                "reference": "978ffa85d2350b106896f18ba5688cad2301360a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/zenstruck/browser/zipball/f0a322b6edfd575ad713c4a41699488bfcf09896",
-                "reference": "f0a322b6edfd575ad713c4a41699488bfcf09896",
+                "url": "https://api.github.com/repos/zenstruck/browser/zipball/978ffa85d2350b106896f18ba5688cad2301360a",
+                "reference": "978ffa85d2350b106896f18ba5688cad2301360a",
                 "shasum": ""
             },
             "require": {
@@ -15729,7 +15730,7 @@
             ],
             "support": {
                 "issues": "https://github.com/zenstruck/browser/issues",
-                "source": "https://github.com/zenstruck/browser/tree/v1.15.0"
+                "source": "https://github.com/zenstruck/browser/tree/v1.16.0"
             },
             "funding": [
                 {
@@ -15741,7 +15742,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-26T11:39:46+00:00"
+            "time": "2026-12-12T12:47:36+00:00",
+            "published-time": "2026-12-12T12:47:40+00:00"
         },
         {
             "name": "zenstruck/callback",
@@ -15797,7 +15799,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2022-08-31T14:56:15+00:00"
+            "time": "2022-08-31T14:56:15+00:00",
+            "published-time": "2022-08-31T14:56:56+00:00"
         },
         {
             "name": "zenstruck/foundry",
