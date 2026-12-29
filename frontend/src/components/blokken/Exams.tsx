@@ -395,10 +395,10 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
         aria-pressed={person !== null}
         onClick={() => setPicking(true)}
         className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-full shadow-sm",
+          "flex size-8 shrink-0 items-center justify-center rounded-full",
           person !== null
-            ? "bg-vtk-navy text-white"
-            : "bg-white text-page-title hover:bg-surface-hover",
+            ? "bg-primary text-on-primary"
+            : "border border-border bg-surface-raised text-page-title hover:bg-surface-hover",
         )}
       >
         <UserRound className="size-4" aria-hidden="true" />
@@ -407,7 +407,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
         href={PLANNER_BLOCK}
         aria-label={t("Je eigen examens", "Your own exams")}
         title={t("Je eigen examens", "Your own exams")}
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-page-title shadow-sm hover:bg-surface-hover"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-raised text-page-title hover:bg-surface-hover"
       >
         <PencilLine className="size-4" aria-hidden="true" />
       </Link>
@@ -494,7 +494,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
         onClose={() => setPicking(false)}
       />
       {chosen ? (
-        <div className="flex w-fit max-w-full items-center gap-2 rounded-full bg-white py-1 pr-2 pl-1 shadow-sm">
+        <div className="flex w-fit max-w-full items-center gap-2 rounded-full border border-border bg-surface-raised py-1 pr-2 pl-1">
           <MemberAvatar member={chosen} size={26} ring={false} />
           <span className="truncate text-small font-semibold text-fg">
             {chosen.isYou
@@ -630,7 +630,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
               .then(() => resource.reload())
               .catch(() => setSharing(null));
           }}
-          className="size-4 accent-vtk-navy"
+          className="size-4 accent-primary"
         />
         <span className="text-small text-fg-secondary">
           {t(
@@ -653,7 +653,7 @@ function ViewToggle<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <span className="flex rounded-full bg-white p-0.5 shadow-sm">
+    <span className="flex rounded-full border border-border bg-surface-raised p-0.5">
       {options.map((option) => (
         <button
           key={option.value}
@@ -663,7 +663,7 @@ function ViewToggle<T extends string>({
           className={cn(
             "h-7 rounded-full px-2.5 text-small font-semibold",
             option.value === value
-              ? "bg-vtk-navy text-white"
+              ? "bg-primary text-on-primary"
               : "text-fg-secondary hover:text-fg",
           )}
         >
@@ -749,10 +749,10 @@ const dayList = (
 /** How busy a day is in the praesidium group: light yellow, yellow, and navy from four. */
 const heatClass = (count: number) =>
   count >= 4
-    ? "bg-vtk-navy text-vtk-yellow"
+    ? "bg-tile-navy text-tile-navy-mark"
     : count >= 2
-      ? "bg-vtk-yellow text-vtk-navy"
-      : "bg-vtk-yellow/30 text-vtk-navy";
+      ? "bg-tile-yellow text-on-tile-yellow"
+      : "bg-vtk-yellow/30 text-page-title";
 
 // -----------------------------------------------------------------------------
 // The month (designs 1 and 13 on https://claude.ai/artifact/3kkSJ9QvqDKwiKHxFRUU77)
@@ -1066,7 +1066,7 @@ function WeekAgenda({
       ? monthTitle(week[0])
       : `${shortDay(week[0])} - ${shortDay(week[6])}`;
   const arrow =
-    "flex size-8 items-center justify-center rounded-full bg-white text-page-title disabled:opacity-30";
+    "flex size-8 items-center justify-center rounded-full border border-border bg-surface text-page-title hover:bg-surface-muted disabled:opacity-30";
 
   return (
     <Card className="grid gap-0 overflow-hidden p-0!">
@@ -1127,7 +1127,7 @@ function WeekAgenda({
                         className={cn(
                           "flex size-8 items-center justify-center rounded-full text-body font-bold",
                           date === today && "border-[1.5px] border-page-title",
-                          isSelected && "border-0 bg-vtk-navy text-vtk-yellow",
+                          isSelected && "border-0 bg-tile-navy text-tile-navy-mark",
                         )}
                       >
                         {Number(date.slice(8, 10))}
@@ -1399,7 +1399,7 @@ function WishButtons({
         aria-label={t(`Wens ${name} succes`, `Wish ${name} good luck`)}
         title={t("Succes wensen", "Wish luck")}
         onClick={() => send(null)}
-        className="flex size-9 items-center justify-center rounded-full bg-vtk-navy hover:opacity-90 disabled:opacity-50"
+        className="flex size-9 items-center justify-center rounded-full bg-tile-navy hover:opacity-90 disabled:opacity-50"
       >
         <Clover size={22} />
       </button>
@@ -1525,16 +1525,16 @@ function WishHint({
   if (seen || !first) return null;
   const name = nameOf(memberOf.get(first.userId));
   return (
-    <div className="relative mb-2 grid gap-3 rounded-[18px] bg-vtk-navy p-4">
+    <div className="relative mb-2 grid gap-3 rounded-[18px] bg-tile-navy p-4">
       <div className="flex items-start gap-3">
-        <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-vtk-yellow">
+        <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-tile-yellow">
           <Clover size={22} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-body font-semibold text-vtk-yellow">
+          <div className="text-body font-semibold text-tile-navy-mark">
             {t(`Wens ${name} succes!`, `Wish ${name} luck!`)}
           </div>
-          <p className="m-0 mt-0.5 text-small text-white">
+          <p className="m-0 mt-0.5 text-small text-on-tile-navy">
             {t(
               "Het klavertje 4 stuurt een melding naar de persoon dat je hem succes wenst. Je kan ook op het message icoontje klikken om een eigen succes tekstje te sturen. Je kan dit 1 keer doen per examen.",
               "The four-leaf clover sends the person a notification that you wish them luck. You can also click the message icon to send your own good-luck message. You can do this once per exam.",
@@ -1545,14 +1545,14 @@ function WishHint({
       <button
         type="button"
         onClick={dismissWishHint}
-        className="justify-self-end rounded-full bg-vtk-yellow px-4 py-2 text-small font-semibold text-vtk-navy hover:opacity-90"
+        className="justify-self-end rounded-full bg-tile-yellow px-4 py-2 text-small font-semibold text-on-tile-yellow hover:opacity-90"
       >
         {t("Begrepen", "Got it")}
       </button>
       <span
         aria-hidden="true"
         className={cn(
-          "absolute -bottom-1.5 size-3.5 rotate-45 bg-vtk-navy",
+          "absolute -bottom-1.5 size-3.5 rotate-45 bg-tile-navy",
           side === "left" ? "left-16" : "right-12",
         )}
       />
@@ -1656,7 +1656,7 @@ function PersonSheet({
                 <MemberAvatar member={member} size={36} ring={false} />
                 {praesidium ? null : (
                   <span
-                    className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-white"
+                    className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-surface"
                     style={{ background: colorOf.get(member.userId) }}
                   />
                 )}
