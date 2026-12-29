@@ -14,7 +14,6 @@ import { IslandViewer } from './IslandViewer';
 import { FigureTile, FLOWER_NAMES, FlowerTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from './Visit';
 import { Columns } from './Layout';
 import { ruinProgress, VisitRuin } from './Rubble';
-import { TapName } from './TapName';
 import { EMPTY, isBlank } from './lib/avatar/drawing';
 import { buildingName, landmarkLine, landmarkProgress } from './lib/buildings';
 import { islandSky, useDarkness } from './lib/daylight';
@@ -128,11 +127,10 @@ export function VisitPage({ groupId, userId }: { groupId: string; userId: string
 
     return (
         <div className="grid gap-4">
-            <h1 className="vtk-page-title m-0">
-                {t('Bij ', 'At ')}
-                <TapName name={name} fullName={island?.fullName} />
-                {t('', "'s")}
-            </h1>
+            <div>
+                <h1 className="vtk-page-title m-0">{t(`Bij ${name}`, `At ${name}'s`)}</h1>
+                {island.fullName && island.fullName !== island.name ? <p className="m-0 text-body text-fg-muted">{island.fullName}</p> : null}
+            </div>
             <Columns
                 side={
                     <>

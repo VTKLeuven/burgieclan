@@ -58,7 +58,7 @@ import {
   type AppStudyGroup,
   type AppStudyMemberState,
 } from "./lib/vtkContract";
-import { fullNameOf, TapName } from "./TapName";
+import { fullNameOf, WhoRow } from "./WhoRow";
 
 /**
  * Exams in Samen blokken (December 2026), the port of `BlokExamens.tsx` and `src/exams.ts` in the
@@ -496,18 +496,12 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
         <div className="flex w-fit max-w-full items-center gap-2 rounded-full bg-white py-1 pr-2 pl-1 shadow-sm">
           <MemberAvatar member={chosen} size={26} ring={false} />
           <span className="truncate text-small font-semibold text-fg">
-            {chosen.isYou ? (
-              t("Enkel jouw examens", "Only your exams")
-            ) : (
-              <>
-                {t("Enkel de examens van ", "Only ")}
-                <TapName
-                  name={firstName(chosen.name)}
-                  fullName={chosen.name}
-                />
-                {t("", "'s exams")}
-              </>
-            )}
+            {chosen.isYou
+              ? t("Enkel jouw examens", "Only your exams")
+              : t(
+                  `Enkel de examens van ${chosen.name}`,
+                  `Only ${chosen.name}'s exams`,
+                )}
           </span>
           <button
             type="button"
@@ -971,12 +965,20 @@ function EventRow({
         )}
         style={boxed ? { background: `${tint}1F` } : undefined}
       >
-        <div className="min-w-0 flex-1 basis-40">
-          <div className="text-body font-semibold text-fg">{exam.subject}</div>
-          <div className="truncate text-small text-fg-muted">
-            <TapName name={nameOf(member)} fullName={fullNameOf(member)} />
-          </div>
-        </div>
+        <WhoRow
+          people={[{ name: nameOf(member), fullName: fullNameOf(member), member }]}
+          containerClassName="flex-1 basis-40"
+          className="gap-2"
+        >
+          <span className="grid min-w-0 flex-1">
+            <span className="text-body font-semibold text-fg">
+              {exam.subject}
+            </span>
+            <span className="truncate text-small text-fg-muted">
+              {nameOf(member)}
+            </span>
+          </span>
+        </WhoRow>
         <ExamStatus
           exam={exam}
           member={member}
@@ -1282,20 +1284,27 @@ function ExamRow({
 }) {
   return (
     <div className="flex items-center gap-3 py-1.5">
-      {member ? (
-        <MemberAvatar member={member} size={36} ring={false} />
-      ) : (
-        <span className="size-9" />
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-body font-semibold text-fg">
-          <TapName name={nameOf(member)} fullName={fullNameOf(member)} />
-        </div>
-        {/* A long course name wraps instead of being cut off (the app scrolls it). */}
-        <div className="text-small break-words text-fg-muted">
-          {examLine(exam)}
-        </div>
-      </div>
+      <WhoRow
+        people={[{ name: nameOf(member), fullName: fullNameOf(member) }]}
+        containerClassName="flex-1"
+        className="gap-3"
+        inset={48}
+      >
+        {member ? (
+          <MemberAvatar member={member} size={36} ring={false} />
+        ) : (
+          <span className="size-9" />
+        )}
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate text-body font-semibold text-fg">
+            {nameOf(member)}
+          </span>
+          {/* A long course name wraps instead of being cut off (the app scrolls it). */}
+          <span className="text-small break-words text-fg-muted">
+            {examLine(exam)}
+          </span>
+        </span>
+      </WhoRow>
       <ExamStatus
         exam={exam}
         member={member}

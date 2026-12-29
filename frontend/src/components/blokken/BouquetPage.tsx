@@ -6,7 +6,6 @@ import { Card, CardTitle, Segments } from './Art';
 import { BouquetView, flowerNameOf, flowersText, keepsakeDay, PotView } from './Bouquet';
 import { useWidth } from './Island';
 import { PeriodStepper } from './Period';
-import { TapName } from './TapName';
 import { FlowerTile } from './Visit';
 import { bouquetsOf, giversOf } from './lib/boeket';
 import { t } from './lib/lang';
@@ -156,7 +155,7 @@ function Given({ flowers }: { flowers: AppStudyKeepsake[] }) {
     return (
         <Card className="mx-4 mt-4 grid gap-2">
             <CardTitle>
-                <TapName name={from.name} fullName={from.fullName} />
+                {from.fullName ?? from.name}
             </CardTitle>
             {flowers.slice(0, 40).map((note) => (
                 <div key={note.id} className="flex items-center gap-3">

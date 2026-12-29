@@ -3,11 +3,11 @@
 import { DrawingImage } from './Figure';
 import { Pixel } from './Art';
 import type { IslandFigure } from './Island';
-import { TapName } from './TapName';
+import { WhoRow } from './WhoRow';
 import { perLanguage, t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
 import { figureSprite, flowerSprite, type FigureKey } from './lib/sprites';
-import type { AppStudyNote, AppStudyNoteKind, AppStudyOverview } from './lib/vtkContract';
+import type { AppStudyMemberState, AppStudyNote, AppStudyNoteKind, AppStudyOverview } from './lib/vtkContract';
 
 /**
  * On a visit: what a group member leaves on your island. A flower in front of your building, a drawing
@@ -105,17 +105,35 @@ function what(note: AppStudyNote, building: string | null): string {
     return t(`Een briefje${where}.`, `A note${where}.`);
 }
 
-/** One thing someone left: who, what and where, the note itself when you may read it, and its buttons. */
+/** Who left something, the way `MemberAvatar` draws them, without the state of a session. */
+const asMember = (from: AppStudyNote['from']): AppStudyMemberState => ({
+    ...from,
+    building: null,
+    studying: false,
+    paused: false,
+    subject: null,
+    liveSeconds: null,
+    startedAt: null,
+    weekSeconds: 0,
+    todaySeconds: 0,
+    isYou: false,
+});
+
+/** The tile and the space next to it: here the text of a row starts. */
+const INDENT = 60;
+
+/** One thing someone left: who, what and where, the note itself when you may read it, and its buttons. A click on the row shows the full name. */
 export function NoteRow({ note, building, onVisit, onRemove }: { note: AppStudyNote; building: string | null; onVisit?: () => void; onRemove?: () => void }) {
     return (
-        <li className="vtk-list-row flex items-start gap-3">
-            {note.kind === 'bloem' && note.flower ? <FlowerTile flower={note.flower} /> : <FigureTile figure={note.kind} tile={NOTE_TILES[note.kind]} />}
-            <div className="grid min-w-0 flex-1 gap-1">
-                <span className="text-body font-semibold text-fg">
-                    <TapName name={note.from.name} fullName={note.from.fullName} />
-                    {t(' was op bezoek', ' came by')}
+        <li className="vtk-list-row flex-col items-stretch gap-1">
+            <WhoRow people={[{ ...note.from, member: asMember(note.from) }]} className="gap-3" inset={INDENT}>
+                {note.kind === 'bloem' && note.flower ? <FlowerTile flower={note.flower} /> : <FigureTile figure={note.kind} tile={NOTE_TILES[note.kind]} />}
+                <span className="grid min-w-0 flex-1 gap-1">
+                    <span className="text-body font-semibold text-fg">{t(`${note.from.name} was op bezoek`, `${note.from.name} came by`)}</span>
+                    <span className="text-body text-fg-secondary">{what(note, building)}</span>
                 </span>
-                <span className="text-body text-fg-secondary">{what(note, building)}</span>
+            </WhoRow>
+            <div className="grid min-w-0 gap-1 empty:hidden" style={{ paddingLeft: INDENT }}>
                 {note.text ? <q className="rounded-xl bg-surface-muted px-3 py-2 text-body text-fg">{note.text}</q> : null}
                 {note.kind === 'tekening' && note.drawing ? (
                     <DrawingImage drawing={note.drawing} size={120} label={t(`Tekening van ${note.from.name}`, `Drawing by ${note.from.name}`)} />

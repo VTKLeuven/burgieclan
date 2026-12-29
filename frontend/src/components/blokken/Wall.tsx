@@ -3,7 +3,6 @@
 import Link from '@/components/ui/Link';
 import { useState, type ReactNode } from 'react';
 import { Card, Pixel } from './Art';
-import { TapName } from './TapName';
 import { keepsakeDay } from './Bouquet';
 import { formatSpan, t } from './lib/lang';
 import { PLASTER, useWallUri } from './lib/muur';
@@ -50,7 +49,7 @@ export function WallCard({ wall, href }: { wall: AppStudyWall; href: string }) {
                     <span className="text-body font-semibold text-fg">{wall.left > 0 ? pixelsText(wall.left) : nextPixelText(wall)}</span>
                     {wall.last ? (
                         <span className="text-small text-fg-muted">
-                            <TapName name={wall.last.name} fullName={wall.last.fullName} />
+                            {wall.last.fullName ?? wall.last.name}
                             {t(` tekende als laatste, ${ago(wall.last.at, now)}`, ` drew last, ${ago(wall.last.at, now)}`)}
                         </span>
                     ) : null}

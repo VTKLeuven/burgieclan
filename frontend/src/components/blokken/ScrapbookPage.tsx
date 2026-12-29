@@ -8,7 +8,6 @@ import { keepsakeDay } from './Bouquet';
 import { KeepsakesWait } from './BouquetPage';
 import { DrawingImage } from './Figure';
 import { useWidth } from './Island';
-import { TapName } from './TapName';
 import { intlLocale, t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
 import type { AppStudyKeepsake } from './lib/vtkContract';
@@ -114,7 +113,7 @@ export default function ScrapbookPage() {
                     <div className="grid justify-items-center gap-4">
                         <Leaf note={open} size={300} large />
                         <span className="text-body font-semibold text-fg">
-                            <TapName name={open.from.name} fullName={open.from.fullName} />
+                            {open.from.fullName ?? open.from.name}
                             {`, ${keepsakeDay(open.createdAt)}`}
                         </span>
                         <button type="button" className="vtk-button" onClick={() => setRemoving(open)}>

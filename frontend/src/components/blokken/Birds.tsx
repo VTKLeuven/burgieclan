@@ -7,7 +7,7 @@ import { formatSpan, formatTime, perLanguage, t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
 import { figureSprite, type FigureKey } from './lib/sprites';
 import type { AppStudyBirds, AppStudyGroup, AppStudyOverview } from './lib/vtkContract';
-import { fullNameOf, TapName } from './TapName';
+import { fullNameOf, WhoRow, type Who } from './WhoRow';
 
 /**
  * The birds of a study group: the rooster for whoever started first today (from 6:00), the owl for
@@ -153,8 +153,6 @@ export function BirdsCard({ group, birds, past = false }: { group: AppStudyGroup
     );
 }
 
-type Who = { name: string; fullName: string | null };
-
 /** `large`: the title big and the explanation under it, as on My Leuven; otherwise a small label above a name. */
 function Row({
     bird,
@@ -166,27 +164,32 @@ function Row({
 }: {
     bird: Bird;
     label: string;
-    /** Whoever is this bird, before `value`; a click shows the full name. */
+    /** Whoever is this bird, before `value`; a click on the row shows the full name. */
     who?: Who;
     value: string;
     large?: boolean;
     info?: { title: string; text: string };
 }) {
     return (
-        <li className="vtk-list-row flex items-center gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
+        <li className="vtk-list-row items-start gap-2">
+            <WhoRow people={who ? [who] : []} containerClassName="flex-1" className="gap-3" inset={60}>
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px]" style={{ background: TILES[bird] }}>
                     <BirdImage bird={bird} size={30} />
                 </span>
-                <span className="grid min-w-0 gap-0.5">
+                <span className="grid min-w-0 flex-1 gap-0.5">
                     <span className={large ? 'text-body font-semibold text-fg' : 'text-small font-semibold text-fg-muted'}>{label}</span>
                     <span className={large ? 'text-body text-fg-secondary' : 'text-body font-semibold text-fg'}>
-                        {who ? <TapName name={who.name} fullName={who.fullName} /> : null}
+                        {who?.name}
                         {value}
                     </span>
                 </span>
-            </div>
-            {info ? <InfoButton title={info.title} text={info.text} /> : null}
+            </WhoRow>
+            {/* Level with the row, also when it is open. */}
+            {info ? (
+                <span className="mt-2">
+                    <InfoButton title={info.title} text={info.text} />
+                </span>
+            ) : null}
         </li>
     );
 }
