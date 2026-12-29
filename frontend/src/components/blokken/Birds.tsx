@@ -7,6 +7,7 @@ import { formatSpan, formatTime, perLanguage, t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
 import { figureSprite, type FigureKey } from './lib/sprites';
 import type { AppStudyBirds, AppStudyGroup, AppStudyOverview } from './lib/vtkContract';
+import { fullNameOf, TapName } from './TapName';
 
 /**
  * The birds of a study group: the rooster for whoever started first today (from 6:00), the owl for
@@ -90,9 +91,12 @@ export function BirdsCard({ group, birds, past = false }: { group: AppStudyGroup
     if (!birds || !BIRDS.some((bird) => holderOf(birds, bird))) return null;
     const present = BIRDS.filter((bird) => holderOf(birds, bird));
     const hints = BIRD_HINTS();
-    const nameOf = (userId: string) => {
+    const whoIs = (userId: string): Who => {
         const member = group.members.find((entry) => entry.userId === userId);
-        return member?.isYou ? t('Jij', 'You') : (member?.name.split(/\s+/)[0] ?? t('Iemand', 'Someone'));
+        return {
+            name: member?.isYou ? t('Jij', 'You') : (member?.name.split(/\s+/)[0] ?? t('Iemand', 'Someone')),
+            fullName: fullNameOf(member),
+        };
     };
     return (
         <ul className="vtk-list">
@@ -114,7 +118,8 @@ export function BirdsCard({ group, birds, past = false }: { group: AppStudyGroup
                     bird="haan"
                     info={hints.haan}
                     label={past ? t('Vroege vogel, die dag', 'Early bird, that day') : t('Vroege vogel, vandaag', 'Early bird, today')}
-                    value={t(`${nameOf(birds.early.userId)}, om ${formatTime(birds.early.at)}`, `${nameOf(birds.early.userId)}, at ${formatTime(birds.early.at)}`)}
+                    who={whoIs(birds.early.userId)}
+                    value={t(`, om ${formatTime(birds.early.at)}`, `, at ${formatTime(birds.early.at)}`)}
                 />
             ) : null}
             {open && birds.goal ? (
@@ -122,7 +127,8 @@ export function BirdsCard({ group, birds, past = false }: { group: AppStudyGroup
                     bird="zwaluw"
                     info={hints.zwaluw}
                     label={past ? t('Eerst aan het dagdoel, die dag', 'First to the daily goal, that day') : t('Eerst aan het dagdoel, vandaag', 'First to the daily goal, today')}
-                    value={t(`${nameOf(birds.goal.userId)}, om ${formatTime(birds.goal.at)}`, `${nameOf(birds.goal.userId)}, at ${formatTime(birds.goal.at)}`)}
+                    who={whoIs(birds.goal.userId)}
+                    value={t(`, om ${formatTime(birds.goal.at)}`, `, at ${formatTime(birds.goal.at)}`)}
                 />
             ) : null}
             {open && birds.long ? (
@@ -130,7 +136,8 @@ export function BirdsCard({ group, birds, past = false }: { group: AppStudyGroup
                     bird="specht"
                     info={hints.specht}
                     label={past ? t('Langst aan één stuk, die dag', 'Longest in one go, that day') : t('Langst aan één stuk, vandaag', 'Longest in one go, today')}
-                    value={`${nameOf(birds.long.userId)}, ${formatSpan(birds.long.seconds)}`}
+                    who={whoIs(birds.long.userId)}
+                    value={`, ${formatSpan(birds.long.seconds)}`}
                 />
             ) : null}
             {open && birds.late ? (
@@ -138,15 +145,33 @@ export function BirdsCard({ group, birds, past = false }: { group: AppStudyGroup
                     bird="uil"
                     info={hints.uil}
                     label={past ? t('Nachtuil, die dag', 'Night owl, that day') : t('Nachtuil, gisteren', 'Night owl, yesterday')}
-                    value={t(`${nameOf(birds.late.userId)}, tot ${formatTime(birds.late.at)}`, `${nameOf(birds.late.userId)}, until ${formatTime(birds.late.at)}`)}
+                    who={whoIs(birds.late.userId)}
+                    value={t(`, tot ${formatTime(birds.late.at)}`, `, until ${formatTime(birds.late.at)}`)}
                 />
             ) : null}
         </ul>
     );
 }
 
+type Who = { name: string; fullName: string | null };
+
 /** `large`: the title big and the explanation under it, as on My Leuven; otherwise a small label above a name. */
-function Row({ bird, label, value, large = false, info }: { bird: Bird; label: string; value: string; large?: boolean; info?: { title: string; text: string } }) {
+function Row({
+    bird,
+    label,
+    who,
+    value,
+    large = false,
+    info,
+}: {
+    bird: Bird;
+    label: string;
+    /** Whoever is this bird, before `value`; a click shows the full name. */
+    who?: Who;
+    value: string;
+    large?: boolean;
+    info?: { title: string; text: string };
+}) {
     return (
         <li className="vtk-list-row flex items-center gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -155,7 +180,10 @@ function Row({ bird, label, value, large = false, info }: { bird: Bird; label: s
                 </span>
                 <span className="grid min-w-0 gap-0.5">
                     <span className={large ? 'text-body font-semibold text-fg' : 'text-small font-semibold text-fg-muted'}>{label}</span>
-                    <span className={large ? 'text-body text-fg-secondary' : 'text-body font-semibold text-fg'}>{value}</span>
+                    <span className={large ? 'text-body text-fg-secondary' : 'text-body font-semibold text-fg'}>
+                        {who ? <TapName name={who.name} fullName={who.fullName} /> : null}
+                        {value}
+                    </span>
                 </span>
             </div>
             {info ? <InfoButton title={info.title} text={info.text} /> : null}

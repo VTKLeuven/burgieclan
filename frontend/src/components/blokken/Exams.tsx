@@ -58,6 +58,7 @@ import {
   type AppStudyGroup,
   type AppStudyMemberState,
 } from "./lib/vtkContract";
+import { fullNameOf, TapName } from "./TapName";
 
 /**
  * Exams in Samen blokken (December 2026), the port of `BlokExamens.tsx` and `src/exams.ts` in the
@@ -495,12 +496,18 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
         <div className="flex w-fit max-w-full items-center gap-2 rounded-full bg-white py-1 pr-2 pl-1 shadow-sm">
           <MemberAvatar member={chosen} size={26} ring={false} />
           <span className="truncate text-small font-semibold text-fg">
-            {chosen.isYou
-              ? t("Enkel jouw examens", "Only your exams")
-              : t(
-                  `Enkel de examens van ${firstName(chosen.name)}`,
-                  `Only ${firstName(chosen.name)}'s exams`,
-                )}
+            {chosen.isYou ? (
+              t("Enkel jouw examens", "Only your exams")
+            ) : (
+              <>
+                {t("Enkel de examens van ", "Only ")}
+                <TapName
+                  name={firstName(chosen.name)}
+                  fullName={chosen.name}
+                />
+                {t("", "'s exams")}
+              </>
+            )}
           </span>
           <button
             type="button"
@@ -967,7 +974,7 @@ function EventRow({
         <div className="min-w-0 flex-1 basis-40">
           <div className="text-body font-semibold text-fg">{exam.subject}</div>
           <div className="truncate text-small text-fg-muted">
-            {nameOf(member)}
+            <TapName name={nameOf(member)} fullName={fullNameOf(member)} />
           </div>
         </div>
         <ExamStatus
@@ -1282,7 +1289,7 @@ function ExamRow({
       )}
       <div className="min-w-0 flex-1">
         <div className="truncate text-body font-semibold text-fg">
-          {nameOf(member)}
+          <TapName name={nameOf(member)} fullName={fullNameOf(member)} />
         </div>
         {/* A long course name wraps instead of being cut off (the app scrolls it). */}
         <div className="text-small break-words text-fg-muted">
