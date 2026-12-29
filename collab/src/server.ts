@@ -1,7 +1,7 @@
 import { Server, type Hocuspocus } from '@hocuspocus/server';
 import * as Y from 'yjs';
 import { BackendError, type Backend } from './backend.ts';
-import { handleInternalRequest } from './internal.ts';
+import { DocumentClosedError, handleInternalRequest, type AppendNode, type AppendRequest } from './internal.ts';
 import { verifyCollabToken, type CollabIdentity } from './token.ts';
 
 /**
@@ -472,6 +472,81 @@ export async function restoreDocument(
     }
 }
 
+/** A TipTap JSON block as the Yjs structure TipTap's Collaboration extension keeps. */
+function yjsNode(node: AppendNode): Y.XmlElement | Y.XmlText {
+    if (node.type === 'text') {
+        return new Y.XmlText(node.text ?? '');
+    }
+    const element = new Y.XmlElement(node.type);
+    for (const [key, value] of Object.entries(node.attrs ?? {})) {
+        // Yjs keeps any JSON value; only its TypeScript declaration says string.
+        element.setAttribute(key, value as string);
+    }
+    if (node.content && node.content.length > 0) {
+        element.insert(0, node.content.map(yjsNode));
+    }
+    return element;
+}
+
+/** How two people write the same day: "Ma. 11 jan" and "ma 11 jan". */
+function dayKey(label: string): string {
+    return label.toLocaleLowerCase('nl').replaceAll('.', '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Adds blocks at the end of a document as one normal edit, so nothing anyone typed is touched and
+ * everyone who has it open sees them arrive. All of it happens in one transaction on this server,
+ * which is what makes it safe to repeat: a block whose `id` is already in the document is skipped.
+ *
+ * The day is looked up, and added only when the document has none written in one of its ways; every
+ * added block is marked with it. Returns the ids that were really added.
+ */
+export function appendNodes(document: Y.Doc, { nodes, day }: Pick<AppendRequest, 'nodes' | 'day'>): string[] {
+    const content = document.getXmlFragment(EDITOR_FIELD);
+    const present = new Set<unknown>();
+    for (const node of content.toArray()) {
+        if (node instanceof Y.XmlElement) {
+            present.add(node.getAttribute('id'));
+        }
+    }
+    const fresh = nodes.filter((node, index) => {
+        const id = node.attrs?.id;
+        return !present.has(id) && nodes.findIndex((other) => other.attrs?.id === id) === index;
+    });
+    if (fresh.length === 0) {
+        return [];
+    }
+
+    let dayId: string | null = null;
+    if (day !== null) {
+        const days = document.getArray<unknown>(DAYS);
+        const keys = new Set([day.label, ...day.aliases].map(dayKey));
+        for (const entry of days.toArray()) {
+            const label = entry instanceof Y.Map ? entry.get('label') : null;
+            const id = entry instanceof Y.Map ? entry.get('id') : null;
+            if (typeof label === 'string' && typeof id === 'string' && (id === day.id || keys.has(dayKey(label)))) {
+                dayId = id;
+                break;
+            }
+        }
+        if (dayId === null) {
+            dayId = day.id;
+            const entry = new Y.Map<string>();
+            entry.set('id', day.id);
+            entry.set('label', day.label);
+            days.push([entry]);
+        }
+    }
+
+    content.push(fresh.map((node) => {
+        const element = yjsNode(node) as Y.XmlElement;
+        element.setAttribute(DAYS, (dayId === null ? [] : [dayId]) as unknown as string);
+        return element;
+    }));
+
+    return fresh.map((node) => String(node.attrs?.id));
+}
+
 export function createCollabServer(options: CollabServerOptions): Server<ConnectionContext> {
     const log = options.log ?? console;
     const now = options.now ?? Date.now;
@@ -505,6 +580,33 @@ export function createCollabServer(options: CollabServerOptions): Server<Connect
     const maxMessageBytes = options.maxMessageBytes ?? MAX_MESSAGE_BYTES;
     const storeRetryDelayMs = options.storeRetryDelayMs ?? 5_000;
     const isTooLarge = (documentName: string): boolean => (sizes.get(documentName) ?? 0) > maxDocumentBytes;
+
+    /** `append` of the internal routes: only answers once Symfony has stored the result. */
+    const append = async (instance: Hocuspocus, documentName: string, request: AppendRequest): Promise<string[]> => {
+        const identity: CollabIdentity = { userId: request.userId, name: '', document: documentName, mode: 'edit' };
+        const connection = await instance.openDirectConnection(documentName, { identity } satisfies ConnectionContext);
+        let added: string[] = [];
+        try {
+            // Known since the document was loaded, just now or by whoever has it open.
+            if (isTooLarge(documentName)) {
+                throw new DocumentClosedError(`"${documentName}" is too large`);
+            }
+            await connection.transact((document) => {
+                added = appendNodes(document, request);
+            });
+        } finally {
+            await connection.disconnect();
+        }
+
+        // A failed store is retried by this server on its own, but whoever asked must not hear
+        // "done" before that; asking again adds nothing twice.
+        const storeError = lastStoreError.get(documentName);
+        if (storeError !== undefined) {
+            throw storeError;
+        }
+
+        return added;
+    };
 
     const clearRetryTimer = (documentName: string) => {
         const timer = retryTimers.get(documentName);
@@ -892,6 +994,7 @@ export function createCollabServer(options: CollabServerOptions): Server<Connect
                     maxDocumentBytes,
                     maxJsonBytes,
                 }),
+                append: (documentName, request) => append(instance, documentName, request),
                 disconnect: async (documentName) => reconnectEveryone(instance, documentName),
                 broadcast: (documentName, message) => instance.documents.get(documentName)?.broadcastStateless(message),
                 copy: (state) => {

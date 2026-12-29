@@ -11,6 +11,13 @@ framework:
             limit: 5
             interval: '1 day'
 
+        # Sending the questions you remember after an exam (ExamRecall). vtk.be tries again by itself
+        # while the collab server is away, so this leaves room for more than a student needs.
+        exam_recall:
+            policy: sliding_window
+            limit: 40
+            interval: '1 day'
+
         # Commenting on exam questions (ExamQuestionCommentProcessor).
         exam_comment:
             policy: sliding_window

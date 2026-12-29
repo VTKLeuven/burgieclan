@@ -30,8 +30,8 @@ class VtkBlokken
 
     /** What may follow BASE: the routes of Samen blokken, nothing else on vtk.be. */
     private const PATH = '~^(?:'
-        . '|/sessie|/doel|/vakken|/taken|/stad|/statistieken|/verzameling|/winkel|/bouwwerk|/bezoeker|/vrije-dag|/feest'
-        . '|/examens|/examens/succes|/examens/kopie'
+        . '|/sessie|/doel|/vakken|/taken|/stad|/statistieken|/verzameling|/winkel|/bouwwerk|/bezoeker|/vrije-dag|/feest|/wrapped'
+        . '|/examens|/examens/succes|/examens/kopie|/examens/vragen/[A-Za-z0-9_-]{1,64}'
         . '|/groepen|/groepen/deelnemen|/groepen/praesidium'
         . '|/groepen/[A-Za-z0-9_-]{1,64}(?:/bericht|/stand|/eiland|/examens|/leden/[A-Za-z0-9_-]{1,64}(?:/eiland|/bezoek)?)?'
         . '|/sessies/[A-Za-z0-9_-]{1,64}|/bezoek/[A-Za-z0-9_-]{1,64}|/ruines/[A-Za-z0-9_-]{1,64}|/gebouwen/[A-Za-z0-9_-]{1,64}'
@@ -39,9 +39,10 @@ class VtkBlokken
         . ')$~';
 
     /** The query keys the app's routes read; the rest is dropped. In this order, as signed. */
-    private const QUERY = ['periode', 'terug', 'lid', 'at', 'build', 'locale', 'vrienden'];
+    private const QUERY = ['periode', 'terug', 'lid', 'at', 'build', 'locale', 'vrienden', 'vak'];
 
-    public const MAX_BODY = 16 * 1024;
+    /** What vtk.be reads at most; the questions of an exam are the longest thing anyone sends. */
+    public const MAX_BODY = 64 * 1024;
 
     public function __construct(
         private readonly HttpClientInterface $httpClient,
@@ -96,9 +97,12 @@ class VtkBlokken
         $target = self::BASE . $path . self::queryString($query);
         $identity = self::identity($user);
         $timestamp = time();
+        // vtk.be adds remembered exam questions to our own reconstruction before it answers, and that
+        // goes through the collab server.
+        $slow = 'POST' === $method && str_starts_with($path, '/examens/vragen/');
         $options = [
-            'timeout' => 8,
-            'max_duration' => 12,
+            'timeout' => $slow ? 20 : 8,
+            'max_duration' => $slow ? 25 : 12,
             'headers' => [
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',

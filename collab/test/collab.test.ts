@@ -489,6 +489,111 @@ describe('collab server', () => {
         backend.failStoresFor.delete('closed-doc');
     });
 
+    /** What Symfony sends for one question a student typed after the exam. */
+    const question = (id: string, text: string) => ({
+        type: 'examQuestion',
+        attrs: { id },
+        content: [{ type: 'paragraph', content: [{ type: 'text', text }, { type: 'inlineMath', attrs: { latex: 'x^2' } }] }],
+    });
+    const monday = { id: 'day-20270111', label: 'ma 11 jan', aliases: ['mon 11 jan', '11/01'] };
+    const questionIds = (doc: Y.Doc) => doc.getXmlFragment(EDITOR_FIELD).toArray()
+        .filter((node): node is Y.XmlElement => node instanceof Y.XmlElement && node.nodeName === 'examQuestion')
+        .map((node) => node.getAttribute('id'));
+
+    it('adds questions to a live document while someone is typing in it, and loses nothing', async () => {
+        const alice = await connect('append-doc', await mintToken({ doc: 'append-doc' }));
+        addParagraph(alice.doc, 'what Alice was typing');
+        // Alice already named the day, her own way.
+        const day = new Y.Map<string>();
+        day.set('id', 'alices-day');
+        day.set('label', 'Ma. 11 jan');
+        alice.doc.getArray('sittings').push([day]);
+
+        const path = '/internal/documents/append-doc/append';
+        const send = (id: string, text: string, userId: string) => internalRequest(path, { nodes: [question(id, text)], day: monday, userId });
+        const typing = (async () => {
+            for (let index = 0; index < 20; index++) {
+                addParagraph(alice.doc, `line ${index}`);
+                await new Promise((resolve) => setTimeout(resolve, 3));
+            }
+        })();
+        const responses = await Promise.all([send('q-bob', 'Van Bob <script>alert(1)</script>', '2'), send('q-carol', 'Van Carol', '3')]);
+        await typing;
+        assert.deepEqual(responses.map((response) => response.status), [200, 200]);
+        assert.deepEqual(await responses[0].json(), { added: ['q-bob'] });
+
+        await waitFor(() => questionIds(alice.doc).length === 2, 'Alice to see both questions');
+        assert.deepEqual(questionIds(alice.doc).sort(), ['q-bob', 'q-carol']);
+        const lines = paragraphs(alice.doc);
+        assert.ok(lines.includes('what Alice was typing'));
+        for (let index = 0; index < 20; index++) {
+            assert.ok(lines.includes(`line ${index}`), `line ${index} is gone`);
+        }
+        // Her day is used, not doubled, and marked on both questions.
+        assert.deepEqual(alice.doc.getArray('sittings').toJSON(), [{ id: 'alices-day', label: 'Ma. 11 jan' }]);
+        const added = alice.doc.getXmlFragment(EDITOR_FIELD).toArray()
+            .find((node): node is Y.XmlElement => node instanceof Y.XmlElement && node.getAttribute('id') === 'q-bob');
+        assert.deepEqual(added?.getAttribute('sittings'), ['alices-day']);
+
+        // The text is text, the formula a formula node, and the people who added are in the history.
+        await waitFor(() => JSON.stringify(backend.documents.get('append-doc')?.content).includes('line 19'), 'the store');
+        const stored = backend.documents.get('append-doc')!;
+        assert.ok(JSON.stringify(stored.content).includes('Van Bob <script>alert(1)</script>'));
+        assert.ok(JSON.stringify(stored.content).includes('{"type":"inlineMath","attrs":{"latex":"x^2"}}'));
+    });
+
+    it('adds a question once, however often it is asked to, also to a document nobody has open', async () => {
+        const path = '/internal/documents/append-closed/append';
+        const body = { nodes: [question('q1', 'Bewijs de stelling'), question('q1', 'Bewijs de stelling')], day: monday, userId: '7' };
+        const first = await Promise.all([internalRequest(path, body), internalRequest(path, body)]);
+        assert.deepEqual(first.map((response) => response.status), [200, 200]);
+        const added = (await Promise.all(first.map(async (response) => (await response.json() as { added: string[] }).added))).flat();
+        assert.deepEqual(added, ['q1']);
+        assert.deepEqual(await (await internalRequest(path, body)).json(), { added: [] });
+
+        const reloaded = new Y.Doc();
+        Y.applyUpdate(reloaded, backend.documents.get('append-closed')!.state);
+        assert.deepEqual(questionIds(reloaded), ['q1']);
+        assert.deepEqual(reloaded.getArray('sittings').toJSON(), [{ id: monday.id, label: 'ma 11 jan' }]);
+        assert.ok(backend.stores.some((store) => store.name === 'append-closed' && store.contributors.includes('7')));
+    });
+
+    it('does not say a question is added while Symfony could not store it', async () => {
+        const path = '/internal/documents/append-fail/append';
+        const body = { nodes: [question('q1', 'Vraag')], day: null, userId: '7' };
+        backend.failStoresFor.add('append-fail');
+        assert.equal((await internalRequest(path, body)).status, 500);
+        backend.failStoresFor.delete('append-fail');
+        // Asking again is safe: it is there once, and now it is stored.
+        assert.equal((await internalRequest(path, body)).status, 200);
+        const reloaded = new Y.Doc();
+        Y.applyUpdate(reloaded, backend.documents.get('append-fail')!.state);
+        assert.deepEqual(questionIds(reloaded), ['q1']);
+    });
+
+    it('refuses an append that is not made of blocks with an id, and one to a closed document', async () => {
+        const path = '/internal/documents/append-bad/append';
+        for (const body of [
+            {}, { nodes: [], day: null, userId: '1' },
+            { nodes: [{ type: 'examQuestion' }], day: null, userId: '1' },
+            { nodes: [{ type: 'text', text: 'los' }], day: null, userId: '1' },
+            { nodes: [question('q1', 'x')], day: null, userId: 'me' },
+            { nodes: [question('q1', 'x')], day: { id: 'd' }, userId: '1' },
+            { nodes: [{ ...question('q1', 'x'), attrs: { id: 'q1', nested: { a: 1 } } }], day: null, userId: '1' },
+        ]) {
+            assert.equal((await internalRequest(path, body)).status, 400, JSON.stringify(body));
+        }
+        assert.equal((await internalRequest(path, { nodes: [question('q1', 'x')], day: null, userId: '1' }, 'wrong-secret-wrong-secret-wrong-s')).status, 401);
+        assert.equal(backend.documents.has('append-bad'), false);
+
+        const large = new Y.Doc();
+        addParagraph(large, 'x'.repeat(30_000));
+        backend.documents.set('append-large', {
+            state: Buffer.from(Y.encodeStateAsUpdate(large)), content: null, fields: {}, contributors: [],
+        });
+        assert.equal((await internalRequest('/internal/documents/append-large/append', { nodes: [question('q1', 'x')], day: null, userId: '1' })).status, 409);
+    });
+
     it('builds a copy of an exam for Symfony to store, without its days, and keeps none of it', async () => {
         const source = new Y.Doc();
         // y-prosemirror keeps attributes as JSON values, so the days marked on a question are an array.

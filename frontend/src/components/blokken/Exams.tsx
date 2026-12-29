@@ -96,6 +96,8 @@ type PlannerExam = {
   subjectLabel: string;
   date: string;
   time: string | null;
+  /** In minutes; vtk.be asks for your questions an hour after the end. */
+  duration: number | null;
 };
 
 // -----------------------------------------------------------------------------
@@ -203,12 +205,13 @@ export function useMyExams(): PlannerExam[] | null {
       (result: unknown) => {
         if (!live || !result || isErrorResponse(result)) return;
         const list = convertToStudyPlanner(result).block.exams.map(
-          ({ id, subject, subjectLabel, date, time }) => ({
+          ({ id, subject, subjectLabel, date, time, duration }) => ({
             id,
             subject,
             subjectLabel,
             date,
             time,
+            duration: duration ?? null,
           }),
         );
         setExams(list);

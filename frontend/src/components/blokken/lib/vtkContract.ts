@@ -1320,6 +1320,8 @@ export const APP_NOTIFICATION_TOPICS = [
   { topic: "study.praesidium", defaultOn: true },
   // Een groepsgenoot wenst je succes voor een examen (`lib/app-api/studyExams.ts`).
   { topic: "study.luck", defaultOn: true },
+  // Een uur na je examen: welke vragen weet je nog? (`lib/app-api/studyExamRecall.ts`).
+  { topic: "study.recall", defaultOn: true },
   // Een vriend daagt je uit, of speelde jouw uitdaging (`lib/spel/duels.ts`).
   { topic: "spel.duel", defaultOn: true },
   // Iemand vraagt je als vriend, of aanvaardde jouw verzoek (`lib/burgieclan/friends.ts`).
@@ -1767,9 +1769,32 @@ export const STUDY_COIN_NIGHT = { fromHour: 1, toHour: 6 } as const;
 export const STUDY_FREE_DAY_PRICE = 40;
 /**
  * Wat het kost om een ruïne van je eiland te laten ruimen (december 2026): een werf die
- * niet af raakte. Je tijd en wat ze opleverde, blijven meetellen.
+ * niet af raakte. Je tijd en wat ze opleverde, blijven meetellen. Sinds 29 december 2026 geldt
+ * dit enkel voor wie niemand heeft die kan helpen; zie `AppStudyRuin`.
  */
 export const STUDY_RUIN_CLEAR_PRICE = 10;
+/**
+ * Samen puin ruimen (29 december 2026). Een ruïne is een paar karren puin, en elke
+ * groepsgenoot of vriend neemt er hoogstens één, voor `STUDY_RUIN_CART_PRICE`. Zoveel dagen
+ * lang kan enkel een ander ze ruimen; daarna kan het zelf ook, voor `STUDY_RUIN_LATE_PRICE`.
+ */
+export const STUDY_RUIN_CART_PRICE = 1;
+export const STUDY_RUIN_LATE_PRICE = 100;
+export const STUDY_RUIN_HELP_DAYS = 7;
+/** Wie de laatste zoveel dagen studeerde, telt als actief. */
+export const STUDY_ACTIVE_DAYS = 7;
+
+/**
+ * Hoeveel karren puin een ruïne is, voor wie zoveel actieve groepsgenoten en vrienden heeft: 0
+ * zonder iemand, 2 met een stuk of vier, en nooit meer dan 5.
+ */
+export function studyRuinCarts(active: number): number {
+  if (active <= 0) return 0;
+  if (active <= 2) return 1;
+  if (active <= 7) return 2;
+  if (active <= 15) return 3;
+  return active <= 30 ? 4 : 5;
+}
 
 /** Avatars en hun prijs in muntjes. `uil` heeft iedereen. */
 export const STUDY_AVATARS = [
@@ -1921,7 +1946,8 @@ export type AppStudyThemeKey = (typeof STUDY_THEMES)[number]["key"];
  * `look:top.labojas`), en `"praesidium"` is van wie op een post van het praesidium
  * staat of stond, en is niet te koop. `"kring"` is evenmin te koop: dat kreeg één
  * persoon van een andere kring (het lint van zijn kring, december 2026); wie, staat
- * enkel op de site, en de winkel zegt het in `granted`. Hoe een stuk eruitziet, staat in de app
+ * enkel op de site, en de winkel zegt het in `granted`. `"nieuwjaar"` ook niet: dat krijgt wie op
+ * 1 januari om middernacht zat te blokken (`STUDY_NEW_YEAR_HAT`). Hoe een stuk eruitziet, staat in de app
  * (`src/avatar/`); wat er bestaat en wat het kost, staat hier. Een naam verandert
  * nooit, want hij staat in bewaarde figuren.
  */
@@ -2371,6 +2397,7 @@ export const STUDY_LOOK_ITEMS = {
     duikhelm: 200,
     ruimtehelm: 300,
     kraanhelm: 300,
+    vuurwerkhoed: "nieuwjaar",
   },
   extras: {
     koffie: 40,
@@ -2535,7 +2562,10 @@ export const STUDY_LOOK_ITEMS = {
 } as const satisfies Record<string, Record<string, AppStudyLookPrice>>;
 
 /** Een getal in bakstenen, of een stuk dat niet te koop is (zie `STUDY_LOOK_ITEMS`). */
-export type AppStudyLookPrice = number | "praesidium" | "kring";
+export type AppStudyLookPrice = number | "praesidium" | "kring" | "nieuwjaar";
+
+/** Het hoedje van oudejaarsnacht (`head`), voor wie om middernacht blokte; zie `gift` in het overzicht. */
+export const STUDY_NEW_YEAR_HAT = "vuurwerkhoed";
 
 export type AppStudyLookPart = keyof typeof STUDY_LOOK_ITEMS;
 export const STUDY_LOOK_PARTS = Object.keys(STUDY_LOOK_ITEMS) as AppStudyLookPart[];
@@ -2711,7 +2741,7 @@ export function parseStudyLookKey(key: string): { part: AppStudyLookPart; name: 
   return Object.prototype.hasOwnProperty.call(items, name) ? { part: part as AppStudyLookPart, name } : null;
 }
 
-/** Wat een stuk kost, `"praesidium"` of `"kring"` als het niet te koop is, of `null` wanneer het niet bestaat. */
+/** Wat een stuk kost, `"praesidium"`, `"kring"` of `"nieuwjaar"` als het niet te koop is, of `null` wanneer het niet bestaat. */
 export function studyLookPrice(key: string): AppStudyLookPrice | null {
   const parsed = parseStudyLookKey(key);
   if (!parsed) return null;
@@ -2793,6 +2823,35 @@ export type AppStudyBuild = {
   completed: boolean;
   subject: string | null;
   coins: number;
+  /** Enkel bij een ruïne op je eiland (29 december 2026): wie er helpt ruimen, en wat jij kan. */
+  ruin?: AppStudyRuin;
+};
+
+/** Wie iets tekende, achterliet of een kar puin nam. Zie `AppStudyNote.from`. */
+export type AppStudyVisitor = {
+  userId: string;
+  name: string;
+  fullName?: string | null;
+  avatar: string | null;
+  avatarUrl: string | null;
+};
+
+/**
+ * Een ruïne die je samen ruimt (29 december 2026). `carts` is hoeveel karren het in totaal zijn,
+ * volgens hoeveel actieve mensen de eigenaar in zijn groepen en bij zijn vrienden heeft
+ * (`studyRuinCarts`); ze ligt vast zodra de eerste een kar neemt. 0: er is niemand.
+ */
+export type AppStudyRuin = {
+  carts: number;
+  /** Een per kar, de eerste eerst. */
+  helpers: AppStudyVisitor[];
+  /** Op bezoek: je kan nu een kar nemen. Op je eigen eiland altijd `false`. */
+  canHelp: boolean;
+  /**
+   * Op je eigen eiland: vanaf wanneer je ze zelf kan laten ruimen, en voor hoeveel bakstenen.
+   * `null` op bezoek.
+   */
+  self: { from: string; price: number } | null;
 };
 
 /** Wat een sessie opleverde aan muntjes, regel per regel. */
@@ -2948,7 +3007,14 @@ export type AppStudyMemberIsland = {
   name: string;
   fullName?: string | null;
   theme: string;
-  builds: { id: string; building: string; completed: boolean }[];
+  builds: {
+    id: string;
+    building: string;
+    completed: boolean;
+    /** Bij een ruïne (29 december 2026): hoelang eraan gewerkt werd, en hoe je helpt ruimen. */
+    seconds?: number;
+    ruin?: AppStudyRuin;
+  }[];
   landmarks: AppStudyLandmark[];
   /**
    * Het grote bouwwerk waar die persoon nu naartoe studeert (december 2026), zodat je op
@@ -2967,6 +3033,78 @@ export type AppStudyMemberIsland = {
  */
 export const STUDY_NOTE_ERRORS = ["ALREADY_TODAY", "EMPTY_TEXT", "NOT_FOUND", "SELF", "BAD_DRAWING"] as const;
 export type AppStudyNoteErrorCode = (typeof STUDY_NOTE_ERRORS)[number];
+
+/**
+ * `GET /studeren/bezoek`: alles wat je ooit op je eiland kreeg, het nieuwste eerst (29 december
+ * 2026), ook wat er al lang niet meer staat. De app maakt er je plakboek (tekeningen en
+ * briefjes) en je boeket (bloemen) van. Wat je weghaalde, is ook hier weg.
+ */
+export type AppStudyKeepsake = {
+  id: string;
+  kind: AppStudyNoteKind;
+  text: string | null;
+  drawing: string | null;
+  flower: number | null;
+  from: AppStudyVisitor;
+  createdAt: string;
+};
+export type AppStudyKeepsakes = { notes: AppStudyKeepsake[] };
+export const STUDY_KEEPSAKES_MAX = 1000;
+
+/**
+ * `POST /studeren/groepen/:id/leden/:userId/ruines/:buildId`: een kar puin nemen bij een ander,
+ * voor `STUDY_RUIN_CART_PRICE`. Twee keer tikken neemt één kar. `cleared`: dat was de laatste.
+ */
+export type AppStudyRuinCart = { coins: number; cleared: boolean; ruin: AppStudyRuin };
+
+/**
+ * `GET /studeren/groepen/:id/puin`: bij wie in de groep je nu een kar puin kan nemen, het
+ * nieuwste eerst. `left`: hoeveel karren er nog liggen.
+ */
+export type AppStudyGroupRuins = {
+  ruins: { id: string; building: string; seconds: number; userId: string; name: string; fullName?: string | null; left: number }[];
+};
+
+/**
+ * De muur van een groep (29 december 2026): samen één tekening, een pixel per kwartier studeren.
+ * Elke groep heeft er een, behalve die met al je vrienden (die is voor iedereen een andere).
+ *
+ * Een plaats telt vanaf het midden, `x` van `-width / 2` tot `width / 2 - 1` en `y` net zo van
+ * boven naar onder. Zo groeit de muur aan alle kanten zonder dat er iets verschuift. Hoe groot ze
+ * is, volgt uit hoeveel leden er de laatste `STUDY_ACTIVE_DAYS` dagen studeerden
+ * (`studyWallScale`); ze wordt nooit kleiner.
+ */
+export const STUDY_WALL_PIXEL_SECONDS = 15 * 60;
+/** De muur is `scale` keer zo breed en zo hoog; 2 is 64 bij 32, 8 is 256 bij 128. */
+export const STUDY_WALL_STEP = { width: 32, height: 16 } as const;
+export const STUDY_WALL_SCALES = { min: 2, max: 8 } as const;
+/** Zoveel pixels zet je hoogstens in een keer. */
+export const STUDY_WALL_BATCH = 200;
+
+/** Ongeveer 512 pixels per actief lid: 4 mensen krijgen 64 bij 32, 9 mensen 96 bij 48, 50 mensen 256 bij 128. */
+export function studyWallScale(active: number): number {
+  return Math.min(STUDY_WALL_SCALES.max, Math.max(STUDY_WALL_SCALES.min, Math.ceil(Math.sqrt(active))));
+}
+
+/** `GET /studeren/groepen/:id/muur`, en het antwoord op `POST` met `{ pixels: AppStudyWallPixel[] }`. */
+export type AppStudyWall = {
+  width: number;
+  height: number;
+  /**
+   * `width` × `height` tekens, rij per rij van boven naar onder: de plaats van de kleur in
+   * `STUDY_DRAWING_PALETTE` in base 36, of `.` waar nog niets staat.
+   */
+  pixels: string;
+  /** Zoveel pixels mag je nu zetten. */
+  left: number;
+  /** Zoveel seconden studeren tot de volgende. */
+  nextIn: number;
+  /** Wie er als laatste tekende, en wanneer. */
+  last: { name: string; fullName?: string | null; at: string } | null;
+};
+export type AppStudyWallPixel = { x: number; y: number; color: number };
+export const STUDY_WALL_ERRORS = ["NOT_FOUND", "OUTSIDE", "NOT_ENOUGH_PIXELS"] as const;
+export type AppStudyWallErrorCode = (typeof STUDY_WALL_ERRORS)[number];
 
 /** `GET /studeren/statistieken?periode=&terug=`: je eigen cijfers, die niemand anders ziet. */
 export type AppStudyStats = {
@@ -3277,7 +3415,141 @@ export type AppStudyExamsSoon = {
   others: (AppStudyExam & { person: AppStudyPerson; groupName: string })[];
   mine: (AppStudyExam & { from: AppStudyExamWish[] })[];
   shareExams: boolean;
+  /** "Wat vroegen ze?": je examens van de voorbije week waarover je nog niets instuurde. */
+  recall?: AppStudyExamRecallAsk[];
+  /** Je Blok Wrapped, zodra die er is. Ontbreekt bij een oudere server. */
+  wrapped?: AppStudyWrappedReady | null;
 };
+
+/*
+ * "Wat vroegen ze?" (december 2026). Een uur na je examen vraagt de app welke vragen je nog
+ * weet. Je typt ze in, ze komen bij de examenvragen van dat vak op Burgieclan, en je krijgt er
+ * een keer bakstenen voor. Het lopende document daar blijft van iedereen: er komt enkel iets bij.
+ */
+
+/** Wat je per examen krijgt: zoveel als een uur studeren met het slot op je apps. */
+export const STUDY_EXAM_RECALL_COINS = 12;
+/** Voor hoeveel examens per examenperiode: examens vul je zelf in, dus er is een grens. */
+export const STUDY_EXAM_RECALL_REWARDS = 10;
+/** Zoveel dagen na het examen kan je ze nog kwijt. */
+export const STUDY_EXAM_RECALL_DAYS = 7;
+/** Hoe lang na het einde de vraag komt, in minuten. */
+export const STUDY_EXAM_RECALL_WAIT = 60;
+/** Hoeveel vragen per keer, en hoe lang een vraag mag zijn. */
+export const STUDY_EXAM_RECALL_QUESTIONS = 15;
+export const STUDY_EXAM_QUESTION_MAX = 2000;
+
+/** Hoeveel examens op een dag bakstenen geven, en hoe lang een examen daarvoor minstens duurt. */
+export const STUDY_EXAM_RECALL_PER_DAY = 2;
+export const STUDY_EXAM_RECALL_MIN_MINUTES = 30;
+
+/** Een van deze woorden, met enkel woorden uit `EXAM_FILLER` errond, is geen vraag. */
+const EXAM_EMPTY = new Set(
+  (
+    "geen niets niks idee weet kweet vergeten vergat herinner sorry nvt hallo test testje lol ja nee " +
+    "no nothing none anything idea clue know remember forgot forgotten dunno idk nope yes hello stuff cant cannot dont didnt"
+  ).split(" "),
+);
+const EXAM_FILLER = new Set(
+  (
+    "ik me mij je het er dat dit deze die de een van over voor niet meer nog echt helemaal alles kan kon was ben heb had is zijn " +
+    "jammer genoeg vraag vragen examen vak wat welke ervan eigenlijk en maar " +
+    "i my me it that this the a an of about for not more any all everything really at im was have had is do did can could " +
+    "recall question questions exam course what which from and but"
+  ).split(" "),
+);
+/** Op het toetsenbord gerammeld: "asdf", "qwerty", "blabla", "xxxx". */
+const EXAM_MASHED = /^(?:(?:asdf|qsdf|sdfg|qwer|azer|zxcv|wxcv|hjkl|jklm)\w*|(?:bla|la|ha|na|he)+|([a-z])\1{2,})$/;
+
+/** Letters, cijfers en wiskundige tekens, dus geen leestekens en geen emoji. */
+function examSigns(text: string): string[] {
+  const other = [[0x2000, 0x206f], [0x2600, 0x27bf], [0xd800, 0xdfff], [0xfe00, 0xfe0f], [0x1f000, 0x1ffff]];
+  return [...text].filter((sign) => {
+    const code = sign.codePointAt(0) ?? 0;
+    return code < 0xc0 ? /[0-9a-z=+^<>]/i.test(sign) : !other.some(([from, to]) => code >= from && code <= to);
+  });
+}
+
+/**
+ * Of iets op een vraag lijkt. Liever te mild: "ODE 2" of "Taylorreeks" zegt een ander al iets.
+ * Houdt enkel tegen wat niets zegt: minder dan drie tekens, enkel cijfers, "ik weet niets
+ * meer", "no idea" en gerammel.
+ */
+export function looksLikeExamQuestion(text: string): boolean {
+  const signs = examSigns(text);
+  if (signs.length < 3 || signs.every((sign) => /[0-9]/.test(sign))) return false;
+  const words = text
+    .toLowerCase()
+    .replace(/(^|\s)['’]t(?=\s|$)/g, "$1het")
+    .replace(/['’]/g, "")
+    // Een koppelteken blijft: "t-test" is een vraag, "test" niet.
+    .split(/[\s.,;:!?()"/…]+/)
+    .filter(Boolean);
+  const says = words.some((word) => !EXAM_EMPTY.has(word) && !EXAM_FILLER.has(word) && !EXAM_MASHED.test(word) && !/^\d+$/.test(word));
+  return says || !words.some((word) => EXAM_EMPTY.has(word) || EXAM_MASHED.test(word));
+}
+
+/**
+ * Een examen waarover de app je iets vraagt. `coins` is wat je er nu voor zou krijgen, 0 als dat
+ * niets is. `refused`: je stuurde in, maar het kon er op Burgieclan niet meer bij; zeg dat, en
+ * vraag niets.
+ */
+export type AppStudyExamRecallAsk = Pick<AppStudyExam, "id" | "subject" | "date" | "time"> & { coins: number; refused?: true };
+
+/** Een vak op Burgieclan. */
+export type AppStudyExamCourse = { id: number; code: string; name: string };
+
+/**
+ * `GET /studeren/examens/vragen/:id`, met de id van je eigen examen (`AppStudyExam.id`).
+ *
+ * `state`: `early` tot het examen gedaan is (zonder ingevulde duur: tot het anderhalf uur bezig
+ * is, voor wie vroeger klaar is), `open` om in te vullen, `waiting` als je vragen
+ * bij vtk.be staan omdat Burgieclan even weg is, `sent` als ze erbij staan (je mag er nog
+ * bij doen, zonder bakstenen), `refused` als ze er na het wachten niet meer bij konden, en
+ * `closed` na `STUDY_EXAM_RECALL_DAYS` dagen.
+ *
+ * `DELETE` op hetzelfde adres: "ik weet niets meer". De vraag komt niet terug, nergens.
+ */
+export type AppStudyExamRecall = {
+  exam: AppStudyExamRecallAsk;
+  state: "early" | "open" | "waiting" | "sent" | "refused" | "closed";
+  /** Bij welk vak ze komen, of null als je het vak zelf intypte: kies er dan een. */
+  courseId: number | null;
+  /** Wat je voor dit examen al kreeg. */
+  earned: number;
+  /** Wat er al staat, van iedereen; null als Burgieclan niet antwoordt. */
+  others: { questions: string[]; total: number } | null;
+  /** De pagina op Burgieclan waar ze staan, als die er al is. */
+  url: string | null;
+};
+
+/** `GET /studeren/examens/vragen/:id?vak=<id>` toont wat er bij een ander vak staat. */
+export type AppStudyExamRecallInput = { questions: string[]; courseId?: number };
+
+/**
+ * `POST /studeren/examens/vragen/:id`. `sent`: ze staan op Burgieclan. `waiting`: vtk.be houdt
+ * ze bij en probeert het vanzelf opnieuw; `coming` bakstenen volgen als dat lukt. Twee keer dezelfde sturen
+ * zet niets dubbel, en `coins` blijft wat je voor dit examen kreeg.
+ */
+export type AppStudyExamRecallResult = {
+  state: "sent" | "waiting";
+  /** Hoeveel vragen je instuurde. */
+  count: number;
+  coins: number;
+  /** Wat er nog volgt als ze er straks bij komen; 0 als er niets meer volgt. */
+  coming: number;
+  /** Je saldo daarna. */
+  balance: number;
+  url: string | null;
+};
+
+/**
+ * `EARLY`: het examen is nog bezig. `NO_COURSE`: kies een vak dat op Burgieclan staat.
+ * `NO_QUESTION`: er zit iets bij dat geen vraag is (`looksLikeExamQuestion`). `TOO_LONG`:
+ * een vraag is langer dan `STUDY_EXAM_QUESTION_MAX`. `LOCKED`: de examenvragen van die periode zijn op Burgieclan afgesloten.
+ */
+export const STUDY_EXAM_RECALL_ERRORS = ["NOT_FOUND", "EARLY", "CLOSED", "NO_COURSE", "NO_QUESTION", "TOO_LONG", "LOCKED"] as const;
+export type AppStudyExamRecallErrorCode = (typeof STUDY_EXAM_RECALL_ERRORS)[number];
 
 /**
  * `PUT /studeren/examens/kopie` met `{ exams: AppPlanningExam[] }`: de Blokken-tab van
@@ -3346,7 +3618,7 @@ export type AppStudyShop = {
   /** Je staat of stond op een post van het praesidium: de stukken met `"praesidium"` zijn van jou. */
   praesidium?: boolean;
   /**
-   * De stukken met `"kring"` die van jou zijn, als sleutel (`extras.lint_lbk`). Ontbreekt
+   * De stukken met `"kring"` of `"nieuwjaar"` die van jou zijn, als sleutel (`extras.lint_lbk`). Ontbreekt
    * bij een oudere server, en voor bijna iedereen is het leeg.
    */
   granted?: string[];
@@ -3363,14 +3635,17 @@ export type AppStudyShop = {
 /**
  * `POST /studeren/winkel`, één ding per keer. `buy` met een lijst koopt alles of
  * niets, voor de som. `look` bewaart je figuur: elk stuk erin moet van jou zijn.
- * `{ avatar: "figuur" }` kan pas wanneer er een figuur bewaard is.
+ * `{ avatar: "figuur" }` kan pas wanneer er een figuur bewaard is. `gift` opent wat je
+ * kreeg (`gift` in het overzicht), en `wear` zet het meteen op: wie nog geen figuur had,
+ * krijgt dan de gewone als figuur en, zonder andere avatar, ook als avatar.
  */
 export type AppStudyShopInput =
   | { buy: string | string[] }
   | { avatar: string | null; slot?: number }
   | { theme: string }
   | { look: AppStudyLook }
-  | { drawing: string | null; slot: number };
+  | { drawing: string | null; slot: number }
+  | { gift: string; wear: boolean };
 
 /**
  * `LOCKED`: een timer of pomodoro op een gebouw dat je nog niet ontgrendelde (`POST /studeren/sessie`).
@@ -3390,12 +3665,17 @@ export const STUDY_SHOP_ERRORS = [
   "BAD_DRAWING",
   "NO_DRAWING",
   "NOT_A_RUIN",
+  "NEEDS_HELP",
+  "PRICE_CHANGED",
+  "NOT_ALLOWED",
 ] as const;
 export type AppStudyShopErrorCode = (typeof STUDY_SHOP_ERRORS)[number];
 
 /**
- * `DELETE /studeren/ruines/:id`: een ruïne ruimen voor `STUDY_RUIN_CLEAR_PRICE`. Twee keer
- * ruimen kost één keer. `coins` is je saldo daarna.
+ * `DELETE /studeren/ruines/:id?prijs=`: zelf een ruïne ruimen, voor `AppStudyRuin.self.price`. Twee
+ * keer ruimen kost één keer. `coins` is je saldo daarna. `NEEDS_HELP`: de eerste week ruimen
+ * anderen. `PRICE_CHANGED`: `prijs` is niet (meer) wat het kost; een oudere app stuurt niets en
+ * bedoelt `STUDY_RUIN_CLEAR_PRICE`.
  */
 export type AppStudyRuinCleared = { coins: number };
 
@@ -3688,6 +3968,66 @@ export type AppStudyOverview = {
   lockedBuildings?: { key: string; price: number }[];
   /** De verborgen gebouwen die jij mag bouwen (`STUDY_SECRET_BUILDINGS`). Afwezig: geen. */
   secretBuildings?: string[];
+  /**
+   * Een stuk voor je figuur dat je net kreeg en nog niet opende (28 december 2026): het hoedje van
+   * wie op 1 januari om middernacht blokte, met het jaar dat toen begon. Openen doe je met
+   * `{ gift, wear }` op `POST /studeren/winkel`; daarna is het hier weg. Afwezig: niets.
+   */
+  gift?: { item: string; year: number };
+  /** Je Blok Wrapped, zolang die terug te vinden is. Ontbreekt bij een oudere server. */
+  wrapped?: AppStudyWrappedReady | null;
+};
+
+/**
+ * Blok Wrapped (28 december 2026): na je laatste examen je blok als verhaal, om te bekijken
+ * en te delen. De server beslist wanneer ze er is (na het einde van je laatste ingevulde
+ * examen, of met geen of maar een examen na de examenperiode) en tot wanneer
+ * (`STUDY_WRAPPED_DAYS`); wie in die blok geen uur studeerde, krijgt er geen. Eens ze er is, blijft
+ * ze zoals ze is, ook als je examens nog wijzigen. `from` en `to` zijn `yyyy-mm-dd`, allebei
+ * inbegrepen: van het begin van de blok tot je laatste examendag.
+ */
+export type AppStudyWrappedReady = {
+  from: string;
+  to: string;
+  /** Sinds wanneer ze er is, als ISO-moment. */
+  since: string;
+};
+/** Zoveel dagen na je laatste examen vind je ze nog terug. */
+export const STUDY_WRAPPED_DAYS = 42;
+/** Zoveel gebouwen staan er hoogstens in de stad van je Wrapped: zoveel als het grootste eiland. */
+export const STUDY_WRAPPED_BUILDS = 400;
+
+/**
+ * Wanneer je studeerde: een nachtuil zat minstens `STUDY_WRAPPED_RHYTHM_SHARE` van zijn tijd
+ * na 22:00 (tot 4:00), een vroege vogel voor 9:00 (vanaf 4:00). Al de rest is overdag.
+ */
+export type AppStudyWrappedRhythm = "uil" | "haan" | "dag";
+export const STUDY_WRAPPED_RHYTHM_SHARE = 0.15;
+
+/** `GET /studeren/wrapped`: 404 `NOT_FOUND` zolang er geen is. Alles is van jou, niets over anderen. */
+export type AppStudyWrapped = AppStudyWrappedReady & {
+  /** Netto geblokt, zoals in je statistieken. */
+  seconds: number;
+  /** Op hoeveel dagen, zoals in je statistieken. */
+  days: number;
+  /** Het langste stuk zonder pauze, zoals in je statistieken. */
+  longestSeconds: number;
+  /** Seconden per uur van de dag in Brussel, van 0 tot 23. */
+  hours: number[];
+  rhythm: AppStudyWrappedRhythm;
+  /** Je tijd na 22:00 (tot 4:00), en die van 4:00 tot 9:00. */
+  lateSeconds: number;
+  earlySeconds: number;
+  /** De vakken waar je het langst aan zat, hoogstens drie; leeg als je meeste tijd naar geen vak ging. */
+  subjects: { name: string; seconds: number }[];
+  /** Hoeveel gebouwen er af raakten en nog staan. */
+  built: number;
+  /** De nieuwste `STUDY_WRAPPED_BUILDS`, ook ruïnes, in de volgorde van de percelen; `startedAt` zegt welk er eerst stond. */
+  builds: AppStudyBuild[];
+  /** De grote bouwwerken waar je in deze blok aan werkte, zoals ze op het einde stonden. */
+  landmarks: AppStudyLandmark[];
+  theme: string;
+  look: AppStudyLook | null;
 };
 
 /** Wat het stoppen van een sessie oplevert: de uitkomst plus het verse overzicht. */

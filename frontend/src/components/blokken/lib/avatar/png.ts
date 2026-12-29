@@ -27,9 +27,10 @@ function crc32(bytes: Uint8Array, start: number, end: number): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function adler32(bytes: Uint8Array): number {
-  let a = 1;
-  let b = 0;
+/** De som waarmee zlib eindigt; `state` is de som tot nu toe (1 om te beginnen). */
+function adler32(bytes: Uint8Array, state = 1): number {
+  let a = state & 65535;
+  let b = state >>> 16;
   for (let i = 0; i < bytes.length; ) {
     const end = Math.min(bytes.length, i + 5552);
     for (; i < end; i++) {
@@ -105,44 +106,57 @@ for (let length = 3; length <= 258; length++) {
 /**
  * zlib met één blok vaste codes, en enkel herhalingen van de byte ervoor (afstand 1).
  * Meer hoeft niet: na de filters (zie `pngBytes`) is een vergroot beeld bijna enkel
- * nullen, en zo blijft het werk evenredig met het beeld, zonder te zoeken.
+ * nullen, en zo blijft het werk evenredig met het beeld, zonder te zoeken. Een groot beeld
+ * geef je in stukken (`add`), zodat de app ertussen kan ademen.
  */
-function zlib(data: Uint8Array): Uint8Array {
-  const bits = new Bits(Math.max(1024, data.length >>> 4));
-  bits.write(0x78, 8);
-  bits.write(0x01, 8);
-  bits.write(1, 1);
-  bits.write(1, 2);
-  const n = data.length;
-  let i = 0;
-  while (i < n) {
-    const byte = data[i];
-    bits.write(LIT_CODE[byte], LIT_BITS[byte]);
-    i += 1;
-    let run = 0;
-    while (i + run < n && run < 258 && data[i + run] === byte) run++;
-    while (run >= 3) {
-      const length = run;
-      const symbol = LEN_SYMBOL[length];
-      bits.write(LIT_CODE[symbol], LIT_BITS[symbol]);
-      if (LEN_EXTRA[length]) bits.write(LEN_VALUE[length], LEN_EXTRA[length]);
-      // Afstand 1: code 0 in vijf bits.
-      bits.write(0, 5);
-      i += length;
-      run = 0;
+export class RunZlib {
+  private readonly bits: Bits;
+  private sum = 1;
+  constructor(size: number) {
+    this.bits = new Bits(Math.max(1024, size));
+    this.bits.write(0x78, 8);
+    this.bits.write(0x01, 8);
+    this.bits.write(1, 1);
+    this.bits.write(1, 2);
+  }
+  add(data: Uint8Array) {
+    const { bits } = this;
+    this.sum = adler32(data, this.sum);
+    const n = data.length;
+    let i = 0;
+    while (i < n) {
+      const byte = data[i];
+      bits.write(LIT_CODE[byte], LIT_BITS[byte]);
+      i += 1;
+      let run = 0;
       while (i + run < n && run < 258 && data[i + run] === byte) run++;
+      while (run >= 3) {
+        const length = run;
+        const symbol = LEN_SYMBOL[length];
+        bits.write(LIT_CODE[symbol], LIT_BITS[symbol]);
+        if (LEN_EXTRA[length]) bits.write(LEN_VALUE[length], LEN_EXTRA[length]);
+        // Afstand 1: code 0 in vijf bits.
+        bits.write(0, 5);
+        i += length;
+        run = 0;
+        while (i + run < n && run < 258 && data[i + run] === byte) run++;
+      }
     }
   }
-  bits.write(LIT_CODE[256], LIT_BITS[256]);
-  const body = bits.finish();
-  const out = new Uint8Array(body.length + 4);
-  out.set(body);
-  const sum = adler32(data);
-  out[body.length] = sum >>> 24;
-  out[body.length + 1] = (sum >>> 16) & 255;
-  out[body.length + 2] = (sum >>> 8) & 255;
-  out[body.length + 3] = sum & 255;
-  return out;
+  finish(): Uint8Array {
+    this.bits.write(LIT_CODE[256], LIT_BITS[256]);
+    const body = this.bits.finish();
+    const out = new Uint8Array(body.length + 4);
+    out.set(body);
+    new DataView(out.buffer).setUint32(body.length, this.sum);
+    return out;
+  }
+}
+
+function zlib(data: Uint8Array): Uint8Array {
+  const out = new RunZlib(data.length >>> 4);
+  out.add(data);
+  return out.finish();
 }
 
 function chunk(type: string, data: Uint8Array): Uint8Array {
@@ -213,16 +227,21 @@ export function pngBytes(im: Picture, scale = 1): Uint8Array {
     }
     for (let k = 1; k < scale; k++) raw[row + k * stride] = 2;
   }
+  return pngFile(w, h, 6, zlib(raw));
+}
+
+/** Het bestand rond de gegevens. `kind`: 6 voor RGBA, 2 voor RGB. */
+export function pngFile(w: number, h: number, kind: 2 | 6, data: Uint8Array): Uint8Array {
   const ihdr = new Uint8Array(13);
   const view = new DataView(ihdr.buffer);
   view.setUint32(0, w);
   view.setUint32(4, h);
   ihdr[8] = 8;
-  ihdr[9] = 6;
+  ihdr[9] = kind;
   const parts = [
     new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk('IHDR', ihdr),
-    chunk('IDAT', zlib(raw)),
+    chunk('IDAT', data),
     chunk('IEND', new Uint8Array(0)),
   ];
   const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));

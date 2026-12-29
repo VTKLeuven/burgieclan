@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { isChristmas } from './kerst';
+import { useNewYear } from './nieuwjaar';
 import { PIXEL, SCHEMER } from './pixel';
 
 /**
@@ -76,7 +77,8 @@ export function useDarkness(): number {
       document.removeEventListener('visibilitychange', visible);
     };
   }, []);
-  return value;
+  // Het vuurwerk staat in een donkere lucht, ook nagespeeld op de middag of met een klok die fout staat.
+  return useNewYear().phase === 'off' ? value : 1;
 }
 
 /**
@@ -101,4 +103,4 @@ export function skyCss(day: string, night: string, dusk: number): string {
 
 /** De lucht achter een eiland op een pagina: op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
 export const islandSky = (dusk: number): string =>
-  skyCss(isChristmas() ? PIXEL.tiles.sky : 'var(--color-surface-muted)', 'var(--color-vtk-navy)', dusk);
+  skyCss(isChristmas() ? PIXEL.tiles.sky : 'var(--color-surface-muted)', PIXEL.navy, dusk);

@@ -14,6 +14,11 @@ use App\Repository\CourseRepository;
 use App\Repository\DocumentRepository;
 use App\Security\Voter\DocumentFileVoter;
 use App\Service\DocumentFileUrlGenerator;
+use App\Service\Exam\ExamRecall;
+use App\Service\Exam\ExamRecallRefused;
+use App\Service\Exam\ExamRecallText;
+use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
@@ -37,7 +42,9 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * - reading: courses, approved documents (plus the member's own ones under review, as on the
  *   site), the course evaluations (stars and comments), and a short-lived link to a file the
  *   member may open (DocumentFileVoter);
- * - one write: marking a course as a favourite, the same list as "My courses" on the site.
+ * - two writes: marking a course as a favourite, the same list as "My courses" on the site, and
+ *   adding the questions a member remembers to the reconstruction of an exam (ExamRecall), which
+ *   on the site everyone may edit too. Questions can only be added this way, never changed.
  *
  * Uploading, voting, comments and moderation stay on burgieclan.vtk.be; the app links there.
  *
@@ -47,6 +54,11 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  *     PUT    /api/vtk_app/courses/{id}/favorite   -> {"course": course}
  *     DELETE /api/vtk_app/courses/{id}/favorite   -> {"course": course}
  *     GET    /api/vtk_app/documents/{id}/file-url -> {"url": "...", "expiresInMinutes": 10}
+ *     GET    /api/vtk_app/courses/{id}/exam-questions?date=2027-01-11
+ *                                                 -> {"exam": {"id"}|null, "questions": [text...], "total": n}
+ *     POST   /api/vtk_app/courses/{id}/exam-questions  {"date", "questions": [text...]}
+ *                                                 -> {"exam": {"id"}, "added": n, "known": n}
+ *            409 {"code": "locked"}, 503 {"code": "unavailable"}: ask again later
  */
 #[IsGranted(User::ROLE_USER)]
 final class VtkAppController extends AbstractController
@@ -54,6 +66,12 @@ final class VtkAppController extends AbstractController
     /** Search needs a few characters: one letter matches half the catalogue. */
     private const MIN_QUERY = 2;
     private const SEARCH_LIMIT = 25;
+
+    /** What one student types after one exam. The app and vtk.be keep to the same numbers. */
+    private const MAX_QUESTIONS = 15;
+    private const MAX_QUESTION_LENGTH = 2000;
+    /** Remembered questions are for an exam that was just taken; vtk.be asks within a week. */
+    private const RECALL_DAYS = 30;
 
     public function __construct(
         private readonly CourseRepository $courses,
@@ -134,6 +152,68 @@ final class VtkAppController extends AbstractController
             'course' => $this->normalizeCourse($course, $user, $this->documents->countPublishedForCourses([$course])[$course->getId()] ?? 0),
             ]
         );
+    }
+
+    #[Route('/api/vtk_app/courses/{id}/exam-questions', name: 'api_vtk_app_exam_questions', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    public function examQuestions(int $id, Request $request, ExamRecall $recall): JsonResponse
+    {
+        $course = $this->courses->find($id);
+        if (null === $course) {
+            return self::notFound();
+        }
+        $payload = 'POST' === $request->getMethod() ? json_decode($request->getContent(), true) : $request->query->all();
+        $day = self::examDay(is_array($payload) ? $payload['date'] ?? null : null);
+        if (null === $day) {
+            return self::private(['detail' => 'Expected the day of a recent exam as "date".', 'code' => 'date'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
+            if ('GET' === $request->getMethod()) {
+                return self::private($recall->existing($course, $day));
+            }
+            $questions = self::recalledQuestions($payload['questions'] ?? null);
+            if ([] === $questions) {
+                return self::private(['detail' => 'Expected "questions": 1 to 15 texts.', 'code' => 'questions'], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+
+            return self::private($recall->add($this->user(), $course, $day, $questions));
+        } catch (ExamRecallRefused $refused) {
+            return self::private(['detail' => $refused->getMessage(), 'code' => $refused->reason], $refused->status);
+        }
+    }
+
+    /** The day of an exam that was taken at most RECALL_DAYS ago, in Belgian time. */
+    private static function examDay(mixed $date): ?DateTimeImmutable
+    {
+        if (!is_string($date) || 1 !== preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            return null;
+        }
+        $zone = new DateTimeZone('Europe/Brussels');
+        $day = DateTimeImmutable::createFromFormat('!Y-m-d', $date, $zone);
+        $today = new DateTimeImmutable('today', $zone);
+        if (false === $day || $day->format('Y-m-d') !== $date || $day > $today || $day < $today->modify('-' . self::RECALL_DAYS . ' days')) {
+            return null;
+        }
+
+        return $day;
+    }
+
+    /** @return list<string> empty when anything about them is off */
+    private static function recalledQuestions(mixed $questions): array
+    {
+        if (!is_array($questions) || count($questions) > self::MAX_QUESTIONS) {
+            return [];
+        }
+        $texts = [];
+        foreach ($questions as $question) {
+            $text = is_string($question) ? ExamRecallText::clean($question) : '';
+            if ('' === $text || mb_strlen($text) > self::MAX_QUESTION_LENGTH) {
+                return [];
+            }
+            $texts[] = $text;
+        }
+
+        return $texts;
     }
 
     #[Route('/api/vtk_app/documents/{id}/file-url', name: 'api_vtk_app_document_file', requirements: ['id' => '\d+'], methods: ['GET'])]

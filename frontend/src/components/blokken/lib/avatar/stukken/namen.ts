@@ -11,8 +11,8 @@ export type Naam = {
   hint?: [string, string];
   /** Bij een stuk met meer versies (`STUDY_LOOK_VARIANTS`): hoe de versie heet die `nl` en `en` zelf is. */
   versie?: [string, string];
-  /** In bakstenen; 0 is gratis. */
-  prijs: number;
+  /** In bakstenen; 0 is gratis. `'nieuwjaar'`: niet te koop, voor wie om middernacht zat te blokken. */
+  prijs: number | 'nieuwjaar';
   /** Enkel bij een extra: waar het zit. Twee extra's op dezelfde plaats kan niet. */
   plaats?: string;
 };
