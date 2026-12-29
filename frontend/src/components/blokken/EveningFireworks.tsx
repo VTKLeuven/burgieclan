@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { canvasImage, useCanvas, type IslandClock } from './Island';
-import { secondsLeft, type NewYear } from './lib/oudjaar';
+import type { NewYear } from './lib/oudjaar';
 import { PIXEL } from './lib/pixel';
 
 /**
@@ -42,7 +42,7 @@ type Shot = [at: number, x: number, y: number, kind: Kind, size?: number];
 type Show = { loop: number; year: number | null; shots: Shot[] };
 
 /** Every show goes round: the last spark is out before it starts again. */
-const SHOWS: Record<'avond' | 'middernacht' | 'nieuwjaar', Show> = {
+const SHOWS: Record<'avond' | 'nieuwjaar', Show> = {
     // A rocket now and then.
     avond: {
         loop: 17,
@@ -51,24 +51,6 @@ const SHOWS: Record<'avond' | 'middernacht' | 'nieuwjaar', Show> = {
             [1.4, 0.3, 0.42, 'rood'],
             [6.8, 0.7, 0.34, 'goud'],
             [12.6, 0.48, 0.5, 'blauw'],
-        ],
-    },
-    middernacht: {
-        loop: 16,
-        year: 1,
-        shots: [
-            [2.1, 0.22, 0.82, 'rood'],
-            [2.7, 0.78, 0.8, 'groen'],
-            [3.9, 0.5, 0.84, 'blauw'],
-            [5.9, 0.26, 0.36, 'goud', 1.15],
-            [6.6, 0.74, 0.42, 'paars'],
-            [7.8, 0.48, 0.3, 'rood', 1.2],
-            [8.9, 0.2, 0.66, 'groen'],
-            [9.4, 0.8, 0.62, 'goud'],
-            [10.6, 0.5, 0.48, 'hart', 1.1],
-            [11.6, 0.24, 0.34, 'blauw'],
-            [12.1, 0.76, 0.36, 'rood'],
-            [12.7, 0.5, 0.62, 'paars', 1.2],
         ],
     },
     nieuwjaar: {
@@ -89,8 +71,8 @@ const sheet = (name: string | number) => `/images/blokken/vuurwerk-${name}.png`;
 
 export function EveningFireworks({ newYear, clock, still, width, height }: { newYear: NewYear; clock: IslandClock; still: boolean; width: number; height: number }) {
     const { phase, year } = newYear;
-    if (phase === 'aftellen') return <Countdown width={width} />;
-    // Another show starts at its beginning: at midnight the year is there at once.
+    // The countdown and the half hour after midnight are `Fireworks.tsx`.
+    if (phase !== 'avond' && phase !== 'nieuwjaar') return null;
     return <Sky key={phase} show={SHOWS[phase]} year={year} clock={clock} still={still} width={width} height={height} />;
 }
 
@@ -169,39 +151,3 @@ function Sky({ show, year, clock, still, width, height }: { show: Show; year: nu
     return <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute top-0 left-0" style={{ width, height, zIndex: SKY }} />;
 }
 
-/** The last ten seconds of the year, in large digits above the city. */
-function Countdown({ width }: { width: number }) {
-    const [left, setLeft] = useState(secondsLeft);
-    useEffect(() => {
-        let timer: ReturnType<typeof setTimeout>;
-        const tick = () => {
-            setLeft(secondsLeft());
-            timer = setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
-        };
-        timer = setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
-        return () => clearTimeout(timer);
-    }, []);
-    const w = width * 0.3;
-    const h = (w * DIGIT.h) / DIGIT.w;
-    return (
-        <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 flex justify-center"
-            style={{ top: 0.42 * width * FIREWORK_SKY - (h * DIGIT.y) / DIGIT.h, height: h, zIndex: SKY }}
-        >
-            {[...String(left)].map((digit, index) => (
-                <span
-                    key={index}
-                    style={{
-                        width: w,
-                        height: h,
-                        backgroundImage: `url(${sheet(digit)})`,
-                        backgroundSize: `${w * COLS}px ${h * ROWS}px`,
-                        backgroundPosition: `${-(DIGIT_FULL % COLS) * w}px ${-Math.floor(DIGIT_FULL / COLS) * h}px`,
-                        imageRendering: 'pixelated',
-                    }}
-                />
-            ))}
-        </div>
-    );
-}

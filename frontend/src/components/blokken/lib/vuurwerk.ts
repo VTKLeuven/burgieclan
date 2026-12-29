@@ -49,17 +49,63 @@ export function phaseAt(now: number, at: number): { phase: NewYearPhase; next: n
   return { phase: 'off', next: Infinity };
 }
 
-// ── De bladen (`scripts/blokken/middernacht.py`) ────────────────────────────────
+// ── De bladen ───────────────────────────────────────────────────────────────
 
-/** Een knal: zoveel pixels is een beeld, waar hij openspat, en hoe de beelden op het blad liggen. */
-export const BURST = { w: 64, h: 78, middle: 30, columns: 7, frames: 28, fps: 14 } as const;
-export const BURST_SECONDS = BURST.frames / BURST.fps;
-/** Een cijfer: elke rij van het blad is er een. Beeld 0 tot 5 vormt het zich, tot 9 staat het, dan valt het. */
-export const DIGIT = { w: 18, h: 26, step: 13, frames: 16, fps: 14, hold: 6, fall: 10 } as const;
+/**
+ * Een blad met beelden van een knal: zoveel pixels is een beeld, waar hij openspat (`middle`, van boven),
+ * hoe de beelden liggen, hoelang hij duurt, en hoe hard het blad vertraagt (`ease`, 1 is gelijkmatig).
+ */
+export type BurstSheet = { w: number; h: number; middle: number; columns: number; frames: number; life: number; ease: number; scale: number };
+
+/** `scripts/blokken/middernacht.py`. */
+const NIGHT: BurstSheet = { w: 64, h: 78, middle: 30, columns: 7, frames: 28, life: 2, ease: 1, scale: 1 };
+/** `scripts/blokken/vuurwerk.py`: de knallen van de avond en 1 januari, die hier meedoen. */
+const EVENING: BurstSheet = { w: 80, h: 100, middle: 40, columns: 6, frames: 24, life: 2.2, ease: 1.5, scale: 0.88 };
 
 /** De bladen, in de volgorde van `SLOTS`. */
-export const BURST_KINDS = ['goud', 'blauw', 'rood', 'wilg', 'ring', 'groen'] as const;
+export const BURST_KINDS = ['goud', 'blauw', 'rood', 'wilg', 'ring', 'groen', 'paars', 'hart'] as const;
 export type BurstKind = (typeof BURST_KINDS)[number];
+export const BURST_SHEETS: readonly BurstSheet[] = [NIGHT, NIGHT, NIGHT, NIGHT, NIGHT, NIGHT, EVENING, { ...EVENING, life: 2.4 }];
+
+/** Welk beeld een knal van `age` seconden toont. */
+export function burstFrame(sheet: BurstSheet, age: number): number {
+  'worklet';
+  const share = Math.min(1, Math.max(0, age / sheet.life));
+  return Math.min(sheet.frames - 1, Math.floor(sheet.frames * Math.pow(share, 1 / sheet.ease)));
+}
+
+// ── Het aftellen en het jaar ────────────────────────────────────────────────
+
+/** Een cijfer van `scripts/blokken/vuurwerk.py`: een beeld, zijn midden, en de indeling van het blad. */
+export const DIGIT = { w: 28, h: 44, x: 14, y: 19, columns: 6, frames: 24, life: 4.6, ease: 1.5 } as const;
+/** Op dit beeld staat een cijfer er helemaal. */
+export const DIGIT_FULL = 9;
+
+// Dit staat boven de show: een worklet kan enkel aan wat erboven staat, anders crasht de app bij het laden.
+
+/** Het jaar komt net na de eerste knallen; de eerste minuut om de zestien seconden, daarna elke minuut. */
+const YEAR_FROM = 1.3;
+
+/** Hoelang het jaar er al hangt, in seconden, of -1 wanneer het er niet staat. */
+export function yearAge(t: number): number {
+  'worklet';
+  if (t < YEAR_FROM || t > SHOW_SECONDS) return -1;
+  const at = t < 60 + YEAR_FROM ? (t - YEAR_FROM) % 16 : (t - 60 - YEAR_FROM) % 60;
+  return at < DIGIT.life ? at : -1;
+}
+
+/** Het beeld van een cijfer van `age` seconden, of -1 voor geen. */
+export function digitFrame(age: number): number {
+  'worklet';
+  if (age < 0 || age >= DIGIT.life) return -1;
+  return Math.min(DIGIT.frames - 1, Math.floor(DIGIT.frames * Math.pow(age / DIGIT.life, 1 / DIGIT.ease)));
+}
+
+/** Het cijfer van het aftellen (10 tot 1), of 0 voor en erna. */
+export function countdownAt(t: number): number {
+  'worklet';
+  return t >= 0 || t < -COUNTDOWN ? 0 : Math.ceil(-t);
+}
 
 // ── De show ─────────────────────────────────────────────────────────────────
 
@@ -78,7 +124,8 @@ export const SLOTS: readonly { kind: number; every: number; from: number }[] = [
   { kind: 3, every: 5.9, from: 1.9 },
   { kind: 4, every: 5.3, from: 1.1 },
   { kind: 5, every: 5.1, from: 2.8 },
-  { kind: 0, every: 6.7, from: 3.5 },
+  { kind: 6, every: 6.7, from: 3.5 },
+  { kind: 7, every: 13.7, from: 7.4 },
 ];
 
 /** Altijd hetzelfde getal tussen 0 en 1 voor hetzelfde zaadje, op elk toestel. */
@@ -108,20 +155,20 @@ export type Shot = { on: boolean; age: number; x: number; y: number; size: numbe
  */
 export function shotAt(slot: number, t: number): Shot {
   'worklet';
-  const { every, from } = SLOTS[slot];
+  const { every, from, kind } = SLOTS[slot];
   const turn = Math.floor((t + RISE_SECONDS - from) / every);
   const burst = from + turn * every;
   const seed = slot * 101 + turn * 7;
   const age = t - burst;
-  const on = turn >= 0 && burst < SHOW_SECONDS && age < BURST_SECONDS && dice(seed) < density(burst);
-  // Zeven banen naast elkaar, en om beurten een andere: zo ontploffen er geen twee op elkaar.
+  const on = turn >= 0 && burst < SHOW_SECONDS && age < BURST_SHEETS[kind].life && dice(seed) < density(burst);
+  // Zoveel banen als plaatsen, naast elkaar, en om beurten een andere: zo ontploffen er geen twee op elkaar.
   const lane = (slot * 3 + turn * 2) % SLOTS.length;
   return {
     on,
     age,
     x: (lane + 0.5 + (dice(seed + 1) - 0.5) * 0.7) / SLOTS.length,
-    // Zolang het jaar er voor het eerst staat, blijven de knallen eronder.
-    y: turn === 0 && slot < 3 ? 0.3 + slot * 0.18 : burst < 8 ? 0.55 + dice(seed + 2) * 0.45 : dice(seed + 2),
+    // Zolang het jaar er staat, blijven de knallen eronder.
+    y: turn === 0 && slot < 3 ? 0.3 + slot * 0.18 : yearAge(burst + 0.6) >= 0 ? 0.55 + dice(seed + 2) * 0.45 : dice(seed + 2),
     size: 0.82 + dice(seed + 3) * 0.4,
     from: (dice(seed + 4) - 0.5) * 0.16,
   };
@@ -151,41 +198,6 @@ export function flashAt(t: number): number {
     if (first) light = Math.max(light, (1 - age / FLASH_SECONDS) * size);
   }
   return Math.min(1, light);
-}
-
-// ── Het aftellen en het jaar ────────────────────────────────────────────────
-
-/** Het jaar komt net na de eerste knallen, en daarna om de vijf minuten. */
-const YEAR_EVERY = 300;
-const YEAR_FROM = 1.3;
-export const YEAR_SECONDS = 6.5;
-
-/** Welk beeld van het cijferblad het jaar nu toont, of -1 voor geen. */
-export function yearFrame(t: number): number {
-  'worklet';
-  if (t < YEAR_FROM || t > SHOW_SECONDS) return -1;
-  const at = (t - YEAR_FROM) % YEAR_EVERY;
-  if (at >= YEAR_SECONDS) return -1;
-  const forming = Math.floor(at * DIGIT.fps);
-  if (forming < DIGIT.hold) return forming;
-  const falling = Math.floor((at - YEAR_SECONDS) * DIGIT.fps) + DIGIT.frames;
-  if (falling >= DIGIT.fall) return falling;
-  return DIGIT.hold + (Math.floor(at * 5) % (DIGIT.fall - DIGIT.hold));
-}
-
-/** Het cijfer van het aftellen (10 tot 1), of 0 voor en erna. */
-export function countdownAt(t: number): number {
-  'worklet';
-  return t >= 0 || t < -COUNTDOWN ? 0 : Math.ceil(-t);
-}
-
-/** Welk beeld van dat cijfer: het vormt zich snel en valt voor het volgende komt. */
-export function countdownFrame(t: number): number {
-  'worklet';
-  const at = t - Math.floor(t);
-  if (at < 0.24) return Math.min(DIGIT.hold - 1, Math.floor((at / 0.24) * DIGIT.hold));
-  if (at > 0.72) return Math.min(DIGIT.frames - 1, DIGIT.fall + Math.floor(((at - 0.72) / 0.28) * (DIGIT.frames - DIGIT.fall)));
-  return DIGIT.hold + (Math.floor(at * 6) % (DIGIT.fall - DIGIT.hold));
 }
 
 /** Voor wie minder beweging vraagt: een stil beeld met een paar knallen die net open staan. */

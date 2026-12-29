@@ -5,23 +5,26 @@ import { canvasImage, type IslandClock } from './Island';
 import type { NewYearMoment } from './lib/nieuwjaar';
 import { PIXEL } from './lib/pixel';
 import {
-    BURST,
     BURST_KINDS,
+    BURST_SHEETS,
     DIGIT,
+    DIGIT_FULL,
     RISE_SECONDS,
     SLOTS,
     STILL_SHOTS,
     countdownAt,
-    countdownFrame,
+    burstFrame,
+    digitFrame,
     flashAt,
     shotAt,
-    yearFrame,
+    yearAge,
 } from './lib/vuurwerk';
 
 /**
  * The fireworks of New Year's Eve, in the sky above every island (`Island.tsx`) and above the building
  * site (`StartPage.tsx`): the last ten seconds count down, at midnight three rockets burst together, and
- * then the new year stands there in sparks. Half an hour long, in waves. Ported from `Middernacht.tsx` in
+ * then the new year stands there in sparks. The countdown and the year use the digits of the evening
+ * (`EveningFireworks.tsx`), and its purple burst and heart join in. Half an hour long, in waves. Ported from `Middernacht.tsx` in
  * vtk-app, here on one canvas; what hangs where at which second is `lib/vuurwerk.ts`, the same file.
  *
  * The canvas counts in pixels of the drawing (`SHARP` of its own per pixel) and the browser enlarges it,
@@ -29,8 +32,9 @@ import {
  * still picture, without the countdown.
  */
 const SHARP = 3;
-const SHEETS = BURST_KINDS.map((kind) => `/images/blokken/middernacht-${kind}.png`);
-const DIGITS = '/images/blokken/middernacht-cijfers.png';
+// The last two are bursts of the evening.
+const SHEETS = BURST_KINDS.map((kind) => `/images/blokken/${kind === 'paars' || kind === 'hart' ? 'vuurwerk' : 'middernacht'}-${kind}.png`);
+const DIGITS = Array.from({ length: 10 }, (_, digit) => `/images/blokken/vuurwerk-${digit}.png`);
 /** The rocket: a white head with a tail that fades, each part so many pixels long. */
 const TAIL = [
     { color: PIXEL.white, opacity: 1, long: 2 },
@@ -92,7 +96,7 @@ export function Fireworks({
         };
         const stop = clock.listen(paint);
         // A still picture is drawn once, so again when a sheet has come in.
-        const pending = [...SHEETS, DIGITS].map(canvasImage).filter((image) => !image.complete);
+        const pending = [...SHEETS, ...DIGITS].map(canvasImage).filter((image) => !image.complete);
         pending.forEach((image) => image.addEventListener('load', paint));
         return () => {
             stop();
@@ -112,45 +116,60 @@ export function Fireworks({
 
 /** The middle of a burst: with room for half its width left, right and above. */
 function centre(x: number, y: number, size: number, w: number, sky: number) {
-    const reach = Math.min(BURST.middle * size, w * 0.3);
+    const reach = Math.min(BURST_SHEETS[0].middle * size, w * 0.3);
     const side = Math.min(reach * 0.8, w * 0.24);
     const top = Math.min(reach, sky * 0.6);
     return { cx: side + x * (w - 2 * side), cy: top + y * Math.max(0, sky - top) };
 }
 
 function drawBurst(context: CanvasRenderingContext2D, kind: number, frame: number, cx: number, cy: number, size: number) {
-    const sheet = canvasImage(SHEETS[kind]);
-    if (!sheet.complete || sheet.naturalWidth === 0) return;
-    const fw = sheet.naturalWidth / BURST.columns;
-    const fh = (fw * BURST.h) / BURST.w;
+    const image = canvasImage(SHEETS[kind]);
+    if (!image.complete || image.naturalWidth === 0) return;
+    const sheet = BURST_SHEETS[kind];
+    const fw = image.naturalWidth / sheet.columns;
+    const fh = image.naturalHeight / (sheet.frames / sheet.columns);
+    const dot = size * sheet.scale;
     context.drawImage(
-        sheet,
-        (frame % BURST.columns) * fw,
-        Math.floor(frame / BURST.columns) * fh,
+        image,
+        (frame % sheet.columns) * fw,
+        Math.floor(frame / sheet.columns) * fh,
         fw,
         fh,
-        cx - (BURST.w * size) / 2,
-        cy - BURST.middle * size,
-        BURST.w * size,
-        BURST.h * size,
+        cx - (sheet.w * dot) / 2,
+        cy - sheet.middle * dot,
+        sheet.w * dot,
+        sheet.h * dot,
     );
 }
 
-function drawDigit(context: CanvasRenderingContext2D, digit: number, frame: number, x: number, y: number, size: number) {
-    const sheet = canvasImage(DIGITS);
-    if (!sheet.complete || sheet.naturalWidth === 0) return;
-    const fw = sheet.naturalWidth / DIGIT.frames;
-    const fh = sheet.naturalHeight / 10;
-    context.drawImage(sheet, frame * fw, digit * fh, fw, fh, x, y, DIGIT.w * size, DIGIT.h * size);
+/** How wide the image of a digit is: a share of the sky, and never so large that it sticks out at the top. */
+const digitWidth = (share: number, w: number, text: number) => Math.min(w * share, 170 * share, text * 1.3);
+
+/** A digit of sparks; `x` and `y` are where its middle stands. */
+function drawDigit(context: CanvasRenderingContext2D, digit: number, frame: number, x: number, y: number, width: number) {
+    const image = canvasImage(DIGITS[digit]);
+    if (frame < 0 || !image.complete || image.naturalWidth === 0) return;
+    const fw = image.naturalWidth / DIGIT.columns;
+    const fh = image.naturalHeight / (DIGIT.frames / DIGIT.columns);
+    const pixel = width / DIGIT.w;
+    context.drawImage(
+        image,
+        (frame % DIGIT.columns) * fw,
+        Math.floor(frame / DIGIT.columns) * fh,
+        fw,
+        fh,
+        x - DIGIT.x * pixel,
+        y - DIGIT.y * pixel,
+        width,
+        DIGIT.h * pixel,
+    );
 }
 
 function drawYear(context: CanvasRenderingContext2D, w: number, text: number, year: number, frameOf: (at: number) => number) {
-    const size = 1.5;
+    const size = digitWidth(0.21, w, text);
     const digits = String(year).split('').map(Number);
-    const left = Math.round((w - (DIGIT.step * (digits.length - 1) + DIGIT.w) * size) / 2);
     digits.forEach((digit, at) => {
-        const frame = frameOf(at);
-        if (frame >= 0) drawDigit(context, digit, frame, left + at * DIGIT.step * size, text - (DIGIT.h * size) / 2, size);
+        drawDigit(context, digit, frameOf(at), w / 2 + (at - (digits.length - 1) / 2) * size * 1.07, text, size);
     });
 }
 
@@ -158,9 +177,10 @@ function drawShow(context: CanvasRenderingContext2D, w: number, sky: number, flo
     for (let slot = 0; slot < SLOTS.length; slot += 1) {
         const shot = shotAt(slot, t);
         if (!shot.on) continue;
-        const { cx, cy } = centre(shot.x, shot.y, shot.size, w, sky);
+        const { kind } = SLOTS[slot];
+        const { cx, cy } = centre(shot.x, shot.y, shot.size * BURST_SHEETS[kind].scale, w, sky);
         if (shot.age >= 0) {
-            drawBurst(context, SLOTS[slot].kind, Math.min(BURST.frames - 1, Math.floor(shot.age * BURST.fps)), cx, cy, shot.size);
+            drawBurst(context, kind, burstFrame(BURST_SHEETS[kind], shot.age), cx, cy, shot.size);
             continue;
         }
         // Fast away and slow at the top, with a little wobble.
@@ -177,15 +197,16 @@ function drawShow(context: CanvasRenderingContext2D, w: number, sky: number, flo
         context.globalAlpha = 1;
     }
     // From left to right, each a fraction later.
-    drawYear(context, w, text, year, (at) => yearFrame(t - at * 0.12));
+    drawYear(context, w, text, year, (at) => digitFrame(yearAge(t - at * 0.14)));
     const count = countdownAt(t);
     if (count === 0) return;
-    const size = 2;
-    const digits = count >= 10 ? [1, count - 10] : [count];
-    digits.forEach((digit, at) => {
-        const shift = digits.length > 1 ? (at - 0.5) * DIGIT.step * size : 0;
-        drawDigit(context, digit, countdownFrame(t), Math.round((w - DIGIT.w * size) / 2 + shift), text - (DIGIT.h * size) / 2, size);
-    });
+    const size = digitWidth(0.3, w, text);
+    if (count >= 10) {
+        drawDigit(context, 1, DIGIT_FULL, w / 2 - size / 2, text, size);
+        drawDigit(context, 0, DIGIT_FULL, w / 2 + size / 2, text, size);
+    } else {
+        drawDigit(context, count, DIGIT_FULL, w / 2, text, size);
+    }
 }
 
 function drawStill(context: CanvasRenderingContext2D, w: number, sky: number, text: number, moment: NewYearMoment) {
@@ -195,7 +216,7 @@ function drawStill(context: CanvasRenderingContext2D, w: number, sky: number, te
         const { cx, cy } = centre(x, y, size, w, sky);
         drawBurst(context, kind, frame, cx, cy, size);
     }
-    drawYear(context, w, text, moment.year, () => DIGIT.hold);
+    drawYear(context, w, text, moment.year, () => DIGIT_FULL);
 }
 
 /** The light of a fresh burst on what stands below: `children` is the same picture by day. */

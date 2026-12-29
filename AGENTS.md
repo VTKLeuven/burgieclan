@@ -172,7 +172,8 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   from `lockRequiredFrom`) is not earned here, and the pages say so.
   Blokken for Mac, Windows and Linux can: a card on top of `/blokken` (`DesktopApp.tsx`) links to the newest release of
   VTKLeuven/blokken-app, whose file names never change, so a new version needs no change here.
-  **New Year's Eve** (28 December 2026): from 0:00 to 0:30 in Brussels there are fireworks over every island and the building
+  **New Year's Eve** (28 December 2026): the evening has a rocket now and then until the countdown, and all of 1 January has its own show (`EveningFireworks.tsx`, `lib/oudjaar.ts`). The countdown, and
+  from 0:00 to 0:30 in Brussels there are fireworks over every island and the building
   site (`Fireworks.tsx`, `lib/nieuwjaar.ts`; what hangs in the sky when is `lib/vuurwerk.ts`, a synced copy), by the clock of
   vtk.be, and whoever studies at midnight gets a hat (`NewYearGift.tsx`; vtk.be decides, `gift` in the overview). Replay it
   with `localStorage['blokken.vuurwerk'] = Date.now() + 30000` and a reload; nothing is saved then.

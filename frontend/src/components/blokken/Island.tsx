@@ -406,7 +406,8 @@ function LoadedIsland({
                         clock={clock}
                     />
                 ))}
-                {evening && !fireworks ? <EveningFireworks newYear={evening} clock={clock} still={still} width={width} height={height} /> : null}
+                {/* The single rockets of the evening go on until the countdown, also in the last minute. */}
+                {evening && (!fireworks || evening.phase === 'avond') ? <EveningFireworks newYear={evening} clock={clock} still={still} width={width} height={height} /> : null}
                 {flight && sky ? <Kerstman flight={flight} sky={sky} look={look} still={still} clock={clock} /> : null}
             </div>
             {/* On top of everything, or a building in front would catch the click. A click on the hall opens the event. */}
