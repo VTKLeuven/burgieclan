@@ -15,6 +15,7 @@ import { setBlokLanguage, t } from './lib/lang';
 import { loadSprites, spritesReady } from './lib/sprites';
 import { useBlokkenSeed } from './useAvailable';
 import type { AppStudyOverview } from './lib/vtkContract';
+import { partName, STATS_PARTS } from './stats';
 
 /**
  * Blokken: "Samen blokken" of the VTK app, in the browser (December 2026). The same city, groups,
@@ -68,9 +69,11 @@ function placeOf(path: string): { place: Place; groupId: string | null; sub: str
             member: third === 'lid' && fourth ? decodeURIComponent(fourth) : null,
         };
     }
-    if (first === 'leuven' || first === 'plakboek' || first === 'boeket' || first === 'statistieken' || first === 'verzameling' || first === 'winkel' || first === 'figuur' || first === 'tekenen') {
+    if (first === 'leuven' || first === 'plakboek' || first === 'boeket' || first === 'verzameling' || first === 'winkel' || first === 'figuur' || first === 'tekenen') {
         return { place: first, groupId: null, sub: null, member: null };
     }
+    // With what is behind a tile of Statistics, if one is open.
+    if (first === 'statistieken') return { place: first, groupId: null, sub: second ?? null, member: null };
     // Not one of the tabs: a page for one exam.
     if (first === 'examenvragen') return { place: first, groupId: null, sub: 'examen', member: null };
     return { place: 'start', groupId: null, sub: null, member: null };
@@ -247,6 +250,9 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
         crumbs.push({ label: names.winkel, href: '/blokken/winkel' }, { label: names[place] });
     } else if (place === 'plakboek' || place === 'boeket') {
         crumbs.push({ label: names.leuven, href: '/blokken/leuven' }, { label: names[place] });
+    } else if (place === 'statistieken' && sub) {
+        const part = STATS_PARTS.find((entry) => entry === sub) ?? 'vakken';
+        crumbs.push({ label: names.statistieken, href: '/blokken/statistieken' }, { label: partName(part) });
     } else if (place !== 'start') {
         crumbs.push({ label: names[place] });
     }
