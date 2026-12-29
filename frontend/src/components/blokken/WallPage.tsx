@@ -10,9 +10,10 @@ import { useWidth } from './Island';
 import { nextPixelText, WallImage } from './Wall';
 import { t } from './lib/lang';
 import { PLASTER } from './lib/muur';
-import { STUDY_DRAWING_PALETTE, STUDY_WALL_BATCH, type AppStudyWall, type AppStudyWallPixel } from './lib/vtkContract';
+import { STUDY_DRAWING_PALETTE, STUDY_WALL_BATCH, STUDY_WALL_PIXEL_SECONDS, type AppStudyWall, type AppStudyWallPixel } from './lib/vtkContract';
 
 /** The part you draw in is this many pixels wide and high. */
+const PIXEL_MINUTES = STUDY_WALL_PIXEL_SECONDS / 60;
 const VIEW = 25;
 /** As long as the wall is open, you see what the others draw. */
 const REFRESH_MS = 15_000;
@@ -287,7 +288,11 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
             <div className="flex min-h-12 items-center gap-2 self-start lg:col-start-2">
                 <div className="grid min-w-0 flex-1 gap-0.5" aria-live="polite">
                     <span className="text-body font-semibold text-fg">{left === 1 ? t('Nog 1 pixel', '1 pixel left') : t(`Nog ${left} pixels`, `${left} pixels left`)}</span>
-                    {left === 0 && pending.size === 0 ? <span className="text-small text-fg-muted">{nextPixelText(wall)}</span> : null}
+                    <span className="text-small text-fg-muted">
+                        {left === 0 && pending.size === 0
+                            ? nextPixelText(wall)
+                            : t(`Je krijgt een pixel voor elke ${PIXEL_MINUTES} minuten dat je studeert.`, `You get a pixel for every ${PIXEL_MINUTES} minutes you study.`)}
+                    </span>
                 </div>
                 {pending.size > 0 ? (
                     <button type="button" className="vtk-button vtk-button-primary" disabled={busy} onClick={save}>

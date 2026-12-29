@@ -234,7 +234,7 @@ export const takeRuinCart = (groupId: string, userId: string, buildId: string) =
 /** Who in the group has rubble you can help clear. */
 export const fetchStudyGroupRuins = (groupId: string) => call<AppStudyGroupRuins>('GET', `/groepen/${encodeURIComponent(groupId)}/puin`);
 
-/** The wall a group draws together, a pixel per quarter of an hour of studying (29 December 2026). */
+/** The wall a group draws together, a pixel per ten minutes of studying (29 December 2026). */
 export const fetchStudyWall = (groupId: string) => call<AppStudyWall>('GET', `/groepen/${encodeURIComponent(groupId)}/muur`);
 export const paintStudyWall = (groupId: string, pixels: AppStudyWallPixel[]) =>
     call<AppStudyWall>('POST', `/groepen/${encodeURIComponent(groupId)}/muur`, { pixels });
