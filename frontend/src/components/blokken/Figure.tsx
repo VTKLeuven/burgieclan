@@ -7,6 +7,7 @@ import { useReducedMotion } from './Island';
 import { IslandViewer } from './IslandViewer';
 import { drawingUri } from './lib/avatar/drawing';
 import { useFigureImage, useGroupPhoto, type GroupPhoto } from './lib/avatar/render';
+import './lib/groupPhoto';
 import { t } from './lib/lang';
 import { PIXEL } from './lib/pixel';
 import type { AppStudyLook } from './lib/vtkContract';

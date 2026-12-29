@@ -2,7 +2,7 @@
 
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fetchStudyGroupExams, useBlokResource } from './api';
 import { Pixel } from './Art';
 import { useBlokken } from './BlokkenShell';
@@ -10,6 +10,7 @@ import { examPeriodMonth, GroupExams } from './Exams';
 import { GroupPhotoTile } from './Figure';
 import { islandLabel, Missing, type GroupIsland, type IslandView } from './GroupIsland';
 import { Island, useWidth } from './Island';
+import { Name, Picture, PICTURE, tile } from './Tile';
 import { pngUri } from './lib/avatar/png';
 import { islandSky } from './lib/daylight';
 import { CALENDAR_WALL, calendarPicture, type CalendarMark } from './lib/kalender';
@@ -17,10 +18,6 @@ import { intlLocale, t } from './lib/lang';
 import { PLASTER, useDrawn, useWallUri, type WallDrawing } from './lib/muur';
 import { PIXEL } from './lib/pixel';
 import type { AppStudyGroup } from './lib/vtkContract';
-
-/** The same height in every tile, so the four line up. */
-const PICTURE = 116;
-const tile = 'vtk-card flex w-full min-w-0 cursor-pointer flex-col gap-2.5 p-2.5! text-left transition-colors hover:bg-surface-hover';
 
 /**
  * Next to the leaderboard of a group (29 December 2026): its exams, island, wall and photo as four tiles, each
@@ -59,20 +56,6 @@ export function GroupTiles({ group, island, view, onMakeFigure }: { group: AppSt
                 )}
             </GroupPhotoTile>
         </div>
-    );
-}
-
-const Name = ({ children }: { children: ReactNode }) => <span className="block truncate px-1 text-body font-semibold text-page-title">{children}</span>;
-
-function Picture({ fill, className, children }: { fill?: string; className?: string; children: ReactNode }) {
-    return (
-        <span
-            aria-hidden="true"
-            className={cn('pointer-events-none relative flex w-full items-center justify-center overflow-hidden rounded-xl bg-surface-muted', className)}
-            style={{ height: PICTURE, background: fill }}
-        >
-            {children}
-        </span>
     );
 }
 

@@ -11,7 +11,7 @@
 #   vtk-app/assets/blokken/*.png         -> public/images/blokken/
 #   vtk-app/src/blokken/vuurwerk.ts      -> src/components/blokken/lib/vuurwerk.ts  (what hangs in the sky
 #                                           on New Year's Eve, second by second)
-#   vtk-app/src/avatar/{voxel,png,render,drawing,mini}.ts -> src/components/blokken/lib/avatar/
+#   vtk-app/src/avatar/{voxel,png,photo,render,drawing,mini}.ts -> src/components/blokken/lib/avatar/
 #                                           (your figure, your drawing and your figure walking on
 #                                           the island)
 #   vtk-app/src/blokken/{boeket.json,boeket.ts,muur.ts} -> src/components/blokken/lib/
@@ -90,7 +90,7 @@ copy "$app/src/blokken/podium.json" "$here/public/images/blokken/podium.json"
 copy "$app/src/blokken/status.json" "$here/public/images/blokken/status.json"
 copy "$app/src/blokken/vuurwerk.ts" "$here/src/components/blokken/lib/vuurwerk.ts"
 mkdir -p "$here/src/components/blokken/lib/avatar"
-for ts in voxel png render drawing mini; do
+for ts in voxel png photo render drawing mini; do
     copy_ts "$app/src/avatar/$ts.ts" "$here/src/components/blokken/lib/avatar/$ts.ts"
 done
 copy "$app/src/blokken/boeket.json" "$here/src/components/blokken/lib/boeket.json"
