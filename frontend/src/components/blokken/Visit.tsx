@@ -123,13 +123,29 @@ const asMember = (from: AppStudyNote['from']): AppStudyMemberState => ({
 const INDENT = 60;
 
 /** One thing someone left: who, what and where, the note itself when you may read it, and its buttons. A click on the row shows the full name. */
-export function NoteRow({ note, building, onVisit, onRemove }: { note: AppStudyNote; building: string | null; onVisit?: () => void; onRemove?: () => void }) {
+export function NoteRow({
+    note,
+    building,
+    fresh = false,
+    onVisit,
+    onRemove,
+}: {
+    note: AppStudyNote;
+    building: string | null;
+    /** You have not seen it yet: a yellow word next to it. */
+    fresh?: boolean;
+    onVisit?: () => void;
+    onRemove?: () => void;
+}) {
     return (
         <li className="vtk-list-row flex-col items-stretch gap-1">
             <WhoRow people={[{ ...note.from, member: asMember(note.from) }]} className="gap-3" inset={INDENT}>
                 {note.kind === 'bloem' && note.flower ? <FlowerTile flower={note.flower} /> : <FigureTile figure={note.kind} tile={NOTE_TILES[note.kind]} />}
                 <span className="grid min-w-0 flex-1 gap-1">
-                    <span className="text-body font-semibold text-fg">{t(`${note.from.name} was op bezoek`, `${note.from.name} came by`)}</span>
+                    <span className="flex items-center gap-2 text-body font-semibold text-fg">
+                        {t(`${note.from.name} was op bezoek`, `${note.from.name} came by`)}
+                        {fresh ? <span className="rounded-lg bg-vtk-yellow px-2 text-caption font-bold text-neutral-950">{t('Nieuw', 'New')}</span> : null}
+                    </span>
                     <span className="text-body text-fg-secondary">{what(note, building)}</span>
                 </span>
             </WhoRow>

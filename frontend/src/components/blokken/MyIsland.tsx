@@ -4,7 +4,7 @@ import { useToast } from '@/components/ui/Toast';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { ArrowLeftRight, Maximize2, Trash2, X, type LucideIcon } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BlokError, clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, fetchStudyKeepsakes, findStudyVisitor, KEEPSAKES_KEY, messageFor, removeStudyNote, swapStudyBuilds, useBlokResource } from './api';
 import { BuildingImage, Card, Coins, Confirm, Hint, LandmarkImage, ProgressBar, SectionHeading, Segments, Sheet, VisitorImage } from './Art';
 import { MyBirdsCard, myBirds } from './Birds';
@@ -17,6 +17,7 @@ import { useGo } from './nav';
 import { NoteRow, noteFigures, sharedGroupId } from './Visit';
 import { PeriodStepper, periods, rangeText } from './Period';
 import { OwnRuin } from './Rubble';
+import { markVisitsSeen, useNewVisits } from './seenVisits';
 import { buildingName, buildingSpan, landmarkLine, landmarkProgress } from './lib/buildings';
 import { islandSky, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
@@ -46,6 +47,8 @@ const NOBODY: Stroller[] = [];
 const MAX_BUILDS = 20;
 /** A small word on the island itself: there is rubble, or someone came by. */
 const pill = 'absolute bottom-2 z-[100002] rounded-full bg-surface px-3 py-1 text-small font-semibold text-page-title hover:bg-surface-hover';
+/** Larger and yellow as long as there is a visit you have not seen. */
+const pillFresh = 'bg-vtk-yellow! px-4 py-2 text-body font-bold text-neutral-950! shadow-md hover:brightness-95';
 
 /** What the page around it gets to put below the island. */
 type Below = { city: AppStudyCity; period: AppStudyCityPeriod; back: number; look: Look; removeNote: (note: AppStudyNote) => void };
@@ -155,6 +158,18 @@ export function MyIsland({
     const pickedLandmark = city?.landmarks?.find((landmark) => landmark.key === picked) ?? null;
 
     const notes = city?.notes?.length ?? 0;
+    const fresh = useNewVisits(city?.notes);
+    // The visits in a dialog, with which ones were new when you opened it: from then on you saw them.
+    const [visits, setVisits] = useState<ReadonlySet<string> | null>(null);
+    const openVisits = () => {
+        setVisits(new Set(fresh.map((note) => note.id)));
+        markVisitsSeen(city?.notes ?? []);
+    };
+    // The page of your island lists them below it, so there you saw them too.
+    const listed = asTile ? undefined : city?.notes;
+    useEffect(() => {
+        if (listed) markVisitsSeen(listed);
+    }, [listed]);
     const href = `/blokken/leuven/eiland?periode=${period}&terug=${back}`;
 
     return (
@@ -212,9 +227,15 @@ export function MyIsland({
                                 </button>
                             ) : null}
                             {asTile && notes > 0 ? (
-                                <Link href={href} className={cn(pill, 'right-2')}>
-                                    {notes === 1 ? t('1 bezoekje', '1 visit') : t(`${notes} bezoekjes`, `${notes} visits`)}
-                                </Link>
+                                <button type="button" onClick={openVisits} className={cn(pill, 'right-2', fresh.length > 0 && pillFresh)}>
+                                    {fresh.length > 0
+                                        ? fresh.length === 1
+                                            ? t('1 nieuw bezoekje', '1 new visit')
+                                            : t(`${fresh.length} nieuwe bezoekjes`, `${fresh.length} new visits`)
+                                        : notes === 1
+                                          ? t('1 bezoekje', '1 visit')
+                                          : t(`${notes} bezoekjes`, `${notes} visits`)}
+                                </button>
                             ) : null}
                             {/* Over the whole window, to zoom in and click the buildings. */}
                             <button
@@ -239,6 +260,9 @@ export function MyIsland({
                 {city && children ? children({ city, period, back, look, removeNote: setRemoving }) : null}
 
             {find ? <VisitorSheet find={find} onClose={() => setFind(null)} /> : null}
+            <Sheet open={visits !== null && notes > 0} title={t('Op bezoek geweest', 'Visitors')} onClose={() => setVisits(null)}>
+                {city ? <VisitList city={city} fresh={visits} onRemove={setRemoving} /> : null}
+            </Sheet>
             <Confirm
                 open={removing !== null}
                 title={t('Weghalen', 'Remove')}
@@ -366,9 +390,32 @@ export function MyIsland({
  * Your island (29 December 2026), behind the island on My Leuven: which bird you are, who came by, and what you
  * built. It opens on the period that was open there.
  */
-export function MyIslandPage({ period, back }: { period?: string; back?: string }) {
+/** Who came by and what they left, the newest first: in a dialog on My Leuven, and on the page of your island. */
+function VisitList({ city, fresh = null, onRemove }: { city: AppStudyCity; fresh?: ReadonlySet<string> | null; onRemove: (note: AppStudyNote) => void }) {
     const { overview } = useBlokken();
     const go = useGo();
+    return (
+        <ul className="vtk-list">
+            {[...(city.notes ?? [])].reverse().map((note) => {
+                const groupId = sharedGroupId(overview, note.from.userId);
+                const built = city.builds.find((build) => build.id === note.buildId);
+                return (
+                    <NoteRow
+                        key={note.id}
+                        note={note}
+                        building={built ? buildingName(built.building) : null}
+                        fresh={fresh?.has(note.id)}
+                        onVisit={groupId ? () => go(`/blokken/groep/${encodeURIComponent(groupId)}/lid/${encodeURIComponent(note.from.userId)}/bezoek`) : undefined}
+                        onRemove={note.removable ? () => onRemove(note) : undefined}
+                    />
+                );
+            })}
+        </ul>
+    );
+}
+
+export function MyIslandPage({ period, back }: { period?: string; back?: string }) {
+    const { overview } = useBlokken();
     const start = {
         period: periods().find((entry) => entry.value === period)?.value ?? ('week' as const),
         back: Math.max(0, Number.parseInt(back ?? '0', 10) || 0),
@@ -383,25 +430,7 @@ export function MyIslandPage({ period, back }: { period?: string; back?: string 
                         {shown.city.notes && shown.city.notes.length > 0 ? (
                             <>
                                 <SectionHeading>{t('Op bezoek geweest', 'Visitors')}</SectionHeading>
-                                <ul className="vtk-list">
-                                    {shown.city.notes.map((note) => {
-                                        const groupId = sharedGroupId(overview, note.from.userId);
-                                        const built = shown.city.builds.find((build) => build.id === note.buildId);
-                                        return (
-                                            <NoteRow
-                                                key={note.id}
-                                                note={note}
-                                                building={built ? buildingName(built.building) : null}
-                                                onVisit={
-                                                    groupId
-                                                        ? () => go(`/blokken/groep/${encodeURIComponent(groupId)}/lid/${encodeURIComponent(note.from.userId)}/bezoek`)
-                                                        : undefined
-                                                }
-                                                onRemove={note.removable ? () => shown.removeNote(note) : undefined}
-                                            />
-                                        );
-                                    })}
-                                </ul>
+                                <VisitList city={shown.city} onRemove={shown.removeNote} />
                             </>
                         ) : null}
                         {shown.city.builds.length > 0 ? (
