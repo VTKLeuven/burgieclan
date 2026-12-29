@@ -8,8 +8,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Asks the collab server to change a live document, for the few things Symfony itself starts:
- * rolling back to a revision, dropping connections after a lock, and telling everyone who has a
- * document open that something around it changed. It also builds the new document when a
+ * rolling back to a revision, dropping connections after a lock, adding questions someone typed
+ * outside the editor, and telling everyone who has a document open that something around it changed. It also builds the new document when a
  * reconstruction starts as a copy, since only it can edit Yjs state.
  *
  * Changes to a live document must go through the collab server so every connected browser gets
@@ -105,6 +105,34 @@ class CollabServerClient
     }
 
     /**
+     * Adds blocks at the end of a live document as one edit by this user, whether or not anyone has
+     * it open, and returns the ids it really added: a block whose `attrs.id` is already in the
+     * document is skipped, so asking again is safe. It answers once the result is stored here, so
+     * never call this inside a transaction that touches the document. A document that takes no more
+     * edits is an exception with code 409.
+     *
+     * @param non-empty-list<array<string, mixed>>                          $nodes TipTap JSON, each with `attrs.id`
+     * @param array{id: string, label: string, aliases: list<string>}|null $day
+     *
+     * @return list<string>
+     *
+     * @throws CollabServerException
+     */
+    public function append(string $documentName, int $userId, array $nodes, ?array $day): array
+    {
+        $body = json_encode(
+            ['nodes' => $nodes, 'day' => $day, 'userId' => (string) $userId],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+        $answer = json_decode($this->post(sprintf('/internal/documents/%s/append', rawurlencode($documentName)), $body), true);
+        if (!is_array($answer) || !is_array($answer['added'] ?? null)) {
+            throw new CollabServerException('The collab server did not say what it added.');
+        }
+
+        return array_values(array_filter($answer['added'], 'is_string'));
+    }
+
+    /**
      * Returns the body of the answer.
      *
      * @throws CollabServerException
@@ -129,7 +157,7 @@ class CollabServerClient
         }
 
         if ($status < 200 || $status >= 300) {
-            throw new CollabServerException(sprintf('The collab server answered HTTP %d.', $status));
+            throw new CollabServerException(sprintf('The collab server answered HTTP %d.', $status), $status);
         }
 
         return $content;

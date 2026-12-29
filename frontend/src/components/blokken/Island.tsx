@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Pixel } from './Art';
 import { Feest } from './Feest';
-import { Fireworks, FIREWORK_SKY } from './Fireworks';
+import { EveningFireworks, FIREWORK_SKY } from './EveningFireworks';
+import { Fireworks, Glow } from './Fireworks';
 import { Kerstman, SleighShadow, BUBBLE_ROOM, type Sky } from './Kerstman';
 import { useMiniWalker } from './lib/avatar/render';
 import { AVATARS } from './lib/avatars';
@@ -14,7 +15,8 @@ import { blokLanguage, t } from './lib/lang';
 import { islandLayout, placedAt, type Placed, type Plot } from './lib/layout';
 import { useLoaded } from './lib/loading';
 import { onWall, placeWall, type IslandWall } from './lib/muur';
-import { useNewYear } from './lib/nieuwjaar';
+import { useNewYear as useMidnight } from './lib/nieuwjaar';
+import { useNewYear } from './lib/oudjaar';
 import { PIXEL } from './lib/pixel';
 import {
     carSprite,
@@ -23,6 +25,7 @@ import {
     figureSprite,
     flowerSprite,
     loadPlans,
+    lookAt,
     plansReady,
     vanSprite,
     visitorSprite,
@@ -49,7 +52,7 @@ import type { AppStudyFestivity, AppStudyLandmark, AppStudyLook, AppStudyVisitor
  * birds of a group stand on their roofs and what a group member left stands in front of a building
  * (`figures`), a finished landmark gets a parade for a day, a click on a building says which it is
  * (`onPlot`), the wall of a group stands on a free plot (`mural`), there are fireworks around New Year
- * (`Fireworks.tsx`), and your figure walks along, on a group's island also a few members (`people`, at most
+ * (`EveningFireworks.tsx`, `Fireworks.tsx`), and your figure walks along, on a group's island also a few members (`people`, at most
  * five, December 2026).
  *
  * The traffic moves without React: one animation frame (`useClock`) moves every figure by setting its
@@ -71,6 +74,14 @@ const HEADINGS: Heading[] = ['x+', 'y+', 'x-', 'y-'];
 const CAR_HEADINGS: CarHeading[] = ['x+', 'x+y+', 'y+', 'x-y+', 'x-', 'x-y-', 'y-', 'x+y-'];
 /** This dark (from 0 to 1) it has to be for fireworks. */
 const FIREWORKS_FROM = 0.7;
+/** On New Year's Eve this much more sky, as a share of the width, for the show at midnight (`Fireworks.tsx`). */
+const FIREWORKS_ROOM = 0.32;
+/** A pixel of the fireworks is never larger than this on your screen, in CSS pixels. */
+const FIREWORKS_PIXEL = 4;
+/** Full screen the island is drawn larger and shown `fit` as big, in a window this high (`IslandViewer.tsx`). */
+export const IslandViewerContext = createContext<{ fit: number; height: number } | null>(null);
+/** Up to this many buildings the city lights up with a burst. */
+const LIT_BUILDINGS = 60;
 /** At most this many avatars walk along in the parade; more becomes a queue. */
 const PARADE_AVATARS = 12;
 /** This many blocks outside the plot the parade walks, on the pavement around it. */
@@ -142,7 +153,7 @@ export function useReducedMotion(): boolean {
 }
 
 /** One animation frame for the whole island; kept over a restart, so nobody jumps back to the start. */
-function useClock(running: boolean): IslandClock {
+export function useClock(running: boolean): IslandClock {
     const time = useRef(0);
     const listeners = useRef(new Set<(clock: number) => void>());
     const clock = useMemo<IslandClock>(
@@ -233,15 +244,15 @@ function LoadedIsland({
 
     // The hall of a VTK day and the wall of a group each get a plot; without a free one the city becomes bigger.
     let layout = islandLayout(plots, landmarks, look, size);
-    const extra = Number(Boolean(festivity)) + Number(Boolean(mural));
-    if (extra > 0 && layout.plan.plots < plots.length + extra) layout = islandLayout(plots, landmarks, look, plots.length + extra);
+    const spare = Number(Boolean(festivity)) + Number(Boolean(mural));
+    if (spare > 0 && layout.plan.plots < plots.length + spare) layout = islandLayout(plots, landmarks, look, plots.length + spare);
     const { plan, ground, buildings, headroom: room } = layout;
     const venue = festivity ? placeVenue(layout, plots.length, festivity.scene, look) : null;
     const wall = mural ? placeWall(layout, plots.length, venue ? 1 : 0, mural.image) : null;
     const scene = venue?.scene ?? null;
-    // Fireworks around New Year, above every city, once it is dark.
+    // Fireworks on New Year's Eve and all of 1 January, above every city, once it is dark (`EveningFireworks.tsx`).
     const newYear = useNewYear();
-    const fireworks = alive && duskOf(look) >= FIREWORKS_FROM ? newYear : null;
+    const evening = alive && duskOf(look) >= FIREWORKS_FROM ? newYear : null;
     const scale = width / ground.w;
     // On Christmas Day Santa flies over every city with traffic, and it gets a bit more sky.
     const christmas = alive && isChristmas();
@@ -253,10 +264,20 @@ function LoadedIsland({
         ...placed.map((figure) => -figure.top),
         venue ? -venue.top : 0,
         wall ? -wall.top : 0,
-        fireworks ? FIREWORK_SKY * ground.w : 0,
+        evening ? FIREWORK_SKY * ground.w : 0,
         flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0,
     );
     const height = (headroom + ground.h) * scale;
+    // From a minute before to half an hour after midnight the show (`Fireworks.tsx`) takes over in that same sky,
+    // so nothing jumps when one goes over into the other. Also when this page was already open.
+    const midnight = useMidnight();
+    const fireworks = alive && midnight.phase !== 'off';
+    // The sky and the pixels follow the height too: on a wide screen it fell out of view, in coarse blocks.
+    // Full screen, `IslandViewer` fits the city and its sky together in the window.
+    const viewer = useContext(IslandViewerContext);
+    const extra = fireworks && !evening ? Math.min(width * FIREWORKS_ROOM, viewer ? Infinity : window.innerHeight * 0.3) : 0;
+    const shown = viewer ? Math.min(viewer.fit, viewer.height / (extra + height)) : 1;
+    const lit = fireworks && !still && plots.length <= LIT_BUILDINGS ? islandLayout(plots, landmarks, lookAt(look.theme, 0), plan.plots) : null;
 
     // The same list as long as nothing changes, so the traffic does not restart on every render.
     const plaza = alive && parade ? buildings.find((building) => building.key === parade.landmark) : undefined;
@@ -274,7 +295,7 @@ function LoadedIsland({
     });
 
     const walkers = alive && plan.walks.length > 0 ? people.slice(0, PEOPLE).flatMap((person, place) => (person ? [{ person, place }] : [])) : [];
-    const clock = useClock(alive && !still && (moves.length > 0 || walkers.length > 0 || Boolean(flight) || Boolean(venue) || Boolean(fireworks)));
+    const clock = useClock(alive && !still && (moves.length > 0 || walkers.length > 0 || Boolean(flight) || Boolean(venue) || Boolean(evening) || fireworks));
     const layer = useRef<HTMLDivElement>(null);
     const stage = { scale, left: plan.left, top: plan.top + headroom };
     useTraffic(layer, moves, stage, clock);
@@ -283,12 +304,14 @@ function LoadedIsland({
     const description = [
         label,
         plaza ? t(`Er loopt een parade rond ${buildingName(plaza.key)}.`, `There is a parade around ${buildingName(plaza.key)}.`) : null,
-        fireworks ? t('Er is vuurwerk boven de stad.', 'There are fireworks above the city.') : null,
         flight ? t('De kerstman vliegt erover.', 'Santa is flying over it.') : null,
+        evening || (midnight.phase === 'show' && alive) ? t('Er is vuurwerk boven de stad.', 'There are fireworks over the city.') : null,
         festivity && venue ? t(`Vandaag staat ${festivity.title} in de stad.`, `${festivity.title} is in town today.`) : null,
     ]
         .filter(Boolean)
-        .join(' ');
+        // The label is no sentence; a screen reader only pauses at a full stop.
+        .join('. ')
+        .replaceAll('.. ', '. ');
 
     const onClick = onPlot
         ? (event: React.MouseEvent<HTMLDivElement>) => {
@@ -302,10 +325,15 @@ function LoadedIsland({
           }
         : undefined;
 
-    return (
+    const city = (
         <div className="relative" style={{ width, height }}>
             <div ref={layer} className={onPlot ? 'absolute inset-0 cursor-pointer' : 'absolute inset-0'} role="img" aria-label={description} onClick={onClick}>
                 <Pixel src={ground.uri} className="absolute left-0" style={{ top: headroom * scale, width, height: ground.h * scale }} />
+                {lit ? (
+                    <Glow moment={midnight} clock={clock} strength={0.45} zIndex={0}>
+                        <Pixel src={lit.ground.uri} className="absolute left-0" style={{ top: headroom * scale, width, height: ground.h * scale }} />
+                    </Glow>
+                ) : null}
                 {flight && sky ? <SleighShadow flight={flight} sky={sky} clock={clock} /> : null}
                 {buildings.map(({ key, sprite, order, left, top }) => (
                     <Pixel
@@ -315,6 +343,18 @@ function LoadedIsland({
                         style={{ left: left * scale, top: (top + headroom) * scale, width: sprite.w * scale, height: sprite.h * scale, zIndex: order * 2 }}
                     />
                 ))}
+                {lit ? (
+                    <Glow moment={midnight} clock={clock} strength={0.5} zIndex={99999}>
+                        {lit.buildings.map(({ key, sprite, order, left, top }) => (
+                            <Pixel
+                                key={key}
+                                src={sprite.uri}
+                                className="absolute"
+                                style={{ left: left * scale, top: (top + headroom) * scale, width: sprite.w * scale, height: sprite.h * scale, zIndex: order }}
+                            />
+                        ))}
+                    </Glow>
+                ) : null}
                 {venue ? (
                     <Pixel
                         src={venue.sprite.uri}
@@ -366,7 +406,7 @@ function LoadedIsland({
                         clock={clock}
                     />
                 ))}
-                {fireworks ? <Fireworks newYear={fireworks} clock={clock} still={still} width={width} height={height} /> : null}
+                {evening && !fireworks ? <EveningFireworks newYear={evening} clock={clock} still={still} width={width} height={height} /> : null}
                 {flight && sky ? <Kerstman flight={flight} sky={sky} look={look} still={still} clock={clock} /> : null}
             </div>
             {/* On top of everything, or a building in front would catch the click. A click on the hall opens the event. */}
@@ -402,6 +442,22 @@ function LoadedIsland({
                           />
                       ))
                 : null}
+        </div>
+    );
+    return (
+        <div className="relative transition-[padding] duration-1500 motion-reduce:transition-none" style={{ width, paddingTop: extra }}>
+            {city}
+            {fireworks ? (
+                <Fireworks
+                    moment={midnight}
+                    clock={clock}
+                    width={width}
+                    sky={extra + headroom * scale + width * 0.1}
+                    floor={extra + (headroom + ground.h * 0.45) * scale}
+                    pixel={Math.min(width / 170, FIREWORKS_PIXEL / shown)}
+                    still={still}
+                />
+            ) : null}
         </div>
     );
 }

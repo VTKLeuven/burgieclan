@@ -116,6 +116,21 @@ class VtkBlokkenTest extends ApiTestCase
         $this->assertSame('{"buy":"avatar:raket"}', $this->vtkRequests[0]['body']);
     }
 
+    public function testPassesTheQuestionsOfAnExam(): void
+    {
+        $token = $this->token();
+        $browser = $this->browserWithVtk();
+        $this->vtk = fn (): MockResponse => new MockResponse('{}');
+
+        $this->call($browser, $token, 'GET', '/examens/vragen/e1?vak=12&anders=1');
+        $this->call($browser, $token, 'POST', '/examens/vragen/e1', ['questions' => ['Bewijs de stelling']]);
+        $this->call($browser, $token, 'DELETE', '/examens/vragen/e1');
+        $this->call($browser, $token, 'GET', '/examens/vragen/e1/meer', null, 404);
+        $this->assertSame('http://vtk.test/api/app/v1/studeren/examens/vragen/e1?vak=12', $this->vtkRequests[0]['url']);
+        $this->assertSame('{"questions":["Bewijs de stelling"]}', $this->vtkRequests[1]['body']);
+        $this->assertCount(3, $this->vtkRequests);
+    }
+
     public function testOnlyTheRoutesOfSamenBlokken(): void
     {
         $token = $this->token();
@@ -156,6 +171,8 @@ class VtkBlokkenTest extends ApiTestCase
         $this->call($browser, $token, 'GET', '/examens/e1', null, 404);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/groepen/g1/examens', $this->vtkRequests[11]['url']);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/examens/kopie', $this->vtkRequests[13]['url']);
+        // Blok Wrapped: your exam period as a story.
+        $this->call($browser, $token, 'GET', '/wrapped/2026', null, 404);
         // Moving, replacing or demolishing a building on your island.
         $this->call($browser, $token, 'PATCH', '/gebouwen/b1', ['swapWith' => 'b2']);
         $this->call($browser, $token, 'DELETE', '/gebouwen/b1');
@@ -174,8 +191,11 @@ class VtkBlokkenTest extends ApiTestCase
         $this->assertSame('http://vtk.test/api/app/v1/studeren/groepen/g1/muur', $this->vtkRequests[18]['url']);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/groepen/g1/leden/u2/ruines/b1', $this->vtkRequests[20]['url']);
         $this->assertSame('http://vtk.test/api/app/v1/studeren/ruines/b1?prijs=100', $this->vtkRequests[21]['url']);
-        // Only the twenty-two calls that may pass reached vtk.be.
-        $this->assertCount(22, $this->vtkRequests);
+        $this->call($browser, $token, 'GET', '/wrapped');
+        $last = end($this->vtkRequests);
+        $this->assertSame('http://vtk.test/api/app/v1/studeren/wrapped', $last['url']);
+        // Only the twenty-three calls that may pass reached vtk.be.
+        $this->assertCount(23, $this->vtkRequests);
     }
 
     public function testNotForAccountsWithoutTheVtkLogin(): void

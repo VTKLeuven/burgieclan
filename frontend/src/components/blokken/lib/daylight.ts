@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import { isChristmas } from './kerst';
-import { isNewYearsDay } from './nieuwjaar';
+import { useNewYear } from './nieuwjaar';
+import { isNewYearsDay } from './oudjaar';
 import { PIXEL, SCHEMER } from './pixel';
 
 /**
@@ -64,7 +65,7 @@ export function darkness(date: Date = new Date()): number {
 /**
  * `darkness`, en die volgt de klok terwijl de pagina open staat: elke minuut, en meteen
  * wanneer je het tabblad terug opent. Een nieuwe waarde komt er enkel bij een nieuwe stap.
- * Op 1 januari blijft het de hele dag nacht, voor het vuurwerk (`nieuwjaar.ts`).
+ * Op 1 januari blijft het de hele dag nacht, voor het vuurwerk (`oudjaar.ts`).
  */
 const darknessToday = () => (isNewYearsDay() ? 1 : darkness());
 
@@ -80,7 +81,8 @@ export function useDarkness(): number {
       document.removeEventListener('visibilitychange', visible);
     };
   }, []);
-  return value;
+  // Het vuurwerk staat in een donkere lucht, ook nagespeeld op de middag of met een klok die fout staat.
+  return useNewYear().phase === 'off' ? value : 1;
 }
 
 /**
@@ -105,4 +107,4 @@ export function skyCss(day: string, night: string, dusk: number): string {
 
 /** De lucht achter een eiland op een pagina: op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
 export const islandSky = (dusk: number): string =>
-  skyCss(isChristmas() ? PIXEL.tiles.sky : 'var(--color-surface-muted)', 'var(--color-vtk-navy)', dusk);
+  skyCss(isChristmas() ? PIXEL.tiles.sky : 'var(--color-surface-muted)', PIXEL.navy, dusk);

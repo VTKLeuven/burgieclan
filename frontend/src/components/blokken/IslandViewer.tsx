@@ -2,9 +2,11 @@
 
 import { Dialog as HeadlessDialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { Minus, Plus, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { IslandViewerContext } from './Island';
 import { skyCss } from './lib/daylight';
 import { t } from './lib/lang';
+import { useNewYear } from './lib/nieuwjaar';
 import { PIXEL } from './lib/pixel';
 
 /**
@@ -52,17 +54,34 @@ export function IslandViewer({
     }, []);
 
     const fit = 1 / RENDER;
-    const [view, setView] = useState({ scale: fit, x: 0, y: 0 });
-    const clamp = (next: { scale: number; x: number; y: number }) => {
-        const scale = Math.min(MAX_ZOOM * fit, Math.max(fit, next.scale));
+    // On New Year's Eve there is a sky above the city: on a wide screen it is then a little smaller, so the
+    // countdown and the fireworks are in view.
+    const fireworks = useNewYear().phase !== 'off';
+    const content = useRef<HTMLDivElement>(null);
+    const [contentHeight, setContentHeight] = useState(0);
+    useEffect(() => {
+        const element = content.current;
+        if (!element) return;
+        const observer = new ResizeObserver(() => setContentHeight(element.offsetHeight));
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [box.width]);
+    const rest = fireworks && contentHeight > 0 ? Math.min(fit, box.height / contentHeight) : fit;
+    const viewer = useMemo(() => ({ fit, height: box.height }), [fit, box.height]);
+
+    // `scale` null: not zoomed in, so it follows `rest`.
+    const [stored, setView] = useState<{ scale: number | null; x: number; y: number }>({ scale: null, x: 0, y: 0 });
+    const view = { ...stored, scale: stored.scale ?? rest };
+    const clamp = (next: { scale: number | null; x: number; y: number }) => {
+        const scale = Math.min(MAX_ZOOM * fit, Math.max(rest, next.scale ?? rest));
         const room = (size: number) => Math.max(0, (size * RENDER * scale - size) / 2) + size * 0.15;
         return {
-            scale,
+            scale: scale <= rest ? null : scale,
             x: Math.min(room(box.width), Math.max(-room(box.width), next.x)),
             y: Math.min(room(box.height), Math.max(-room(box.height), next.y)),
         };
     };
-    const zoomBy = (factor: number) => setView((current) => clamp({ scale: current.scale * factor, x: current.x * factor, y: current.y * factor }));
+    const zoomBy = (factor: number) => setView((current) => clamp({ scale: (current.scale ?? rest) * factor, x: current.x * factor, y: current.y * factor }));
 
     const drag = useRef<{ x: number; y: number; from: { x: number; y: number }; moved: boolean } | null>(null);
 
@@ -118,7 +137,7 @@ export function IslandViewer({
                 >
                     {box.width > 0 ? (
                         <div className="absolute inset-0 flex items-center justify-center">
-                            <div style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, transformOrigin: 'center', flex: 'none' }}>{island(big)}</div>
+                            <div ref={content} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, transformOrigin: 'center', flex: 'none' }}><IslandViewerContext.Provider value={viewer}>{island(big)}</IslandViewerContext.Provider></div>
                         </div>
                     ) : null}
                 </div>

@@ -4,6 +4,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { cn } from '@/lib/utils';
 import { DialogTitle } from '@headlessui/react';
 import { ArrowRight, ExternalLink, FileJson } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { shortDay } from '../time';
@@ -17,6 +18,9 @@ import { ExamForm } from './Forms';
 import { buildBlok, KURT_URL, timerTotals } from './model';
 import Timer from './Timer';
 import type { VtkStudyHandle } from './useVtkStudy';
+
+// Only shown in the week after an exam, so its code stays out of the planner.
+const ExamRecallCard = dynamic(() => import('@/components/blokken/ExamRecall').then((module) => module.ExamRecallCard), { ssr: false });
 
 // The week is the planner's own Week tab, which shows the Blok calendar's exams and tasks too.
 type Layout = 'month' | 'list';
@@ -99,6 +103,8 @@ export default function BlockPlanner({ api, vtk }: { api: PlannerApi; vtk: VtkSt
                     </button>
                 </div>
             )}
+
+            {linked && <ExamRecallCard className="mt-4" />}
 
             {layout === 'month' ? (
                 <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">

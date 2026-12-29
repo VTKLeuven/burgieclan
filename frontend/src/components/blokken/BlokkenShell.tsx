@@ -55,7 +55,7 @@ export function useBlokken(): BlokkenContextValue {
 }
 
 /** The pages of Blokken, for the trail and the tabs. */
-type Place = 'start' | 'leuven' | 'plakboek' | 'boeket' | 'groep' | 'statistieken' | 'verzameling' | 'winkel' | 'figuur' | 'tekenen';
+type Place = 'start' | 'leuven' | 'plakboek' | 'boeket' | 'groep' | 'statistieken' | 'verzameling' | 'winkel' | 'figuur' | 'tekenen' | 'examenvragen';
 
 function placeOf(path: string): { place: Place; groupId: string | null; sub: string | null; member: string | null } {
     const parts = path.replace(/^\/(?:en|nl)(?=\/|$)/, '').split('/').filter(Boolean).slice(1);
@@ -71,6 +71,8 @@ function placeOf(path: string): { place: Place; groupId: string | null; sub: str
     if (first === 'leuven' || first === 'plakboek' || first === 'boeket' || first === 'statistieken' || first === 'verzameling' || first === 'winkel' || first === 'figuur' || first === 'tekenen') {
         return { place: first, groupId: null, sub: null, member: null };
     }
+    // Not one of the tabs: a page for one exam.
+    if (first === 'examenvragen') return { place: first, groupId: null, sub: 'examen', member: null };
     return { place: 'start', groupId: null, sub: null, member: null };
 }
 
@@ -223,6 +225,7 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
         winkel: t('Winkel', 'Shop'),
         figuur: t('Je figuur', 'Your figure'),
         tekenen: t('Je avatar tekenen', 'Draw your avatar'),
+        examenvragen: t('Wat vroegen ze?', 'What did they ask?'),
     };
     const crumbs: Crumb[] = [{ label: 'Blokken', icon: <Building2 />, href: place === 'start' ? undefined : '/blokken' }];
     if (place === 'groep') {

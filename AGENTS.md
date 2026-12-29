@@ -110,6 +110,16 @@ Other subsystems:
   lock and reopen in the admin (`ExamCrudController`). The editor schema (`examQuestion` nodes, the `sittings`
   array) exists only in the frontend, in `components/exam/`. Per-user rate limits are in
   `config/packages/rate_limiter.yaml`.
+- **"Wat vroegen ze?"** (December 2026): an hour after an exam, the VTK app and the Blokken pages ask which
+  questions you still remember. vtk.be owns that part (who may answer, the bricks, trying again) and sends them
+  to `POST /api/vtk_app/courses/{id}/exam-questions`. `ExamRecall` finds or starts the reconstruction and lets
+  the collab server append the questions to the live document (`/append`, see `collab/README.md`); never write
+  them into the database. The uid of such a question follows from its text, so a second try or a second student
+  with the same text adds nothing, and gets "Ik had deze ook" instead. Plain text becomes editor blocks in
+  `ExamRecallText`, whose formula rules are those of `latexMath.ts` in the frontend. The page is
+  `/blokken/examenvragen/[id]` (`ExamRecall.tsx`, a port of the app's screen, with `BrickWall.tsx` for the
+  bricks); for a week the Blok tab of the planner links to it. It sends through vtk.be too, never straight here.
+  What others wrote stays closed below the fields, so you type first; `QuestionText.tsx` draws its formulas.
 
 - **Study planner and the VTK website**: `StudyPlanner` (one per user) holds the TimeEdit timetable
   (`StudyPlannerSync`), the marks and deadlines, and the VTK events someone added (`StudyPlannerVtkEvent`,
@@ -154,10 +164,18 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   Only the paths in `VtkBlokken::PATH` pass. vtk.be's error code is copied into `reason`, because `ApiClient`
   drops `error`; a 401 from vtk.be becomes 409 `NOT_AVAILABLE`, since a 401 here would log the member out.
   The tab only shows for accounts with a `fluxusSub` (`/api/vtk_blokken/available`, `useBlokkenAvailable`).
+  After your last exam Mijn Leuven has a card "Blok Wrapped" (28 December 2026, `overview.wrapped`): your exam period
+  as a full-window story with an image and a video to share (`WrappedStory.tsx`, `/wrapped`). The story, its motion
+  and the code that makes the PNG and the MP4 are copies in `lib/wrapped/`; the cards are ported by hand from
+  `BlokWrapped.tsx`. Everything on a card is a function of one clock, so change a timing in `motion.ts` in vtk-app.
   A browser cannot lock other apps, so what vtk.be gives only for time with the lock (bricks, and the leaderboard
   from `lockRequiredFrom`) is not earned here, and the pages say so.
   Blokken for Mac, Windows and Linux can: a card on top of `/blokken` (`DesktopApp.tsx`) links to the newest release of
   VTKLeuven/blokken-app, whose file names never change, so a new version needs no change here.
+  **New Year's Eve** (28 December 2026): from 0:00 to 0:30 in Brussels there are fireworks over every island and the building
+  site (`Fireworks.tsx`, `lib/nieuwjaar.ts`; what hangs in the sky when is `lib/vuurwerk.ts`, a synced copy), by the clock of
+  vtk.be, and whoever studies at midnight gets a hat (`NewYearGift.tsx`; vtk.be decides, `gift` in the overview). Replay it
+  with `localStorage['blokken.vuurwerk'] = Date.now() + 30000` and a reload; nothing is saved then.
   The frontend is a port of the app (`frontend/src/components/blokken/`): its texts stay side by side as `t(nl, en)` like in the app, not in
   `translations/*.json`, so the two can be compared line by line. The contract, the drawings and the avatars
   are copies from vtk-app: `npm run blokken:sync` (or `blokken:check`) with vtk-app cloned next to burgieclan.

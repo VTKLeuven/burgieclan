@@ -5,7 +5,13 @@
  */
 export const PIXEL = {
     navy: '#0E1A36',
+    ink: '#1D2742',
     slate: '#46506A',
+    slate2: '#394259',
+    win: '#2B3B62',
+    green: '#2F9E6B',
+    blue: '#4F7FD0',
+    violet: '#7A5BC7',
     yellow: '#FFD23F',
     gold: '#EDBD22',
     white: '#F4F5F7',
@@ -49,4 +55,21 @@ export const FEEST = {
     ring: '255,220,150',
     lasers: ['61,139,255', '168,85,247', '255,45,85'],
     confetti: ['#F2C94C', '#FFF1C2'],
+} as const;
+
+/** The colours of the paper Blok Wrapped is told on, as `WRAPPED` in vtk-app: your exam period as one day. */
+export const WRAPPED = {
+    dawn: PIXEL.tiles.peach,
+    day: PIXEL.tiles.sky,
+    noon: PIXEL.tiles.yellow,
+    dusk: SCHEMER.dusk,
+    night: PIXEL.navy,
+    ink: PIXEL.ink,
+    inkSoft: PIXEL.slate,
+    light: PIXEL.white,
+    lightSoft: '#B9C3DA',
+    accent: PIXEL.yellow,
+    star: '#8FA0C8',
+    hillDay: '#8FC06B',
+    hillNight: '#24443F',
 } as const;

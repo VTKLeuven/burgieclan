@@ -1,88 +1,111 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+
+import { nearestNewYear, phaseAt, type NewYearPhase } from './vuurwerk';
 
 /**
- * Overgenomen uit `src/blokken/nieuwjaar.ts` in vtk-app.
+ * Whether it is New Year's Eve, for every page with an island or the building site (28 December 2026).
+ * Ported from `src/blokken/middernacht.ts` in vtk-app; what hangs in the sky when is `vuurwerk.ts`, a copy.
  *
- * Oud en nieuw in de pixelstad (december 2026, 5A en 5B uit
- * https://claude.ai/artifact/AVSwND5KzToAVpHu7XeJPN). Op 31 december gaat er 's avonds af en toe
- * een pijl af boven elk eiland, de laatste tien seconden tellen af, om middernacht barst het los,
- * en heel 1 januari staat het nieuwe jaar in vonken in de lucht. Alles volgt de klok in Brussel,
- * en het jaartal komt uit de datum: dit klopt elk jaar vanzelf.
+ * A page that was already open starts by itself, and a browser whose clock is wrong follows vtk.be's
+ * (`noteServerTime`, from the `now` of the overview). To replay it: `localStorage['blokken.vuurwerk'] =
+ * Date.now() + 30000` in the console and reload; midnight is then half a minute away, and nothing is saved.
  */
-export type NewYearPhase = 'avond' | 'aftellen' | 'middernacht' | 'nieuwjaar';
-export type NewYear = { phase: NewYearPhase; year: number };
-
-const HOUR = 3600;
-const DAY = 24 * HOUR;
-/** Vanaf dan de eerste pijlen, als het ook al donker is. */
-const EVENING = 16 * HOUR;
-export const COUNTDOWN = 10;
-/** Zo lang duurt het grote vuurwerk na middernacht. */
-const MIDNIGHT = HOUR / 2;
-
-const CLOCK = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Brussels',
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: 'numeric',
-  second: 'numeric',
-  hourCycle: 'h23',
-});
-
-function brussels(now: Date) {
-  const parts: Record<string, number> = {};
-  for (const { type, value } of CLOCK.formatToParts(now)) parts[type] = Number(value);
-  const seconds = (parts.hour % 24) * HOUR + parts.minute * 60 + parts.second + now.getMilliseconds() / 1000;
-  return { year: parts.year, month: parts.month, day: parts.day, seconds };
-}
-
-/** Wat er nu bezig is, en `null` op elke andere dag. */
-export function newYearAt(now: Date = new Date()): NewYear | null {
-  const { year, month, day, seconds } = brussels(now);
-  if (month === 12 && day === 31 && seconds >= EVENING) {
-    return { phase: seconds >= DAY - COUNTDOWN ? 'aftellen' : 'avond', year: year + 1 };
-  }
-  if (month === 1 && day === 1) return { phase: seconds < MIDNIGHT ? 'middernacht' : 'nieuwjaar', year };
-  return null;
-}
-
-/** Op 1 januari blijft het de hele dag nacht in de stad: vuurwerk zie je enkel in het donker. */
-export const isNewYearsDay = (now: Date = new Date()): boolean => {
-  const { month, day } = brussels(now);
-  return month === 1 && day === 1;
+export type NewYearMoment = {
+    phase: NewYearPhase;
+    /** Midnight, in milliseconds on the clock of vtk.be. */
+    at: number;
+    /** The year that starts then. */
+    year: number;
+    /** How far vtk.be is ahead of this browser, in milliseconds. */
+    offset: number;
+    /** Replayed (`REHEARSAL_KEY`). */
+    rehearsal: boolean;
 };
 
-/** Hoeveel seconden nog tot het nieuwe jaar, van 10 tot 1. */
-export const secondsLeft = (now: Date = new Date()): number => Math.max(1, Math.min(COUNTDOWN, Math.ceil(DAY - brussels(now).seconds)));
+export const REHEARSAL_KEY = 'blokken.vuurwerk';
+const QUIET: NewYearMoment = { phase: 'off', at: 0, year: 0, offset: 0, rehearsal: false };
+const LONGEST_TIMER = 60_000;
+const SAME_CLOCK = 2_000;
+const SLOW_ANSWER = 4_000;
 
-/** Tot de volgende overgang, in milliseconden: dan moet het beeld precies op tijd mee. */
-function untilNext(now: Date): number {
-  const { seconds } = brussels(now);
-  const next = [MIDNIGHT, EVENING, DAY - COUNTDOWN, DAY].find((at) => at > seconds) ?? DAY;
-  return (next - seconds) * 1000;
+let moment = QUIET;
+let offset = 0;
+let timer = 0;
+const listeners = new Set<() => void>();
+
+function rehearsalAt(): number | null {
+    try {
+        const at = Number(window.localStorage.getItem(REHEARSAL_KEY));
+        return Number.isFinite(at) && at > 0 ? at : null;
+    } catch {
+        return null;
+    }
 }
 
-/** `newYearAt`, en die volgt de klok terwijl de pagina open staat. */
-export function useNewYear(): NewYear | null {
-  const [value, setValue] = useState(newYearAt);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const update = () => {
-      const now = new Date();
-      const next = newYearAt(now);
-      setValue((last) => (last?.phase === next?.phase && last?.year === next?.year ? last : next));
-      clearTimeout(timer);
-      timer = setTimeout(update, Math.min(60_000, untilNext(now) + 20));
-    };
-    update();
-    const visible = () => document.visibilityState === 'visible' && update();
-    document.addEventListener('visibilitychange', visible);
+function read(): { next: NewYearMoment; wait: number } {
+    const now = Date.now();
+    const pretend = rehearsalAt();
+    if (pretend !== null) {
+        const { phase, next: wait } = phaseAt(now, pretend);
+        if (phase !== 'off' || wait !== Infinity) {
+            return { next: phase === 'off' ? QUIET : { phase, at: pretend, year: nearestNewYear(now).year, offset: 0, rehearsal: true }, wait };
+        }
+    }
+    const { at, year } = nearestNewYear(now + offset);
+    const { phase, next: wait } = phaseAt(now + offset, at);
+    return { next: phase === 'off' ? QUIET : { phase, at, year, offset, rehearsal: false }, wait };
+}
+
+const same = (a: NewYearMoment, b: NewYearMoment) => a.phase === b.phase && a.at === b.at && a.offset === b.offset;
+
+function update() {
+    const { next, wait } = read();
+    const changed = !same(next, moment);
+    if (changed) moment = next;
+    window.clearTimeout(timer);
+    // A few milliseconds extra: a timer that fires just too early would have to fire again.
+    if (listeners.size > 0) timer = window.setTimeout(update, Math.min(LONGEST_TIMER, wait + 5));
+    if (changed) listeners.forEach((listener) => listener());
+}
+
+const onVisible = () => {
+    if (document.visibilityState === 'visible') update();
+};
+
+function subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    if (listeners.size === 1) {
+        document.addEventListener('visibilitychange', onVisible);
+        update();
+    }
     return () => {
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', visible);
+        listeners.delete(listener);
+        if (listeners.size > 0) return;
+        window.clearTimeout(timer);
+        document.removeEventListener('visibilitychange', onVisible);
     };
-  }, []);
-  return value;
+}
+
+/** Right from the first picture: whoever opens the page at 0:05 falls into the middle of it. */
+function snapshot(): NewYearMoment {
+    if (listeners.size === 0) {
+        const { next } = read();
+        if (!same(next, moment)) moment = next;
+    }
+    return moment;
+}
+
+export function useNewYear(): NewYearMoment {
+    return useSyncExternalStore(subscribe, snapshot, () => QUIET);
+}
+
+/** The time in an answer of vtk.be (`api.ts`), against when it was asked and came in here. */
+export function noteServerTime(now: unknown, sentAt: number, receivedAt: number): void {
+    const at = typeof now === 'string' ? Date.parse(now) : NaN;
+    if (!Number.isFinite(at) || receivedAt < sentAt || receivedAt - sentAt > SLOW_ANSWER) return;
+    const found = at - (sentAt + receivedAt) / 2;
+    // A little wobble does not shift the show while it runs.
+    if (Math.abs(found - offset) <= SAME_CLOCK) return;
+    offset = Math.abs(found) <= SAME_CLOCK ? 0 : Math.round(found);
+    update();
 }

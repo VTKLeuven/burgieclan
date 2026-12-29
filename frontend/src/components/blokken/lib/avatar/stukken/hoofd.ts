@@ -636,29 +636,6 @@ function haarnet(k: HatKit) {
   }, { onder, grow: 1.1, rond: 2.2 });
 }
 
-/** Het hoedje van oudejaarsnacht: een navy kegel met sterren, waar bovenaan vonken uit springen. */
-function vuurwerkhoed(k: HatKit) {
-  const { H, v } = k;
-  const { cx, cy } = H;
-  const my = cy - 1;
-  const z0 = hoogsteIn(k, cx - 4, my - 4, cx + 4, my + 4) + 1;
-  const hoog = 11;
-  for (let r = 0; r < hoog; r++) {
-    const straal = 4.4 - (3.8 * r) / (hoog - 1);
-    for (let x = cx - 6; x <= cx + 6; x++)
-      for (let y = my - 6; y <= my + 6; y++) {
-        if (Math.hypot(x + 0.5 - cx, y + 0.5 - my) > straal) continue;
-        v.p(x, y, z0 + r, r === 0 ? GEEL : (3 * x + 5 * y + 4 * r) % 11 === 0 ? '#F5E08A' : '#22335F');
-      }
-  }
-  const top = z0 + hoog;
-  v.box(cx - 1, my - 1, top, cx + 1, my + 1, top + 2, GEEL);
-  const vonken: [number, number, string][] = [
-    [-4, 2, '#FF5A4F'], [3, 2, '#6FB4FF'], [-3, 4, GEEL], [2, 5, '#5FD68F'], [0, 6, '#FF5A4F'], [-5, 5, '#6FB4FF'], [4, 4, GEEL], [-2, 3, '#F5E08A'], [2, 3, '#F5E08A'],
-  ];
-  for (const [dx, dz, kleur] of vonken) v.p(cx + dx, my, top + dz, kleur);
-}
-
 /** Een feesthoedje: een kegel met stippen, een pompon, en een elastiek onder de kin. */
 function feesthoed(k: HatKit) {
   const { H, v } = k;
@@ -685,6 +662,80 @@ function feesthoed(k: HatKit) {
   const y = H.hf - 2;
   for (const x of [H.hx0 - 1, H.hx1]) for (let z = H.hz1 - 2; z >= H.hz0; z--) v.p(x, y, z, '#E6E8EE');
   for (let x = H.hx0 - 1; x <= H.hx1; x++) v.p(x, y, H.hz0 - 1, '#E6E8EE');
+}
+
+const AMBER = '#E89A12';
+const VONK = '#DD6A1B';
+
+/**
+ * De vuurwerkhoed (31 december 2026), voor wie om middernacht zat te blokken: de nacht als puntmuts,
+ * met gouden sterren en een gouden rand, en uit de top een knal van het vuurwerk boven de stad.
+ */
+function vuurwerkhoed(k: HatKit) {
+  const { H, rand: r0, v, F, ym } = k;
+  const { cx } = H;
+  // Een gouden rand zoals bont, rond hoofd en haar.
+  kap(k, r0, r0 + 3, (x, y, z) => ((x + 2 * y + z) % 4 ? GEEL : GOUD), { grow: 0.6, rond: 99 });
+  const hoog = 9;
+  for (let r = 0; r < hoog; r++) {
+    const t = r / hoog;
+    const rx = (F.rx - 0.4) * (1 - t) + 0.9;
+    const ry = (F.ry - 0.4) * (1 - t) + 0.9;
+    for (let x = cx - 10; x <= cx + 10; x++)
+      for (let y = 0; y < v.Y; y++) if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - ym) / ry) ** 2 <= 1) v.p(x, y, r0 + 3 + r, (x + y + r) % 5 ? NAVY : NAVY2);
+  }
+  // Sterren op de voorkant van de kegel: een grote en een paar kleine.
+  const z0 = r0 + 4;
+  for (const [dx, dz, c] of [
+    [-2, 2, GEEL],
+    [-3, 2, GEEL],
+    [-1, 2, GEEL],
+    [-2, 3, GEEL],
+    [-2, 1, GEEL],
+    [2, 1, WIT],
+    [3, 4, GEEL],
+    [0, 5, WIT],
+  ] as const)
+    voorsteVerf(k, cx + dx, z0 + dz, c);
+  // De knal: een wit hart en stralen met een losse vonk aan het eind. Hij staat in de twee
+  // schuine vlakken, zodat hij van elke kant open is. Buiten het hart geen wit of lichtgeel: dat verdween
+  // op de lichtblauwe tegel van je avatar.
+  const my = Math.round(ym);
+  const mz = r0 + hoog + 8;
+  v.box(cx - 1, my - 1, r0 + 3 + hoog, cx + 1, my + 1, mz - 3, GOUD);
+  const vonk = (a: number, dz: number, c: string) => {
+    v.p(cx + a, my - a, mz + dz, c);
+    v.p(cx + a, my + a, mz + dz, c);
+  };
+  for (const [a, dz, c] of [
+    [0, 0, WIT],
+    [0, 1, GEEL],
+    [0, -1, GEEL],
+    [1, 0, GEEL],
+    [-1, 0, GEEL],
+    [0, 3, AMBER],
+    [0, 4, AMBER],
+    [0, 6, ROOD],
+    [1, 2, AMBER],
+    [-1, 2, AMBER],
+    [2, 4, AMBER],
+    [-2, 4, AMBER],
+    [3, 6, VONK],
+    [-3, 6, VONK],
+    [2, 0, AMBER],
+    [-2, 0, AMBER],
+    [3, 1, AMBER],
+    [-3, 1, AMBER],
+    [5, 1, ROOD],
+    [-5, 1, ROOD],
+    [4, 3, '#2F63D6'],
+    [-4, 3, '#2F63D6'],
+    [2, -2, AMBER],
+    [-2, -2, AMBER],
+    [4, -3, VONK],
+    [-4, -3, VONK],
+  ] as const)
+    vonk(a, dz, c);
 }
 
 /** Een hoofdlamp: een riem rond hoofd en haar, vooraan een lampje. */
@@ -1430,7 +1481,7 @@ export const HOEDEN: Record<string, HatDef> = {
     },
   },
   feesthoed: { haar: 'alles', teken: feesthoed },
-  vuurwerkhoed: { haar: 'alles', teken: vuurwerkhoed },
+  vuurwerkhoed: { ruim: true, teken: vuurwerkhoed },
   hoofdlamp: { haar: 'alles', teken: hoofdlamp },
   zuidwester: { teken: zuidwester },
   koksmuts: { teken: koksmuts },
@@ -1474,8 +1525,8 @@ export const NAMEN: Record<string, Naam> = {
   haarnet: { nl: 'Haarnetje', en: 'Hair net', prijs: 40 },
   vtkhoedje: { nl: 'VTK-vissershoedje', en: 'VTK bucket hat', prijs: 60 },
   feesthoed: { nl: 'Feesthoedje', en: 'Party hat', prijs: 60 },
-  vuurwerkhoed: { nl: 'Vuurwerkhoedje', en: 'Fireworks hat', prijs: 'nieuwjaar' },
   hoofdlamp: { nl: 'Hoofdlamp', en: 'Headlamp', prijs: 60 },
+  vuurwerkhoed: { nl: 'Vuurwerkhoed', en: 'Firework hat', prijs: 'nieuwjaar' },
   zuidwester: { nl: 'Zuidwester', en: "Sou'wester", prijs: 60 },
   koksmuts: { nl: 'Koksmuts', en: "Chef's hat", prijs: 60 },
   cowboyhoed: { nl: 'Cowboyhoed', en: 'Cowboy hat', prijs: 60 },

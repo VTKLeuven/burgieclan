@@ -44,6 +44,14 @@ browser ── TipTap + Collaboration ── websocket ──▶ collab (this ap
      a copy of an earlier exam. This server builds the new document from that state, keeping the
      questions but not the days, and answers with its state and JSON copy for Symfony to store.
      Nothing is loaded or kept here: nobody has the new document open yet.
+   - `POST /internal/documents/{name}/append` with
+     `{"nodes": [...], "day": {"id", "label", "aliases"} | null, "userId": "12"}`: a student typed
+     the questions they remember in the VTK app or on Burgieclan ("Wat vroegen ze?"). The blocks
+     (TipTap JSON) go at the end of the live document as one normal edit by that user, so nothing
+     anyone typed is touched. A block whose `attrs.id` is already there is skipped, which makes
+     asking again safe, and an existing day written in one of the `aliases` is reused. It answers
+     `{"added": [ids]}` only once Symfony stored the result, and 409 when the document is closed
+     because it grew too large.
 
    A token can also say when its document locks (`until`): a connection opened before that stops
    editing once it passes, and is sent away to fetch a read-only token.
