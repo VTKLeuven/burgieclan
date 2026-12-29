@@ -3066,7 +3066,7 @@ export type AppStudyGroupRuins = {
 };
 
 /**
- * De muur van een groep (29 december 2026): samen één tekening, een pixel per kwartier studeren.
+ * De muur van een groep (29 december 2026): samen één tekening, een pixel per tien minuten studeren.
  * Elke groep heeft er een, behalve die met al je vrienden (die is voor iedereen een andere).
  *
  * Een plaats telt vanaf het midden, `x` van `-width / 2` tot `width / 2 - 1` en `y` net zo van
@@ -3074,7 +3074,8 @@ export type AppStudyGroupRuins = {
  * is, volgt uit hoeveel leden er de laatste `STUDY_ACTIVE_DAYS` dagen studeerden
  * (`studyWallScale`); ze wordt nooit kleiner.
  */
-export const STUDY_WALL_PIXEL_SECONDS = 15 * 60;
+/** Eerst een kwartier; de eerste dag al naar tien minuten, want een vlak van 20 bij 20 kostte honderd uur. */
+export const STUDY_WALL_PIXEL_SECONDS = 10 * 60;
 /** De muur is `scale` keer zo breed en zo hoog; 2 is 64 bij 32, 8 is 256 bij 128. */
 export const STUDY_WALL_STEP = { width: 32, height: 16 } as const;
 export const STUDY_WALL_SCALES = { min: 2, max: 8 } as const;

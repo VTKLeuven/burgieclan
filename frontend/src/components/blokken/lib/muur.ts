@@ -8,7 +8,7 @@ import ART from './muurkunst.json';
 import { duskOf, type Look } from './sprites';
 
 /**
- * De muur van een groep (29 december 2026): samen één tekening, een pixel per kwartier studeren.
+ * De muur van een groep (29 december 2026): samen één tekening, een pixel per tien minuten studeren.
  * De server bewaart enkel kleurnummers; hier worden dat twee beelden: de muur van voren, en
  * dezelfde muur schuin op een vrij perceel van het eiland.
  */
