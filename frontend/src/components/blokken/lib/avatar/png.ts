@@ -195,6 +195,11 @@ function base64(bytes: Uint8Array): string {
  * Up (het verschil met de rij erboven: helemaal nul).
  */
 export function pngBytes(im: Picture, scale = 1): Uint8Array {
+  return pngFile(im.w * scale, im.h * scale, 6, zlib(pngRows(im, scale)));
+}
+
+/** De rijen met hun filter, nog niet ingepakt: vtk.be pakt ze in met zijn eigen zlib. */
+export function pngRows(im: Picture, scale = 1): Uint8Array {
   const w = im.w * scale;
   const h = im.h * scale;
   const stride = w * 4 + 1;
@@ -227,7 +232,7 @@ export function pngBytes(im: Picture, scale = 1): Uint8Array {
     }
     for (let k = 1; k < scale; k++) raw[row + k * stride] = 2;
   }
-  return pngFile(w, h, 6, zlib(raw));
+  return raw;
 }
 
 /** Het bestand rond de gegevens. `kind`: 6 voor RGBA, 2 voor RGB. */

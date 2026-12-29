@@ -3106,6 +3106,30 @@ export type AppStudyWallPixel = { x: number; y: number; color: number };
 export const STUDY_WALL_ERRORS = ["NOT_FOUND", "OUTSIDE", "NOT_ENOUGH_PIXELS"] as const;
 export type AppStudyWallErrorCode = (typeof STUDY_WALL_ERRORS)[number];
 
+/**
+ * `POST /studeren/groepsfoto`: de groepsfoto, getekend door vtk.be en daar bijgehouden (29 december 2026). Een
+ * telefoon doet er zelf seconden over. De figuren gaan mee zonder van wie ze zijn, want wie ze vraagt, heeft ze
+ * al; zo werkt het ook voor een post of een andere deelgroep. Hoogstens `STUDY_PHOTO_MAX`.
+ */
+export const STUDY_PHOTO_MAX = 150;
+export type AppStudyPhotoRequest = {
+  /** `hand`: de plaats in deze lijst van wie dit lid de hand geeft. */
+  members: { look: AppStudyLook; hand?: number }[];
+};
+export type AppStudyPhoto = {
+  /** Een PNG als data-URI, `scale` keer groter dan `w` bij `h`. */
+  uri: string;
+  scale: number;
+  w: number;
+  h: number;
+  /** Een panorama voor een grote groep. */
+  wide: boolean;
+  /** Waar elk lid staat, in pixels van `w` bij `h`; `member` is de plaats in de lijst die je stuurde. */
+  people: { member: number; x: number; y: number; w: number; h: number }[];
+  /** Waar een koppel elkaars hand vasthoudt. */
+  hands: { x: number; y: number }[];
+};
+
 /** `GET /studeren/statistieken?periode=&terug=`: je eigen cijfers, die niemand anders ziet. */
 export type AppStudyStats = {
   period: AppStudyCityPeriod;
