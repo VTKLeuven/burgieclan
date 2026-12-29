@@ -277,7 +277,7 @@ export function GroupBoard({
         const theirs = group.members.filter((member) => (member.post ?? '').split(' · ').includes(post.name));
         return theirs.length === 0 ? 0 : Math.round(theirs.reduce((sum, member) => sum + member.todaySeconds, 0) / theirs.length);
     };
-    const short = shortNames(group.members);
+    const short = shortNames(group.members.filter((member) => !member.isYou));
     const memberSeconds = (member: AppStudyMemberState) =>
         today ? member.todaySeconds : live ? member.weekSeconds : scope === 'period' ? (member.periodSeconds ?? 0) : (secondsOf.get(member.userId) ?? 0);
     const rows: Row[] = perPost

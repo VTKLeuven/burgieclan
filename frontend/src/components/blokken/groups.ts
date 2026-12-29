@@ -43,7 +43,8 @@ export function liveLine(group: AppStudyGroup): string {
 
 /**
  * Short names for the grid: the first name, and whoever shares it with someone else in the group gets
- * the first letter of their last name ("Jarne P", "Jarne N"); more letters when that is not enough.
+ * the first letter of their last name ("Jarne P", "Jarne N"); more letters when that is not enough. Leave
+ * yourself out: you are "You" there, so whoever only shares a first name with you keeps just that.
  */
 export function shortNames(members: { userId: string; name: string }[]): Map<string, string> {
     const parts = members.map((member) => {

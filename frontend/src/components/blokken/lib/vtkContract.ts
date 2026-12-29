@@ -2924,7 +2924,13 @@ export type AppStudyNote = {
   drawing?: string | null;
   /** Bij een bloem: welke (`STUDY_NOTE_FLOWERS`, 0 is de bloem van vroeger). Ontbreekt bij een oudere server. */
   flower?: number | null;
-  from: { userId: string; name: string; avatar: string | null; avatarUrl: string | null };
+  /**
+   * `name`: de voornaam, met de initialen van de achternaam erbij als er meer dan één persoon met
+   * die voornaam bij de kijker op bezoek kan (29 december 2026). `fullName`: voor een tik op de
+   * naam; `null` als de kijker die persoon niet kent, en ontbreekt bij een oudere server. Zo ook
+   * bij een eiland, een succeswens en een vraag om pauze.
+   */
+  from: { userId: string; name: string; fullName?: string | null; avatar: string | null; avatarUrl: string | null };
   /** Het gebouw waar het bij staat; `null` als dat er niet meer is. De app zet het dan bij het nieuwste. */
   buildId: string | null;
   createdAt: string;
@@ -2940,6 +2946,7 @@ export type AppStudyNote = {
 export type AppStudyMemberIsland = {
   userId: string;
   name: string;
+  fullName?: string | null;
   theme: string;
   builds: { id: string; building: string; completed: boolean }[];
   landmarks: AppStudyLandmark[];
@@ -3257,7 +3264,7 @@ export const STUDY_EXAMS_BACK_DAYS = 14;
 export const STUDY_EXAMS_AHEAD_DAYS = 120;
 
 /** Wie je succes wenste; `message` null is het standaardbericht. */
-export type AppStudyExamWish = { userId: string; name: string; message: string | null; at: string };
+export type AppStudyExamWish = { userId: string; name: string; fullName?: string | null; message: string | null; at: string };
 
 /**
  * `GET /studeren/examens`, voor Home: de examens van je groepsgenoten vandaag en morgen
@@ -3416,13 +3423,14 @@ export type AppStudyNudgeResult = { sent: number; pauseId?: string };
  * de lijst te zien. `coming` staat op tijd, wie eerst kwam eerst.
  */
 export const STUDY_BREAK_OPEN_MINUTES = 30;
-export type AppStudyBreakReply = { userId: string; name: string; at: string };
+export type AppStudyBreakReply = { userId: string; name: string; fullName?: string | null; at: string };
 export type AppStudyBreakRequest = {
   id: string;
   groupId: string;
   groupName: string;
   fromId: string;
   fromName: string;
+  fromFullName?: string | null;
   at: string;
   openUntil: string;
   coming: AppStudyBreakReply[];
