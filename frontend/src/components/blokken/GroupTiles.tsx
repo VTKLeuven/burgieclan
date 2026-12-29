@@ -2,25 +2,24 @@
 
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { fetchStudyGroupExams, useBlokResource } from './api';
 import { Pixel } from './Art';
 import { useBlokken } from './BlokkenShell';
-import { examPeriodMonth, GroupExams, PERSON_COLORS } from './Exams';
+import { examPeriodMonth, GroupExams } from './Exams';
 import { GroupPhotoTile } from './Figure';
 import { islandLabel, Missing, type GroupIsland, type IslandView } from './GroupIsland';
 import { Island, useWidth } from './Island';
+import { pngUri } from './lib/avatar/png';
 import { islandSky } from './lib/daylight';
+import { CALENDAR_WALL, calendarPicture, type CalendarMark } from './lib/kalender';
 import { intlLocale, t } from './lib/lang';
-import { PLASTER, useWallUri } from './lib/muur';
+import { PLASTER, useDrawn, useWallUri, type WallDrawing } from './lib/muur';
 import { PIXEL } from './lib/pixel';
-import type { AppStudyGroup, AppStudyWall } from './lib/vtkContract';
+import type { AppStudyGroup } from './lib/vtkContract';
 
 /** The same height in every tile, so the four line up. */
 const PICTURE = 116;
-/** The page of the calendar is the same in light and dark; `vtk-navy` turns light in the dark. */
-const NAVY = PIXEL.navy;
-const YELLOW = PIXEL.yellow;
 const tile = 'vtk-card flex w-full min-w-0 cursor-pointer flex-col gap-2.5 p-2.5! text-left transition-colors hover:bg-surface-hover';
 
 /**
@@ -36,7 +35,7 @@ export function GroupTiles({ group, island, view, onMakeFigure }: { group: AppSt
     return (
         <div className="grid grid-cols-2 gap-3">
             <Link href={`${href}/examens`} className={tile}>
-                <Picture>
+                <Picture fill={CALENDAR_WALL}>
                     <ExamsPicture group={group} />
                 </Picture>
                 <Name>{t('Examens', 'Exams')}</Name>
@@ -100,7 +99,7 @@ function IslandPicture({ island }: { island: GroupIsland }) {
     );
 }
 
-function WallPicture({ wall }: { wall: AppStudyWall }) {
+function WallPicture({ wall }: { wall: WallDrawing }) {
     const uri = useWallUri(wall);
     return uri ? <Pixel src={uri} className="absolute inset-0 size-full object-cover" /> : null;
 }
@@ -116,57 +115,35 @@ function weeksOf(month: string): (number | null)[][] {
     return weeks;
 }
 
-/**
- * The month of the exams as a page of a calendar. A day with an exam is coloured as in the large calendar: in
- * the colour of whoever has it, and in the praesidium the busier, the darker.
- */
+/** In capitals without accents, the only letters the pixel font of the calendar has. */
+const monthTitle = (month: string) => new Intl.DateTimeFormat(intlLocale(), { timeZone: 'UTC', month: 'long' }).format(new Date(`${month}-15T12:00:00Z`)).toUpperCase();
+
+/** The month of the exams as a pixel drawing, like the other three tiles: see `lib/kalender.ts`, the same as in vtk-app. */
 function ExamsPicture({ group }: { group: AppStudyGroup }) {
     const { data } = useBlokResource(`groep-examens:${group.id}`, () => fetchStudyGroupExams(group.id));
-    const colorOf = new Map(group.members.map((member, index) => [member.userId, PERSON_COLORS[index % PERSON_COLORS.length]]));
-    const exams = (data?.exams ?? []).filter((exam) => colorOf.has(exam.userId));
-    const byDay = new Map<string, string[]>();
-    for (const exam of exams) byDay.set(exam.date, [...(byDay.get(exam.date) ?? []), colorOf.get(exam.userId)!]);
-    const month = data ? examPeriodMonth(exams, data.today).slice(0, 7) : null;
-    const heat = group.kind === 'praesidium';
-    if (!month) return null;
-    return (
-        <span className="absolute inset-0 flex flex-col">
-            <span className="flex h-6 shrink-0 items-center justify-center text-[12px] font-bold" style={{ background: NAVY, color: YELLOW }}>
-                <span className="first-letter:uppercase inline-block">{new Intl.DateTimeFormat(intlLocale(), { timeZone: 'UTC', month: 'long' }).format(new Date(`${month}-15T12:00:00Z`))}</span>
-            </span>
-            <span className="flex flex-1 flex-col px-1.5 py-1">
-                {weeksOf(month).map((week, row) => (
-                    <span key={row} className="flex max-h-[18px] flex-1">
-                        {week.map((day, column) => {
-                            const colors = day ? (byDay.get(`${month}-${String(day).padStart(2, '0')}`) ?? []) : [];
-                            const busy = colors.length >= 4;
-                            const parts = colors.slice(0, 3);
-                            return (
-                                <span key={column} className="flex flex-1 items-center justify-center">
-                                    <span
-                                        className={cn(
-                                            'flex h-3.5 w-[17px] items-center justify-center rounded-[4px] text-[9px] leading-none font-medium tabular-nums text-fg-secondary',
-                                            colors.length > 0 && 'font-bold',
-                                            colors.length > 0 && !heat && 'text-white',
-                                        )}
-                                        style={
-                                            parts.length > 0 && heat
-                                                ? { background: busy ? NAVY : YELLOW, color: busy ? YELLOW : NAVY }
-                                                : parts.length > 0
-                                                ? { background: `linear-gradient(90deg, ${parts.map((color, at) => `${color} ${(at / parts.length) * 100}% ${((at + 1) / parts.length) * 100}%`).join(', ')})` }
-                                                : undefined
-                                        }
-                                    >
-                                        {day}
-                                    </span>
-                                </span>
-                            );
-                        })}
-                    </span>
-                ))}
-            </span>
-        </span>
+    const members = group.members;
+    const shown = useMemo(() => {
+        if (!data) return null;
+        const ids = new Set(members.map((member) => member.userId));
+        const you = members.find((member) => member.isYou)?.userId;
+        const exams = data.exams.filter((exam) => ids.has(exam.userId));
+        const month = examPeriodMonth(exams, data.today).slice(0, 7);
+        const counts = Array<number>(31).fill(0);
+        const mine = new Set<number>();
+        for (const exam of exams) {
+            if (exam.date.slice(0, 7) !== month) continue;
+            const day = Number(exam.date.slice(8, 10)) - 1;
+            counts[day] += 1;
+            if (exam.userId === you) mine.add(day);
+        }
+        // Busy is a third of the busiest day: so it still says something with eighty people.
+        const busy = Math.max(2, Math.ceil(Math.max(...counts) / 3));
+        return { month, marks: counts.map((count, day): CalendarMark => (mine.has(day) ? 3 : count === 0 ? 0 : count >= busy ? 2 : 1)) };
+    }, [data, members]);
+    const uri = useDrawn(shown ? `kalender:${intlLocale()}:${shown.month}:${shown.marks.join('')}` : null, () =>
+        pngUri(calendarPicture(monthTitle(shown!.month), weeksOf(shown!.month), shown!.marks), 4),
     );
+    return uri ? <Pixel src={uri} className="h-full w-auto" /> : null;
 }
 
 /** The exams of a group (29 December 2026): the calendar that until then was on the group's page itself. */

@@ -235,6 +235,8 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
             if (sub === 'instellingen') crumbs.push({ label: t('Instellingen', 'Settings') });
             if (sub === 'lid') crumbs.push({ label: t('Groepsgenoot', 'Group member') });
             if (sub === 'muur') crumbs.push({ label: t('Jullie muur', 'Your wall') });
+            if (sub === 'eiland') crumbs.push({ label: t('Jullie eiland', 'Your island') });
+            if (sub === 'examens') crumbs.push({ label: t('Examens', 'Exams') });
             if (sub === 'pauze') crumbs.push({ label: t('Pauze', 'Break') });
             if (sub === 'bezoek' && groupId && member) {
                 crumbs.push({ label: t('Groepsgenoot', 'Group member'), href: `/blokken/groep/${encodeURIComponent(groupId)}/lid/${encodeURIComponent(member)}` });

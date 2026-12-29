@@ -20,7 +20,7 @@ import { islandSky, useDarkness } from './lib/daylight';
 import { themeToday } from './lib/kerst';
 import { t } from './lib/lang';
 import type { Plot } from './lib/layout';
-import { useIslandWall } from './lib/muur';
+import { useIslandWall, wallOrArt } from './lib/muur';
 import { cityMaxPlots, lookAt } from './lib/sprites';
 import { useStrollers, type Stroller } from './lib/stroll';
 import type { AppStudyBirds, AppStudyGroup, AppStudyGroupBuild, AppStudyGroupCity, AppStudyOverview } from './lib/vtkContract';
@@ -55,7 +55,9 @@ export function useGroupIsland({ id, group, overview, view, pick = null }: { id:
     const hasWall = group !== null && group.kind !== 'allFriends';
     const wallResource = useBlokResource(`muur:${id}`, () => fetchStudyWall(id), hasWall);
     const ruinsResource = useBlokResource(`puin:${id}`, () => fetchStudyGroupRuins(id), group !== null);
-    const wall = hasWall ? wallResource.data : null;
+    const groupWall = hasWall ? wallResource.data : null;
+    // As long as nobody drew on it, a drawing instead of a bare wall.
+    const wall = useMemo(() => (groupWall ? wallOrArt(groupWall, id) : null), [groupWall, id]);
     const { reload: reloadWall } = wallResource;
     const { reload: reloadRuins } = ruinsResource;
     const dusk = useDarkness();
