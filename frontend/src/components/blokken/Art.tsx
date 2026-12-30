@@ -104,7 +104,8 @@ export function Coins({ amount, prefix = '', size = 24, className }: { amount: n
 
 export function AvatarImage({ avatar, size }: { avatar: string; size: number }) {
     const known = AVATARS()[avatar];
-    const style = { width: size, height: size, borderRadius: size * 0.28 };
+    // Stays square when its tile is narrower than `size`.
+    const style = { width: size, height: 'auto', maxWidth: '100%', aspectRatio: '1', borderRadius: size * 0.28 };
     if (!known) return <span className="block bg-surface-muted" style={style} />;
     return <Pixel src={known.image} alt={known.name} className="bg-surface-muted" style={style} />;
 }
@@ -194,7 +195,9 @@ export function Segments<T extends string>({
                         aria-selected={active}
                         onClick={() => onChange(option.value)}
                         className={cn(
-                            'min-w-0 flex-1 truncate rounded-full px-2 text-small font-semibold transition-colors',
+                            'min-w-0 flex-auto truncate rounded-full font-semibold transition-colors',
+                            // Five words side by side only fit a narrow phone a little smaller.
+                            options.length > 4 ? 'px-0.5 text-caption sm:px-2 sm:text-small' : 'px-2 text-small',
                             active ? 'bg-primary text-on-primary' : 'text-fg-secondary hover:bg-surface-hover',
                         )}
                     >

@@ -68,11 +68,11 @@ function placeOf(path: string): { place: Place; groupId: string | null; sub: str
             member: third === 'lid' && fourth ? decodeURIComponent(fourth) : null,
         };
     }
-    if (first === 'leuven' || first === 'plakboek' || first === 'boeket' || first === 'verzameling' || first === 'winkel' || first === 'figuur' || first === 'tekenen') {
+    if (first === 'leuven' || first === 'plakboek' || first === 'boeket' || first === 'verzameling' || first === 'figuur' || first === 'tekenen') {
         return { place: first, groupId: null, sub: null, member: null };
     }
-    // With what is behind a tile of Statistics, if one is open.
-    if (first === 'statistieken') return { place: first, groupId: null, sub: second ?? null, member: null };
+    // With what is behind a tile of Statistics or a row of the shop, if one is open.
+    if (first === 'statistieken' || first === 'winkel') return { place: first, groupId: null, sub: second ?? null, member: null };
     // Not one of the tabs: a page for one exam.
     if (first === 'examenvragen') return { place: first, groupId: null, sub: 'examen', member: null };
     return { place: 'start', groupId: null, sub: null, member: null };
@@ -252,6 +252,8 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
     } else if (place === 'statistieken' && sub) {
         const part = STATS_PARTS.find((entry) => entry === sub) ?? 'vakken';
         crumbs.push({ label: names.statistieken, href: '/blokken/statistieken' }, { label: partName(part) });
+    } else if (place === 'winkel' && sub === 'eiland') {
+        crumbs.push({ label: names.winkel, href: '/blokken/winkel' }, { label: t('Je eiland', 'Your island') });
     } else if (place !== 'start') {
         crumbs.push({ label: names[place] });
     }
