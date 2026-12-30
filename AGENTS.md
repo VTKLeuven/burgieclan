@@ -170,7 +170,8 @@ photo with a pixel heart rising every five seconds (`holdsHandWith`, `RisingHear
   `BlokWrapped.tsx`. Everything on a card is a function of one clock, so change a timing in `motion.ts` in vtk-app.
   A browser cannot lock other apps, so what vtk.be gives only for time with the lock (bricks, and the leaderboard
   from `lockRequiredFrom`) is not earned here, and the pages say so.
-  Blokken for Mac, Windows and Linux can: a card on top of `/blokken` (`DesktopApp.tsx`) links to the newest release of
+  Blokken for Mac, Windows and Linux can: a card on top of `/blokken` and a row with a download button under
+  the shop (`DesktopApp.tsx`) link to the newest release of
   VTKLeuven/blokken-app, whose file names never change, so a new version needs no change here.
   **New Year's Eve** (28 December 2026): the evening has a rocket now and then until the countdown, and all of 1 January has its own show (`EveningFireworks.tsx`, `lib/oudjaar.ts`). The countdown, and
   from 0:00 to 0:30 in Brussels there are fireworks over every island and the building

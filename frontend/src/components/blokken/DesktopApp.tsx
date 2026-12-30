@@ -2,8 +2,8 @@
 
 import { cn } from '@/lib/utils';
 import { useIsMac } from '@/hooks/useIsMac';
-import { ChevronDown, Download, X } from 'lucide-react';
-import { useState, useSyncExternalStore } from 'react';
+import { ChevronDown, Download, Monitor, X } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import { getPref, setPref } from './groups';
 import { blokLanguage, t } from './lib/lang';
 
@@ -12,6 +12,8 @@ const RELEASE = 'https://github.com/VTKLeuven/blokken-app/releases/latest/downlo
 const FILES = { mac: `${RELEASE}/Blokken.dmg`, windows: `${RELEASE}/Blokken-Setup.exe`, deb: `${RELEASE}/Blokken.deb`, rpm: `${RELEASE}/Blokken.rpm` };
 type File = keyof typeof FILES;
 type System = 'mac' | 'windows' | 'linux';
+/** The file you downloaded last, so the card says how to install it; `linux`: you still have to choose which. */
+export type DesktopChoice = File | 'linux' | null;
 
 const PREF = 'desktop-app';
 const listeners = new Set<() => void>();
@@ -32,15 +34,15 @@ function show(open: boolean) {
  * Blokken for Mac, Windows and Linux (December 2026): the same session, group and city, in the menu bar or next to the clock.
  * It can do what a browser cannot: keep apps and websites closed while you study, which is what earns bricks.
  *
- * On top of the page as long as you are not studying, and gone once you close it; `DesktopAppLink` brings it back. Not
+ * On top of the page as long as you are not studying, and gone once you close it; `DesktopAppRow` brings it back. Not
  * on a phone, where there is nothing to install. A browser does not say which Linux it runs on, so there you choose.
  */
-export function DesktopApp({ studying }: { studying: boolean }) {
+export function DesktopApp({ studying, choice, onChoice }: { studying: boolean; choice: DesktopChoice; onChoice: (choice: DesktopChoice) => void }) {
     const pref = useSyncExternalStore(subscribe, () => getPref(PREF), () => 'closed');
     const isMac = useIsMac();
     const isLinux = useSyncExternalStore(never, onLinux, () => false);
-    const [started, setStarted] = useState<File | null>(null);
-    const [linux, setLinux] = useState(false);
+    const started = choice === 'linux' ? null : choice;
+    const linux = choice === 'linux' || choice === 'deb' || choice === 'rpm';
     if (pref === 'closed' || (studying && pref !== 'open')) return null;
 
     // Yours first.
@@ -49,10 +51,7 @@ export function DesktopApp({ studying }: { studying: boolean }) {
         <a
             key={file}
             href={FILES[file]}
-            onClick={() => {
-                setStarted(file);
-                if (file === 'mac' || file === 'windows') setLinux(false);
-            }}
+            onClick={() => onChoice(file)}
             className="vtk-button"
         >
             <Download className="size-4" aria-hidden="true" />
@@ -83,10 +82,7 @@ export function DesktopApp({ studying }: { studying: boolean }) {
                             <button
                                 key="linux"
                                 type="button"
-                                onClick={() => {
-                                    setLinux(!linux);
-                                    setStarted(null);
-                                }}
+                                onClick={() => onChoice(linux ? null : 'linux')}
                                 aria-expanded={linux}
                                 aria-controls="desktop-app-linux"
                                 className="vtk-button"
@@ -130,15 +126,40 @@ export function DesktopApp({ studying }: { studying: boolean }) {
     );
 }
 
-/** In a sentence about the lock: names the app and opens the card again. On a phone it is only the name. */
-export function DesktopAppLink() {
-    const name = t('Blokken voor Mac, Windows en Linux', 'Blokken for Mac, Windows and Linux');
-    return (
+/**
+ * Under the collection and the shop (30 December 2026), in place of a sentence about the lock under the timer: downloads
+ * the file for this computer and opens the card, which says how to install it. On Linux you choose the file there.
+ */
+export function DesktopAppRow({ onChoice }: { onChoice: (choice: DesktopChoice) => void }) {
+    const isMac = useIsMac();
+    const isLinux = useSyncExternalStore(never, onLinux, () => false);
+    const file = isMac ? 'mac' : 'windows';
+    const open = (choice: DesktopChoice) => {
+        onChoice(choice);
+        show(true);
+    };
+    const label = (
         <>
-            <button type="button" onClick={() => show(true)} className="font-medium text-primary-text underline max-sm:hidden">
-                {name}
-            </button>
-            <span className="sm:hidden">{name}</span>
+            <Download aria-hidden="true" />
+            Download
         </>
+    );
+    return (
+        <div className="vtk-card flex items-center gap-3 max-sm:hidden">
+            <Monitor className="size-6 shrink-0 text-page-title" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+                <div className="truncate text-body font-semibold text-page-title">{t('Computerapp', 'Desktop app')}</div>
+                <div className="truncate text-small text-fg-muted">{t('Verdien bakstenen', 'Earn bricks')}</div>
+            </div>
+            {isLinux ? (
+                <button type="button" className="vtk-button shrink-0" onClick={() => open('linux')}>
+                    {label}
+                </button>
+            ) : (
+                <a href={FILES[file]} className="vtk-button shrink-0" onClick={() => open(file)}>
+                    {label}
+                </a>
+            )}
+        </div>
     );
 }

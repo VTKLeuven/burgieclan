@@ -60,8 +60,7 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
     const [frame, wide] = useWidth<HTMLDivElement>(320);
     const halfW = wall.width / 2;
     const halfH = wall.height / 2;
-    const room = Math.min(wall.left, STUDY_WALL_BATCH);
-    const left = Math.max(0, room - pending.size);
+    const left = Math.max(0, wall.left - pending.size);
     // Whole pixels, so every square is exactly as large.
     const cell = Math.max(8, Math.floor(wide / VIEW));
     const board = cell * VIEW;
@@ -113,7 +112,7 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
         const key = keyOf(x, y);
         // What already looks like this would cost a pixel for nothing.
         if (tool === 'gum' || onWall(x, y) === color.toString(36)) return next.delete(key);
-        if (next.get(key)?.color === color || (!next.has(key) && next.size >= room)) return false;
+        if (next.get(key)?.color === color || (!next.has(key) && next.size >= wall.left)) return false;
         next.set(key, { x, y, color });
         return true;
     };
@@ -191,26 +190,38 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
         if (previous) change(previous);
     };
 
-    const save = () => {
+    /**
+     * vtk.be takes at most `STUDY_WALL_BATCH` pixels at a time, so more go in parts. After each part only
+     * what was saved goes away: when it breaks off halfway, the rest is still there.
+     */
+    const save = async () => {
         setBusy(true);
-        paintStudyWall(groupId, [...pending.values()])
-            .then(
-                (next) => {
-                    onSaved(next);
-                    history.current = [];
-                    change(NOTHING);
-                },
-                (error: unknown) => {
-                    showToast(
-                        error instanceof BlokError && error.code === 'NOT_ENOUGH_PIXELS'
-                            ? t('Zoveel pixels heb je niet meer.', 'You do not have that many pixels left.')
-                            : messageFor(error),
-                        'error',
-                    );
-                    void onReload();
-                },
-            )
-            .finally(() => setBusy(false));
+        try {
+            const keys = [...latest.current.keys()];
+            for (let index = 0; index < keys.length; index += STUDY_WALL_BATCH) {
+                const batch = keys.slice(index, index + STUDY_WALL_BATCH).flatMap((key) => latest.current.get(key) ?? []);
+                if (batch.length === 0) continue;
+                const saved = await paintStudyWall(groupId, batch);
+                const rest = new Map(latest.current);
+                for (const pixel of batch) {
+                    const key = keyOf(pixel.x, pixel.y);
+                    if (rest.get(key)?.color === pixel.color) rest.delete(key);
+                }
+                onSaved(saved);
+                history.current = [];
+                change(rest);
+            }
+        } catch (error) {
+            showToast(
+                error instanceof BlokError && error.code === 'NOT_ENOUGH_PIXELS'
+                    ? t('Zoveel pixels heb je niet meer.', 'You do not have that many pixels left.')
+                    : messageFor(error),
+                'error',
+            );
+            void onReload();
+        } finally {
+            setBusy(false);
+        }
     };
 
     const rows = useMemo(
@@ -295,7 +306,7 @@ function Drawing({ groupId, wall, onSaved, onReload }: { groupId: string; wall: 
                     </span>
                 </div>
                 {pending.size > 0 ? (
-                    <button type="button" className="vtk-button vtk-button-primary" disabled={busy} onClick={save}>
+                    <button type="button" className="vtk-button vtk-button-primary" disabled={busy} onClick={() => void save()}>
                         {t('Bewaren', 'Save')}
                     </button>
                 ) : null}
