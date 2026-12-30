@@ -273,7 +273,7 @@ services:
     # out: no internet, no database, nothing but the worker. Gotenberg's own outbound requests are
     # off as well (deny-*-ips), macros never run (its default), and every route but the
     # LibreOffice conversion is switched off. Same block as in docker-compose.yml (dev).
-    image: gotenberg/gotenberg:9.17.0-libreoffice@sha256:1a3bf83730d3348f8216fa5cc8d35e0d58ae324a924ca04d172e1e0300c4c410
+    image: gotenberg/gotenberg:9.17.1-libreoffice@sha256:c2f555e834bebc3a51602d0a6911002880576a0b86b35424f28b39635edf7864
     container_name: burgieclan-gotenberg
     restart: unless-stopped
     command:
