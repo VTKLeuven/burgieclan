@@ -29,11 +29,13 @@ export default function DocumentSections({ course, documentCounts }: DocumentSec
         const preloaded = readPreloadedApi(categoriesEndpoint) as HydraCollection<unknown> | undefined;
         return preloaded?.['hydra:member'].map(convertToDocumentCategory) ?? [];
     });
-    // Persisted per course so returning from a document or exam keeps the open folders and tab.
+    // Persisted per course so returning from a document or exam keeps the tab.
     const { state: uiState, patch } = useCourseUiState(course.id);
     const showEmpty = uiState.showEmptyDocs;
     const selectedTabId = uiState.docTabId;
-    const openKeys = useMemo(() => new Set(uiState.openDocFolders), [uiState.openDocFolders]);
+    // Not remembered on purpose: coming back, every folder is closed again.
+    const [openFolders, setOpenFolders] = useState<string[]>([]);
+    const openKeys = useMemo(() => new Set(openFolders), [openFolders]);
 
     const { request, loading } = useApi<HydraCollection<unknown>>();
 
@@ -95,15 +97,10 @@ export default function DocumentSections({ course, documentCounts }: DocumentSec
     const allExpanded = expandableKeys.length > 0 && expandableKeys.every((key) => openKeys.has(key));
 
     const toggleCategory = useCallback((key: string) => {
-        patch((previous) => {
-            const exists = previous.openDocFolders.includes(key);
-            return {
-                openDocFolders: exists
-                    ? previous.openDocFolders.filter((item) => item !== key)
-                    : [...previous.openDocFolders, key],
-            };
-        });
-    }, [patch]);
+        setOpenFolders((previous) => previous.includes(key)
+            ? previous.filter((item) => item !== key)
+            : [...previous, key]);
+    }, []);
 
     const handleSelectTab = useCallback((id: number) => {
         patch({ docTabId: id });
@@ -116,18 +113,15 @@ export default function DocumentSections({ course, documentCounts }: DocumentSec
     const handleToggleExpandAll = () => {
         if (!listedCourse || expandableKeys.length === 0) return;
         const prefix = `${listedCourse.id}:`;
-        patch((previous) => {
-            const next = new Set(previous.openDocFolders);
-            const currentlyAllExpanded = expandableKeys.every((key) => next.has(key));
-            if (currentlyAllExpanded) {
-                return {
-                    openDocFolders: previous.openDocFolders.filter((key) => !key.startsWith(prefix)),
-                };
+        setOpenFolders((previous) => {
+            const next = new Set(previous);
+            if (expandableKeys.every((key) => next.has(key))) {
+                return previous.filter((key) => !key.startsWith(prefix));
             }
             for (const key of expandableKeys) {
                 next.add(key);
             }
-            return { openDocFolders: Array.from(next) };
+            return Array.from(next);
         });
     };
 

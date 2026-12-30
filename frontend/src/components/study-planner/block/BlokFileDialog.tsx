@@ -3,11 +3,12 @@
 import { Dialog } from '@/components/ui/Dialog';
 import { cn } from '@/lib/utils';
 import { DialogTitle } from '@headlessui/react';
-import { Download, FileJson, FileText, Upload } from 'lucide-react';
+import { CalendarDays, Download, FileJson, FileText, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dayMonth } from '../time';
 import type { PlannerApi } from '../useStudyPlanner';
+import { downloadBlokCalendarPdf } from './blokCalendarPdf';
 import { downloadBlokPdf } from './blokPdf';
 import { blokTemplate, downloadJson, exportBlok, parseBlokFile, type BlokParseError, type ParsedBlok } from './blokFile';
 import type { BlokView } from './model';
@@ -56,6 +57,32 @@ export default function BlokFileDialog({
         if (await run({ op: 'importBlok', import: { ...result.parsed.plan, replace: replace && !view.empty } })) close();
     };
 
+    const print = async (layout: 'list' | 'calendar') => {
+        setPrinting(true);
+        try {
+            const download = layout === 'list' ? downloadBlokPdf : downloadBlokCalendarPdf;
+            await download(view, locale, {
+                title: t('study_planner.block.pdf.title'),
+                summary: [
+                    t('study_planner.block.file.n_exams', { count: state.block.exams.length }),
+                    t('study_planner.block.file.n_tasks', { count: state.block.tasks.length }),
+                ].join(' · '),
+                exams: t('study_planner.block.pdf.exams'),
+                date: t('study_planner.block.pdf.date'),
+                day: t('study_planner.block.pdf.day'),
+                course: t('study_planner.block.pdf.course'),
+                what: t('study_planner.block.pdf.what'),
+                done: t('study_planner.block.pdf.done'),
+                exam: t('study_planner.block.pdf.exam'),
+                free: t('study_planner.block.pdf.free'),
+                pageOf: (page, total) => t('study_planner.block.pdf.page', { page, total }),
+                fileName: `${t(`study_planner.block.pdf.file_${layout}`)}-${view.today}.pdf`,
+            });
+        } finally {
+            setPrinting(false);
+        }
+    };
+
     const counts = result?.ok
         ? [
               t('study_planner.block.file.n_exams', { count: result.parsed.plan.exams.length }),
@@ -102,38 +129,12 @@ export default function BlokFileDialog({
                         <Download className="size-4" aria-hidden="true" />
                         {t('study_planner.block.file.export')}
                     </button>
-                    <button
-                        type="button"
-                        disabled={view.empty || printing}
-                        onClick={async () => {
-                            setPrinting(true);
-                            try {
-                                await downloadBlokPdf(view, locale, {
-                                    title: t('study_planner.block.pdf.title'),
-                                    summary: [
-                                        t('study_planner.block.file.n_exams', { count: state.block.exams.length }),
-                                        t('study_planner.block.file.n_tasks', { count: state.block.tasks.length }),
-                                    ].join(' · '),
-                                    exams: t('study_planner.block.pdf.exams'),
-                                    date: t('study_planner.block.pdf.date'),
-                                    day: t('study_planner.block.pdf.day'),
-                                    course: t('study_planner.block.pdf.course'),
-                                    what: t('study_planner.block.pdf.what'),
-                                    done: t('study_planner.block.pdf.done'),
-                                    exam: t('study_planner.block.pdf.exam'),
-                                    free: t('study_planner.block.pdf.free'),
-                                    pageOf: (page, total) => t('study_planner.block.pdf.page', { page, total }),
-                                    fileName: `${t('study_planner.block.pdf.file')}-${view.today}.pdf`,
-                                });
-                            } finally {
-                                setPrinting(false);
-                            }
-                        }}
-                        className="vtk-button vtk-button-sm"
-                    >
-                        <FileText className="size-4" aria-hidden="true" />
-                        {t('study_planner.block.pdf.button')}
-                    </button>
+                    {(['list', 'calendar'] as const).map((layout) => (
+                        <button key={layout} type="button" disabled={view.empty || printing} onClick={() => void print(layout)} className="vtk-button vtk-button-sm">
+                            {layout === 'list' ? <FileText className="size-4" aria-hidden="true" /> : <CalendarDays className="size-4" aria-hidden="true" />}
+                            {t(`study_planner.block.pdf.button_${layout}`)}
+                        </button>
+                    ))}
                 </div>
 
                 <section className="flex flex-col gap-3 border-t border-border pt-4">

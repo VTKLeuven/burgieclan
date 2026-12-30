@@ -1,4 +1,3 @@
-import SkyPanel from '@/components/scenery/SkyPanel';
 import { cn } from '@/lib/utils';
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -88,16 +87,6 @@ function SectionSkeleton({ rows }: { rows: number }) {
             </div>
             <RowsSkeleton rows={rows} />
         </div>
-    );
-}
-
-/** The band at the top of a main page (PageBand), without its drawing. */
-function BandSkeleton() {
-    return (
-        <SkyPanel className="min-h-[140px] rounded-card px-5 py-5 sm:px-6">
-            <Bone className="h-7 w-[min(18rem,60%)] bg-[var(--scene-far)]!" />
-            <Bone className="mt-3 h-4 w-[min(24rem,75%)] bg-[var(--scene-far)]!" />
-        </SkyPanel>
     );
 }
 
@@ -224,8 +213,7 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
     if (variant === 'tiles') {
         return (
             <SkeletonFrame className="vtk-shell">
-                <BandSkeleton />
-                <Bone className="mt-4 h-9 w-full rounded-control" />
+                <Bone className="h-9 w-full rounded-control" />
                 {[2, 9].map((tiles) => (
                     <div key={tiles} className="mt-7">
                         <Bone className="mb-3 h-5 w-28" />
@@ -250,8 +238,7 @@ export default function LoadingPage({ compact = false, variant = 'page' }: { com
     if (variant === 'planner') {
         return (
             <SkeletonFrame className="vtk-shell">
-                <BandSkeleton />
-                <div className="mt-6 flex gap-2">
+                <div className="flex gap-2">
                     {Array.from({ length: 4 }, (_, index) => <Bone key={index} className="h-8 w-24 rounded-control" />)}
                 </div>
                 <Bone className="mt-4 h-[60vh] w-full rounded-card" />

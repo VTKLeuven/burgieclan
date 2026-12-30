@@ -548,6 +548,9 @@ export function convertToQuickLink(link: unknown): QuickLink {
     };
 }
 
+/** Say only where an imported document came from, which is of no use to a student. */
+const IMPORT_TAGS = ['old-burgieclan', 'old-wiki'];
+
 export function convertToTag(tag: unknown): Tag {
     if (typeof tag === 'string' || typeof tag === 'number') {
         return { id: parseId(tag) };
@@ -556,7 +559,9 @@ export function convertToTag(tag: unknown): Tag {
     return {
         id: parseId(data['@id']),
         name: typeof data.name === 'string' ? data.name : undefined,
-        hidden: typeof data.hidden === 'boolean' ? data.hidden : undefined,
+        hidden: typeof data.name === 'string' && IMPORT_TAGS.includes(data.name.toLowerCase())
+            ? true
+            : typeof data.hidden === 'boolean' ? data.hidden : undefined,
     };
 }
 

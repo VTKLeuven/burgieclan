@@ -35,11 +35,11 @@ const UploadTagFilter: React.FC<TagFilterProps> = ({
         const trimmed = tagInput.trim().toLowerCase();
 
         if (trimmed === '') {
-            return availableTags.filter(tag => tag.id && !selectedIds.has(tag.id)).slice(0, 20);
+            return availableTags.filter(tag => tag.id && !tag.hidden && !selectedIds.has(tag.id)).slice(0, 20);
         }
 
         return availableTags.filter(tag =>
-            tag.name?.toLowerCase().includes(trimmed) &&
+            !tag.hidden && tag.name?.toLowerCase().includes(trimmed) &&
             tag.id && !selectedIds.has(tag.id)
         ).slice(0, 20);
     }, [tagInput, availableTags, selectedTagIds]);

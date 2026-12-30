@@ -407,8 +407,6 @@
         "meta-modules_other": "onderdelen",
         "meta-courses_one": "vak",
         "meta-courses_other": "vakken",
-        "subtitle_one": "{{count}} richting. Zoek een vak of blader per richting.",
-        "subtitle_other": "{{count}} richtingen. Zoek een vak of blader per richting.",
         "filters": "Filters",
         "credits-short": "SP",
         "group": {
@@ -1044,14 +1042,6 @@
             "excursie": "Excursies",
             "opdracht": "Opdrachten"
         },
-        "band": {
-            "no_timetable": "Koppel je lessenrooster of plan je examens.",
-            "sessions_zero": "Je hebt deze week geen lessen.",
-            "sessions_one": "Je hebt deze week 1 sessie.",
-            "sessions_other": "Je hebt deze week {{count}} sessies.",
-            "attended_one": "Je volgde er al 1.",
-            "attended_other": "Je volgde er al {{count}}."
-        },
         "tone": {
             "lecture": "Hoorcollege",
             "practice": "Practicum of oefenzitting",
@@ -1463,7 +1453,8 @@
                 "count_other": "{{count}} examens"
             },
             "pdf": {
-                "button": "Als PDF downloaden",
+                "button_list": "PDF als lijst",
+                "button_calendar": "PDF als kalender",
                 "title": "Examenplanning",
                 "exams": "Examens",
                 "date": "Datum",
@@ -1474,7 +1465,8 @@
                 "exam": "Examen",
                 "free": "Vrije dag",
                 "page": "Pagina {{page}} van {{total}}",
-                "file": "examenplanning"
+                "file_list": "examenplanning",
+                "file_calendar": "examenkalender"
             }
         }
     },

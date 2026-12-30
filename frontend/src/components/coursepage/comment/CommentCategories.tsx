@@ -39,10 +39,9 @@ const CommentCategories = ({ comments, courseId, course, onCommentsUpdate }: Com
     });
     const { state: uiState, patch } = useCourseUiState(courseId);
     const selectedTabId = uiState.commentTabId;
-    const openCategoryIds = useMemo(
-        () => new Set(uiState.openCommentCategories),
-        [uiState.openCommentCategories],
-    );
+    // Not remembered on purpose: coming back, every category is closed again.
+    const [openCategories, setOpenCategories] = useState<number[]>([]);
+    const openCategoryIds = useMemo(() => new Set(openCategories), [openCategories]);
 
     const { request, loading } = useApi<HydraCollection<unknown>>();
 
@@ -147,30 +146,24 @@ const CommentCategories = ({ comments, courseId, course, onCommentsUpdate }: Com
 
     const handleToggleExpandAll = useCallback(() => {
         if (targetCategoryIds.length === 0) return;
-        patch((previous) => {
-            const prevSet = new Set(previous.openCommentCategories);
-            const currentlyAllExpanded = targetCategoryIds.every((id) => prevSet.has(id));
-            if (currentlyAllExpanded) {
-                return { openCommentCategories: [] };
+        setOpenCategories((previous) => {
+            const prevSet = new Set(previous);
+            if (targetCategoryIds.every((id) => prevSet.has(id))) {
+                return [];
             }
             for (const id of targetCategoryIds) {
                 prevSet.add(id);
             }
-            return { openCommentCategories: Array.from(prevSet) };
+            return Array.from(prevSet);
         });
-    }, [patch, targetCategoryIds]);
+    }, [targetCategoryIds]);
 
     const handleCategoryExpandedChange = useCallback((categoryId: number, next: boolean) => {
-        patch((previous) => {
-            const exists = previous.openCommentCategories.includes(categoryId);
-            if (next) {
-                if (exists) return {};
-                return { openCommentCategories: [...previous.openCommentCategories, categoryId] };
-            }
-            if (!exists) return {};
-            return { openCommentCategories: previous.openCommentCategories.filter((id) => id !== categoryId) };
+        setOpenCategories((previous) => {
+            if (previous.includes(categoryId) === next) return previous;
+            return next ? [...previous, categoryId] : previous.filter((id) => id !== categoryId);
         });
-    }, [patch]);
+    }, []);
 
     const handleCommentAdded = useCallback((newComment: CourseComment) => {
         const updatedComments = [newComment, ...comments];

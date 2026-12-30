@@ -5,15 +5,15 @@ import { addDays, shortDay, weekdayName, weekdayOf } from '../time';
 import type { BlokView } from './model';
 
 /** The light theme's --color-course-1 … 12 in globals.css and their marks; print has no dark mode. */
-const COURSE_HEX = ['#ddebfd', '#fae4ce', '#daf0ec', '#e6e4fb', '#fceeb5', '#f7e1eb', '#e1f1d3', '#d3dcf2', '#fbdcd6', '#d5f0f7', '#f1dff8', '#eeeccb'];
-const COURSE_MARK_HEX = ['#8bbbed', '#e5a570', '#83c2b7', '#a29cea', '#d2ab48', '#e09fbf', '#98c172', '#7f93c9', '#e48f80', '#72bcd1', '#c193d9', '#b5ad5c'];
-const INK: Rgb = [24, 24, 27];
-const MUTED: Rgb = [113, 113, 122];
-const LINE: Rgb = [228, 228, 231];
-const NEUTRAL: Rgb = [212, 212, 216];
+export const COURSE_HEX = ['#ddebfd', '#fae4ce', '#daf0ec', '#e6e4fb', '#fceeb5', '#f7e1eb', '#e1f1d3', '#d3dcf2', '#fbdcd6', '#d5f0f7', '#f1dff8', '#eeeccb'];
+export const COURSE_MARK_HEX = ['#8bbbed', '#e5a570', '#83c2b7', '#a29cea', '#d2ab48', '#e09fbf', '#98c172', '#7f93c9', '#e48f80', '#72bcd1', '#c193d9', '#b5ad5c'];
+export const INK: Rgb = [24, 24, 27];
+export const MUTED: Rgb = [113, 113, 122];
+export const LINE: Rgb = [228, 228, 231];
+export const NEUTRAL: Rgb = [212, 212, 216];
 const MAX_DAYS = 200;
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 
 export interface BlokPdfLabels {
     title: string;
@@ -31,13 +31,13 @@ export interface BlokPdfLabels {
     fileName: string;
 }
 
-function rgb(hex: string): Rgb {
+export function rgb(hex: string): Rgb {
     const n = parseInt(hex.slice(1), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
 /** The colour a share of the way to white: a light tint behind an exam's row. */
-function tint([r, g, b]: Rgb, share: number): Rgb {
+export function tint([r, g, b]: Rgb, share: number): Rgb {
     return [r + (255 - r) * share, g + (255 - g) * share, b + (255 - b) * share].map(Math.round) as Rgb;
 }
 

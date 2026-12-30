@@ -6,13 +6,10 @@ export type ExamViewMode = 'list' | 'wiki';
 export type ExamSortOrder = 'newest' | 'oldest';
 
 export interface CourseUiState {
-    openDocFolders: string[];
     docTabId: number | null;
     showEmptyDocs: boolean;
-    openCommentCategories: number[];
     commentTabId: number | null;
     examViewMode: ExamViewMode;
-    examSectionOpen: boolean;
     examTabId: number | null;
     examSort: ExamSortOrder;
 }
@@ -22,13 +19,10 @@ export type CourseUiStatePatch =
     | ((previous: CourseUiState) => Partial<CourseUiState>);
 
 export const DEFAULT_COURSE_UI_STATE: CourseUiState = Object.freeze({
-    openDocFolders: [],
     docTabId: null,
     showEmptyDocs: false,
-    openCommentCategories: [],
     commentTabId: null,
     examViewMode: 'list',
-    examSectionOpen: true,
     examTabId: null,
     examSort: 'newest',
 });
@@ -69,36 +63,6 @@ function writeRaw(key: string, raw: string): void {
     }
 }
 
-function sanitizeStringArray(value: unknown): string[] {
-    if (!Array.isArray(value)) {
-        return [];
-    }
-    const unique: string[] = [];
-    const seen = new Set<string>();
-    for (const item of value) {
-        if (typeof item === 'string' && !seen.has(item)) {
-            seen.add(item);
-            unique.push(item);
-        }
-    }
-    return unique;
-}
-
-function sanitizeNumberArray(value: unknown): number[] {
-    if (!Array.isArray(value)) {
-        return [];
-    }
-    const unique: number[] = [];
-    const seen = new Set<number>();
-    for (const item of value) {
-        if (typeof item === 'number' && Number.isFinite(item) && !seen.has(item)) {
-            seen.add(item);
-            unique.push(item);
-        }
-    }
-    return unique;
-}
-
 function sanitizeNullableNumber(value: unknown): number | null {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
@@ -117,13 +81,10 @@ function sanitizeState(value: unknown): CourseUiState {
     }
     const raw = value as Record<string, unknown>;
     return Object.freeze({
-        openDocFolders: sanitizeStringArray(raw.openDocFolders),
         docTabId: sanitizeNullableNumber(raw.docTabId),
         showEmptyDocs: typeof raw.showEmptyDocs === 'boolean' ? raw.showEmptyDocs : DEFAULT_COURSE_UI_STATE.showEmptyDocs,
-        openCommentCategories: sanitizeNumberArray(raw.openCommentCategories),
         commentTabId: sanitizeNullableNumber(raw.commentTabId),
         examViewMode: sanitizeExamViewMode(raw.examViewMode),
-        examSectionOpen: typeof raw.examSectionOpen === 'boolean' ? raw.examSectionOpen : DEFAULT_COURSE_UI_STATE.examSectionOpen,
         examTabId: sanitizeNullableNumber(raw.examTabId),
         examSort: sanitizeExamSort(raw.examSort),
     });

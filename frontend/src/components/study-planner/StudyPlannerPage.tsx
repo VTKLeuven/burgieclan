@@ -2,7 +2,6 @@
 
 import Loading from '@/components/loading/LoadingPage';
 import PageHeader, { Breadcrumbs } from '@/components/layout/PageHeader';
-import PageBand from '@/components/scenery/PageBand';
 import PlannerInfo from '@/components/study-planner/PlannerInfo';
 import type { StartedRead } from '@/lib/seedApi.server';
 import { cn } from '@/lib/utils';
@@ -17,7 +16,7 @@ import { buildSemester, defaultSemester, semesterKeys } from './model';
 import { CourseList, SemesterGrid, TotalsRow } from './Overview';
 import SettingsDialog from './SettingsDialog';
 import SetupPanel from './SetupPanel';
-import { addDays, dateTime, mondayOf, nowInLeuven, shortDay } from './time';
+import { dateTime, nowInLeuven, shortDay } from './time';
 import { VIEWS, type PlannerParams, type View } from './plannerParams';
 import { useStudyPlanner, type PlannerApi } from './useStudyPlanner';
 import { VtkEventDialog, VtkPickerDialog } from './VtkDialogs';
@@ -146,15 +145,6 @@ export default function StudyPlannerPage({ initial, vtkStudy }: { initial: Plann
             : `${t(`study_planner.overview.semester_${data.key.slice(-1)}`)} · ${shortDay(data.firstDate, i18n.language)} – ${shortDay(data.lastDate, i18n.language)}`
         : null;
 
-    // What the week holds, as the week view counts it: hidden sessions are not yours to attend.
-    const monday = mondayOf(state.today);
-    const thisWeek = state.events.filter((e) => !e.hidden && e.date >= monday && e.date <= addDays(monday, 6));
-    const attended = thisWeek.filter((e) => e.done).length;
-    const weekSummary = [
-        t('study_planner.band.sessions', { count: thisWeek.length }),
-        attended > 0 ? t('study_planner.band.attended', { count: attended }) : null,
-    ].filter(Boolean).join(' ');
-
     return (
         <>
             {header}
@@ -171,12 +161,7 @@ export default function StudyPlannerPage({ initial, vtkStudy }: { initial: Plann
                     </div>
                 )}
 
-                <PageBand
-                    scene="library"
-                    title={t('study_planner.title')}
-                    subtitle={!subscribed ? t('study_planner.band.no_timetable') : [eyebrow, weekSummary].filter(Boolean).join('. ')}
-                    className="mb-3"
-                />
+                <h1 className="sr-only">{t('study_planner.title')}</h1>
 
                 <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border">
                     <div role="tablist" aria-label={t('study_planner.title')} className="flex items-center gap-5">

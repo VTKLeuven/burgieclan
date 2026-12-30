@@ -229,6 +229,18 @@ export type Scope = 'dag' | 'week' | 'maand' | 'period';
  * button next to a name cheers on whoever studies or nudges everyone else, and lets the owner remove
  * someone. The current week comes from the overview, which refreshes by itself; the rest is asked apart.
  */
+/** Who of a bigger group is studying now. Above the board and what stands next to it, so those two start level. */
+export function PresentLine({ group }: { group: AppStudyGroup }) {
+    const present = presentMembers(group);
+    if (group.memberCount <= SMALL_GROUP || present.length === 0) return null;
+    return (
+        <div className="flex items-center gap-3">
+            <AvatarStack members={present} size={30} />
+            <span className="text-body font-semibold text-fg">{liveLine(group)}</span>
+        </div>
+    );
+}
+
 export function GroupBoard({
     group,
     period,
@@ -345,18 +357,11 @@ export function GroupBoard({
                       : t('Deze maand', 'This month')
                 : '...';
     const others = group.members.some((member) => !member.isYou && !member.paused);
-    const present = presentMembers(group);
     const canNudge = (member: AppStudyMemberState) => others && !member.isYou && !member.paused && !nudges.sent.includes(member.userId);
     const hasActions = (member: AppStudyMemberState) => canNudge(member) || Boolean(onRemove && !member.isYou);
 
     return (
         <>
-            {group.memberCount > SMALL_GROUP && present.length > 0 ? (
-                <div className="flex items-center gap-3">
-                    <AvatarStack members={present} size={30} />
-                    <span className="text-body font-semibold text-fg">{liveLine(group)}</span>
-                </div>
-            ) : null}
             <Card className="grid gap-4">
                 <Segments
                     label={t('Periode', 'Period')}

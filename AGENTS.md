@@ -132,7 +132,7 @@ Other subsystems:
   `docs/burgieclan-planning.md` in vtk-website-new.
 - **The "Blok" calendar** (the Blok tab of the study planner): exams, what to study each day, free days and a
   study timer, all filled in by the student and stored per user (`StudyPlannerExam`, `StudyPlannerTask`,
-  `StudyPlannerFreeDay`, `StudyPlannerSession`; `StudyPlannerBlok`), so it works without a timetable. Shown as a month or a list edited cell by cell like a sheet (`BlockSheet.tsx`); its exams and tasks also sit above the hours in the planner's Week tab (`BlokCell` in `WeekCalendar.tsx`). A plan can also be a JSON file (template, export and import: `blokFile.ts`, which also reads a few other field names); the import is one operation, `importBlok`, all or nothing. It also downloads as a PDF roster, drawn in the browser with jsPDF (`blokPdf.ts`). An exam has a length (`duration` in minutes, null for three hours); with an hour it stands in the Week tab's grid for that long. Its operations
+  `StudyPlannerFreeDay`, `StudyPlannerSession`; `StudyPlannerBlok`), so it works without a timetable. Shown as a month or a list edited cell by cell like a sheet (`BlockSheet.tsx`); its exams and tasks also sit above the hours in the planner's Week tab (`BlokCell` in `WeekCalendar.tsx`). A plan can also be a JSON file (template, export and import: `blokFile.ts`, which also reads a few other field names); the import is one operation, `importBlok`, all or nothing. It also downloads as a PDF, drawn in the browser with jsPDF: a roster (`blokPdf.ts`) or a wall calendar on landscape A4 (`blokCalendarPdf.ts`). An exam has a length (`duration` in minutes, null for three hours); with an hour it stands in the Week tab's grid for that long. Its operations
   go through `/api/study_planner/operations` like the rest. For accounts that signed in through VTK the timer is
   "Samen blokken" of the VTK app instead: `VtkStudy` asks `{VTK_URL}/api/burgieclan/v1/studeren` signed with
   `VTK_SERVICE_SECRET`, and the page sends a heartbeat every minute (`/api/vtk_study`). Shared signature vector:
@@ -303,7 +303,8 @@ Zenstruck Browser. DAMA rolls the database back between tests.
   `tailwind.config.js`. A `vtk-*` component layer lives in that file; Tailwind utilities override those classes
   because `@layer utilities` comes after `@layer components`.
 - **House colours** (`#0f1a36`, `#ffd23f`, `#e6ecf5`) come in through a few shared pieces: `scenery/PageBand` (the band
-  with Leuven drawn as inline SVG, `scenery/leuven.ts`) on top of a main page, `ui/SymbolHead` (a yellow square
+  with Leuven drawn as inline SVG, `scenery/leuven.ts`) on top of a main page (not Vakken, Planner and Blokken, which start
+  right away), `ui/SymbolHead` (a yellow square
   with the symbol, no band) on course, programme and module pages, `ui/ColorTile` (courses) and `ui/ProgramTile` (programmes) in a `ui/TileGrid` (which picks the number
   of columns that fills the last row) and `ui/IconTile`. The tiles use the house colours in pastel (`--color-pastel-*`),
   as full navy and yellow are too loud on the white panel. A programme gets its drawing from its name too, by the rules
@@ -311,8 +312,7 @@ Zenstruck Browser. DAMA rolls the database back between tests.
   stored, and a title no rule knows gets an open book.
 - **The sky over Leuven** follows the clock on every page with a band (`scenery/useLeuvenSky.ts`): day, dusk from six in
   the evening until six in the morning (`.scene-night`), always night in dark mode, and snow from 1 December to 20 January,
-  every year. The colours are the `--scene-*` variables in `globals.css`; `PageBand` and `scenery/SkyPanel` (a band without
-  a drawing: the skeletons) set the classes themselves. Each drawing in `leuven.ts` comes in layers, so that
+  every year. The colours are the `--scene-*` variables in `globals.css`; `PageBand` sets the classes itself. Each drawing in `leuven.ts` comes in layers, so that
   snow falls between them (`Snowfall.tsx`). The snow lying on the roofs is generated from the drawings (`snowCaps.ts`): run
   `npm run snow:caps` after changing them.
 - **Lists of documents** (`documentcategorypage/`, in a folder on the course page and on the folder's own page): the year once

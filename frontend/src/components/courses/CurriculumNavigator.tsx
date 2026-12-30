@@ -10,7 +10,6 @@ import TileGrid from '@/components/ui/TileGrid';
 import PageHeader from '@/components/layout/PageHeader';
 import FavoriteButton from '@/components/ui/FavoriteButton';
 import ProgramTile from '@/components/ui/ProgramTile';
-import PageBand from '@/components/scenery/PageBand';
 import { programDrawing } from '@/components/scenery/programmes';
 import { useUser } from "@/components/UserContext";
 import { HydraCollection, useApi } from '@/hooks/useApi';
@@ -198,23 +197,16 @@ export default function CurriculumNavigator() {
     <>
       {header}
       <div className="vtk-shell">
-        <PageBand
-          scene="castle"
-          title={t('courses')}
-          subtitle={t('curriculum-navigator.subtitle', { count: programs.length })}
+        <h1 className="sr-only">{t('courses')}</h1>
+        <CurriculumSearchBar
+          key={barKey}
+          initialFilters={initialFilters}
+          onSearch={handleSearch}
+          clearSearch={clearSearch}
+          // On its way while someone reaches for the field, so the first letter has an answer.
+          onFocus={() => { void loadCurriculum(); }}
+          loading={searching}
         />
-
-        <div className="mt-4">
-          <CurriculumSearchBar
-            key={barKey}
-            initialFilters={initialFilters}
-            onSearch={handleSearch}
-            clearSearch={clearSearch}
-            // On its way while someone reaches for the field, so the first letter has an answer.
-            onFocus={() => { void loadCurriculum(); }}
-            loading={searching}
-          />
-        </div>
 
         <div className="sr-only" role="status" aria-live="polite">
           {results && t('curriculum-navigator.result-count', { count: results.length })}

@@ -407,8 +407,6 @@
         "meta-modules_other": "groups",
         "meta-courses_one": "course",
         "meta-courses_other": "courses",
-        "subtitle_one": "{{count}} programme. Search for a course or browse by programme.",
-        "subtitle_other": "{{count}} programmes. Search for a course or browse by programme.",
         "filters": "Filters",
         "credits-short": "ECTS",
         "group": {
@@ -1044,14 +1042,6 @@
             "excursie": "Excursions",
             "opdracht": "Assignments"
         },
-        "band": {
-            "no_timetable": "Connect your timetable or plan your exams.",
-            "sessions_zero": "You have no classes this week.",
-            "sessions_one": "You have 1 session this week.",
-            "sessions_other": "You have {{count}} sessions this week.",
-            "attended_one": "You have attended 1.",
-            "attended_other": "You have attended {{count}}."
-        },
         "tone": {
             "lecture": "Lecture",
             "practice": "Practical or exercises",
@@ -1463,7 +1453,8 @@
                 "count_other": "{{count}} exams"
             },
             "pdf": {
-                "button": "Download as PDF",
+                "button_list": "PDF as a list",
+                "button_calendar": "PDF as a calendar",
                 "title": "Exam plan",
                 "exams": "Exams",
                 "date": "Date",
@@ -1474,7 +1465,8 @@
                 "exam": "Exam",
                 "free": "Day off",
                 "page": "Page {{page}} of {{total}}",
-                "file": "exam-plan"
+                "file_list": "exam-plan",
+                "file_calendar": "exam-plan-calendar"
             }
         }
     },

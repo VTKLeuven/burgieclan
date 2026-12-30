@@ -93,7 +93,8 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
     }, [course, baseCourseId, readPreloadedApi]);
 
     const { state: uiState, patch: patchUiState } = useCourseUiState(baseCourseId);
-    const isOpen = uiState.examSectionOpen;
+    // Not remembered on purpose: coming back, the section is open again.
+    const [isOpen, setIsOpen] = useState(true);
     const viewMode = uiState.examViewMode;
 
     const [reloadKey, setReloadKey] = useState(0);
@@ -723,7 +724,7 @@ export default function ExamSection({ course, courseId: propCourseId }: ExamSect
                 title={
                     <button
                         type="button"
-                        onClick={() => patchUiState({ examSectionOpen: !isOpen })}
+                        onClick={() => setIsOpen(!isOpen)}
                         aria-expanded={isOpen}
                         aria-controls={sectionBodyId}
                         className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-xs text-left hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"

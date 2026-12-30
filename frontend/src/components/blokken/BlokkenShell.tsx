@@ -2,7 +2,6 @@
 
 import PageHeader, { type Crumb } from '@/components/layout/PageHeader';
 import LoadingPage from '@/components/loading/LoadingPage';
-import PageBand from '@/components/scenery/PageBand';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { Building2 } from 'lucide-react';
@@ -272,16 +271,7 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
         <>
             <PageHeader crumbs={crumbs} />
             <div className="vtk-shell">
-                {/* On the tabs only; deeper pages (a member, your figure) start right away. Not on a phone: the
-                    clock has to be on the first screen there. */}
-                {(!overview || (place === tab && !sub)) && (
-                    <PageBand
-                        scene="townHall"
-                        title="Blokken"
-                        subtitle={t('Studeer, bouw Leuven op en zie wie er mee aan het blokken is.', 'Study, build up Leuven and see who is studying along.')}
-                        className="mb-3 max-sm:hidden"
-                    />
-                )}
+                <h1 className="sr-only">Blokken</h1>
                 {overview && (
                     <nav aria-label="Blokken" className="mb-6 flex items-center gap-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]">
                         {tabs.map((item) => {

@@ -16,7 +16,7 @@ import { groupErrorText, rememberGroup } from './groups';
 import { Missing, useGroupIsland, type IslandView } from './GroupIsland';
 import { GroupTiles } from './GroupTiles';
 import { Columns, Halves } from './Layout';
-import { askForBreak, GroupBoard, GroupPicker, isAutomaticGroup, type Scope } from './Members';
+import { askForBreak, GroupBoard, GroupPicker, isAutomaticGroup, PresentLine, type Scope } from './Members';
 import { BreakCard } from './Pause';
 import { useGo } from './nav';
 import { PeriodStepper, rangeText } from './Period';
@@ -110,6 +110,8 @@ export function GroupPage({ id }: { id: string }) {
             </div>
 
             <BreakCard group={group} onChanged={() => void reload()} />
+
+            <PresentLine group={group} />
 
             <Columns
                 side={
