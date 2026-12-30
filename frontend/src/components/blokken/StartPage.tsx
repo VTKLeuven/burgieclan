@@ -24,7 +24,7 @@ import {
 import { AvatarImage, BuildingImage, Card, CardTitle, Choices, Coins, Confirm, LandmarkImage, ProgressBar, Segments, Sheet } from './Art';
 import { BuildingChoice } from './BuildingChoice';
 import { Collapse } from './Collapse';
-import { DesktopApp, DesktopAppLink } from './DesktopApp';
+import { DesktopApp, DesktopAppRow, type DesktopChoice } from './DesktopApp';
 import { useBlokken } from './BlokkenShell';
 import { currentGroup, getPref, liveLine, presentMembers, setPref, shopErrorText } from './groups';
 import { Fireworks } from './Fireworks';
@@ -80,6 +80,7 @@ export default function StartPage() {
     const [busy, setBusy] = useState(false);
     const [finished, setFinished] = useState<{ result: AppStudyStopResult; stopwatch: boolean } | null>(null);
     const [landmarkOpen, setLandmarkOpen] = useState(false);
+    const [desktop, setDesktop] = useState<DesktopChoice>(null);
     const session = overview.session;
     const city = useBlokResource('stad:week:0', () => fetchStudyCity('week', 0));
     const exams = useMyExams();
@@ -142,7 +143,7 @@ export default function StartPage() {
 
     return (
         <>
-            <DesktopApp studying={Boolean(session)} />
+            <DesktopApp studying={Boolean(session)} choice={desktop} onChoice={setDesktop} />
             <Columns
                 side={
                     <>
@@ -174,6 +175,7 @@ export default function StartPage() {
                         </div>
                         <FriendsRow overview={overview} />
                         <ShowcaseTiles overview={overview} collection={collection.data} />
+                        <DesktopAppRow onChoice={setDesktop} />
                         {/* Your next exam, or the question to fill them in (December 2026): under the tiles, above your landmark. */}
                         {!session && exams ? <NextExamCard exams={exams} /> : null}
                         {/* Whoever builds a landmark sees it here, under the tiles; without one the question is above, in `Start`. */}
@@ -272,20 +274,6 @@ function FriendsRow({ overview }: { overview: AppStudyOverview }) {
                 {t('Toevoegen', 'Add')}
             </a>
         </div>
-    );
-}
-
-/** What a browser cannot do, said once: vtk.be counts bricks (and from a date the leaderboard) only with the lock. */
-function LockNote({ overview }: { overview: AppStudyOverview }) {
-    const required = Boolean(overview.lockRequiredFrom && overview.lockRequiredFrom <= overview.now);
-    return (
-        <p className="m-0 text-center text-small text-fg-muted">
-            {required
-                ? t('In de ranglijst en voor bakstenen telt enkel tijd met je andere apps op slot. Dat kan in de VTK-app en in ', 'Only time with your other apps locked counts on the leaderboard and for bricks. You can do that in the VTK app and in ')
-                : t('Bakstenen verdien je met je andere apps op slot. Dat kan in de VTK-app en in ', 'You earn bricks with your other apps locked. You can do that in the VTK app and in ')}
-            <DesktopAppLink />
-            {t(', niet in een browser. Hier bouw je wel aan je stad, je doelen en je reeks.', ', not in a browser. Here you still build your city, your goals and your streak.')}
-        </p>
     );
 }
 
@@ -534,7 +522,6 @@ function Start({
             </button>
             {/* No landmark yet: here, so you see it is possible. Whoever builds one sees it under the tiles. */}
             {!landmark && canChooseLandmark(overview) ? <LandmarkPill landmark={null} onClick={() => setOpen('landmark')} /> : null}
-            <LockNote overview={overview} />
             {price !== undefined ? (
                 <Confirm
                     open={unlocking}
@@ -828,7 +815,6 @@ function Busy({
                         ) : null}
                     </>
                 )}
-                <LockNote overview={overview} />
                 {tasks.length > 0 ? (
                     <div className="vtk-list">
                         <button type="button" aria-expanded={showTasks} onClick={() => setShowTasks((current) => !current)} className="vtk-list-row w-full text-left">
