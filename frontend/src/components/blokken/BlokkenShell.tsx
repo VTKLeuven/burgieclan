@@ -273,7 +273,7 @@ function Frame({ children, overview }: { children: ReactNode; overview?: AppStud
             <div className="vtk-shell">
                 <h1 className="sr-only">Blokken</h1>
                 {overview && (
-                    <nav aria-label="Blokken" className="mb-6 flex items-center gap-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]">
+                    <nav aria-label="Blokken" className="-mt-3 mb-6 flex items-center gap-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]">
                         {tabs.map((item) => {
                             const active = item.place === tab;
                             return (
