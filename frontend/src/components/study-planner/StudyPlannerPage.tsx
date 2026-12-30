@@ -163,7 +163,7 @@ export default function StudyPlannerPage({ initial, vtkStudy }: { initial: Plann
 
                 <h1 className="sr-only">{t('study_planner.title')}</h1>
 
-                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border">
+                <div className="-mt-3 flex flex-wrap items-end justify-between gap-3 border-b border-border">
                     <div role="tablist" aria-label={t('study_planner.title')} className="flex items-center gap-5">
                         {VIEWS.map((key) => (
                             <button
