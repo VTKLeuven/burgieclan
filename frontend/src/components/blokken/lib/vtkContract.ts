@@ -1872,25 +1872,81 @@ export const STUDY_AVATARS = [
   { key: "wasbeer", shelf: "dieren", price: 120 },
   { key: "axolotl", shelf: "dieren", price: 150 },
   { key: "octopus", shelf: "dieren", price: 150 },
+  // Zesenveertig nieuwe (30 december 2026), met een eigen plank `varia` voor wat geen dier is en niet van Burgie.
+  { key: "weerstand", shelf: "burgie", price: 60 },
+  { key: "passer", shelf: "burgie", price: 60 },
+  { key: "multimeter", shelf: "burgie", price: 90 },
+  { key: "magneet", shelf: "burgie", price: 90 },
+  { key: "printer", shelf: "burgie", price: 150 },
+  { key: "betonmixer", shelf: "burgie", price: 180 },
+  { key: "schaap", shelf: "dieren", price: 60 },
+  { key: "krab", shelf: "dieren", price: 60 },
+  { key: "goudvis", shelf: "dieren", price: 60 },
+  { key: "varken", shelf: "dieren", price: 90 },
+  { key: "kuiken", shelf: "dieren", price: 90 },
+  { key: "aap", shelf: "dieren", price: 90 },
+  { key: "olifant", shelf: "dieren", price: 120 },
+  { key: "giraf", shelf: "dieren", price: 120 },
+  { key: "koala", shelf: "dieren", price: 120 },
+  { key: "walvis", shelf: "dieren", price: 120 },
+  { key: "flamingo", shelf: "dieren", price: 120 },
+  { key: "ijsbeer", shelf: "dieren", price: 120 },
+  { key: "alpaca", shelf: "dieren", price: 120 },
+  { key: "duif", shelf: "dieren", price: 120 },
+  { key: "leeuw", shelf: "dieren", price: 150 },
+  { key: "tijger", shelf: "dieren", price: 150 },
+  { key: "haai", shelf: "dieren", price: 150 },
+  { key: "rodepanda", shelf: "dieren", price: 150 },
+  { key: "otter", shelf: "dieren", price: 150 },
+  { key: "dino", shelf: "dieren", price: 240 },
+  { key: "friet", shelf: "varia", price: 60 },
+  { key: "wafel", shelf: "varia", price: 60 },
+  { key: "pizza", shelf: "varia", price: 60 },
+  { key: "donut", shelf: "varia", price: 60 },
+  { key: "avocado", shelf: "varia", price: 60 },
+  { key: "paddenstoel", shelf: "varia", price: 60 },
+  { key: "pint", shelf: "varia", price: 90 },
+  { key: "cactus", shelf: "varia", price: 90 },
+  { key: "cursussen", shelf: "varia", price: 90 },
+  { key: "cassette", shelf: "varia", price: 90 },
+  { key: "pompoen", shelf: "varia", price: 90 },
+  { key: "fiets", shelf: "varia", price: 120 },
+  { key: "spelcomputer", shelf: "varia", price: 120 },
+  { key: "sneeuwman", shelf: "varia", price: 120 },
+  { key: "planeet", shelf: "varia", price: 120 },
+  { key: "discobal", shelf: "varia", price: 150 },
+  { key: "ninja", shelf: "varia", price: 150 },
+  { key: "tovenaar", shelf: "varia", price: 180 },
+  { key: "astronaut", shelf: "varia", price: 240 },
+  { key: "ufo", shelf: "varia", price: 240 },
 ] as const;
 
 /**
- * Avatars die je in meer dan één tekening draagt (december 2026). Wie de panda kocht, kiest
- * welke: de kop, met bamboe of over de rand. Je draagt er een als `avatar: "panda.bamboe"`;
- * de gewone blijft `panda`. Kopen doe je enkel de gewone (`avatar:panda`), de rest hoort
- * erbij. Een oudere app kent zo'n sleutel niet als avatar en toont dan gewoon je foto.
- * Sinds 18 december 2026 ook de eenden: de badeend met een zonnebril, als piraat of als
- * cowboy, en de wilde eend (woerd en vrouwtje) als heer, piloot of koning.
+ * Avatars die je in meer dan één stijl draagt (december 2026): de panda ook met bamboe of over de
+ * rand. Je draagt er een als `avatar: "panda.bamboe"`; de gewone blijft `panda`. Een oudere app
+ * kent zo'n sleutel niet als avatar en toont dan gewoon je foto.
+ * Sinds 30 december 2026 koop je elke stijl apart (`avatar:panda.bamboe`), voor
+ * `STUDY_AVATAR_VARIANT_PRICE`, en pas wanneer je de gewone hebt. Voordien hoorden ze erbij.
  */
 export const STUDY_AVATAR_VARIANTS: Readonly<Record<string, readonly string[]>> = {
   panda: ["bamboe", "gluurt"],
   eend: ["zonnebril", "piraat", "cowboy"],
   woerd: ["heer", "piloot", "koning"],
   eendvrouw: ["heer", "piloot", "koning"],
+  varken: ["spaarpot", "vliegt", "modder"],
+  kuiken: ["ei", "feest", "regen"],
+  dino: ["afgestudeerd", "kerst", "prof"],
+  friet: ["mayo", "stoofvlees"],
+  donut: ["choco", "hapje"],
+  cactus: ["bloem", "sombrero", "kerst"],
+  sneeuwman: ["smelt", "zomer"],
 };
 
+/** Wat elke andere stijl van een avatar kost, bovenop de gewone. */
+export const STUDY_AVATAR_VARIANT_PRICE = 200;
+
 /**
- * De avatar die je moet hebben om `key` te dragen: `panda` voor `panda.bamboe`, de sleutel
+ * De gewone avatar waar `key` een stijl van is: `panda` voor `panda.bamboe`, de sleutel
  * zelf voor de rest. Een variant die niet bestaat, geeft `null`.
  */
 export function studyAvatarBase(key: string): string | null {
@@ -1900,7 +1956,7 @@ export function studyAvatarBase(key: string): string | null {
   return STUDY_AVATAR_VARIANTS[base]?.includes(key.slice(dot + 1)) ? base : null;
 }
 
-/** Elke tekening van een avatar, de gewone eerst: `["panda", "panda.bamboe", "panda.gluurt"]`. */
+/** Elke stijl van een avatar, de gewone eerst: `["panda", "panda.bamboe", "panda.gluurt"]`. */
 export function studyAvatarVariants(base: string): string[] {
   return [base, ...(STUDY_AVATAR_VARIANTS[base] ?? []).map((variant) => `${base}.${variant}`)];
 }
@@ -2571,7 +2627,7 @@ export type AppStudyLookPart = keyof typeof STUDY_LOOK_ITEMS;
 export const STUDY_LOOK_PARTS = Object.keys(STUDY_LOOK_ITEMS) as AppStudyLookPart[];
 /**
  * Stukken van je figuur in meer dan één versie (26 december 2026), zoals `STUDY_AVATAR_VARIANTS`
- * bij de panda en de eenden: je koopt het stuk één keer en kiest zelf welke je draagt. De
+ * bij de panda en de eenden, maar hier koop je het stuk één keer en kies je zelf welke je draagt. De
  * sleutel is het stuk in de winkel, de waarden zijn de namen van de andere versies in hetzelfde
  * deel. Elke versie staat ook in `STUDY_LOOK_ITEMS`, met dezelfde prijs.
  */
@@ -3628,8 +3684,8 @@ export type AppStudyCollection = {
 export type AppStudyShop = {
   coins: number;
   /**
-   * `avatar:<sleutel>`, `theme:<sleutel>` en `building:<sleutel>`, met wat iedereen heeft
-   * erbij, en de gekochte stukken van je figuur (`look:top.labojas`). Een verdiende avatar
+   * `avatar:<sleutel>` (ook een stijl: `avatar:panda.bamboe`), `theme:<sleutel>` en
+   * `building:<sleutel>`, met wat iedereen heeft erbij, en de gekochte stukken van je figuur (`look:top.labojas`). Een verdiende avatar
    * staat hier zodra je hem hebt. Een stuk van je figuur dat 0 kost, heeft iedereen en
    * staat er niet in; een stuk voor het praesidium ook niet (zie `praesidium`).
    */
@@ -3829,6 +3885,13 @@ export type AppStudyMemberState = {
    * staan vooraan, naast elkaar. Afwezig: niemand, of een oudere server.
    */
   holdsHandWith?: string;
+  /**
+   * Hoe jij tot dit lid staat (30 december 2026): bij `none` kan je een verzoek sturen en bij
+   * `received` het zijne aanvaarden, allebei met `POST /studeren/groepen/:id/leden/:userId/vriend`
+   * (geeft `AppFriends`). Afwezig bij jezelf, bij wie geen verzoek kan krijgen en bij een
+   * oudere server; bied het dan niet aan.
+   */
+  friendship?: AppFriendCandidate["status"];
   isYou: boolean;
 };
 
@@ -5386,6 +5449,28 @@ export const APP_GAMES = [
   // zelf afstellen, drie keer zelf de robot zijn), elk 100 punten plus tot 50 voor
   // snelheid of een strakke afstelling.
   { key: "robotica", order: "high", min: 0, max: 1_200 },
+  // 29 december 2026: negentien erbij, over landen, met typen, en een paar losse. `max` is wat
+  // er echt te halen valt: het aantal rondes maal de punten per ronde.
+  { key: "douane", order: "high", min: 0, max: 800 },
+  { key: "puzzelstuk", order: "high", min: 0, max: 800 },
+  { key: "vlaggenverf", order: "high", min: 0, max: 700 },
+  { key: "rij", order: "high", min: 0, max: 15 },
+  { key: "zever", order: "high", min: 0, max: 1_800 },
+  { key: "pintje", order: "high", min: 0, max: 1_500 },
+  { key: "pixelvlag", order: "high", min: 0, max: 500 },
+  { key: "duim", order: "high", min: 0, max: 300 },
+  // In kilometer: zes landen, elk hoogstens een halve wereldbol van Leuven.
+  { key: "ver", order: "high", min: 0, max: 120_100 },
+  { key: "lift", order: "high", min: 0, max: 400 },
+  { key: "lief", order: "high", min: 0, max: 500 },
+  { key: "boor", order: "high", min: 0, max: 600 },
+  { key: "stadland", order: "high", min: 0, max: 405 },
+  { key: "top10", order: "high", min: 0, max: 20 },
+  { key: "kliekjes", order: "high", min: 0, max: 1_000 },
+  { key: "kroegen", order: "high", min: 0, max: 300 },
+  { key: "delen", order: "high", min: 0, max: 600 },
+  { key: "wipper", order: "high", min: 0, max: 640 },
+  { key: "vinger", order: "high", min: 0, max: 600 },
 ] as const;
 
 export type AppGameKey = (typeof APP_GAMES)[number]["key"];
@@ -5493,6 +5578,20 @@ export type AppGameLineup = {
   changesOn: string | null;
 };
 
+/**
+ * Een spel dat op een eigen adres staat, als kaart onder Almadle (29 december 2026). Dat
+ * stelt het bestuur in onder Admin › Website › App › Spelletjes; het eerste is Angela
+ * Unleashed. De app opent `url` in de browser van het toestel en houdt geen score bij.
+ */
+export type AppFeaturedGame = {
+  title: string;
+  text: string;
+  /** Altijd https. */
+  url: string;
+  /** De omslag, of `null`: dan toont de app een icoon. */
+  imageUrl: string | null;
+};
+
 /** `GET /spel`: alles voor de sectie op Home en het scherm Spelen. */
 export type AppSpel = {
   date: string;
@@ -5502,6 +5601,8 @@ export type AppSpel = {
   /** Zonder login leeg. Altijd voor alle spelletjes; wat er getoond wordt, zegt `lineup`. */
   games: AppGameSummary[];
   lineup: AppGameLineup;
+  /** `null` wanneer er geen staat; ontbreekt bij een oudere site en in een oudere cache. */
+  featured?: AppFeaturedGame | null;
   /** Open uitdagingen en die van de laatste week. */
   duels: AppDuel[];
   /** Zonder vrienden is er geen ranglijst en geen uitdaging; de app zegt dan hoe. */

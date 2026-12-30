@@ -18,6 +18,7 @@ import { formatSpan, t } from './lib/lang';
 import {
     STUDY_AVATAR_DRAWN,
     STUDY_AVATARS,
+    STUDY_AVATAR_VARIANT_PRICE,
     STUDY_COIN_MINUTES,
     STUDY_DRAWING_PRICE,
     STUDY_EARNED_AVATARS,
@@ -28,7 +29,7 @@ import {
     type AppStudyShopInput,
 } from './lib/vtkContract';
 
-type Tab = 'burgie' | 'dieren' | 'verdiend' | 'themas';
+type Tab = 'burgie' | 'dieren' | 'varia' | 'verdiend' | 'themas';
 
 /** Every avatar in the shop: what you buy, and what you earn. An earned one you do not buy; a hidden one only shows once you have it. */
 type ShopAvatar = { key: string; shelf: string; price: number; earned: boolean };
@@ -117,6 +118,11 @@ export default function ShopPage() {
     const owned = shop.owned.includes(`avatar:${item.key}`);
     const drawnOwned = shop.owned.includes(`avatar:${STUDY_AVATAR_DRAWN}`);
     const wearing = shop.avatar === shown;
+    // Another style is bought apart, and only once you have the regular one.
+    const style = shown !== item.key;
+    const shownOwned = shop.owned.includes(`avatar:${shown}`);
+    const shownPrice = style ? STUDY_AVATAR_VARIANT_PRICE : item.price;
+    const needsBase = style && !owned;
     // Your photo of vtk.be, as your groups show it when you wear nothing else.
     const photo = overview.groups.flatMap((group) => group.members).find((member) => member.isYou && member.avatarUrl)?.avatarUrl ?? null;
 
@@ -186,20 +192,27 @@ export default function ShopPage() {
                                         <CardTitle>{names[shown]?.name ?? shown}</CardTitle>
                                         <Hint>
                                             {variants.length > 1
-                                                ? t(`${variants.length} tekeningen in één: je kiest zelf welke je draagt.`, `${variants.length} drawings in one: you choose which one you wear.`)
+                                                ? t(
+                                                      `Er zijn nog ${variants.length - 1} andere stijlen, elk voor ${STUDY_AVATAR_VARIANT_PRICE} bakstenen.`,
+                                                      `There are ${variants.length - 1} other styles, ${STUDY_AVATAR_VARIANT_PRICE} bricks each.`,
+                                                  )
                                                 : t('Komt in je groep in de plaats van je profielfoto.', 'Replaces your profile photo in your group.')}
                                         </Hint>
                                     </div>
                                 </div>
                                 {variants.length > 1 ? (
-                                    <div role="radiogroup" className="grid grid-cols-3 gap-2.5">
+                                    <div role="radiogroup" className={cn('grid gap-2.5', variants.length > 3 ? 'grid-cols-4' : 'grid-cols-3')}>
                                         {variants.map((variant) => (
                                             <button
                                                 key={variant}
                                                 type="button"
                                                 role="radio"
                                                 aria-checked={variant === shown}
-                                                aria-label={names[variant]?.name ?? variant}
+                                                aria-label={`${names[variant]?.name ?? variant}, ${
+                                                    shop.owned.includes(`avatar:${variant}`)
+                                                        ? t('van jou', 'yours')
+                                                        : t(`${variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} bakstenen`, `${variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} bricks`)
+                                                }`}
                                                 title={names[variant]?.name}
                                                 onClick={() => setPickedVariant(variant)}
                                                 className={cn(
@@ -208,20 +221,26 @@ export default function ShopPage() {
                                                 )}
                                             >
                                                 <AvatarImage avatar={variant} size={52} />
-                                                {shop.avatar === variant ? <span className="text-caption font-semibold text-fg-secondary">{t('Aan', 'In use')}</span> : null}
+                                                {shop.avatar === variant || shop.owned.includes(`avatar:${variant}`) ? (
+                                                    <span className="text-caption font-semibold text-fg-secondary">{shop.avatar === variant ? t('Aan', 'In use') : t('Van jou', 'Yours')}</span>
+                                                ) : (
+                                                    <Coins amount={variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} size={18} />
+                                                )}
                                             </button>
                                         ))}
                                     </div>
                                 ) : null}
                                 <button
                                     type="button"
-                                    className={cn('vtk-button', !wearing && (owned || !item.earned) && 'vtk-button-primary')}
-                                    disabled={busy || (item.earned ? !owned : !owned && shop.coins < item.price)}
-                                    onClick={() => void run(wearing ? [{ avatar: null }] : owned ? [{ avatar: shown }] : [{ buy: `avatar:${item.key}` }, { avatar: shown }])}
+                                    className={cn('vtk-button', !wearing && !needsBase && (owned || !item.earned) && 'vtk-button-primary')}
+                                    disabled={busy || (!wearing && ((item.earned && !owned) || needsBase || (!shownOwned && shop.coins < shownPrice)))}
+                                    onClick={() => void run(wearing ? [{ avatar: null }] : shownOwned ? [{ avatar: shown }] : [{ buy: `avatar:${shown}` }, { avatar: shown }])}
                                 >
                                     {item.earned && !owned
                                         ? (earnedHow[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
-                                        : buyLabel(shop.coins, item.price, owned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))}
+                                        : needsBase && !wearing
+                                          ? t('Koop eerst de gewone', 'Buy the regular one first')
+                                          : buyLabel(shop.coins, shownPrice, shownOwned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))}
                                 </button>
                             </Card>
                         )}
@@ -233,6 +252,7 @@ export default function ShopPage() {
                     options={[
                         { value: 'burgie', label: 'Burgie' },
                         { value: 'dieren', label: t('Dieren', 'Animals') },
+                        { value: 'varia', label: t('Varia', 'Other') },
                         { value: 'verdiend', label: t('Verdiend', 'Earned') },
                         { value: 'themas', label: t('Eiland', 'Island') },
                     ]}
