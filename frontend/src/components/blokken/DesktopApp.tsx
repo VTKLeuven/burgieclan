@@ -148,7 +148,7 @@ export function DesktopAppRow({ onChoice }: { onChoice: (choice: DesktopChoice) 
         <div className="vtk-card flex items-center gap-3 max-sm:hidden">
             <Monitor className="size-6 shrink-0 text-page-title" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-                <div className="truncate text-body font-semibold text-page-title">{t('Computerapp', 'Desktop app')}</div>
+                <div className="truncate text-body font-semibold text-page-title">{t('Desktopapp', 'Desktop app')}</div>
                 <div className="truncate text-small text-fg-muted">{t('Verdien bakstenen', 'Earn bricks')}</div>
             </div>
             {isLinux ? (
