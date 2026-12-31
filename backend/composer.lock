@@ -2652,16 +2652,16 @@
         },
         {
             "name": "easycorp/easyadmin-bundle",
-            "version": "v5.12.0",
+            "version": "v5.13.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/EasyCorp/EasyAdminBundle.git",
-                "reference": "e772a16abc2d140b0dc3522260cc155a405830fd"
+                "reference": "41d48e7a4038d9b99f7b29587c0ad3c8b4dac795"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/EasyCorp/EasyAdminBundle/zipball/e772a16abc2d140b0dc3522260cc155a405830fd",
-                "reference": "e772a16abc2d140b0dc3522260cc155a405830fd",
+                "url": "https://api.github.com/repos/EasyCorp/EasyAdminBundle/zipball/41d48e7a4038d9b99f7b29587c0ad3c8b4dac795",
+                "reference": "41d48e7a4038d9b99f7b29587c0ad3c8b4dac795",
                 "shasum": ""
             },
             "require": {
@@ -2751,7 +2751,7 @@
             ],
             "support": {
                 "issues": "https://github.com/EasyCorp/EasyAdminBundle/issues",
-                "source": "https://github.com/EasyCorp/EasyAdminBundle/tree/v5.12.0"
+                "source": "https://github.com/EasyCorp/EasyAdminBundle/tree/v5.13.0"
             },
             "funding": [
                 {
@@ -2759,8 +2759,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-21T07:37:23+00:00",
-            "published-time": "2026-12-21T07:38:13+00:00"
+            "time": "2026-12-27T19:29:57+00:00",
+            "published-time": "2026-12-27T19:39:38+00:00"
         },
         {
             "name": "gesdinet/jwt-refresh-token-bundle",
